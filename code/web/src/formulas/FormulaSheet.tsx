@@ -6,7 +6,10 @@ import type { Formula } from '../db/models';
 import { formulaTermsOf, type FormulaTerms } from '../db/formulaCommands';
 import { SheetFrame } from '../now/ui/SheetFrame';
 import { CategoryIcon } from '../ui/CategoryIcon';
-import { DateField, Field, SwitchRow, TextInput } from '../ui/form';
+import { DateField, Field, NumberStepper, SwitchRow, TextInput } from '../ui/form';
+import { RESET_BUTTON_SX } from '../settings/bottleLimitStyles';
+import { LIMIT_STEP_MINUTES } from '../timers/bottleLimit';
+import { BOTTLE_LIMIT_BOUNDS, isLimitMinutes } from '../sync/contract';
 import { FORMULA_LIMITS, shouldBecomeCurrent } from './formulaModel';
 import { FormulaNameField } from './FormulaNameField';
 
@@ -31,12 +34,18 @@ function blankTerms(formulas: readonly Formula[]): FormulaTerms {
     startedOn: null,
     isCurrent: shouldBecomeCurrent(formulas),
     archived: false,
+    labelLimitMinutes: null,
   };
 }
 
+/** Where the first press of the label stepper starts: one hour, what most labels say. */
+const LABEL_START_MINUTES = 60;
+
 /**
  * Add or edit a formula of the baby: name (with suggestions while typing), brand, stage, the date
- * it was started, notes and "Current formula" (new bottles of formula preselect it). The first
+ * it was started, the minutes the label allows after the feeding starts (typed by the family from
+ * the can, never looked up; docs/design/50-bottle-limit.md), notes and "Current formula" (new
+ * bottles of formula preselect it). The first
  * formula of a baby starts as the current one. Saved locally and queued for sync.
  */
 export function FormulaSheet({
@@ -128,6 +137,30 @@ export function FormulaSheet({
                 min="2000-01-01"
               />
             </Field>
+            <Stack spacing={0.5}>
+              <Field
+                label={t('bottleLimit.formula.label')}
+                optional
+                help={t('bottleLimit.formula.help')}
+              >
+                <NumberStepper
+                  value={terms.labelLimitMinutes ?? null}
+                  onChange={(minutes) =>
+                    change({ labelLimitMinutes: isLimitMinutes(minutes) ? minutes : null })
+                  }
+                  step={LIMIT_STEP_MINUTES}
+                  min={BOTTLE_LIMIT_BOUNDS.min}
+                  max={BOTTLE_LIMIT_BOUNDS.max}
+                  start={LABEL_START_MINUTES}
+                  unit={t('bottleLimit.formula.unit')}
+                />
+              </Field>
+              {typeof terms.labelLimitMinutes === 'number' && (
+                <Button onClick={() => change({ labelLimitMinutes: null })} sx={RESET_BUTTON_SX}>
+                  {t('bottleLimit.formula.clear')}
+                </Button>
+              )}
+            </Stack>
             <Field label={t('formulas.notes')} optional>
               <TextInput
                 value={terms.notes ?? ''}

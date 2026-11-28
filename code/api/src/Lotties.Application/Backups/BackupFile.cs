@@ -127,6 +127,12 @@ public sealed record BackupBaby
 
     [JsonConverter(typeof(CamelCaseStringEnumConverter))]
     public RsvMaternalVaccination? RsvMaternalVaccination { get; init; }
+
+    /// <summary>The family's formula bottle limit, 30-240 minutes (absent in older files and when the default is in use).</summary>
+    public int? FormulaLimitMinutes { get; init; }
+
+    /// <summary>The family's breast milk bottle limit, 30-240 minutes (absent in older files and when the default is in use).</summary>
+    public int? BreastMilkLimitMinutes { get; init; }
 }
 
 /// <summary>An event as exported: the sync <c>EventDto</c> with the payload as a plain JSON object and the author as a stand-in.</summary>

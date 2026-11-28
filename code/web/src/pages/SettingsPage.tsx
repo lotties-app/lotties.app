@@ -9,6 +9,7 @@ import { UnitsSection } from '../settings/UnitsSection';
 import { BabySection } from '../settings/BabySection';
 import { EventTypesSection } from '../settings/EventTypesSection';
 import { FeedingSection } from '../settings/FeedingSection';
+import { BottleLimitsSection } from '../settings/BottleLimitsSection';
 import { ConsentSection } from '../consent/ConsentSection';
 import { SettingsSection } from '../settings/SettingsSection';
 import { SyncSection } from '../settings/SyncSection';
@@ -127,13 +128,16 @@ export function SettingsPage() {
           <NotificationsSection babies={babies} publicKey={push.publicKey} />
         </SettingsSection>
       )}
-      {babies.some(canLog) && (
+      {(babies.some(canLog) || (baby && !isDoctor(baby))) && (
         <SettingsSection
           id="feeding"
           title={t('feedingAmounts.timeBottles.title')}
-          defaultExpanded={wants('feeding')}
+          defaultExpanded={wants('feeding', 'bottle-limits')}
         >
-          <FeedingSection />
+          <Stack spacing={3}>
+            {babies.some(canLog) && <FeedingSection />}
+            {baby && !isDoctor(baby) && <BottleLimitsSection key={baby.id} baby={baby} />}
+          </Stack>
         </SettingsSection>
       )}
       {babies.some(canLog) && (

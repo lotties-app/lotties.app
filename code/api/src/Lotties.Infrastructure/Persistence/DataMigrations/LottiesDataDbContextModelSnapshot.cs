@@ -583,6 +583,10 @@ namespace Lotties.Infrastructure.Persistence.DataMigrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_current");
 
+                    b.Property<short?>("LabelLimitMinutes")
+                        .HasColumnType("smallint")
+                        .HasColumnName("label_limit_minutes");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)

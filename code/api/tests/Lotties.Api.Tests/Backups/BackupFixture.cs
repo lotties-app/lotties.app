@@ -50,6 +50,7 @@ internal static class BackupFixture
         var owner = factory.As(baby, BabyRole.Owner);
         var path = BabyPath(baby.BabyId);
         await owner.PutAsJsonAsync($"{path}/vaccine-profile", new { vaccineProfile = "public+private", gestationalAgeWeeks = 36, rsvMaternalVaccination = "yes" }).Ok();
+        await owner.PutAsJsonAsync($"{path}/bottle-limits", new { formulaLimitMinutes = 45, breastMilkLimitMinutes = 90 }).Ok();
 
         var customType = await (await owner.PostAsJsonAsync(
             $"{path}/event-types",
@@ -72,7 +73,7 @@ internal static class BackupFixture
         await owner.DeleteAsync($"{path}/prescriptions/{droppedPrescription}").Ok();
 
         var formulaId = Guid.NewGuid();
-        await owner.PutAsJsonAsync($"{path}/formulas/{formulaId}", new { name = "Aptamil 2", brand = "Aptamil", stage = "2", startedOn = "2026-01-01", isCurrent = true, archived = false }).Ok();
+        await owner.PutAsJsonAsync($"{path}/formulas/{formulaId}", new { name = "Aptamil 2", brand = "Aptamil", stage = "2", startedOn = "2026-01-01", isCurrent = true, archived = false, labelLimitMinutes = 60 }).Ok();
         await owner.PutAsJsonAsync($"{path}/formulas/{Guid.NewGuid()}", new { name = "Nan 1", brand = "Nan", stage = "1", isCurrent = false, archived = true }).Ok();
 
         var providerId = Guid.NewGuid();

@@ -29,6 +29,7 @@ import { timerKindOf } from './runningTimers';
 import { PauseAnnouncer, PauseResumeButton, PausedClock } from './TimerParts';
 import { useTimerTitle } from './useTimerTitle';
 import { LockedNote } from '../baby/LockedNote';
+import { BottleLimitLine } from './BottleLimitLine';
 import { BottleTimerTarget, TimerTarget } from './TimerTarget';
 import type { TimerCommands } from './useTimerCommands';
 
@@ -89,7 +90,8 @@ function MenuEntry({
 
 /**
  * The timer sheet (docs/design/SYNTHESIS.md section 6): the event's illustration, its name, the
- * elapsed time in large serif numerals (pause-aware, live), the quiet target, Pause/Resume and
+ * elapsed time in large serif numerals (pause-aware, live), the quiet target (a running bottle
+ * also its use limit with the source note), Pause/Resume and
  * Stop, a trash icon that discards with Undo, and an overflow menu: adjust the start time, add a
  * note, switch nap/night or the nursing side, edit every detail. Sleep timers also get the
  * collapsed "Sleep details" section. The owner unmounts it when the timer stops or disappears.
@@ -279,6 +281,11 @@ export function TimerSheet({
         {type?.babyId === null && type.key === 'feeding' && (
           <Box sx={{ px: 1, '&:empty': { display: 'none' } }}>
             <BottleTimerTarget babyId={babyId} event={event} nowMs={nowMs} />
+          </Box>
+        )}
+        {type?.babyId === null && type.key === 'feeding' && (
+          <Box sx={{ px: 1, '&:empty': { display: 'none' } }}>
+            <BottleLimitLine babyId={babyId} event={event} type={type} nowMs={nowMs} withSource />
           </Box>
         )}
 

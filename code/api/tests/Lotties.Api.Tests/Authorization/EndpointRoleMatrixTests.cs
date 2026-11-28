@@ -134,6 +134,9 @@ public sealed partial class EndpointRoleMatrixTests(StoresApiFactory factory) : 
         ["PUT /api/v1/babies/{babyId:guid}"] = Access.Owner,
         // The vaccine profile (coverage, gestational age, the mother's RSV vaccination): Owners and Parents.
         ["PUT /api/v1/babies/{babyId:guid}/vaccine-profile"] = Access.Write,
+        // The bottle limits (docs/design/50-bottle-limit.md): Owners and Parents set them; every member reads them in GET /babies
+        // (a Doctor only with the daily log). Write never admits a Doctor, so no scope decision is needed.
+        ["PUT /api/v1/babies/{babyId:guid}/bottle-limits"] = Access.Write,
 
         // The members list (names and roles of the family): family members only, a Doctor gets 403; she can still leave.
         ["GET /api/v1/babies/{babyId:guid}/members"] = Access.ReadFamily,

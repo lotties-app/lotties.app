@@ -21,6 +21,8 @@ public sealed class BackupExportEndpointTests(ApiFactory factory) : IClassFixtur
         Assert.Equal((BackupFile.FormatName, 1), (file.Format, file.SchemaVersion));
         Assert.Equal(rich.Baby.BabyId, file.Baby!.Id);
         Assert.Equal(("Lia", "public+private", 36), (file.Baby.Name, file.Baby.VaccineProfile, file.Baby.GestationalAgeWeeks));
+        Assert.Equal((45, 90), (file.Baby.FormulaLimitMinutes, file.Baby.BreastMilkLimitMinutes));
+        Assert.Equal(60, file.Formulas!.Single(formula => formula.Name == "Aptamil 2").LabelLimitMinutes);
         Assert.Equal(
             new Dictionary<string, int>
             {

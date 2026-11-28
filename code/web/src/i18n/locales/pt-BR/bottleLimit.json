@@ -1,0 +1,38 @@
+{
+  "bottleLimit": {
+    "line": "Limite: {{time}} · faltam {{left}}",
+    "passed": "Limite passou às {{time}}",
+    "afterFinish": "Limite: {{duration}} depois que o bebê terminar",
+    "announcePassed": "O limite da mamadeira passou às {{time}}",
+    "source": {
+      "cdcFormula": "Referência: CDC. Siga o pediatra e o rótulo da fórmula.",
+      "cdcBreastMilk": "Referência: CDC. Siga o pediatra.",
+      "family": "Este é o limite definido pela família.",
+      "label": "Este é o limite do rótulo de {{name}}, como a família anotou.",
+      "fromStart": "Conta a partir do início da mamada. O tempo desde o preparo não é registrado.",
+      "fromFinish": "Conta a partir de quando o bebê termina. Uma pausa conta como término.",
+      "unknownContent": "O conteúdo da mamadeira não foi informado, então vale o limite da fórmula."
+    },
+    "settings": {
+      "title": "Limite da mamadeira",
+      "intro": "Na mamadeira em andamento aparece até que horas essa mesma mamadeira ainda pode ser usada. Vale igual para toda a família.",
+      "formula": "Fórmula: minutos depois do início da mamada",
+      "breastMilk": "Leite materno: minutos depois que o bebê termina",
+      "unit": "min",
+      "usingDefault": "Padrão: {{duration}}",
+      "restore": "Voltar ao padrão",
+      "note": "Os padrões seguem a orientação do CDC: fórmula, 1 hora a partir do início da mamada; leite materno, 2 horas depois que o bebê termina. O valor do rótulo de uma fórmula vem antes. Siga o pediatra e o rótulo da fórmula.",
+      "save": "Salvar",
+      "saved": "Salvo",
+      "readOnly": "Só o titular ou um responsável pode mudar isto.",
+      "summaryFormula": "Fórmula: {{duration}} depois do início",
+      "summaryBreastMilk": "Leite materno: {{duration}} depois que o bebê termina"
+    },
+    "formula": {
+      "label": "Usar em até, pelo rótulo",
+      "help": "Minutos depois do início da mamada, como está escrito na lata. Copie do rótulo; deixe vazio se o rótulo não disser.",
+      "unit": "min",
+      "clear": "Limpar"
+    }
+  }
+}

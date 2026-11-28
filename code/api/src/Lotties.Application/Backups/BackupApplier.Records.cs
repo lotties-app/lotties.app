@@ -184,6 +184,13 @@ internal sealed partial class BackupApplier
                 Archived = source.Archived,
                 UpdatedAt = source.ClientUpdatedAt,
             };
+
+            // A file without the label value (older files, or none entered) never clears the one stored (absent keeps it).
+            if (source.LabelLimitMinutes is { } labelMinutes)
+            {
+                request = request with { LabelLimitMinutes = labelMinutes };
+            }
+
             var result = await owner._formulas.UpsertAsync(babyId, id, request, cancellationToken);
             return Classify(before, result.Created, result.Formula.UpdatedAt, source.ClientUpdatedAt);
         }
