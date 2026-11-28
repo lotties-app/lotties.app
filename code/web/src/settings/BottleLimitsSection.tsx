@@ -14,6 +14,7 @@ import {
 } from '../timers/bottleLimit';
 import { Field, NumberStepper } from '../ui/form';
 import { ErrorNotice } from './ErrorNotice';
+import { RESET_BUTTON_SX } from './bottleLimitStyles';
 import { saveBottleLimits } from './bottleLimitsApi';
 import { useServerAction } from './useServerAction';
 
@@ -47,17 +48,13 @@ function LimitField({
   const { t } = useTranslation();
   const fallback = DEFAULTS[name];
   return (
-    <Field
-      label={label}
-      help={
-        value === null
-          ? t('bottleLimit.settings.usingDefault', {
-              duration: formatDuration(fallback * MINUTE_MS),
-            })
-          : undefined
-      }
-    >
-      <Stack spacing={1}>
+    <Stack spacing={0.5}>
+      <Field
+        label={label}
+        help={t('bottleLimit.settings.usingDefault', {
+          duration: formatDuration(fallback * MINUTE_MS),
+        })}
+      >
         <NumberStepper
           value={value ?? fallback}
           onChange={(next) => {
@@ -69,13 +66,13 @@ function LimitField({
           max={BOTTLE_LIMIT_BOUNDS.max}
           unit={t('bottleLimit.settings.unit')}
         />
-        {value !== null && (
-          <Button onClick={() => onChange(null)} sx={{ alignSelf: 'flex-start', minHeight: 44 }}>
-            {t('bottleLimit.settings.restore')}
-          </Button>
-        )}
-      </Stack>
-    </Field>
+      </Field>
+      {value !== null && (
+        <Button onClick={() => onChange(null)} sx={RESET_BUTTON_SX}>
+          {t('bottleLimit.settings.restore')}
+        </Button>
+      )}
+    </Stack>
   );
 }
 

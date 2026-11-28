@@ -69,6 +69,7 @@
       "startedOn": "2026-01-01",
       "isCurrent": true,
       "archived": false,
+      "labelLimitMinutes": null,
       "createdBy": "guid-004",
       "createdAt": "2026-01-10T12:00:00+00:00",
       "updatedAt": "2026-01-10T12:00:00+00:00",
@@ -440,7 +441,9 @@
         "doctorScopes": null,
         "vaccineProfile": "public",
         "gestationalAgeWeeks": null,
-        "rsvMaternalVaccination": null
+        "rsvMaternalVaccination": null,
+        "formulaLimitMinutes": null,
+        "breastMilkLimitMinutes": null
       }
     ]
   },
@@ -459,7 +462,9 @@
       "doctorScopes": null,
       "vaccineProfile": "public",
       "gestationalAgeWeeks": null,
-      "rsvMaternalVaccination": null
+      "rsvMaternalVaccination": null,
+      "formulaLimitMinutes": null,
+      "breastMilkLimitMinutes": null
     }
   },
   {
@@ -2146,6 +2151,7 @@
         "startedOn": "2026-01-01",
         "isCurrent": true,
         "archived": false,
+        "labelLimitMinutes": null,
         "createdBy": "guid-004",
         "createdAt": "2026-01-10T12:00:00+00:00",
         "updatedAt": "2026-01-10T12:00:00+00:00",

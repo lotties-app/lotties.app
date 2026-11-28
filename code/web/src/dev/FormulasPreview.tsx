@@ -8,6 +8,7 @@ import { EventSheet } from '../events/EventSheet';
 import { FormulaSheet } from '../formulas/FormulaSheet';
 import type { WeightPoint } from '../insights/formulaComparison';
 import { InsightsSection } from '../insights/InsightsSection';
+import { BottleLimitsSection } from '../settings/BottleLimitsSection';
 import { FormulasSection } from '../settings/FormulasSection';
 import { FUSSY_TYPE } from '../test/builtInTypes';
 import { UndoSnackbar } from '../ui/UndoSnackbar';
@@ -19,10 +20,22 @@ import { PreviewToolbar } from './PreviewToolbar';
  * throw-away local database (docs/design/14-formulas.md). `?state=settings` (Settings > Formulas),
  * `caregiver` (the same, read-only), `sheet` (add a formula), `chips` (a bottle of formula in the
  * event sheet), `insights` (two formulas over three weeks, side by side) and `single` (one formula
- * shown, a newer one still collecting days). No sign-in, no server.
+ * shown, a newer one still collecting days); `label` (editing a formula with its label value) and
+ * `limits` / `limitsreader` (Settings > Feeding > Bottle limit for an Owner, read-only for a
+ * Caregiver; docs/design/50-bottle-limit.md). No sign-in, no server.
  */
 
-const SCENARIOS = ['settings', 'caregiver', 'sheet', 'chips', 'insights', 'single'] as const;
+const SCENARIOS = [
+  'settings',
+  'caregiver',
+  'sheet',
+  'label',
+  'limits',
+  'limitsreader',
+  'chips',
+  'insights',
+  'single',
+] as const;
 type Scenario = (typeof SCENARIOS)[number];
 
 const TYPES: EventType[] = [...PREVIEW_TYPES, FUSSY_TYPE];
@@ -49,6 +62,13 @@ const formula = (id: string, name: string, extra: Partial<Formula> = {}): Formul
   updatedAt: '2026-09-25T10:00:00.000Z',
   ...extra,
 });
+
+/** A family that changed the formula limit and kept the breast milk default. */
+const LIMITS_BABY: Baby = {
+  ...babyOf('Owner'),
+  formulaLimitMinutes: 45,
+  breastMilkLimitMinutes: null,
+};
 
 const FORMULAS: Formula[] = [
   formula('dev-f-nan', 'Nan 1', { brand: 'Nestlé', stage: '1', startedOn: '2026-09-25' }),
@@ -153,7 +173,9 @@ async function seed(db: BabyRoutineDb, scenario: Scenario): Promise<void> {
     db.formulas.clear(),
     db.outbox.clear(),
   ]);
-  await db.babies.put(babyOf(scenario === 'caregiver' ? 'Caregiver' : 'Owner'));
+  await db.babies.put(
+    babyOf(scenario === 'caregiver' || scenario === 'limitsreader' ? 'Caregiver' : 'Owner'),
+  );
   await db.eventTypes.bulkPut(TYPES);
   await db.formulas.bulkPut(FORMULAS);
   if (scenario === 'insights' || scenario === 'single' || scenario === 'chips') {
@@ -169,7 +191,22 @@ function Body({ scenario }: { scenario: Scenario }) {
   if (scenario === 'insights' || scenario === 'single') {
     return <InsightsSection baby={babyOf('Owner')} weights={WEIGHTS} />;
   }
+  if (scenario === 'limits') return <BottleLimitsSection baby={LIMITS_BABY} />;
+  if (scenario === 'limitsreader') {
+    return <BottleLimitsSection baby={{ ...LIMITS_BABY, role: 'Caregiver' }} />;
+  }
   if (closed) return null;
+  if (scenario === 'label') {
+    const labelled = { ...FORMULAS[1], labelLimitMinutes: 60 };
+    return (
+      <FormulaSheet
+        babyId={PREVIEW_BABY_ID}
+        formulas={FORMULAS}
+        formula={labelled}
+        onClose={done}
+      />
+    );
+  }
   if (scenario === 'sheet') {
     return <FormulaSheet babyId={PREVIEW_BABY_ID} formulas={FORMULAS} onClose={done} />;
   }

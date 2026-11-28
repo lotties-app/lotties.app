@@ -7,6 +7,7 @@ import { formulaTermsOf, type FormulaTerms } from '../db/formulaCommands';
 import { SheetFrame } from '../now/ui/SheetFrame';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { DateField, Field, NumberStepper, SwitchRow, TextInput } from '../ui/form';
+import { RESET_BUTTON_SX } from '../settings/bottleLimitStyles';
 import { LIMIT_STEP_MINUTES } from '../timers/bottleLimit';
 import { BOTTLE_LIMIT_BOUNDS, isLimitMinutes } from '../sync/contract';
 import { FORMULA_LIMITS, shouldBecomeCurrent } from './formulaModel';
@@ -136,12 +137,12 @@ export function FormulaSheet({
                 min="2000-01-01"
               />
             </Field>
-            <Field
-              label={t('bottleLimit.formula.label')}
-              optional
-              help={t('bottleLimit.formula.help')}
-            >
-              <Stack spacing={1}>
+            <Stack spacing={0.5}>
+              <Field
+                label={t('bottleLimit.formula.label')}
+                optional
+                help={t('bottleLimit.formula.help')}
+              >
                 <NumberStepper
                   value={terms.labelLimitMinutes ?? null}
                   onChange={(minutes) =>
@@ -153,16 +154,13 @@ export function FormulaSheet({
                   start={LABEL_START_MINUTES}
                   unit={t('bottleLimit.formula.unit')}
                 />
-                {typeof terms.labelLimitMinutes === 'number' && (
-                  <Button
-                    onClick={() => change({ labelLimitMinutes: null })}
-                    sx={{ alignSelf: 'flex-start', minHeight: 44 }}
-                  >
-                    {t('bottleLimit.formula.clear')}
-                  </Button>
-                )}
-              </Stack>
-            </Field>
+              </Field>
+              {typeof terms.labelLimitMinutes === 'number' && (
+                <Button onClick={() => change({ labelLimitMinutes: null })} sx={RESET_BUTTON_SX}>
+                  {t('bottleLimit.formula.clear')}
+                </Button>
+              )}
+            </Stack>
             <Field label={t('formulas.notes')} optional>
               <TextInput
                 value={terms.notes ?? ''}
