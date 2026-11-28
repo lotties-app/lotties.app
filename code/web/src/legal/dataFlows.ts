@@ -43,7 +43,7 @@ export interface OnDeviceFlow {
   /**
    * `active`: built and offered behind its own consent (the cry monitor, web app only). `experimental`: in the published phone
    * apps as an experimental feature, off until the person turns it on in Settings > Experimental, never in the web app (the
-   * hands-free voice test, `VITE_VOICE_LAB` in the phone builds only, docs/design/49a-voice-lab.md).
+   * hands-free mode, `VITE_VOICE_LAB` in the phone builds only, docs/design/49b-hands-free-logging.md).
    */
   status: 'active' | 'experimental';
   /** The permissions it asks for, only when the person chooses to use it (`speechRecognition`: iOS only). */
@@ -53,18 +53,24 @@ export interface OnDeviceFlow {
   defaultOn: false;
   /**
    * Who may start it: the roles that log for the baby (the cry monitor, after a separate consent on the device), or `self`:
-   * the person on her own phone, through the Settings switch and then the phone's permission prompt, with no baby data
-   * involved (the voice test).
+   * the person on her own phone, through the Settings switch and then the phone's permission prompt (hands-free; what it then
+   * logs follows her role for the baby on screen, as a tap does: a Viewer or a Doctor logs nothing).
    */
   consentBy: readonly ('Owner' | 'Parent' | 'Caregiver')[] | 'self';
   /** The raw signal: analysed on the device only, never recorded, stored or sent (not even to us). */
   rawSignal: { stored: false; sent: false };
   /**
    * Text made from the signal. `none`: the cry monitor makes only a score. `memoryUntilExported`: the recognised text stays in
-   * memory on the test's screen until she leaves it; only the guided test's records (fixed test phrases) can leave the phone,
-   * in a results file she exports herself (Try it is never exported).
+   * memory on the screen until she leaves it; only the guided test's records (fixed test phrases) can leave the phone, in a
+   * results file she exports herself (what is said in Speak is never exported).
    */
   derivedText: 'none' | 'memoryUntilExported';
+  /**
+   * What it saves in the baby's log, synced like any entry. `cryingSpells`: a crying spell marked as detected automatically.
+   * `spokenCommands`: the entry a spoken command describes (a bottle, a breastfeed, a sleep, a wake-up, a diaper change), marked
+   * `via: handsfree` (or `updated_via` on a timer it stopped), and the soft delete of its own last entry ("undo").
+   */
+  savedEntries: 'cryingSpells' | 'spokenCommands';
   /** The row of "What we collect" that describes it. */
   dataCategory: DataCategoryId;
   /**
@@ -88,6 +94,7 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     consentBy: ['Owner', 'Parent', 'Caregiver'],
     rawSignal: { stored: false, sent: false },
     derivedText: 'none',
+    savedEntries: 'cryingSpells',
     dataCategory: 'cryMonitor',
     modelFrom: 'ownServer',
     recipients: ['pushServices'],
@@ -95,6 +102,7 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
   },
   {
     // Policy 18: the experimental hands-free voice test of the phone apps (docs/design/49a-voice-lab.md), off by default.
+    // Policy 19: it logs the entries it understands, marked handsfree (docs/design/49b-hands-free-logging.md).
     id: 'handsFree',
     status: 'experimental',
     permissions: ['microphone', 'speechRecognition'],
@@ -103,6 +111,7 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     consentBy: 'self',
     rawSignal: { stored: false, sent: false },
     derivedText: 'memoryUntilExported',
+    savedEntries: 'spokenCommands',
     dataCategory: 'handsFree',
     modelFrom: 'phoneSystem',
     recipients: [],

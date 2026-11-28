@@ -24,7 +24,7 @@ const pick = <T extends string>(env: string | undefined, all: readonly T[]): T[]
 
 const TEXT = {
   en: {
-    switch: /Hands-free \(voice test\)/,
+    switch: /Hands-free \(experimental\)/,
     turnOn: 'Turn on',
     tapToSpeak: 'Tap to speak',
     guided: 'Guided test',
@@ -36,7 +36,7 @@ const TEXT = {
     keys: 'Key logger',
   },
   'pt-BR': {
-    switch: /Mãos livres \(teste de voz\)/,
+    switch: /Mãos livres \(experimental\)/,
     turnOn: 'Ligar',
     tapToSpeak: 'Tocar para falar',
     guided: 'Teste guiado',

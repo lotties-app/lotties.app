@@ -10,16 +10,22 @@ import { AppRoutes } from '../AppRoutes';
 import type { BabyRoutineDb } from '../db/database';
 import { setSpeechPluginForTests, type LottiesSpeechPlugin } from '../platform/speech';
 import { clearAccountDeviceState } from '../session/deviceState';
-import { readVoiceTestOptIn, writeVoiceTestOptIn } from '../settings/voiceTestOptIn';
+import {
+  readVoiceTestOptIn,
+  readVoiceTestOptInChanged,
+  writeVoiceTestOptIn,
+} from '../settings/voiceTestOptIn';
 import { testDatabase } from '../test/fakeApi';
 import { renderWithDb, settleSync } from '../test/renderApp';
 import { seedBaby } from '../test/seed';
 import { voiceLabEnabled } from './featureFlag';
 
 /*
- * A build with the voice test (docs/design/49a-voice-lab.md section 0): offered only inside the phone
- * app, off until the person turns it on in Settings > Experimental (after the explainer), and the
- * phone's permission is never asked by the switch: only a tap to speak inside the test could ask.
+ * A build with hands-free (docs/design/49b-hands-free-logging.md section 6; 49a section 0): offered only
+ * inside the phone app, off until the person turns it on in Settings > Experimental (after the
+ * explainer of this version: an opt-in of the first, logging-free test does not carry over), and the
+ * phone's permission is never asked by the switch: only a tap to speak inside it could ask. Once on,
+ * Now has a button to it; off, Now looks as before.
  */
 
 type Scope = { Capacitor?: unknown };
@@ -114,9 +120,9 @@ describe('a build with the voice test, inside the phone app', () => {
     renderWithDb(db, <AppRoutes />, { route: '/lab/voice' });
     const group = await experimental();
     expect(group.getAttribute('aria-expanded')).toBe('true');
-    const row = screen.getByRole('switch', { name: /Hands-free \(voice test\)/ });
+    const row = screen.getByRole('switch', { name: /Hands-free \(experimental\)/ });
     expect(row.getAttribute('aria-checked')).toBe('false');
-    expect(screen.queryByRole('link', { name: 'Open voice test' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open hands-free' })).toBeNull();
     expect(screen.queryByTestId('voice-lab')).toBeNull();
     expect(pluginCalls).toEqual([]);
   });
@@ -124,9 +130,12 @@ describe('a build with the voice test, inside the phone app', () => {
   it('explains before turning on, asks for no permission, then opens the test', async () => {
     const settings = renderWithDb(db, <AppRoutes />, { route: '/settings#experimental' });
     await experimental();
-    fireEvent.click(screen.getByRole('switch', { name: /Hands-free \(voice test\)/ }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Turn on the voice test?' }));
-    expect(dialog.getByText(/records nothing and changes no baby data/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: /Hands-free \(experimental\)/ }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Turn on hands-free?' }));
+    expect(dialog.getByText(/logs it at once for the baby on screen/)).toBeTruthy();
+    expect(dialog.getByText(/never edits or deletes what someone logged/)).toBeTruthy();
+    expect(dialog.getByText(/within 60 minutes/)).toBeTruthy();
+    expect(dialog.getByText(/The guided test logs nothing/)).toBeTruthy();
     expect(dialog.getByText(/only after you tap to speak/)).toBeTruthy();
     expect(dialog.getByText(/Lotties does not record or send the audio/)).toBeTruthy();
     expect(dialog.getByText(/turn it off at any time/)).toBeTruthy();
@@ -142,7 +151,7 @@ describe('a build with the voice test, inside the phone app', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Turn on' }),
     );
     expect(readVoiceTestOptIn()).toBe(true);
-    const link = await screen.findByRole('link', { name: 'Open voice test' });
+    const link = await screen.findByRole('link', { name: 'Open hands-free' });
     expect(link.getAttribute('href')).toBe('/lab/voice');
     // Toggling never reached the speech plugin: the phone asks only at the first tap to speak.
     expect(pluginCalls).toEqual([]);
@@ -150,10 +159,12 @@ describe('a build with the voice test, inside the phone app', () => {
 
     renderWithDb(db, <AppRoutes />, { route: '/lab/voice' });
     expect(
-      await screen.findByRole('heading', { name: 'Voice test (experimental)', level: 1 }),
+      await screen.findByRole('heading', { name: 'Hands-free (experimental)', level: 1 }),
     ).toBeTruthy();
-    expect(screen.getByText('Nothing is recorded.')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Try it' }).getAttribute('aria-checked')).toBe('true');
+    expect(
+      screen.getByText('What you say is logged for Lia, marked “Added by Hands-free”.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Speak' }).getAttribute('aria-checked')).toBe('true');
     // Opening the page only asks what the phone can do (no permission prompt): nothing listens.
     expect(pluginCalls.filter((name) => name !== 'capabilities')).toEqual([]);
   });
@@ -175,5 +186,42 @@ describe('a build with the voice test, inside the phone app', () => {
     expect(readVoiceTestOptIn()).toBe(false);
     expect(await experimental()).toBeTruthy();
     expect(screen.queryByTestId('voice-lab')).toBeNull();
+  });
+
+  it('does not carry over an opt-in of the first version: it reads off, says it changed, explains again', async () => {
+    window.localStorage.setItem('lotties.voice-test.opt-in', 'on');
+    expect(readVoiceTestOptIn()).toBe(false);
+    expect(readVoiceTestOptInChanged()).toBe(true);
+    renderWithDb(db, <AppRoutes />, { route: '/lab/voice' });
+    await experimental();
+    expect(
+      screen.getByText(
+        'Hands-free changed: it now logs entries. Turn it on again if you want to use it.',
+      ),
+    ).toBeTruthy();
+    const row = screen.getByRole('switch', { name: /Hands-free \(experimental\)/ });
+    expect(row.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(row);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Turn on hands-free?' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Turn on' }));
+    expect(readVoiceTestOptIn()).toBe(true);
+    expect(readVoiceTestOptInChanged()).toBe(false);
+    expect(await screen.findByRole('link', { name: 'Open hands-free' })).toBeTruthy();
+    expect(screen.queryByText(/Hands-free changed/)).toBeNull();
+  });
+
+  it('puts a button to it on Now only once it is on', async () => {
+    const off = renderWithDb(db, <AppRoutes />, { route: '/' });
+    expect(await screen.findByRole('heading', { name: 'Now', level: 1 })).toBeTruthy();
+    await settleSync();
+    expect(screen.queryByTestId('hands-free-entry')).toBeNull();
+    off.unmount();
+
+    writeVoiceTestOptIn(true);
+    renderWithDb(db, <AppRoutes />, { route: '/' });
+    const entry = await screen.findByTestId('hands-free-entry');
+    expect(entry.getAttribute('href')).toBe('/lab/voice');
+    expect(entry.textContent).toBe('Hands-free');
+    expect(pluginCalls).toEqual([]);
   });
 });

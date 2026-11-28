@@ -18,6 +18,7 @@ import { clearAllLastSeen } from '../now/lastSeen';
 import { clearAllCachedPredictions } from '../predictions/predictionsCache';
 import { clearAllPinned } from '../presets/pinnedStorage';
 import { clearTimeBottles } from '../presets/timeBottlesStorage';
+import { clearHandsFreeLastWrite } from '../settings/handsFreeLastWrite';
 import { clearVoiceTestOptIn } from '../settings/voiceTestOptIn';
 
 /** Which account (its database name, not the raw subject) the entries below belong to. */
@@ -35,6 +36,7 @@ export function clearAccountDeviceState(): void {
   forgetSelectedBaby();
   clearCryMonitorConsent();
   clearVoiceTestOptIn();
+  clearHandsFreeLastWrite();
   clearDashboardState();
   clearAllCachedPredictions();
   clearAllPinned();

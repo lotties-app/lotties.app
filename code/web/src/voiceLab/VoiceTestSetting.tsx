@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import {
+  Alert,
   Box,
   Button,
   Dialog,
@@ -12,16 +13,23 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { writeVoiceTestOptIn } from '../settings/voiceTestOptIn';
+import {
+  readVoiceTestOptInChanged,
+  subscribeVoiceTestOptIn,
+  writeVoiceTestOptIn,
+} from '../settings/voiceTestOptIn';
 import { SettingsSection } from '../settings/SettingsSection';
 import { SwitchRow } from '../ui/form';
 import { voiceTestOffered } from './featureFlag';
 import { useVoiceTestOptIn } from './useVoiceTestOptIn';
 
 /** The points of the explainer, in order (voiceLab.optIn.points.*). */
-const POINTS = ['experimental', 'nothingRecorded', 'microphone', 'onPhone', 'turnOff'] as const;
+const POINTS = ['experimental', 'records', 'microphone', 'onPhone', 'turnOff'] as const;
 
-/** Shown before the switch turns on: what the test is and is not. Never asks for a permission. */
+/**
+ * Shown before the switch turns on: what hands-free does (it logs entries, marked as hands-free's) and does
+ * not. Never asks for a permission.
+ */
 function Explainer({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
   const { t } = useTranslation();
   return (
@@ -51,13 +59,19 @@ function Explainer({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: (
 }
 
 /**
- * Settings > Experimental, the voice test's switch (docs/design/49a-voice-lab.md section 0): off by
- * default; turning it on first shows the explainer; on, a button opens the test. The microphone
- * permission is asked by the phone only at the first tap to speak inside the test, never here.
+ * Settings > Experimental, the hands-free switch (docs/design/49b-hands-free-logging.md section 6): off by
+ * default; turning it on first shows the explainer; on, a button opens it. A switch turned on in the first
+ * version (a test that logged nothing) reads off, with a line saying it changed. The microphone permission
+ * is asked by the phone only at the first tap to speak, never here.
  */
 export function VoiceTestSection({ expanded }: { expanded: boolean }) {
   const { t } = useTranslation();
   const on = useVoiceTestOptIn();
+  const changed = useSyncExternalStore(
+    subscribeVoiceTestOptIn,
+    readVoiceTestOptInChanged,
+    () => false,
+  );
   const [asking, setAsking] = useState(false);
   return (
     <SettingsSection
@@ -66,6 +80,7 @@ export function VoiceTestSection({ expanded }: { expanded: boolean }) {
       defaultExpanded={expanded}
     >
       <Stack spacing={1.5} data-testid="voice-test-setting">
+        {changed && !on && <Alert severity="info">{t('voiceLab.settings.changed')}</Alert>}
         <SwitchRow
           checked={on}
           onChange={(next) => (next ? setAsking(true) : writeVoiceTestOptIn(false))}

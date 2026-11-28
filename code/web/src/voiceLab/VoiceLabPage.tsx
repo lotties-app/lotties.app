@@ -8,6 +8,8 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
+import { babyShownName } from '../baby/shownName';
+import type { Baby } from '../db/models';
 import { useLocale } from '../i18n/useLocale';
 import { speechPlatform } from '../platform/speech';
 import type { SpeechPlatform } from '../platform/speechTypes';
@@ -15,15 +17,18 @@ import { SegmentedControl } from '../ui/form';
 import { Icon } from '../ui/Icon';
 import { CapabilitiesBox } from './CapabilitiesBox';
 import { ExportResults } from './ExportResults';
-import { FreeTry } from './FreeTry';
 import { KeyLogger } from './KeyLogger';
 import { LabSetup } from './LabSetup';
 import { PhraseRunner } from './PhraseRunner';
+import { SpeakPanel } from './SpeakPanel';
 import { SummaryTable } from './SummaryTable';
 import { useCapabilities, type Capabilities } from './useCapabilities';
+import { useHandsFree } from './useHandsFree';
 import { useVoiceLab, type VoiceLab } from './useVoiceLab';
 
 interface Props {
+  /** The baby "Speak" logs for (the selected one); without one only the guided test runs. */
+  baby?: Baby;
   /** Test seam and the /dev preview: scripted engines instead of the phone's. */
   platform?: SpeechPlatform;
   /** Test seam for the export. */
@@ -88,17 +93,18 @@ function GuidedTest({
 }
 
 /**
- * /lab/voice, the experimental voice test (docs/design/49a-voice-lab.md, behind VITE_VOICE_LAB and the
- * person's opt-in, see VoiceLabRoute): "Try it" first, then the guided test of design 49 section 7.3
- * and 7.4. It writes no event and nothing to Dexie, the outbox or the server, reads no baby data and
- * logs no transcript anywhere; results live in this page's memory and, for the guided test only, the
- * file the person exports.
+ * /lab/voice, the experimental hands-free page (docs/design/49b-hands-free-logging.md; 49a for the
+ * guided test; behind VITE_VOICE_LAB and the person's opt-in, see VoiceLabRoute): "Speak" first, which
+ * logs for the selected baby through the hands-free runner (the only writer), then the guided test of
+ * design 49 section 7.3 and 7.4, which never writes. No transcript is kept or logged anywhere: results
+ * live in this page's memory and, for the guided test only, the file the person exports.
  */
-export default function VoiceLabPage({ platform, save }: Props) {
+export default function VoiceLabPage({ baby, platform, save }: Props) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const [speech] = useState(() => platform ?? speechPlatform());
   const lab = useVoiceLab(speech, locale);
+  const handsFree = useHandsFree(lab, baby);
   const capabilities = useCapabilities(speech, lab.settings.locale);
   const [mode, setMode] = useState<Mode>('try');
   return (
@@ -107,7 +113,11 @@ export default function VoiceLabPage({ platform, save }: Props) {
         <Typography variant="h5" component="h1">
           {t('voiceLab.title')}
         </Typography>
-        <Typography sx={{ fontWeight: 600 }}>{t('voiceLab.nothingRecorded')}</Typography>
+        {baby && (
+          <Typography sx={{ fontWeight: 600 }}>
+            {t('voiceLab.recorded', { name: babyShownName(baby) })}
+          </Typography>
+        )}
         <Typography variant="body2" color="text.secondary">
           {t('voiceLab.intro')}
         </Typography>
@@ -121,7 +131,11 @@ export default function VoiceLabPage({ platform, save }: Props) {
         onChange={(next) => next && setMode(next)}
       />
       {mode === 'try' ? (
-        <FreeTry lab={lab} />
+        baby ? (
+          <SpeakPanel lab={lab} handsFree={handsFree} />
+        ) : (
+          <Alert severity="info">{t('settings.createBabyFirst')}</Alert>
+        )
       ) : (
         <GuidedTest lab={lab} capabilities={capabilities} save={save} />
       )}

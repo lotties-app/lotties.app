@@ -6,13 +6,16 @@
  * - `tools`: MCP tools of code/api/src/Lotties.Api/Assistants/Mcp/McpToolCatalog.cs that the Siri
  *   intents (LottiesSiriIntents.swift) or the Android voice catalog (VoiceCatalog.kt) call;
  * - `siriPhrases`: keys of code/mobile/ios/App/App/en.lproj/AppShortcuts.strings;
- * - `androidShortcut`: a shortcut id of code/mobile/android/app/src/main/res/xml/shortcuts.xml.
+ * - `androidShortcut`: a shortcut id of code/mobile/android/app/src/main/res/xml/shortcuts.xml;
+ * - `handsFree`: the command of the in-app hands-free parser (voice/commandParser.ts) that every quoted
+ *   phrase of the entry's `say` text parses to, in English and in Portuguese (experimental, phone apps
+ *   only, docs/design/49b-hands-free-logging.md; the tab shows only where hands-free exists).
  * Texts live in the catalog: `voiceCommands.say.<say>` (the phrase or shortcut, per assistant) and
  * `voiceCommands.actions.<action>.does|answer` (shared: the same server sentence answers every
  * assistant). Static content: nothing here reads or sends data.
  */
 
-export const VOICE_ASSISTANTS = ['siri', 'alexa', 'android'] as const;
+export const VOICE_ASSISTANTS = ['siri', 'alexa', 'android', 'handsfree'] as const;
 export type VoiceAssistant = (typeof VOICE_ASSISTANTS)[number];
 
 export const VOICE_TOPICS = ['log', 'ask', 'undo', 'medication'] as const;
@@ -27,7 +30,20 @@ export interface VoiceCommandShape {
   tools?: readonly string[];
   siriPhrases?: readonly string[];
   androidShortcut?: string;
+  handsFree?: HandsFreeKind;
 }
+
+/** The commands of the hands-free parser (voice/commandParser.ts `HandsFreeCommand['kind']`). */
+export type HandsFreeKind =
+  | 'bottle'
+  | 'nursing_start'
+  | 'nursing_stop'
+  | 'sleep_start'
+  | 'sleep_end'
+  | 'diaper'
+  | 'ask_milk_today'
+  | 'ask_last_feed'
+  | 'undo';
 
 /** The activities of the generic Siri and Android "activity" entry (SiriActivity, VoiceCatalog.ACTIVITIES). */
 const ACTIVITY_TOOLS = [
@@ -113,7 +129,10 @@ export const VOICE_COMMANDS = {
       action: 'activity',
       topic: 'log',
       tools: ACTIVITY_TOOLS,
-      siriPhrases: ['Log ${activity} in ${applicationName}', 'Start ${activity} in ${applicationName}'],
+      siriPhrases: [
+        'Log ${activity} in ${applicationName}',
+        'Start ${activity} in ${applicationName}',
+      ],
     },
     {
       say: 'siriHealth',
@@ -357,7 +376,52 @@ export const VOICE_COMMANDS = {
     },
     { say: 'noMedication', action: 'medicationNotAvailable', topic: 'medication' },
   ],
+  handsfree: [
+    { say: 'handsFreeBottle', action: 'handsFreeBottle', topic: 'log', handsFree: 'bottle' },
+    {
+      say: 'handsFreeNursing',
+      action: 'handsFreeNursing',
+      topic: 'log',
+      handsFree: 'nursing_start',
+    },
+    {
+      say: 'handsFreeNursingStop',
+      action: 'handsFreeNursingStop',
+      topic: 'log',
+      handsFree: 'nursing_stop',
+    },
+    {
+      say: 'handsFreeSleepStart',
+      action: 'handsFreeSleepStart',
+      topic: 'log',
+      handsFree: 'sleep_start',
+    },
+    { say: 'handsFreeSleepEnd', action: 'handsFreeSleepEnd', topic: 'log', handsFree: 'sleep_end' },
+    { say: 'handsFreeDiaper', action: 'handsFreeDiaper', topic: 'log', handsFree: 'diaper' },
+    {
+      say: 'handsFreeLastFeed',
+      action: 'handsFreeLastFeed',
+      topic: 'ask',
+      handsFree: 'ask_last_feed',
+    },
+    {
+      say: 'handsFreeMilkToday',
+      action: 'handsFreeMilkToday',
+      topic: 'ask',
+      handsFree: 'ask_milk_today',
+    },
+    { say: 'handsFreeUndo', action: 'handsFreeUndo', topic: 'undo', handsFree: 'undo' },
+    { say: 'handsFreeNoMedication', action: 'handsFreeNoMedication', topic: 'medication' },
+  ],
 } as const satisfies Record<VoiceAssistant, readonly VoiceCommandShape[]>;
+
+/**
+ * The assistants whose tab shows here: hands-free only in the phone app of a build that has it
+ * (VITE_VOICE_LAB, docs/design/49b-hands-free-logging.md), the others everywhere.
+ */
+export function shownAssistants(handsFreeHere: boolean): VoiceAssistant[] {
+  return VOICE_ASSISTANTS.filter((id) => id !== 'handsfree' || handsFreeHere);
+}
 
 export type VoiceCommand = (typeof VOICE_COMMANDS)[VoiceAssistant][number];
 

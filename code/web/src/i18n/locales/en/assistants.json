@@ -36,10 +36,12 @@
       "addedByAlexa": "Added by Alexa",
       "addedBySiri": "Added by Siri",
       "addedByAndroid": "Added by Android voice",
+      "addedByHandsFree": "Added by Hands-free",
       "addedByAssistant": "Added by an AI assistant",
       "finishedByAlexa": "Finished by Alexa",
       "finishedBySiri": "Finished by Siri",
       "finishedByAndroid": "Finished by Android voice",
+      "finishedByHandsFree": "Finished by Hands-free",
       "finishedByAssistant": "Finished by an AI assistant"
     },
     "deleteRequest": {

@@ -720,6 +720,9 @@ writes outcomes today. Facts from the code (`legal/dataFlows.ts` `DERIVED_FLOWS`
 
 ## 21. Optional phone microphone: the experimental hands-free voice test (2026-11-28, policy 18)
 
+> Superseded in part by section 22 (policy 19): hands-free now logs the entries it understands. The rows below that
+> say the page writes no event, reads no baby data and that nothing becomes an entry describe policy 18 only.
+
 Status: **an experimental feature of the published iOS and Android apps, off by default** (owner decision of 2026-11-28,
 which replaced "the voice lab branch is never merged"): the voice test of the hands-free mode (docs/design/49a-voice-lab.md;
 design 49 on `docs/hands-free-design`). It is compiled only into the phone builds (`VITE_VOICE_LAB=true` in
@@ -779,3 +782,69 @@ Open points (not decided here):
   want one in the next material rewrite.
 - The web cry monitor is switched off (`VITE_CRY_MONITOR`, PR #120); the policy's cry monitor passages (rights link to
   `/hub/cry-monitor`, the data row) were not rewritten here.
+
+## 22. Hands-free logs entries (2026-11-28, policy 19)
+
+Status: **experimental, phone apps only, off by default** (owner decision of 2026-11-28: "hands-free now really logs, in
+the same way as the voice assistants do"; docs/design/49b-hands-free-logging.md). Same build switch, same on-device
+recogniser and the same opt-in place as section 21; what changed is what happens after the text is parsed.
+
+What is new for privacy:
+
+- **New stored data: none of a new kind.** A command the app understands becomes an ordinary event of the baby (bottle,
+  breastfeed, sleep, wake-up marker, diaper), written through the same local store and outbox as a tap and synced to our
+  server with the next sync, so it reaches the people who see that baby and the backups like any entry. The event payload
+  carries the origin marker `via: "handsfree"` (or `updated_via: "handsfree"` on a running feed or sleep it stopped that
+  another origin started): the word only, never what was said. Undo is the normal soft delete of hands-free's own last
+  entry (rules in design 49b section 4).
+- **Not stored:** the audio (never, as before), the recognised text and the n-best list (page memory only, dropped when the
+  page closes; never logged, exported or sent).
+- **Kept on the device:** the undo slot (`localStorage` `lotties.hands-free.last-write`: which entry hands-free made last,
+  for which account and baby, when, and its edit stamp, or that the last thing was a stop; ids and times only), until
+  hands-free writes again, she switches it off, signs out or another account signs in, so undo still works after the
+  phone closed the app; the policy's device-storage line says so.
+- **No new recipient, no new third party, no new server call:** the writes are the existing `PUT`/`DELETE
+  /babies/{id}/events/{eventId}` of the sync. The server now sanitizes the origin members a client sends (`AppOrigin`):
+  any value but `handsfree` where hands-free may write it becomes the stored value or is dropped (never a refusal, so no
+  real change is dead-lettered), so the app cannot claim Alexa, Siri, Android or an AI assistant nor create a deletion
+  request; a backup restore still carries the origins its file holds.
+- **The opt-in does not carry over:** the stored value changed (`lotties.voice-test.opt-in` = `logs`); a person who turned
+  on the policy-18 test (`on`) reads as off, sees "Hands-free changed: it now logs entries" and the new explainer.
+
+Policy 19 says, in both languages (data row `handsFree`, summary, retention, device storage, security): the purpose now
+includes logging entries by speaking and two questions; that an understood command is logged at once as an ordinary entry
+for the baby on the screen, saved on the phone and sent with the next sync to the people who see the baby; the mark and its
+only content (the word "handsfree"), and "finished by hands-free" on a stopped timer; that apart from that stop it never
+changes or deletes what someone else logged, and "undo" removes only its own last entry on that phone within 60 minutes if
+nobody changed it; that it never logs a medicine; that the guided test logs nothing; that the earlier opt-in is asked
+again. `dataFlows.ts` gains `savedEntries` (`spokenCommands` for hands-free, `cryingSpells` for the cry monitor) and
+`dataFlows.test.ts` pins every sentence above.
+
+Facts, checked against `feat/handsfree-log` on 2026-11-28:
+
+| Fact | Where in the code |
+| --- | --- |
+| One writer: the runner applies the pure command layer's plan with `createEvent`, `editEvent` (the stop) and `deleteEvent` only, in one Dexie transaction; no other hands-free, voice-test or parser source writes | `handsFree/handsFreeRunner.ts`, `handsFree/handsFreeRules.ts`, `handsFree/onlyWriter.test.ts` |
+| Every created entry carries `via: handsfree`; a stop of another origin's entry adds `updated_via: handsfree` | `handsFree/handsFreeRules.ts` (`marked`, `markedChanged`), tests |
+| The text is not kept: the alternatives go from the listen result to the parser inside the runner and are dropped; the page keeps the last five results (heard text and outcome) in React state only; nothing is logged | `voiceLab/useHandsFree.ts`, `voiceLab/VoiceLabPage.test.tsx` (console and app log spied) |
+| The guided test never writes (tested on a real local store) | `voiceLab/VoiceLabPage.test.tsx` |
+| The undo slot holds ids and times only, is validated on read, and is cleared at sign-out, on an account switch and when hands-free is switched off | `handsFree/lastWrite.ts`, `settings/handsFreeLastWrite.ts`, `session/deviceState.ts`, `handsFree/lastWrite.test.ts` |
+| The server stores no client origin but `handsfree` (others reset to the stored value or dropped, never refused) | `Lotties.Domain/Assistants/AppOrigin.cs`, `EventService.UpsertFromAppAsync`, `AppOriginTests` |
+| Viewer and Doctor write nothing; a Caregiver keeps the app's lock on someone else's timer | `handsFree/handsFreeRules.ts`, tests |
+
+Version: **minor, policy 19, consent entry `2026-11-28.2`** (design 38 section 2, decision 3, and section 11). Reasoning:
+no new kind of data reaches Lotties (the entries are the same events a tap writes, and the marker is the same kind of
+undeclared payload member the assistants and the cry monitor already write), no new recipient, no change of rights,
+purpose of the service or controller; the feature stays opt-in, off by default, and asks again before it logs. Existing
+consents stay valid (the newest material entry is still `2026-11-15.1`). This is the recommended default, not a legal
+review: no lawyer has approved it. Not published yet: the device-storage line (the undo slot kept on the device) was edited in
+place and the entry's `textDigest` updated, no new entry.
+
+Open points (not decided here):
+
+- Whether the owner wants the hands-free mark shown in exports or the doctor's view differently from the assistants' (today
+  it is a payload member like `via: alexa`, shown as "Added by Hands-free" in the day list and sheets).
+- A backup restore can carry any origin its file holds (the file is Lotties' own export); a hand-edited file could
+  claim an assistant's name. Not changed here.
+- The store forms of section 21 stay open; App Review notes should now say the feature logs entries.
+

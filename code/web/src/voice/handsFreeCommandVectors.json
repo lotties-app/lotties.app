@@ -1,5 +1,5 @@
 {
-  "_doc": "Shared vectors of the hands-free command parser v0 (code/web/src/voice/commandParser.ts; docs/design/49-hands-free.md sections 4 and 7.3). Each case: the recognised text, the speech locale, the unit system (default metric), what is running (default nothing) and the expected result: a command (an object with `kind`) or an outcome that logs nothing (`needs_amount`, `out_of_range`, `ambiguous`, `not_understood`; `reason` is checked only when given). `spec` names the phrase of design 49 section 7.3 the lab reads aloud. Amounts are ml (storage); a US amount is converted with units/convert.ts flOzToMl. `nBest` cases give the recogniser's alternatives, best first, and the index of the alternative the result comes from.",
+  "_doc": "Shared vectors of the hands-free command parser v0 (code/web/src/voice/commandParser.ts; docs/design/49-hands-free.md sections 4 and 7.3; undo, medicines and delete requests: docs/design/49b-hands-free-logging.md section 3). Each case: the recognised text, the speech locale, the unit system (default metric), what is running (default nothing) and the expected result: a command (an object with `kind`) or an outcome that logs nothing (`needs_amount`, `out_of_range`, `ambiguous`, `not_understood`; `reason` is checked only when given). `spec` names the phrase of design 49 section 7.3 the lab reads aloud. Amounts are ml (storage); a US amount is converted with units/convert.ts flOzToMl. `nBest` cases give the recogniser's alternatives, best first, and the index of the alternative the result comes from.",
   "cases": [
     {
       "id": "pt-01",
@@ -1471,6 +1471,102 @@
       "running": { "nursing": true },
       "text": "done",
       "expect": { "kind": "nursing_stop" }
+    },
+    {
+      "id": "hf-01",
+      "locale": "pt-BR",
+      "text": "desfazer",
+      "expect": { "kind": "undo" }
+    },
+    {
+      "id": "hf-02",
+      "locale": "pt-BR",
+      "text": "desfaz isso",
+      "expect": { "kind": "undo" }
+    },
+    {
+      "id": "hf-03",
+      "locale": "pt-BR",
+      "text": "desfazer o último registro",
+      "expect": { "kind": "undo" }
+    },
+    {
+      "id": "hf-04",
+      "locale": "en",
+      "text": "undo",
+      "expect": { "kind": "undo" }
+    },
+    {
+      "id": "hf-05",
+      "locale": "en",
+      "text": "undo that",
+      "expect": { "kind": "undo" }
+    },
+    {
+      "id": "hf-06",
+      "locale": "pt-BR",
+      "text": "desfazer a mamadeira de 120",
+      "expect": { "outcome": "not_understood", "reason": "undo_alone" }
+    },
+    {
+      "id": "hf-07",
+      "locale": "en",
+      "text": "undo the bottle",
+      "expect": { "outcome": "not_understood", "reason": "undo_alone" }
+    },
+    {
+      "id": "hf-08",
+      "locale": "pt-BR",
+      "text": "desfazer?",
+      "expect": { "outcome": "not_understood", "reason": "question" }
+    },
+    {
+      "id": "hf-09",
+      "locale": "pt-BR",
+      "text": "apagar o último registro",
+      "expect": { "outcome": "not_understood", "reason": "delete" }
+    },
+    {
+      "id": "hf-10",
+      "locale": "pt-BR",
+      "text": "apaga a mamadeira",
+      "expect": { "outcome": "not_understood", "reason": "delete" }
+    },
+    {
+      "id": "hf-11",
+      "locale": "en",
+      "text": "delete the last entry",
+      "expect": { "outcome": "not_understood", "reason": "delete" }
+    },
+    {
+      "id": "hf-12",
+      "locale": "pt-BR",
+      "text": "dei o remédio",
+      "expect": { "outcome": "not_understood", "reason": "medication" }
+    },
+    {
+      "id": "hf-13",
+      "locale": "pt-BR",
+      "text": "deu 5 gotas de dipirona",
+      "expect": { "outcome": "not_understood", "reason": "medication" }
+    },
+    {
+      "id": "hf-14",
+      "locale": "en",
+      "text": "gave her the medicine",
+      "expect": { "outcome": "not_understood", "reason": "medication" }
+    },
+    {
+      "id": "hf-15",
+      "locale": "en",
+      "text": "5 ml of tylenol",
+      "expect": { "outcome": "not_understood", "reason": "medication" }
+    },
+    {
+      "id": "hf-16",
+      "locale": "pt-BR",
+      "text": "não desfazer",
+      "expect": { "outcome": "not_understood", "reason": "negation" }
     }
   ],
   "nBest": [

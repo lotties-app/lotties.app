@@ -1,50 +1,46 @@
 {
   "voiceLab": {
-    "title": "Voice test (experimental)",
-    "nothingRecorded": "Nothing is recorded.",
-    "intro": "See how well Lotties understands what you say. Speech is recognised on this phone, and nothing you say becomes an entry.",
+    "title": "Hands-free (experimental)",
+    "recorded": "What you say is logged for {{name}}, marked “Added by Hands-free”.",
+    "intro": "Tap, say one thing, and Lotties logs it right away. Speech is recognised on this phone: the sound and the text are never saved or sent.",
+    "entry": "Hands-free",
     "noOnDevice": "This phone cannot recognise this language on the device, so the voice test cannot run here. Lotties never sends your voice to a server instead.",
     "technical": "Technical details",
     "modes": {
       "label": "Mode",
-      "try": "Try it",
+      "try": "Speak",
       "guided": "Guided test"
     },
     "settings": {
       "section": "Experimental",
-      "switch": "Hands-free (voice test)",
-      "description": "Try how well Lotties understands spoken commands. Off until you turn it on.",
-      "open": "Open voice test"
+      "switch": "Hands-free (experimental)",
+      "description": "Log bottles, breastfeeds, sleep and diapers by speaking. Off until you turn it on.",
+      "open": "Open hands-free",
+      "changed": "Hands-free changed: it now logs entries. Turn it on again if you want to use it."
     },
     "optIn": {
-      "title": "Turn on the voice test?",
+      "title": "Turn on hands-free?",
       "points": {
-        "experimental": "This is an experimental test of how well Lotties understands spoken commands.",
-        "nothingRecorded": "It records nothing and changes no baby data: nothing you say becomes an entry.",
+        "experimental": "This is an experimental feature: Lotties can mishear you. Check what it shows after each command.",
+        "records": "When it understands a bottle, a breastfeed, a sleep or a diaper, it logs it at once for the baby on screen, marked “Added by Hands-free”. It can stop a feed or a sleep that is running, but never edits or deletes what someone logged; “undo” removes only its own last entry, within 60 minutes. The guided test logs nothing.",
         "microphone": "The microphone is used only after you tap to speak. The phone asks for permission the first time.",
-        "onPhone": "Speech is recognised on this phone. Lotties does not record or send the audio.",
+        "onPhone": "Speech is recognised on this phone. Lotties does not record or send the audio, and does not keep what you said.",
         "turnOff": "You can turn it off at any time, here in Settings."
       },
       "turnOn": "Turn on"
     },
     "tryIt": {
-      "hint": "Tap the button and say something you would log, such as “bottle of 120 ml” or “fell asleep”. You will see what the phone heard and what Lotties would do. Nothing is logged.",
+      "hint": "Tap the button and say what happened, such as “bottle of 120 ml”, “fell asleep” or “wet diaper”. Lotties logs it at once and shows what it did; say “undo” or tap Undo to remove it.",
       "speak": "Tap to speak",
       "heard": "The phone heard",
       "quoted": "“{{text}}”",
-      "wouldLog": "Lotties would log: {{command}}",
-      "wouldAnswer": {
-        "ask_milk_today": "Lotties would answer how much milk was drunk today",
-        "ask_last_feed": "Lotties would answer when the last feed was"
-      },
-      "needsAmount": "Lotties would not log anything: the amount is missing.",
-      "outOfRange": "Lotties would not log anything: {{amount}} is outside the amounts accepted by voice.",
-      "ambiguous": "Lotties would not log anything: it could mean more than one thing.",
-      "notUnderstood": "Lotties would not log anything ({{reason}}).",
-      "kept": "This was only a test: nothing was logged. The last 5 tries stay on this screen and are gone when you leave it."
+      "undo": "Undo",
+      "working": "Working…",
+      "failed": "Something went wrong: nothing was logged.",
+      "kept": "The last 5 results stay on this screen until you leave it. What the phone heard is not saved."
     },
     "guided": {
-      "hint": "Read each phrase aloud as it is written. At the end you see a summary and, if you want, you can export the results as a file."
+      "hint": "Read each phrase aloud as it is written. The guided test logs nothing. At the end you see a summary and, if you want, you can export the results as a file."
     },
     "setup": {
       "language": "Language",
@@ -175,7 +171,8 @@
       "diaperDirty": "Diaper, dirty",
       "diaperBoth": "Diaper, wet and dirty",
       "askMilkToday": "Question: milk today",
-      "askLastFeed": "Question: last feed"
+      "askLastFeed": "Question: last feed",
+      "undo": "Undo"
     },
     "outcome": {
       "needsAmount": "Needs an amount (would log nothing)",
@@ -197,7 +194,10 @@
       "content_conflict": "two contents",
       "invalid_number": "an unclear number",
       "diaper_kind": "no diaper kind",
-      "no_running": "nothing running to stop"
+      "no_running": "nothing running to stop",
+      "medication": "medicines are not logged by voice",
+      "delete": "hands-free does not delete; say “undo” right after its own entry",
+      "undo_alone": "say only “undo”"
     },
     "seconds": "{{value}} s",
     "summary": {
@@ -232,6 +232,79 @@
       "empty": "No key pressed yet.",
       "clear": "Clear",
       "row": "{{time}} key {{keyName}}, code {{code}}"
+    },
+    "handsFree": {
+      "done": {
+        "bottleLogged": "Logged a bottle of {{amount}} at {{time}}.",
+        "bottleLoggedFormula": "Logged a bottle of {{amount}} of formula at {{time}}.",
+        "bottleLoggedBreastMilk": "Logged a bottle of {{amount}} of breast milk at {{time}}.",
+        "bottleStarted": "Started timing a bottle of {{amount}} at {{time}}. Stop it in the app to say how much was drunk.",
+        "bottleStartedFormula": "Started timing a bottle of {{amount}} of formula at {{time}}. Stop it in the app to say how much was drunk.",
+        "bottleStartedBreastMilk": "Started timing a bottle of {{amount}} of breast milk at {{time}}. Stop it in the app to say how much was drunk.",
+        "nursingStarted": {
+          "left": "Started a breastfeed on the left at {{time}}.",
+          "right": "Started a breastfeed on the right at {{time}}."
+        },
+        "nursingStopped": "Stopped the breastfeed at {{time}}, after {{duration}}.",
+        "sleepStarted": {
+          "nap": "Nap started at {{time}}.",
+          "night": "Night sleep started at {{time}}."
+        },
+        "sleepEnded": "Woke up at {{time}}, after {{duration}} of sleep.",
+        "diaper": {
+          "wet": "Logged a wet diaper at {{time}}.",
+          "dirty": "Logged a dirty diaper at {{time}}.",
+          "both": "Logged a wet and dirty diaper at {{time}}."
+        },
+        "undone": {
+          "bottle": "Removed the bottle of {{time}} that hands-free logged.",
+          "nursing": "Removed the breastfeed of {{time}} that hands-free logged.",
+          "sleep": "Removed the sleep of {{time}} that hands-free logged.",
+          "diaper": "Removed the diaper of {{time}} that hands-free logged."
+        }
+      },
+      "answer": {
+        "lastFeed": {
+          "bottle": "Last feed: a bottle of {{amount}} at {{time}}, {{ago}}.",
+          "breast": {
+            "left": "Last feed: a breastfeed on the left at {{time}}, {{ago}}.",
+            "right": "Last feed: a breastfeed on the right at {{time}}, {{ago}}.",
+            "both": "Last feed: a breastfeed on both sides at {{time}}, {{ago}}.",
+            "unknown": "Last feed: a breastfeed at {{time}}, {{ago}}."
+          },
+          "other": "Last feed at {{time}}, {{ago}}.",
+          "running": "A breastfeed is running since {{time}}.",
+          "runningBottle": "A bottle is running since {{time}}."
+        },
+        "no_feeds": "No feed logged in the last 30 days.",
+        "milkToday": "Milk today: {{drunk}} drunk.",
+        "milkTodayPrepared": "Milk today: {{drunk}} drunk, of {{prepared}} prepared.",
+        "no_milk_today": "No finished bottle with an amount today."
+      },
+      "nothing": {
+        "needs_amount": "Nothing logged: say the amount, such as “bottle of 120 ml”.",
+        "out_of_range": "Nothing logged: {{amount}} is outside the amounts accepted by voice.",
+        "ambiguous": "Nothing changed: a feed and a sleep are both running. Say “stop nursing” or “woke up”.",
+        "low_confidence": "Nothing logged: the phone was not sure what it heard. Please say it again.",
+        "not_understood": "Nothing logged ({{reason}}).",
+        "not_allowed": "Nothing logged: with your role for this baby you can only ask questions.",
+        "not_available": "Nothing logged: this kind of entry is not available for this baby yet.",
+        "invalid": "Nothing logged: the values do not fit this kind of entry.",
+        "sleep_already_running": "Nothing logged: a sleep is already running since {{time}}.",
+        "nursing_already_running": "Nothing logged: a breastfeed is already running since {{time}}.",
+        "no_running_sleep": "Nothing changed: no sleep is running.",
+        "several_running_sleeps": "Nothing changed: {{count}} sleeps are running. Stop the right one in the app.",
+        "no_running_nursing": "Nothing changed: no breastfeed is running.",
+        "several_running_nursing": "Nothing changed: {{count}} breastfeeds are running. Stop the right one in the app.",
+        "locked": "Nothing changed: someone else started this timer, and your role cannot stop it.",
+        "stop_changes_entry": "Nothing changed: stopping it here would change details someone set (such as the sides). Stop it in the app.",
+        "needs_details": "Nothing changed: this entry needs more details to stop. Finish it in the app.",
+        "nothing_to_undo": "Nothing to undo.",
+        "undo_stop": "Nothing removed: the last thing hands-free did was a stop, and undo never reverts a stop. Correct it in the app.",
+        "undo_expired": "Nothing removed: that entry was logged more than 60 minutes ago. Change it in the app if it is wrong.",
+        "undo_edited": "Nothing removed: someone changed that entry after hands-free logged it. Change it in the app.",
+        "undo_not_own": "Nothing removed: that entry was not made by you on this phone."
+      }
     }
   }
 }

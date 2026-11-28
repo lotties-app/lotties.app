@@ -78,6 +78,14 @@ export interface Lexicon {
   dirty: ReadonlySet<string>;
   dirtyWithDiaper: ReadonlySet<string>;
   bothWithDiaper: ReadonlySet<string>;
+  /** "desfazer" / "undo": removes the last entry hands-free made (docs/design/49b-hands-free-logging.md section 3). */
+  undo: ReadonlySet<string>;
+  /** Words that may go with the undo word ("desfazer isso", "undo that"); anything else makes it not an undo. */
+  undoFillers: ReadonlySet<string>;
+  /** Asking to delete ("apagar", "delete"): hands-free never deletes on request, only "undo" its own last entry. */
+  delete: ReadonlySet<string>;
+  /** Medicines and doses: hands-free never logs them (no medication by voice in the app). */
+  medication: ReadonlySet<string>;
 }
 
 const set = (...words: string[]): ReadonlySet<string> => new Set(words);
@@ -357,6 +365,39 @@ const PT: Lexicon = {
   dirty: set('coco', 'cocozinho', 'evacuou'),
   dirtyWithDiaper: set('suja', 'sujo', 'sujinha'),
   bothWithDiaper: set('ambos', 'mista', 'misto'),
+  undo: set('desfazer', 'desfaz', 'desfaca'),
+  undoFillers: set('isso', 'esse', 'essa', 'ultimo', 'ultima', 'registro', 'por', 'favor'),
+  delete: set(
+    'apagar',
+    'apaga',
+    'apague',
+    'excluir',
+    'exclui',
+    'exclua',
+    'deletar',
+    'deleta',
+    'delete',
+    'remover',
+    'remove',
+    'remova',
+  ),
+  medication: set(
+    'remedio',
+    'remedios',
+    'medicamento',
+    'medicamentos',
+    'medicacao',
+    'medicacoes',
+    'dose',
+    'doses',
+    'gotas',
+    'gotinhas',
+    'xarope',
+    'antibiotico',
+    'paracetamol',
+    'dipirona',
+    'ibuprofeno',
+  ),
 };
 
 const EN: Lexicon = {
@@ -649,6 +690,25 @@ const EN: Lexicon = {
   dirty: set('poop', 'pooped', 'pooping', 'poo', 'poopy', 'dirty', 'soiled', 'messy'),
   dirtyWithDiaper: set(),
   bothWithDiaper: set('both', 'mixed'),
+  undo: set('undo'),
+  undoFillers: set('that', 'this', 'last', 'entry', 'please'),
+  delete: set('delete', 'remove', 'erase'),
+  medication: set(
+    'medicine',
+    'medicines',
+    'medication',
+    'medications',
+    'meds',
+    'dose',
+    'doses',
+    'drops',
+    'syrup',
+    'antibiotic',
+    'acetaminophen',
+    'paracetamol',
+    'tylenol',
+    'ibuprofen',
+  ),
 };
 
 export const LEXICONS: Readonly<Record<SpeechLocale, Lexicon>> = { 'pt-BR': PT, en: EN };

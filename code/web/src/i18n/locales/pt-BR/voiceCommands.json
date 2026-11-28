@@ -9,17 +9,20 @@
     "tabs": {
       "siri": "Siri",
       "alexa": "Alexa",
-      "android": "Android"
+      "android": "Android",
+      "handsfree": "Mãos livres"
     },
     "status": {
       "siri": "Só no iPhone, no app Lotties: conecte a Siri antes em Configurações, Assistentes de voz. A Siri entende só as frases abaixo, terminadas em “no Lotties”; as outras ações ficam no app Atalhos.",
       "alexa": "Funciona nos aparelhos Alexa e no app Alexa quando a skill do Lotties estiver disponível para você e você vincular a sua conta do Lotties no app Alexa. O painel noturno precisa de um Echo com tela.",
-      "android": "Só no Android, no app Lotties: conecte a voz antes em Configurações, Assistentes de voz. Toque e segure o ícone do Lotties para ver estes atalhos, ou adicione um à tela inicial. Dizer “Ok Google, abrir xixi no Lotties” depende do Google e não está confirmado; nos celulares em que o Gemini substituiu o Google Assistente, pode não funcionar."
+      "android": "Só no Android, no app Lotties: conecte a voz antes em Configurações, Assistentes de voz. Toque e segure o ícone do Lotties para ver estes atalhos, ou adicione um à tela inicial. Dizer “Ok Google, abrir xixi no Lotties” depende do Google e não está confirmado; nos celulares em que o Gemini substituiu o Google Assistente, pode não funcionar.",
+      "handsfree": "Experimental, só nos apps de iPhone e Android: ligue em Ajustes, Experimental, Mãos livres. A fala é reconhecida no celular e funciona sem internet. Ainda não testado em celulares de verdade: o Lotties pode entender errado, então confira o que ele mostra."
     },
     "start": {
       "siri": "Diga “E aí, Siri” (ou segure o botão lateral) e depois a frase. A Siri pergunta os números, como ml, minutos ou temperatura, depois da frase.",
       "alexa": "Diga “Alexa, abrir lotes” e depois a frase. A frase inteira de uma vez (“Alexa, peça ao lotes: o bebê dormiu”) é reconhecida com menos frequência.",
-      "android": "Toque em um atalho. Quando precisa de uma escolha (quantidade, atividade, pergunta), o Lotties mostra uma lista, depois mostra a resposta e a lê em voz alta. Pelo Google Assistente, um registro pede um toque para confirmar."
+      "android": "Toque em um atalho. Quando precisa de uma escolha (quantidade, atividade, pergunta), o Lotties mostra uma lista, depois mostra a resposta e a lê em voz alta. Pelo Google Assistente, um registro pede um toque para confirmar.",
+      "handsfree": "Em Agora, toque em Mãos livres, depois em Tocar para falar, e fale uma coisa. Ele registra na hora para o bebê da tela e mostra o que fez, com Desfazer. Nada é falado de volta."
     },
     "labels": {
       "say": "Diga",
@@ -41,7 +44,12 @@
       "names": "As respostas dizem “o bebê”, a menos que você ative “Falar o nome do bebê nas respostas”, e nomes de remédios só se você ativar “Falar o nome dos remédios nas respostas”. Nada que alguém digitou, como notas, títulos de consultas ou o nome de um médico, é dito.",
       "undo": "“Desfazer” nunca apaga: pede para apagar o último registro que aquele mesmo assistente fez nos últimos 30 minutos, e você aprova ou mantém no app.",
       "internet": "A voz precisa de internet: quando o Lotties não responde, nada é registrado.",
-      "baby": "Com mais de um bebê, escolha o bebê dos comandos de voz em Configurações, Assistentes de voz."
+      "baby": "Com mais de um bebê, escolha o bebê dos comandos de voz em Configurações, Assistentes de voz.",
+      "handsFreeMedication": "O Mãos livres nunca registra remédio nem dose, e nunca dá conselho.",
+      "handsFreeScreen": "As respostas aparecem na tela, nunca são faladas, e nunca dizem o nome do bebê. O que o celular ouviu não é salvo nem enviado.",
+      "handsFreeUndo": "O “desfazer” dele é o único comando de voz que remove um registro: só o último registro dele mesmo, feito neste celular nos últimos 60 minutos, e só se ninguém o mudou.",
+      "handsFreeOffline": "Funciona sem internet: o que ele registra fica salvo no celular e é sincronizado depois, marcado como “Adicionado por Mãos livres”.",
+      "handsFreeExperimental": "Experimental e ainda não testado em celulares de verdade: confira o que ele mostra depois de cada comando."
     },
     "say": {
       "siriDiaper": "“Registrar fralda de xixi no Lotties” (xixi, cocô ou os dois). “Registrar fralda no Lotties” ou “Troca de fralda no Lotties” registra uma de xixi.",
@@ -109,7 +117,17 @@
       "androidHealth": "Registrar item de saúde",
       "androidAskLastFeed": "Quando mamou por último?",
       "androidAsk": "Perguntar sobre o bebê",
-      "androidUndo": "Desfazer último registro"
+      "androidUndo": "Desfazer último registro",
+      "handsFreeBottle": "“Mamadeira de 120 ml”, “mamadeira de 60 ml de fórmula”",
+      "handsFreeNursing": "“Peito esquerdo”, “começou no peito direito”",
+      "handsFreeNursingStop": "“Parou de mamar”, ou “parou” quando só uma mamada no peito está em andamento",
+      "handsFreeSleepStart": "“Dormiu”, “pegou no sono”",
+      "handsFreeSleepEnd": "“Acordou”",
+      "handsFreeDiaper": "“Fralda de xixi”, “fralda de cocô”, “xixi e cocô”",
+      "handsFreeLastFeed": "“Quando foi a última mamada”",
+      "handsFreeMilkToday": "“Quanto leite hoje”",
+      "handsFreeUndo": "“Desfazer”",
+      "handsFreeNoMedication": "Nada: não existe comando de remédio"
     },
     "actions": {
       "sleepStart": {
@@ -319,6 +337,46 @@
       "medicationNotAvailable": {
         "does": "Não há comando de remédios aqui, de propósito. Registre doses e veja lembretes no app (ou pela Alexa, quando a skill estiver configurada).",
         "answer": "Nada: não existe comando de remédios."
+      },
+      "handsFreeBottle": {
+        "does": "Registra uma mamadeira dada agora, toda tomada, ou começa a cronometrar a mamadeira quando “Cronometrar mamadeiras” está ligado. A quantidade precisa ser falada (de 1 a 500 ml, ou onças nas unidades dos EUA).",
+        "answer": "Registrei uma mamadeira de 120 ml às 15:15."
+      },
+      "handsFreeNursing": {
+        "does": "Começa a cronometrar a mamada no peito falado, ou no oposto de onde a última mamada terminou. Se uma já está em andamento, nada muda.",
+        "answer": "Comecei uma mamada no peito esquerdo às 15:15."
+      },
+      "handsFreeNursingStop": {
+        "does": "Para a mamada no peito em andamento. Nunca muda detalhes que alguém definiu: uma mamada que trocou de lado, ou de outra pessoa que você não pode parar, é parada no app.",
+        "answer": "Parei a mamada às 15:30, depois de 15 min."
+      },
+      "handsFreeSleepStart": {
+        "does": "Começa a cronometrar o sono (soneca ou noite, como o app decide). Se um sono já está em andamento, nada muda.",
+        "answer": "Soneca começou às 13:05."
+      },
+      "handsFreeSleepEnd": {
+        "does": "Para o sono em andamento e registra que acordou. Sem sono em andamento, ou com mais de um, nada muda.",
+        "answer": "Acordou às 14:20, depois de 1 h 15 min de sono."
+      },
+      "handsFreeDiaper": {
+        "does": "Registra uma troca de fralda agora: xixi, cocô ou os dois.",
+        "answer": "Registrei uma fralda de xixi às 15:15."
+      },
+      "handsFreeLastFeed": {
+        "does": "Diz a última mamada pela cópia do registro deste celular (os registros de outros celulares chegam na próxima sincronização).",
+        "answer": "Última mamada: uma mamadeira de 120 ml às 15:15, há 40 minutos."
+      },
+      "handsFreeMilkToday": {
+        "does": "Diz quanto leite tinham as mamadeiras terminadas de hoje.",
+        "answer": "Leite hoje: 340 ml tomados, de 360 ml preparados."
+      },
+      "handsFreeUndo": {
+        "does": "Remove o último registro que o Mãos livres fez neste celular, se foi feito nos últimos 60 minutos e ninguém o mudou depois. Só um: falar de novo não encontra nada. Nunca volta uma parada e nunca mexe no que outra pessoa registrou.",
+        "answer": "Removi a fralda das 15:15 que o Mãos livres registrou."
+      },
+      "handsFreeNoMedication": {
+        "does": "Não existe comando de remédio no Mãos livres, de propósito: qualquer coisa sobre remédio ou dose não registra nada. Registre as doses no app.",
+        "answer": "Nada registrado (remédios não são registrados por voz)."
       }
     }
   }

@@ -9,17 +9,20 @@
     "tabs": {
       "siri": "Siri",
       "alexa": "Alexa",
-      "android": "Android"
+      "android": "Android",
+      "handsfree": "Hands-free"
     },
     "status": {
       "siri": "iPhone only, in the Lotties app: connect Siri first in Settings, Voice assistants. Siri understands only the phrases below, ending in “in Lotties”; every other action is in the Shortcuts app.",
       "alexa": "Works on Alexa devices and the Alexa app once the Lotties skill is available to you and you link your Lotties account in the Alexa app. The night panel needs an Echo with a screen.",
-      "android": "Android only, in the Lotties app: connect voice first in Settings, Voice assistants. Touch and hold the Lotties icon to see these shortcuts, or add one to your home screen. Saying “Hey Google, open wet diaper in Lotties” depends on Google and is not confirmed to work; on phones where Gemini replaced Google Assistant it may not work at all."
+      "android": "Android only, in the Lotties app: connect voice first in Settings, Voice assistants. Touch and hold the Lotties icon to see these shortcuts, or add one to your home screen. Saying “Hey Google, open wet diaper in Lotties” depends on Google and is not confirmed to work; on phones where Gemini replaced Google Assistant it may not work at all.",
+      "handsfree": "Experimental, in the iPhone and Android apps only: turn it on in Settings, Experimental, Hands-free. Speech is recognised on the phone and it works offline. Not yet tried on real phones: Lotties can mishear you, so check what it shows."
     },
     "start": {
       "siri": "Say “Hey Siri” (or hold the side button), then the phrase. Siri asks for numbers, such as ml, minutes or a temperature, after the phrase.",
       "alexa": "Say “Alexa, open lotties” and then the phrase, or all at once: “Alexa, tell lotties the baby fell asleep”.",
-      "android": "Tap a shortcut. When it needs a choice (amount, activity, question), Lotties shows a list, then shows the answer and reads it aloud. Started from Google Assistant, a log asks you to confirm with one tap."
+      "android": "Tap a shortcut. When it needs a choice (amount, activity, question), Lotties shows a list, then shows the answer and reads it aloud. Started from Google Assistant, a log asks you to confirm with one tap.",
+      "handsfree": "On Now, tap Hands-free, then Tap to speak and say one thing. It logs at once for the baby on screen and shows what it did, with Undo. Nothing is spoken back."
     },
     "labels": {
       "say": "Say",
@@ -41,7 +44,12 @@
       "names": "Answers say “the baby” unless you turn on “Say my baby's name in answers”, and medicine names only if you turn on “Say the names of my medicines in answers”. Nothing anyone typed, such as notes, appointment titles or a doctor's name, is ever said.",
       "undo": "“Undo” never deletes: it asks to delete the last entry that same assistant logged in the last 30 minutes, and you approve it or keep it in the app.",
       "internet": "Voice needs an internet connection: when Lotties can't be reached, nothing is logged.",
-      "baby": "With more than one baby, choose the one voice commands are about in Settings, Voice assistants."
+      "baby": "With more than one baby, choose the one voice commands are about in Settings, Voice assistants.",
+      "handsFreeMedication": "Hands-free never logs a medicine or a dose, and never gives advice.",
+      "handsFreeScreen": "Answers are shown on the screen, never spoken, and never say the baby's name. What the phone heard is not saved or sent.",
+      "handsFreeUndo": "Its “undo” is the only voice command that removes an entry: only its own last entry, made on this phone in the last 60 minutes, and only if nobody changed it.",
+      "handsFreeOffline": "It works offline: what it logs is saved on the phone and synced later, marked “Added by Hands-free”.",
+      "handsFreeExperimental": "Experimental and not yet tried on real phones: check what it shows after each command."
     },
     "say": {
       "siriDiaper": "“Log a wet diaper in Lotties” (wet, dirty or both). “Log a diaper in Lotties” or “Diaper change in Lotties” logs a wet one.",
@@ -109,7 +117,17 @@
       "androidHealth": "Log a health item",
       "androidAskLastFeed": "When was the last feed?",
       "androidAsk": "Ask about the baby",
-      "androidUndo": "Undo the last entry"
+      "androidUndo": "Undo the last entry",
+      "handsFreeBottle": "“Bottle of 120 ml”, “120 ml bottle of formula”",
+      "handsFreeNursing": "“Left side”, “start nursing on the right”",
+      "handsFreeNursingStop": "“Stop nursing”, or “done” while only a breastfeed runs",
+      "handsFreeSleepStart": "“Fell asleep”",
+      "handsFreeSleepEnd": "“Woke up”",
+      "handsFreeDiaper": "“Wet diaper”, “dirty diaper”, “wet and dirty diaper”",
+      "handsFreeLastFeed": "“When was the last feed”",
+      "handsFreeMilkToday": "“How much milk today”",
+      "handsFreeUndo": "“Undo”",
+      "handsFreeNoMedication": "Nothing: there is no medicine command"
     },
     "actions": {
       "sleepStart": {
@@ -319,6 +337,46 @@
       "medicationNotAvailable": {
         "does": "There is no medicine command here, by design. Log doses and see reminders in the app (or with Alexa, once the skill is set up).",
         "answer": "Nothing: no medicine command exists."
+      },
+      "handsFreeBottle": {
+        "does": "Logs a bottle given now, all of it drunk, or starts a bottle timer when “Time bottle feedings” is on. The amount must be said (1 to 500 ml, or fl oz in US units).",
+        "answer": "Logged a bottle of 120 ml at 3:15 PM."
+      },
+      "handsFreeNursing": {
+        "does": "Starts a breastfeed timer on the side said, else opposite to where the last feed ended. When one already runs, nothing changes.",
+        "answer": "Started a breastfeed on the left at 3:15 PM."
+      },
+      "handsFreeNursingStop": {
+        "does": "Stops the breastfeed that is running. It never changes details someone set: a feed that switched sides, or someone else's feed you may not stop, is stopped in the app.",
+        "answer": "Stopped the breastfeed at 3:30 PM, after 15 min."
+      },
+      "handsFreeSleepStart": {
+        "does": "Starts a sleep timer (a nap or the night, as the app decides). When a sleep already runs, nothing changes.",
+        "answer": "Nap started at 1:05 PM."
+      },
+      "handsFreeSleepEnd": {
+        "does": "Stops the sleep that is running and logs the wake-up. With no sleep running, or more than one, nothing changes.",
+        "answer": "Woke up at 2:20 PM, after 1 h 15 min of sleep."
+      },
+      "handsFreeDiaper": {
+        "does": "Logs a diaper change now: wet, dirty, or both.",
+        "answer": "Logged a wet diaper at 3:15 PM."
+      },
+      "handsFreeLastFeed": {
+        "does": "Tells the last feed from this phone's copy of the log (entries from other phones arrive with the next sync).",
+        "answer": "Last feed: a bottle of 120 ml at 3:15 PM, 40 minutes ago."
+      },
+      "handsFreeMilkToday": {
+        "does": "Tells how much milk the finished bottles of today held.",
+        "answer": "Milk today: 340 ml drunk, of 360 ml prepared."
+      },
+      "handsFreeUndo": {
+        "does": "Removes the last entry hands-free logged on this phone, if it was logged in the last 60 minutes and nobody changed it since. Only one: saying it again finds nothing. It never reverts a stop and never touches what someone else logged.",
+        "answer": "Removed the diaper of 3:15 PM that hands-free logged."
+      },
+      "handsFreeNoMedication": {
+        "does": "There is no medicine command in hands-free, by design: anything about a medicine or a dose logs nothing. Log doses in the app.",
+        "answer": "Nothing logged (medicines are not logged by voice)."
       }
     }
   }

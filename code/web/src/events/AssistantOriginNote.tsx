@@ -7,6 +7,7 @@ const ADDED_BY = {
   alexa: 'assistants.origin.addedByAlexa',
   siri: 'assistants.origin.addedBySiri',
   android: 'assistants.origin.addedByAndroid',
+  handsfree: 'assistants.origin.addedByHandsFree',
   assistant: 'assistants.origin.addedByAssistant',
 } as const;
 
@@ -14,22 +15,20 @@ const FINISHED_BY = {
   alexa: 'assistants.origin.finishedByAlexa',
   siri: 'assistants.origin.finishedBySiri',
   android: 'assistants.origin.finishedByAndroid',
+  handsfree: 'assistants.origin.finishedByHandsFree',
   assistant: 'assistants.origin.finishedByAssistant',
 } as const;
 
 /**
- * A quiet line when an assistant made or finished the entry ("Added by Alexa", "Added by Siri", "Finished by an AI
- * assistant"); nothing for an entry made in the app. The command still ran as the linked parent.
+ * A quiet line when an assistant or the hands-free mode made or finished the entry ("Added by Alexa", "Added by
+ * Hands-free", "Finished by an AI assistant"); nothing for an entry made in the app. The command still ran as the
+ * linked parent (hands-free: as the person on the phone).
  */
 export function AssistantOriginNote({ event }: { event: Pick<BabyEvent, 'payload'> }) {
   const { t } = useTranslation();
   const created = createdVia(event);
   const updated = updatedVia(event);
-  const text = created
-    ? t(ADDED_BY[created])
-    : updated
-      ? t(FINISHED_BY[updated])
-      : null;
+  const text = created ? t(ADDED_BY[created]) : updated ? t(FINISHED_BY[updated]) : null;
   if (!text) return null;
   return (
     <Typography variant="caption" color="text.secondary" data-testid="assistant-origin">

@@ -10,8 +10,16 @@
  * app entry must never reach the voice test's code (voiceLab/voiceLabSwitch.test.tsx).
  */
 
+import { clearHandsFreeLastWrite } from './handsFreeLastWrite';
+
 const KEY = 'lotties.voice-test.opt-in';
-const ON = 'on';
+/**
+ * The opt-in of this version: hands-free logs entries (docs/design/49b-hands-free-logging.md). The value of
+ * the first version, `on` (a test that logged nothing), no longer counts: the meaning of the switch changed, so
+ * whoever turned that one on sees the new explainer and turns it on again.
+ */
+const ON = 'logs';
+const EARLIER_ON = 'on';
 
 const listeners = new Set<() => void>();
 
@@ -28,7 +36,18 @@ export function readVoiceTestOptIn(): boolean {
   }
 }
 
+/** The switch was turned on in the first version (the test that logged nothing) and not again since. */
+export function readVoiceTestOptInChanged(): boolean {
+  try {
+    return window.localStorage.getItem(KEY) === EARLIER_ON;
+  } catch {
+    return false;
+  }
+}
+
 export function writeVoiceTestOptIn(on: boolean): void {
+  // Off: nothing hands-free wrote can be undone any more.
+  if (!on) clearHandsFreeLastWrite();
   try {
     if (on) window.localStorage.setItem(KEY, ON);
     else window.localStorage.removeItem(KEY);

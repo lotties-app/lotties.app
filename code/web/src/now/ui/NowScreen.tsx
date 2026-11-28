@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Stack, Typography } from '@mui/material';
@@ -63,6 +63,15 @@ import { TodayStrip } from './TodayStrip';
 import type { TrayName } from './trays';
 import { useNowAction } from './useNowAction';
 import { babyShownName } from '../../baby/shownName';
+
+/**
+ * The hands-free button (docs/design/49b-hands-free-logging.md section 6): only with VITE_VOICE_LAB, so a
+ * build without it holds none of its code; it renders nothing until the person turned hands-free on.
+ */
+const HandsFreeEntry =
+  import.meta.env.VITE_VOICE_LAB === 'true'
+    ? lazy(() => import('../../voiceLab/HandsFreeEntry'))
+    : null;
 
 const HOUR_MS = 3_600_000;
 
@@ -330,6 +339,11 @@ function NowContent({
         <Alert severity="error" onClose={action.clearError}>
           {action.error}
         </Alert>
+      )}
+      {HandsFreeEntry && (
+        <Suspense fallback={null}>
+          <HandsFreeEntry />
+        </Suspense>
       )}
       {offeringReminders && !model.readOnly && (
         <ReminderPromptCard baby={baby} onClose={() => setOfferingReminders(false)} />

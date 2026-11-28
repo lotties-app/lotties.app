@@ -64,20 +64,23 @@ describe('the voice lab switch', () => {
       (file) =>
         file.startsWith('voiceLab/') ||
         file.startsWith('voice/') ||
+        file.startsWith('handsFree/') ||
         /^platform\/(speech|speechTypes)\.ts$/.test(file),
     );
     expect(lab).toEqual([]);
   });
 
-  it('loads the page and the Settings line only behind the inline build-time comparison', () => {
+  it('loads the page, the Settings line and the Now button only behind the inline build-time comparison', () => {
     const guard = (file: string, target: string) =>
       new RegExp(
         String.raw`import\.meta\.env\.VITE_VOICE_LAB === 'true'\s*\?\s*lazy\(\(\) => import\('${target}'\)\)\s*:\s*null`,
       ).test(readFileSync(path.join(SRC, file), 'utf8'));
     expect(guard('AppRoutes.tsx', './voiceLab/VoiceLabRoute')).toBe(true);
     expect(guard('pages/SettingsPage.tsx', '../voiceLab/VoiceTestSetting')).toBe(true);
-    const importers = ['AppRoutes.tsx', 'pages/SettingsPage.tsx'].filter((file) =>
-      /from '\.{1,2}\/voiceLab\//.test(readFileSync(path.join(SRC, file), 'utf8')),
+    expect(guard('now/ui/NowScreen.tsx', '../../voiceLab/HandsFreeEntry')).toBe(true);
+    const importers = ['AppRoutes.tsx', 'pages/SettingsPage.tsx', 'now/ui/NowScreen.tsx'].filter(
+      (file) =>
+        /from '(\.{1,2}\/)+(voiceLab|handsFree)\//.test(readFileSync(path.join(SRC, file), 'utf8')),
     );
     expect(importers).toEqual([]);
   });
