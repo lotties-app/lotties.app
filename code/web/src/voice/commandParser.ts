@@ -14,7 +14,9 @@ import { BREAST_MILK, FORMULA, tokenize } from './tokens';
  *   logs;
  * - two commands in one sentence, two amounts, two sides or two contents: nothing is guessed;
  * - a bottle needs an amount in 1-500 ml (AssistantLimits); a bare number is ml in the metric system
- *   and fl oz in the US one, a said unit wins; storage is ml.
+ *   and fl oz in the US one, a said unit wins; storage is ml;
+ * - a medicine or a dose, and a request to delete, never log (`medication`, `delete`); "desfazer" /
+ *   "undo" said alone (with "isso", "that"...) is the undo command, with anything else it is not.
  */
 
 export const BOTTLE_MIN_ML = 1;
@@ -32,7 +34,9 @@ export type HandsFreeCommand =
   | { kind: 'sleep_end' }
   | { kind: 'diaper'; diaper: DiaperKind }
   | { kind: 'ask_milk_today' }
-  | { kind: 'ask_last_feed' };
+  | { kind: 'ask_last_feed' }
+  /** Removes the last entry hands-free made, under the undo rules (handsFree/handsFreeRules.ts). */
+  | { kind: 'undo' };
 
 export type CommandKind = HandsFreeCommand['kind'];
 
@@ -49,7 +53,10 @@ export type NotUnderstoodReason =
   | 'content_conflict'
   | 'invalid_number'
   | 'diaper_kind'
-  | 'no_running';
+  | 'no_running'
+  | 'medication'
+  | 'delete'
+  | 'undo_alone';
 
 export type ParseResult =
   | { outcome: 'command'; command: HandsFreeCommand }
@@ -275,6 +282,15 @@ export function parseCommand(text: string, context: ParseContext): ParseResult {
   if (words.length === 0) return notUnderstood('empty');
   if (anyIn(words, lexicon.negation)) return notUnderstood('negation');
   if (invalidNumber) return notUnderstood('invalid_number');
+  if (anyIn(words, lexicon.medication)) return notUnderstood('medication');
+  if (anyIn(words, lexicon.delete)) return notUnderstood('delete');
+  if (anyIn(words, lexicon.undo)) {
+    if (questionMark) return notUnderstood('question');
+    const alone = words.every(
+      (w) => lexicon.undo.has(w) || lexicon.undoFillers.has(w) || lexicon.fillers.has(w),
+    );
+    return alone ? command({ kind: 'undo' }) : notUnderstood('undo_alone');
+  }
   const ask = askCommand(words, lexicon);
   if (isQuestion(words, questionMark, lexicon)) return ask ?? notUnderstood('question');
   if (ask) return ask;
@@ -315,9 +331,9 @@ export function parseAlternatives(
   return firstSkipped ?? { result: notUnderstood('empty'), index: null };
 }
 
-/** Whether a command writes an entry (the two questions only read). */
+/** Whether a command writes a new entry (the two questions only read; undo only removes). */
 export function isLoggingCommand(value: HandsFreeCommand): boolean {
-  return value.kind !== 'ask_milk_today' && value.kind !== 'ask_last_feed';
+  return value.kind !== 'ask_milk_today' && value.kind !== 'ask_last_feed' && value.kind !== 'undo';
 }
 
 /** Same kind and every slot equal. */

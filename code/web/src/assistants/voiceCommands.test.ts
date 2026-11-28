@@ -3,12 +3,15 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { enCatalog } from '../i18n/catalogEn';
 import { ptBRCatalog } from '../i18n/catalogPtBR';
+import { parseCommand } from '../voice/commandParser';
 import {
   VOICE_ASSISTANTS,
   VOICE_COMMANDS,
   VOICE_TOPICS,
   commandsOf,
   defaultAssistant,
+  shownAssistants,
+  type HandsFreeKind,
   type VoiceCommandShape,
 } from './voiceCommands';
 
@@ -80,7 +83,8 @@ describe('voice commands catalog', () => {
     for (const tool of tools) expect(tool).not.toMatch(/medic/);
     for (const assistant of VOICE_ASSISTANTS) {
       for (const command of all(assistant)) {
-        for (const tool of command.tools ?? []) expect(tools, `${assistant}: ${tool}`).toContain(tool);
+        for (const tool of command.tools ?? [])
+          expect(tools, `${assistant}: ${tool}`).toContain(tool);
       }
     }
   });
@@ -152,5 +156,54 @@ describe('voice commands catalog', () => {
     expect(defaultAssistant('ios')).toBe('siri');
     expect(defaultAssistant('android')).toBe('android');
     expect(defaultAssistant(null)).toBe('alexa');
+  });
+
+  it('lists hands-free phrases the parser understands as the listed command, in both languages', () => {
+    const quoted = (text: string) => [...text.matchAll(/“([^”]+)”/g)].map((m) => m[1]);
+    const kinds = new Set<HandsFreeKind>();
+    for (const command of all('handsfree')) {
+      const kind = command.handsFree;
+      if (!kind) continue;
+      kinds.add(kind);
+      for (const [catalog, locale] of [
+        [enCatalog, 'en'],
+        [ptBRCatalog, 'pt-BR'],
+      ] as const) {
+        const phrases = quoted(String(at(catalog, `voiceCommands.say.${command.say}`)));
+        expect(phrases.length, `${locale} ${command.say}`).toBeGreaterThan(0);
+        for (const phrase of phrases) {
+          const result = parseCommand(phrase, {
+            locale,
+            units: 'metric',
+            running: kind === 'nursing_stop' ? { nursing: true } : undefined,
+          });
+          expect(
+            result.outcome === 'command' ? result.command.kind : result,
+            `${locale}: ${phrase}`,
+          ).toBe(kind);
+        }
+      }
+    }
+    // Every command of the parser is listed, and nothing else.
+    expect(sorted(kinds)).toEqual(
+      sorted([
+        'bottle',
+        'nursing_start',
+        'nursing_stop',
+        'sleep_start',
+        'sleep_end',
+        'diaper',
+        'ask_milk_today',
+        'ask_last_feed',
+        'undo',
+      ]),
+    );
+    const medication: readonly VoiceCommandShape[] = commandsOf('handsfree', 'medication');
+    expect(medication.map((command) => command.handsFree)).toEqual([undefined]);
+  });
+
+  it('shows the hands-free tab only where hands-free exists', () => {
+    expect(shownAssistants(false)).toEqual(['siri', 'alexa', 'android']);
+    expect(shownAssistants(true)).toEqual(['siri', 'alexa', 'android', 'handsfree']);
   });
 });

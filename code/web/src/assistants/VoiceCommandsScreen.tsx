@@ -1,11 +1,11 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Box, Paper, Stack, Tab, Tabs, Typography } from '@mui/material';
-import { nativePlatform } from '../platform/nativeApp';
+import { isNativeApp, nativePlatform } from '../platform/nativeApp';
 import {
   commandsOf,
   defaultAssistant,
-  VOICE_ASSISTANTS,
+  shownAssistants,
   VOICE_TOPICS,
   type VoiceAssistant,
   type VoiceCommand,
@@ -13,11 +13,24 @@ import {
 } from './voiceCommands';
 
 const SAFETY = ['facts', 'cry', 'medication', 'names', 'undo', 'internet', 'baby'] as const;
+/** Hands-free is not a remote assistant: its own notes (it logs offline, its undo removes). */
+const HANDS_FREE_SAFETY = [
+  'facts',
+  'handsFreeMedication',
+  'handsFreeScreen',
+  'handsFreeUndo',
+  'handsFreeOffline',
+  'handsFreeExperimental',
+] as const;
+
+/** The hands-free tab: only in the phone app of a build with it (the inline flag keeps others free of it). */
+const handsFreeHere = () => import.meta.env.VITE_VOICE_LAB === 'true' && isNativeApp();
 
 /**
  * Settings > Voice assistants > Voice commands (docs/VOICE-COMMANDS.md): what to say to Siri, Alexa
- * and Android, what it does and what the answer sounds like, grouped by topic. Static content any
- * member can read; the tab of this device's assistant opens first.
+ * and Android (and, in the phone apps that have it, the experimental hands-free mode), what it does and
+ * what the answer sounds like, grouped by topic. Static content any member can read; the tab of this
+ * device's assistant opens first.
  */
 export function VoiceCommandsScreen() {
   const { t } = useTranslation();
@@ -35,7 +48,7 @@ export function VoiceCommandsScreen() {
         aria-label={t('voiceCommands.tabsLabel')}
         variant="fullWidth"
       >
-        {VOICE_ASSISTANTS.map((id) => (
+        {shownAssistants(handsFreeHere()).map((id) => (
           <Tab
             key={id}
             value={id}
@@ -63,7 +76,7 @@ export function VoiceCommandsScreen() {
           {t('voiceCommands.safety.title')}
         </Typography>
         <Box component="ul" sx={{ m: 0, pl: 3 }}>
-          {SAFETY.map((key) => (
+          {(assistant === 'handsfree' ? HANDS_FREE_SAFETY : SAFETY).map((key) => (
             <Typography key={key} component="li" variant="body2" sx={{ mb: 0.5 }}>
               {t(`voiceCommands.safety.${key}`)}
             </Typography>

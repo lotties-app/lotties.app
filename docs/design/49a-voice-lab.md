@@ -1,5 +1,10 @@
 # 49a. Voice test (Phase 0 of the hands-free mode, 2026-11-28)
 
+> **Superseded in part by docs/design/49b-hands-free-logging.md (owner decision of 2026-11-28, policy 19):** "Try it" became
+> **Speak**, which logs entries through the hands-free command layer; the opt-in is asked again; Now has a Hands-free
+> button when it is on. The guided test, the export, the engine and the native plugin below are unchanged, and the guided
+> test still never writes. Where this document says the test records nothing or reads no baby data, it describes policy 18.
+
 > **Owner decision of 2026-11-28 (replaces "this branch is never merged"):** "release it in the normal app: the test
 > screen enters the published apps as experimental, off by default; whoever wants to test turns it on. The privacy
 > policy stops saying 'only in test versions'. It still records nothing." Branch `feat/voice-lab` therefore becomes one

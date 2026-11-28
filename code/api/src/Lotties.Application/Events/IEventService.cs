@@ -12,6 +12,13 @@ public interface IEventService
     Task<UpsertEventResult> UpsertAsync(Guid babyId, Guid eventId, UpsertEventRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// <see cref="UpsertAsync"/> for the app (<c>PUT /events/{id}</c>): first the origin members are checked against the stored
+    /// event (<see cref="Domain.Assistants.AppOrigin"/>: the app writes no origin but <c>handsfree</c> and keeps the others as
+    /// stored), so a client never claims an assistant's name. Throws <see cref="Domain.Exceptions.DomainValidationException"/>.
+    /// </summary>
+    Task<UpsertEventResult> UpsertFromAppAsync(Guid babyId, Guid eventId, UpsertEventRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Soft deletes the event. Unknown ids are a no-op, and so are already deleted events the caller may change; an event
     /// the caller may not change throws <see cref="Domain.Exceptions.EventNotOwnedException"/>.
     /// </summary>

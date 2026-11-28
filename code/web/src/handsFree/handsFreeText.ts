@@ -1,0 +1,112 @@
+import { t } from '../i18n/i18n';
+import type { Locale } from '../i18n/config';
+import { formatDuration, formatRelative, formatTime } from '../i18n/format';
+import { formatVolume } from '../units/format';
+import type { UnitSystem } from '../units/system';
+import type { HandsFreeOutcome } from './handsFreeRules';
+
+/*
+ * What hands-free shows after a command (catalog voiceLab.handsFree.*): what it did, or why it did
+ * nothing. Facts only, never advice, no baby name, no free text; amounts in the person's unit system,
+ * times with the Intl helpers. Shown on screen only (the voice test speaks nothing).
+ */
+
+const CONTENT = { formula: 'Formula', breast_milk: 'BreastMilk' } as const;
+
+export function outcomeText(
+  outcome: HandsFreeOutcome,
+  locale: Locale,
+  units: UnitSystem,
+  now: Date,
+): string {
+  const lng = locale;
+  const time = (iso: string) => formatTime(iso, locale);
+  const amount = (ml: number) => formatVolume(ml, units, locale);
+  switch (outcome.code) {
+    case 'bottle_logged':
+    case 'bottle_started': {
+      const base = outcome.code === 'bottle_logged' ? 'bottleLogged' : 'bottleStarted';
+      const content = outcome.content ? CONTENT[outcome.content] : '';
+      return t(`voiceLab.handsFree.done.${base}${content}`, {
+        amount: amount(outcome.amountMl),
+        time: time(outcome.at),
+        lng,
+      });
+    }
+    case 'nursing_started':
+      return t(`voiceLab.handsFree.done.nursingStarted.${outcome.side}`, {
+        time: time(outcome.at),
+        lng,
+      });
+    case 'nursing_stopped':
+      return t('voiceLab.handsFree.done.nursingStopped', {
+        duration: formatDuration((outcome.leftSeconds + outcome.rightSeconds) * 1000, locale),
+        time: time(outcome.at),
+        lng,
+      });
+    case 'sleep_started':
+      return t(`voiceLab.handsFree.done.sleepStarted.${outcome.sleepKind}`, {
+        time: time(outcome.at),
+        lng,
+      });
+    case 'sleep_ended':
+      return t('voiceLab.handsFree.done.sleepEnded', {
+        time: time(outcome.at),
+        duration: formatDuration(outcome.minutes * 60_000, locale),
+        lng,
+      });
+    case 'diaper_logged':
+      return t(`voiceLab.handsFree.done.diaper.${outcome.diaper}`, { time: time(outcome.at), lng });
+    case 'undone':
+      return t(`voiceLab.handsFree.done.undone.${outcome.entry}`, { time: time(outcome.at), lng });
+    case 'last_feed': {
+      const values = {
+        time: time(outcome.at),
+        ago: formatRelative(Date.parse(outcome.at), now.getTime(), locale),
+        amount: outcome.amountMl === null ? '' : amount(outcome.amountMl),
+        lng,
+      };
+      if (outcome.running) {
+        return outcome.method === 'bottle'
+          ? t('voiceLab.handsFree.answer.lastFeed.runningBottle', values)
+          : t('voiceLab.handsFree.answer.lastFeed.running', values);
+      }
+      if (outcome.method === 'bottle' && outcome.amountMl !== null) {
+        return t('voiceLab.handsFree.answer.lastFeed.bottle', values);
+      }
+      if (outcome.method === 'breast') {
+        return t(`voiceLab.handsFree.answer.lastFeed.breast.${outcome.side ?? 'unknown'}`, values);
+      }
+      return t('voiceLab.handsFree.answer.lastFeed.other', values);
+    }
+    case 'no_feeds':
+    case 'no_milk_today':
+      return t(`voiceLab.handsFree.answer.${outcome.code}`, { lng });
+    case 'milk_today':
+      return outcome.preparedMl > outcome.drunkMl
+        ? t('voiceLab.handsFree.answer.milkTodayPrepared', {
+            drunk: amount(outcome.drunkMl),
+            prepared: amount(outcome.preparedMl),
+            lng,
+          })
+        : t('voiceLab.handsFree.answer.milkToday', { drunk: amount(outcome.drunkMl), lng });
+    case 'out_of_range':
+      return t('voiceLab.handsFree.nothing.out_of_range', {
+        amount: amount(outcome.amountMl),
+        lng,
+      });
+    case 'not_understood':
+      return t('voiceLab.handsFree.nothing.not_understood', {
+        reason: t(`voiceLab.reason.${outcome.reason}`, { lng }),
+        lng,
+      });
+    case 'sleep_already_running':
+    case 'nursing_already_running':
+      return t(`voiceLab.handsFree.nothing.${outcome.code}`, { time: time(outcome.at), lng });
+    case 'several_running_sleeps':
+    case 'several_running_nursing':
+      return t(`voiceLab.handsFree.nothing.${outcome.code}`, { count: outcome.count, lng });
+    default:
+      return t(`voiceLab.handsFree.nothing.${outcome.code}`, { lng });
+  }
+}

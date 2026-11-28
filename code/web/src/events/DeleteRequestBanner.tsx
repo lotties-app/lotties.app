@@ -19,7 +19,8 @@ export function DeleteRequestBanner({
 }) {
   const { t } = useTranslation();
   const asked = deleteRequestedVia(event);
-  if (!asked) return null;
+  // Hands-free never asks (the server refuses the request from the app): such a member is not shown.
+  if (!asked || asked === 'handsfree') return null;
   const text =
     asked === 'alexa'
       ? t('assistants.deleteRequest.alexa')

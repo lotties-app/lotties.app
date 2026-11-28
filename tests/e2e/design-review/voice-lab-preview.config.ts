@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
  * route exists only then), dummy settings and its own port.
  *
  * Run from tests/e2e/: npx playwright test -c design-review/voice-lab-preview.config.ts
- * Output: docs/design/screenshots/voice-lab-*.png (gitignored).
+ * Output: docs/design/screenshots/voice-lab-*.png and hands-free-*.png (gitignored; the hands-free file is
+ * hands-free-preview.review.ts, docs/design/49b-hands-free-logging.md; run it alone by adding `hands-free`).
  */
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..');
@@ -18,7 +19,7 @@ export const PREVIEW_URL = `http://localhost:${PREVIEW_PORT}`;
 
 export default defineConfig({
   testDir: '.',
-  testMatch: /voice-lab-preview\.review\.ts/,
+  testMatch: /(voice-lab|hands-free)-preview\.review\.ts/,
   timeout: 0,
   fullyParallel: false,
   workers: 1,

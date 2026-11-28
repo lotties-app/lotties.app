@@ -73,7 +73,7 @@ internal static class EventEndpoints
         IEventService events,
         CancellationToken cancellationToken)
     {
-        var result = await events.UpsertAsync(babyId, eventId, request, cancellationToken);
+        var result = await events.UpsertFromAppAsync(babyId, eventId, request, cancellationToken);
         return result.Created
             ? TypedResults.Created(EventLocation(babyId, eventId), result.Event)
             : TypedResults.Ok(result.Event);

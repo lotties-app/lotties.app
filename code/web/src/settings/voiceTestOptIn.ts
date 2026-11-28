@@ -11,7 +11,13 @@
  */
 
 const KEY = 'lotties.voice-test.opt-in';
-const ON = 'on';
+/**
+ * The opt-in of this version: hands-free logs entries (docs/design/49b-hands-free-logging.md). The value of
+ * the first version, `on` (a test that logged nothing), no longer counts: the meaning of the switch changed, so
+ * whoever turned that one on sees the new explainer and turns it on again.
+ */
+const ON = 'logs';
+const EARLIER_ON = 'on';
 
 const listeners = new Set<() => void>();
 
@@ -23,6 +29,15 @@ function notify(): void {
 export function readVoiceTestOptIn(): boolean {
   try {
     return window.localStorage.getItem(KEY) === ON;
+  } catch {
+    return false;
+  }
+}
+
+/** The switch was turned on in the first version (the test that logged nothing) and not again since. */
+export function readVoiceTestOptInChanged(): boolean {
+  try {
+    return window.localStorage.getItem(KEY) === EARLIER_ON;
   } catch {
     return false;
   }

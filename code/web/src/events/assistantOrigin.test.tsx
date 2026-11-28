@@ -36,6 +36,8 @@ describe('reading the origin', () => {
     expect(createdVia(stub({ via: 'alexa' }))).toBe('alexa');
     expect(createdVia(stub({ via: 'siri' }))).toBe('siri');
     expect(createdVia(stub({ via: 'android' }))).toBe('android');
+    expect(createdVia(stub({ via: 'handsfree' }))).toBe('handsfree');
+    expect(updatedVia(stub({ updated_via: 'handsfree' }))).toBe('handsfree');
     expect(createdVia(stub({ via: 'mcp' }))).toBe('assistant');
     expect(createdVia(stub({}))).toBeNull();
     expect(createdVia(stub({ via: 7 }))).toBeNull();
@@ -88,6 +90,20 @@ describe.each([
       </ul>,
     );
     expect(screen.getByTestId('assistant-origin').textContent).toBe(added.alexa);
+  });
+});
+
+describe.each([
+  ['en', 'Added by Hands-free', 'Finished by Hands-free'],
+  ['pt-BR', 'Adicionado por Mãos livres', 'Finalizado por Mãos livres'],
+] as const)('the hands-free origin in %s', (locale, added, finished) => {
+  it('names the in-app hands-free mode', async () => {
+    await useTestLocale(locale);
+    const first = renderUi(<AssistantOriginNote event={stub({ via: 'handsfree' })} />);
+    expect(screen.getByTestId('assistant-origin').textContent).toBe(added);
+    first.unmount();
+    renderUi(<AssistantOriginNote event={stub({ kind: 'nap', updated_via: 'handsfree' })} />);
+    expect(screen.getByTestId('assistant-origin').textContent).toBe(finished);
   });
 });
 

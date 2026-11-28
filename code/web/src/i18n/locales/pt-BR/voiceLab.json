@@ -1,50 +1,46 @@
 {
   "voiceLab": {
-    "title": "Teste de voz (experimental)",
-    "nothingRecorded": "Nada é gravado.",
-    "intro": "Veja o quanto o Lotties entende o que você fala. A fala é reconhecida neste celular, e nada do que você fala vira registro.",
+    "title": "Mãos livres (experimental)",
+    "recorded": "O que você fala é registrado para {{name}}, marcado como “Adicionado por Mãos livres”.",
+    "intro": "Toque, fale uma coisa e o Lotties registra na hora. A fala é reconhecida neste celular: o som e o texto nunca são salvos nem enviados.",
+    "entry": "Mãos livres",
     "noOnDevice": "Este celular não consegue reconhecer este idioma no próprio aparelho, então o teste de voz não funciona aqui. O Lotties nunca envia sua voz para um servidor no lugar.",
     "technical": "Detalhes técnicos",
     "modes": {
       "label": "Modo",
-      "try": "Experimentar",
+      "try": "Falar",
       "guided": "Teste guiado"
     },
     "settings": {
       "section": "Experimental",
-      "switch": "Mãos livres (teste de voz)",
-      "description": "Teste o quanto o Lotties entende comandos falados. Fica desligado até você ligar.",
-      "open": "Abrir o teste de voz"
+      "switch": "Mãos livres (experimental)",
+      "description": "Registre mamadeiras, mamadas no peito, sono e fraldas falando. Fica desligado até você ligar.",
+      "open": "Abrir o Mãos livres",
+      "changed": "O Mãos livres mudou: agora ele registra. Ligue de novo se quiser usar."
     },
     "optIn": {
-      "title": "Ligar o teste de voz?",
+      "title": "Ligar o Mãos livres?",
       "points": {
-        "experimental": "É um teste experimental de como o Lotties entende comandos falados.",
-        "nothingRecorded": "Não grava nada e não muda nenhum dado do bebê: nada do que você fala vira registro.",
+        "experimental": "É um recurso experimental: o Lotties pode entender errado. Confira o que ele mostra depois de cada comando.",
+        "records": "Quando entende uma mamadeira, uma mamada no peito, um sono ou uma fralda, ele registra na hora para o bebê da tela, marcado como “Adicionado por Mãos livres”. Ele pode parar uma mamada ou um sono em andamento, mas nunca edita nem apaga o que alguém registrou; “desfazer” remove só o último registro dele mesmo, em até 60 minutos. O teste guiado não registra nada.",
         "microphone": "O microfone só é usado depois que você toca para falar. O celular pede a permissão na primeira vez.",
-        "onPhone": "A fala é reconhecida neste celular. O Lotties não grava nem envia o áudio.",
+        "onPhone": "A fala é reconhecida neste celular. O Lotties não grava nem envia o áudio, e não guarda o que você falou.",
         "turnOff": "Você pode desligar quando quiser, aqui nos Ajustes."
       },
       "turnOn": "Ligar"
     },
     "tryIt": {
-      "hint": "Toque no botão e fale algo que você registraria, como “mamadeira de 120 ml” ou “dormiu”. Você vê o que o celular ouviu e o que o Lotties faria. Nada é registrado.",
+      "hint": "Toque no botão e fale o que aconteceu, como “mamadeira de 120 ml”, “dormiu” ou “fralda de xixi”. O Lotties registra na hora e mostra o que fez; fale “desfazer” ou toque em Desfazer para remover.",
       "speak": "Tocar para falar",
       "heard": "O celular ouviu",
       "quoted": "“{{text}}”",
-      "wouldLog": "O Lotties registraria: {{command}}",
-      "wouldAnswer": {
-        "ask_milk_today": "O Lotties responderia quanto leite foi tomado hoje",
-        "ask_last_feed": "O Lotties responderia quando foi a última mamada"
-      },
-      "needsAmount": "O Lotties não registraria nada: falta a quantidade.",
-      "outOfRange": "O Lotties não registraria nada: {{amount}} está fora das quantidades aceitas por voz.",
-      "ambiguous": "O Lotties não registraria nada: pode querer dizer mais de uma coisa.",
-      "notUnderstood": "O Lotties não registraria nada ({{reason}}).",
-      "kept": "Isto foi só um teste: nada foi registrado. As últimas 5 tentativas ficam nesta tela e somem quando você sai dela."
+      "undo": "Desfazer",
+      "working": "Registrando…",
+      "failed": "Algo deu errado: nada foi registrado.",
+      "kept": "Os últimos 5 resultados ficam nesta tela até você sair dela. O que o celular ouviu não é salvo."
     },
     "guided": {
-      "hint": "Leia cada frase em voz alta, do jeito que está escrita. No fim você vê um resumo e, se quiser, pode exportar os resultados em um arquivo."
+      "hint": "Leia cada frase em voz alta, do jeito que está escrita. O teste guiado não registra nada. No fim você vê um resumo e, se quiser, pode exportar os resultados em um arquivo."
     },
     "setup": {
       "language": "Idioma",
@@ -175,7 +171,8 @@
       "diaperDirty": "Fralda, cocô",
       "diaperBoth": "Fralda, xixi e cocô",
       "askMilkToday": "Pergunta: leite hoje",
-      "askLastFeed": "Pergunta: última mamada"
+      "askLastFeed": "Pergunta: última mamada",
+      "undo": "Desfazer"
     },
     "outcome": {
       "needsAmount": "Falta a quantidade (não registraria nada)",
@@ -197,7 +194,10 @@
       "content_conflict": "dois conteúdos",
       "invalid_number": "um número pouco claro",
       "diaper_kind": "sem o tipo de fralda",
-      "no_running": "nada em andamento para parar"
+      "no_running": "nada em andamento para parar",
+      "medication": "remédios não são registrados por voz",
+      "delete": "o Mãos livres não apaga; fale “desfazer” logo depois de um registro dele",
+      "undo_alone": "fale só “desfazer”"
     },
     "seconds": "{{value}} s",
     "summary": {
@@ -232,6 +232,79 @@
       "empty": "Nenhuma tecla pressionada ainda.",
       "clear": "Limpar",
       "row": "{{time}} tecla {{keyName}}, código {{code}}"
+    },
+    "handsFree": {
+      "done": {
+        "bottleLogged": "Registrei uma mamadeira de {{amount}} às {{time}}.",
+        "bottleLoggedFormula": "Registrei uma mamadeira de {{amount}} de fórmula às {{time}}.",
+        "bottleLoggedBreastMilk": "Registrei uma mamadeira de {{amount}} de leite materno às {{time}}.",
+        "bottleStarted": "Comecei a cronometrar uma mamadeira de {{amount}} às {{time}}. Pare no app para dizer quanto foi tomado.",
+        "bottleStartedFormula": "Comecei a cronometrar uma mamadeira de {{amount}} de fórmula às {{time}}. Pare no app para dizer quanto foi tomado.",
+        "bottleStartedBreastMilk": "Comecei a cronometrar uma mamadeira de {{amount}} de leite materno às {{time}}. Pare no app para dizer quanto foi tomado.",
+        "nursingStarted": {
+          "left": "Comecei uma mamada no peito esquerdo às {{time}}.",
+          "right": "Comecei uma mamada no peito direito às {{time}}."
+        },
+        "nursingStopped": "Parei a mamada às {{time}}, depois de {{duration}}.",
+        "sleepStarted": {
+          "nap": "Soneca começou às {{time}}.",
+          "night": "Sono da noite começou às {{time}}."
+        },
+        "sleepEnded": "Acordou às {{time}}, depois de {{duration}} de sono.",
+        "diaper": {
+          "wet": "Registrei uma fralda de xixi às {{time}}.",
+          "dirty": "Registrei uma fralda de cocô às {{time}}.",
+          "both": "Registrei uma fralda de xixi e cocô às {{time}}."
+        },
+        "undone": {
+          "bottle": "Removi a mamadeira das {{time}} que o Mãos livres registrou.",
+          "nursing": "Removi a mamada das {{time}} que o Mãos livres registrou.",
+          "sleep": "Removi o sono das {{time}} que o Mãos livres registrou.",
+          "diaper": "Removi a fralda das {{time}} que o Mãos livres registrou."
+        }
+      },
+      "answer": {
+        "lastFeed": {
+          "bottle": "Última mamada: uma mamadeira de {{amount}} às {{time}}, {{ago}}.",
+          "breast": {
+            "left": "Última mamada: no peito esquerdo às {{time}}, {{ago}}.",
+            "right": "Última mamada: no peito direito às {{time}}, {{ago}}.",
+            "both": "Última mamada: nos dois peitos às {{time}}, {{ago}}.",
+            "unknown": "Última mamada: no peito às {{time}}, {{ago}}."
+          },
+          "other": "Última mamada às {{time}}, {{ago}}.",
+          "running": "Uma mamada no peito está em andamento desde as {{time}}.",
+          "runningBottle": "Uma mamadeira está em andamento desde as {{time}}."
+        },
+        "no_feeds": "Nenhuma mamada registrada nos últimos 30 dias.",
+        "milkToday": "Leite hoje: {{drunk}} tomados.",
+        "milkTodayPrepared": "Leite hoje: {{drunk}} tomados, de {{prepared}} preparados.",
+        "no_milk_today": "Nenhuma mamadeira terminada com quantidade hoje."
+      },
+      "nothing": {
+        "needs_amount": "Nada registrado: fale a quantidade, como “mamadeira de 120 ml”.",
+        "out_of_range": "Nada registrado: {{amount}} está fora das quantidades aceitas por voz.",
+        "ambiguous": "Nada mudou: uma mamada e um sono estão em andamento. Fale “parou de mamar” ou “acordou”.",
+        "low_confidence": "Nada registrado: o celular não teve certeza do que ouviu. Fale de novo, por favor.",
+        "not_understood": "Nada registrado ({{reason}}).",
+        "not_allowed": "Nada registrado: com o seu papel para este bebê você só pode fazer perguntas.",
+        "not_available": "Nada registrado: este tipo de registro ainda não está disponível para este bebê.",
+        "invalid": "Nada registrado: os valores não servem para este tipo de registro.",
+        "sleep_already_running": "Nada registrado: já tem um sono em andamento desde as {{time}}.",
+        "nursing_already_running": "Nada registrado: já tem uma mamada no peito em andamento desde as {{time}}.",
+        "no_running_sleep": "Nada mudou: nenhum sono está em andamento.",
+        "several_running_sleeps": "Nada mudou: {{count}} sonos estão em andamento. Pare o certo no app.",
+        "no_running_nursing": "Nada mudou: nenhuma mamada no peito está em andamento.",
+        "several_running_nursing": "Nada mudou: {{count}} mamadas no peito estão em andamento. Pare a certa no app.",
+        "locked": "Nada mudou: outra pessoa começou este cronômetro, e o seu papel não permite pará-lo.",
+        "stop_changes_entry": "Nada mudou: parar aqui mudaria detalhes que alguém definiu (como os lados). Pare no app.",
+        "needs_details": "Nada mudou: este registro precisa de mais detalhes para parar. Termine no app.",
+        "nothing_to_undo": "Nada para desfazer.",
+        "undo_stop": "Nada removido: a última coisa que o Mãos livres fez foi parar algo, e desfazer nunca volta uma parada. Corrija no app.",
+        "undo_expired": "Nada removido: esse registro foi feito há mais de 60 minutos. Corrija no app se estiver errado.",
+        "undo_edited": "Nada removido: alguém mudou esse registro depois que o Mãos livres o fez. Corrija no app.",
+        "undo_not_own": "Nada removido: esse registro não foi feito por você neste celular."
+      }
     }
   }
 }

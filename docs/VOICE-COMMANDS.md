@@ -1,11 +1,13 @@
-# Voice commands: what you can say to Siri, Alexa and Android
+# Voice commands: what you can say to Siri, Alexa, Android and Hands-free
 
 What each voice assistant understands, what Lotties does and what you hear back. The same list is in the app:
 **Settings > Voice assistants > Voice commands** (`/settings/voice-commands`), one tab per assistant, in English and
 Portuguese, and on the public page `/voice-commands` (no sign-in, linked from the landing footer; same screen and
 catalog). Everything here is taken from the code (sources at the end); the drift test
 `code/web/src/assistants/voiceCommands.test.ts` fails when an Alexa intent, a Siri phrase, an Android shortcut or an
-MCP tool is added or removed without updating the in-app list.
+MCP tool is added or removed without updating the in-app list, and when a hands-free phrase listed here no longer
+parses to its command (the in-app hands-free mode of the phone apps, section 5a; its tab shows only in the phone apps
+of a build with it).
 
 Sample answers are the server's real sentences (the Alexa wording; Siri and Android say the same sentence) with
 made-up times and amounts. Without "Say my baby's name in answers" the baby is "the baby" / "o bebê" (pt-BR answers
@@ -19,6 +21,8 @@ then simply leave the name out: "Registrei uma fralda de xixi às 15:15.").
 | **Siri** (iPhone) | Built in the iOS app: 8 spoken App Shortcuts (11 phrases) plus about 45 intents in the Shortcuts app and Spotlight, each one an MCP tool call. Needs the MCP server on and the Keycloak client of docs/MCP.md 3.4. | Settings > Voice assistants > Siri and Shortcuts > Connect Siri. |
 | **Android** | Built in the Android app: 12 launcher shortcuts (touch and hold the icon, or pin to the home screen); the answer is shown in a Toast and spoken with TextToSpeech. Compiled and unit tested, **not run on a device** (design 37 section 14.4). Needs the Keycloak client of docs/MCP.md 3.5. | Settings > Voice assistants > Voice on Android > Connect voice. |
 | **Google Assistant / Gemini** | **Unverified.** `shortcuts.xml` declares the App Action `actions.intent.OPEN_APP_FEATURE` with the 12 shortcuts as inventory ("Hey Google, open wet diaper in Lotties" / "Ok Google, abrir xixi no Lotties"). It needs a Play Console release and Google's review, Google may choose not to surface it, and on phones where Gemini replaced Google Assistant it is not known whether App Actions of third-party apps still run. A log started this way asks for one tap ("Log this now?"). | Nothing beyond the Android setup; may simply not work. |
+
+| **Hands-free** (in the iPhone and Android apps) | **Experimental, unverified on real phones.** Built in the web code of the phone apps (`VITE_VOICE_LAB`, docs/design/49b-hands-free-logging.md): tap and speak inside the app, recognised on the phone (on-device only), parsed and logged on the phone through the normal local store and outbox, so it works offline. Off by default. Not an assistant: no server, no account linking, no MCP. The native recogniser plugin was never compiled or run on a device here. | Settings > Experimental > Hands-free, read the explainer, Turn on; then the Hands-free button on Now. |
 
 What is certain on Android: the launcher shortcuts. Everything that depends on Google is marked unverified.
 
@@ -41,7 +45,12 @@ What is certain on Android: the launcher shortcuts. Everything that depends on G
 - **Undo** never deletes: it marks the newest entry that *the same assistant* logged in the last 30 minutes as "asked to
   delete", and a person approves or keeps it in the app. If that newest entry is a wake-up, nothing changes ("can't be
   undone by voice"); an entry made by another assistant or in the app is never chosen.
-- Voice needs the internet: offline, nothing is logged (Siri and Android say so).
+- Voice needs the internet: offline, nothing is logged (Siri and Android say so). Hands-free is the exception: it
+  runs on the phone and logs offline; the entries sync later.
+- **Hands-free undo** is the one voice command that removes an entry (docs/design/49b section 4): only the last entry
+  hands-free itself created on this phone, for the same account, at most 60 minutes old and not changed by anyone
+  since; one level (a second "undo" finds nothing) and never a stop. The hands-free tab of the app shows its own notes
+  under "Good to know" (no medicine, answers on screen only and never the baby's name, its undo, offline, experimental).
 - Several babies: choose the one voice commands are about in Settings > Voice assistants.
 - Units: what is said follows the person's units setting (Alexa takes ml or ounces for a bottle; temperatures are
   spoken in °F with US units). Siri and Android ask for ml and °C.
@@ -163,18 +172,48 @@ Toast and spoken aloud in the app language.
 Google Assistant (unverified, see section 1): "Hey Google, open {label} in Lotties" / "Ok Google, abrir {rótulo} no
 Lotties", matching the long or short label of a shortcut (for example "wet diaper", "xixi"). No medicine shortcut.
 
+## 5a. Hands-free (in-app, experimental, unverified on real phones)
+
+On Now, tap **Hands-free**, then **Tap to speak** and say one thing. It logs at once for the baby on screen (no
+confirm step, like Alexa), marks the entry "Added by Hands-free" (`via: handsfree`), and shows what it did with an
+**Undo** button; nothing is spoken back. Ambiguous, incomplete or low-confidence input (a recogniser confidence above 0
+and below 0.4) logs nothing and says why. The phrases are examples: the parser reads words by role
+(`code/web/src/voice/commandParser.ts`, vectors `handsFreeCommandVectors.json`), so other phrasings work too.
+
+| Command | English | Portuguese | What it does | Answer (example) |
+| --- | --- | --- | --- | --- |
+| Bottle | "bottle of 120 ml", "120 ml bottle of formula" | "mamadeira de 120 ml", "mamadeira de 60 ml de fórmula" | A bottle now, all drunk; with "Time bottle feedings" on, a running bottle with the prepared amount (Alexa's rule). Amount required, 1-500 ml | "Logged a bottle of 120 ml at 3:15 PM." |
+| Breastfeed | "left side", "start nursing on the right" | "peito esquerdo", "começou no peito direito" | Nursing timer on the side said, else opposite to the last feed; one running already: nothing | "Started a breastfeed on the left at 3:15 PM." |
+| Stop breastfeed | "stop nursing", "done" (only a feed running) | "parou de mamar", "parou" | Stops the running session (none or several: nothing); refused when it switched sides or is someone else's a Caregiver may not stop | "Stopped the breastfeed at 3:30 PM, after 15 min." |
+| Fell asleep | "fell asleep" | "dormiu", "pegou no sono" | Sleep timer (nap or night); one running already: nothing | "Nap started at 1:05 PM." |
+| Woke up | "woke up" | "acordou" | Stops the one running sleep and night wakings, logs the wake-up (none or several: nothing) | "Woke up at 2:20 PM, after 1 h 15 min of sleep." |
+| Diaper | "wet diaper", "dirty diaper", "wet and dirty diaper" | "fralda de xixi", "fralda de cocô", "xixi e cocô" | A diaper change now | "Logged a wet diaper at 3:15 PM." |
+| Last feed | "when was the last feed" | "quando foi a última mamada" | Reads this phone's log | "Last feed: a bottle of 120 ml at 3:15 PM, 40 minutes ago." |
+| Milk today | "how much milk today" | "quanto leite hoje" | Reads today's finished bottles | "Milk today: 340 ml drunk, of 360 ml prepared." |
+| Undo | "undo" | "desfazer" | Removes hands-free's own last entry (rules above) | "Removed the diaper of 3:15 PM that hands-free logged." |
+| Medicines | (anything about a medicine or dose) | (remédio, dose, gotas...) | Nothing, by design | "Nothing logged (medicines are not logged by voice)." |
+
+Also logs nothing: "apagar" / "delete" (hands-free never deletes on request), a negation, a question other than the
+two, another time ("ontem", "yesterday"), a plan, a comment ("dormiu bem"), two commands at once. A Viewer can only
+ask the two questions; a Doctor never reaches it. Unverified: every phrase above has run only against the parser and a
+scripted recogniser, never a real phone's recogniser.
+
 ## 6. What is not possible by voice
 
 - Medicine doses, amounts or advice, on any assistant; medicine commands at all on Siri, Android and MCP.
-- Deleting anything: assistants only ask, a person approves in the app.
+- Deleting anything: assistants only ask, a person approves in the app. Hands-free's "undo" of its own last entry
+  (section 5a) is the only exception.
 - Free text (notes, names, titles): every value is a number or an option of the event's own field.
-- Stopping or pausing a running timer by voice (except ending a sleep): stop it in the app.
+- Stopping or pausing a running timer by voice (except ending a sleep, and a breastfeed with hands-free): stop it in
+  the app. Hands-free has no pause or resume command.
 - On Siri, a number inside the phrase ("15 minutes of tummy time"): Siri asks for it after.
 
 ## 7. Not confirmed from the sources
 
 - Google Assistant / Gemini App Actions: nothing confirms they run (design 37 section 14.2 to 14.4).
 - Android as a whole has not run on a device; the Alexa night panel has not run on a real Echo (design 42).
+- Hands-free has not run on a real phone: the on-device recogniser plugin was never compiled here, and the phrases
+  were checked only by the parser's vectors and a scripted recogniser (docs/design/49b section 9).
 - Whether the Alexa skill is live for a given user depends on the owner's Amazon console setup and certification,
   which the repository cannot show.
 - Sample answers are rendered from the code's sentence templates by hand (example times and amounts); the exact
@@ -189,4 +228,5 @@ Lotties", matching the long or short label of a shortcut (for example "wet diape
 `AppShortcuts.strings`, `pt-BR.lproj/Localizable.strings`; `code/mobile/android/app/src/main/res/xml/shortcuts.xml`,
 `res/values*/voice_strings.xml`, `java/app/lotties/app/voice/VoiceCatalog.kt`, `VoiceActivity.kt`, `VoiceRunner.kt`;
 docs/design/32-assistants.md, docs/design/37-widgets-siri.md (sections 8 and 14), docs/design/42-echo-show-panel.md,
-docs/ALEXA.md, docs/MCP.md.
+docs/ALEXA.md, docs/MCP.md; hands-free: `code/web/src/voice/commandParser.ts`, `lexicon.ts`,
+`handsFreeCommandVectors.json`, `code/web/src/handsFree/handsFreeRules.ts`, docs/design/49b-hands-free-logging.md.

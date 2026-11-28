@@ -223,6 +223,7 @@ describe('the data flows behind the privacy policy', () => {
       expect(flow.modelFrom).toBe('ownServer');
       expect(flow.consentBy).toEqual(['Owner', 'Parent', 'Caregiver']);
       expect(flow.derivedText).toBe('none');
+      expect(flow.savedEntries).toBe('cryingSpells');
       expect(flow.platforms).toEqual(['web']);
     });
 
@@ -261,14 +262,16 @@ describe('the data flows behind the privacy policy', () => {
   /* The words the policy must use for the optional phone microphone of the hands-free mode (docs/design/33 section 21). */
   const HANDS_FREE_WORDS: Readonly<Record<Locale, Record<string, RegExp>>> = {
     en: {
-      name: /Hands-free voice test|hands-free voice test/,
+      name: /Hands-free mode|hands-free mode/,
       sensor: /microphone/,
       speech: /speech recognition/,
       phones: /iOS and Android apps/,
-      noWeb: /not in the web app/,
+      noWeb: /hands-free is not in the web app/,
       experimental:
-        /experimental feature, off until you turn it on yourself in Settings > Experimental > Hands-free \(voice test\)/,
-      purpose: /used only to test how well the app understands spoken commands/,
+        /experimental feature, off until you turn it on yourself in Settings > Experimental > Hands-free \(experimental\)/,
+      askedAgain:
+        /if you had turned on the earlier voice test, which logged nothing, you are asked again/,
+      purpose: /used to log entries by speaking, to answer two questions/,
       noAskOnSwitch: /Turning it on asks for no permission/,
       askOnTap: /only when you tap to speak and the permission was not given yet/,
       onDevice: /on the phone itself \(on-device mode\)/,
@@ -276,24 +279,34 @@ describe('the data flows behind the privacy policy', () => {
       download: /Lotties sends it no audio and no text/,
       never: /never recorded, stored or sent by Lotties/,
       memory: /stays in the app's memory, on that screen, until you leave it/,
-      tryIt: /what you say in Try it is never saved or exported/,
+      speak: /what you say in Speak is never saved, sent or exported/,
+      logs: /it logs it at once for the baby on the screen as an ordinary entry, the same as a tap/,
+      synced: /saved on the phone and sent to our server with the next sync/,
+      marked: /marked as made by hands-free; the mark holds only the word “handsfree”/,
+      finished: /marked as finished by hands-free/,
+      others: /never changes or deletes what someone else logged/,
+      undo: /removes only the last entry it made itself on that phone, within 60 minutes and only if nobody changed it/,
+      medicine: /It never logs a medicine/,
+      guided: /In the guided test, where you read fixed test phrases, nothing is logged/,
       export: /only if you export the results file yourself/,
       exportHolds:
-        /the app version, and what the phone reports about its speech recognition \(platform, system version, languages, permission states\); never your account, any baby data or what you said in Try it/,
+        /the app version, and what the phone reports about its speech recognition \(platform, system version, languages, permission states\); never your account, any baby data or what you said in Speak/,
       optional: /not using it changes nothing else in the app/,
       off: /turn it off at any time/,
       settings: /in the phone's settings/,
       signOut: /Signing out turns it off too/,
     },
     'pt-BR': {
-      name: /Teste de voz mãos livres|teste de voz mãos livres/,
+      name: /Modo mãos livres|modo mãos livres/,
       sensor: /microfone/,
       speech: /reconhecimento de fala/,
       phones: /apps de iOS e Android/,
-      noWeb: /não está no app web/,
+      noWeb: /o Mãos livres não está no app web/,
       experimental:
-        /recurso experimental, desligado até você ligá-lo em Ajustes > Experimental > Mãos livres \(teste de voz\)/,
-      purpose: /serve só para testar o quanto o app entende comandos falados/,
+        /recurso experimental, desligado até você ligá-lo em Ajustes > Experimental > Mãos livres \(experimental\)/,
+      askedAgain:
+        /se você tinha ligado o teste de voz anterior, que não registrava nada, ele pergunta de novo/,
+      purpose: /Serve para registrar falando, para responder duas perguntas/,
       noAskOnSwitch: /Ao ligar, nenhuma permissão é pedida/,
       askOnTap: /quando você toca para falar e a permissão ainda não foi dada/,
       onDevice: /no próprio aparelho \(modo no aparelho\)/,
@@ -301,10 +314,18 @@ describe('the data flows behind the privacy policy', () => {
       download: /o Lotties não envia a ele nenhum áudio nem texto/,
       never: /nunca é gravado, guardado ou enviado pelo Lotties/,
       memory: /fica na memória do app, nessa tela, até você sair dela/,
-      tryIt: /o que você fala em Experimentar nunca é guardado nem exportado/,
+      speak: /o que você fala em Falar nunca é guardado, enviado nem exportado/,
+      logs: /ele registra na hora, para o bebê da tela, um registro comum, igual a um toque/,
+      synced: /guardado no celular e enviado ao nosso servidor na próxima sincronização/,
+      marked: /marcados como feitos pelo Mãos livres; a marca tem só a palavra “handsfree”/,
+      finished: /marcado como finalizado pelo Mãos livres/,
+      others: /nunca muda nem apaga o que outra pessoa registrou/,
+      undo: /remove só o último registro que ele mesmo fez naquele celular, em até 60 minutos e só se ninguém o mudou/,
+      medicine: /Ele nunca registra remédio/,
+      guided: /No teste guiado, em que você lê frases de teste fixas, nada é registrado/,
       export: /só saem do celular se você exportar o arquivo de resultados/,
       exportHolds:
-        /a versão do app e o que o celular informa sobre o reconhecimento de fala \(plataforma, versão do sistema, idiomas, situação das permissões\); nunca a sua conta, nenhum dado do bebê nem o que você falou em Experimentar/,
+        /a versão do app e o que o celular informa sobre o reconhecimento de fala \(plataforma, versão do sistema, idiomas, situação das permissões\); nunca a sua conta, nenhum dado do bebê nem o que você falou em Falar/,
       optional: /não usar não muda nada no resto do app/,
       off: /desligar quando quiser/,
       settings: /nos ajustes do celular/,
@@ -336,6 +357,7 @@ describe('the data flows behind the privacy policy', () => {
       expect(flow.modelFrom).toBe('phoneSystem');
       expect(flow.consentBy).toBe('self');
       expect(flow.derivedText).toBe('memoryUntilExported');
+      expect(flow.savedEntries).toBe('spokenCommands');
       expect(flow.recipients).toEqual([]);
     });
 
@@ -374,6 +396,10 @@ describe('the data flows behind the privacy policy', () => {
   it('raised the policy version with the optional phone microphone (version 18 of 2026-11-28 or later)', () => {
     expect(Number(PRIVACY_POLICY_VERSION)).toBeGreaterThanOrEqual(18);
     expect(PRIVACY_POLICY_LAST_UPDATED >= '2026-11-28').toBe(true);
+  });
+
+  it('raised it again when hands-free started to log (version 19 or later)', () => {
+    expect(Number(PRIVACY_POLICY_VERSION)).toBeGreaterThanOrEqual(19);
   });
 
   /* The words the policy must use for the accuracy of the estimates (docs/design/33-privacy-audit.md section 20). */

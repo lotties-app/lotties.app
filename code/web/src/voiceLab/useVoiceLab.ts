@@ -1,20 +1,9 @@
 import { useState } from 'react';
 import type { SpeechEngineKind, SpeechErrorCode, SpeechPlatform } from '../platform/speechTypes';
-import { currentUnitSystem } from '../units/state';
 import type { SpeechLocale } from '../voice/numberWords';
-import {
-  addAttempt,
-  countsAsAttempt,
-  evaluate,
-  recordKey,
-  type Attempt,
-  type PhraseRecord,
-} from './labModel';
+import { addAttempt, countsAsAttempt, evaluate, recordKey, type PhraseRecord } from './labModel';
 import { phrasesFor, type LabCondition, type LabPhrase } from './labPhrases';
 import { useListen, type ListenOutcome } from './useListen';
-
-/** Free tries shown at once (never exported, gone when the page closes). */
-const FREE_TRIES_KEPT = 5;
 
 export interface LabSettings {
   locale: SpeechLocale;
@@ -25,17 +14,12 @@ export interface LabSettings {
 
 export type Speaking = 'phrase' | 'free' | null;
 
-/** A free try on screen; the id only keeps the list stable while it scrolls (never exported). */
-export interface FreeTryEntry {
-  id: number;
-  attempt: Attempt;
-}
-
 const runId = ({ engine, condition, locale }: LabSettings) => `${engine}|${condition}|${locale}`;
 
 /**
- * The lab's state, in memory only: the chosen run, the attempts, where each run is, the free tries,
- * the last setup error. Speaking parses at once; the text is kept only inside the attempt shown.
+ * The lab's state, in memory only: the chosen run, the attempts, where each run is, the last setup
+ * error. Speaking parses at once; the text is kept only inside the attempt shown. The guided test
+ * never writes; "Speak" (useHandsFree.ts) takes what `hearFree` heard to the hands-free runner.
  */
 export function useVoiceLab(platform: SpeechPlatform, initialLocale: SpeechLocale = 'pt-BR') {
   const listener = useListen(platform);
@@ -46,8 +30,6 @@ export function useVoiceLab(platform: SpeechPlatform, initialLocale: SpeechLocal
   });
   const [records, setRecords] = useState<PhraseRecord[]>([]);
   const [positions, setPositions] = useState<Record<string, number>>({});
-  const [freeTries, setFreeTries] = useState<FreeTryEntry[]>([]);
-  const [freeTryCount, setFreeTryCount] = useState(0);
   const [speaking, setSpeaking] = useState<Speaking>(null);
   const [error, setError] = useState<{ code: SpeechErrorCode; mode: 'phrase' | 'free' } | null>(
     null,
@@ -105,18 +87,19 @@ export function useVoiceLab(platform: SpeechPlatform, initialLocale: SpeechLocal
     setRecords((all) => addAttempt(all, run, target, attempt));
   }
 
-  async function speakFree() {
-    if (speaking) return;
+  /**
+   * One listen for "Speak": what was heard (or an engine error that still counts as a try, such as no
+   * speech), or null when nothing started or a setup problem was shown (`errorFor('free')`).
+   */
+  async function hearFree(): Promise<ListenOutcome | null> {
+    if (speaking) return null;
     const heard = await hear('free');
-    if (!heard) return;
+    if (!heard) return null;
     if (heard.error && !countsAsAttempt(heard.error)) {
       setError({ code: heard.error, mode: 'free' });
-      return;
+      return null;
     }
-    const attempt = judged({ locale: settings.locale, units: currentUnitSystem() }, null, heard);
-    const id = freeTryCount + 1;
-    setFreeTryCount(id);
-    setFreeTries((all) => [{ id, attempt }, ...all].slice(0, FREE_TRIES_KEPT));
+    return heard;
   }
 
   return {
@@ -129,14 +112,13 @@ export function useVoiceLab(platform: SpeechPlatform, initialLocale: SpeechLocal
     records,
     next: () => moveTo(position + 1),
     restart: () => moveTo(0),
-    freeTries,
     speaking,
     listenState: listener.state,
     cancel: listener.cancel,
     /** The last setup problem (refused, no on-device recognition...) of a guided run or a free try. */
     errorFor: (mode: 'phrase' | 'free') => (error?.mode === mode ? error.code : null),
     speakPhrase,
-    speakFree,
+    hearFree,
   };
 }
 

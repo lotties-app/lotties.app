@@ -3,6 +3,7 @@ using Lotties.Application.Predictions;
 using Lotties.Application.SilentPush;
 using Lotties.Application.Stores;
 using Lotties.Application.Users;
+using Lotties.Domain.Assistants;
 using Lotties.Domain.Babies;
 using Lotties.Domain.Events;
 using Lotties.Domain.EventTypes;
@@ -74,12 +75,24 @@ internal sealed class EventService : IEventService
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    public async Task<UpsertEventResult> UpsertAsync(Guid babyId, Guid eventId, UpsertEventRequest request, CancellationToken cancellationToken = default)
+    public Task<UpsertEventResult> UpsertAsync(Guid babyId, Guid eventId, UpsertEventRequest request, CancellationToken cancellationToken = default) =>
+        UpsertCheckedAsync(babyId, eventId, request, fromApp: false, cancellationToken);
+
+    public Task<UpsertEventResult> UpsertFromAppAsync(Guid babyId, Guid eventId, UpsertEventRequest request, CancellationToken cancellationToken = default) =>
+        UpsertCheckedAsync(babyId, eventId, request, fromApp: true, cancellationToken);
+
+    private async Task<UpsertEventResult> UpsertCheckedAsync(Guid babyId, Guid eventId, UpsertEventRequest request, bool fromApp, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         EnsureEventId(eventId);
-        request = WithHistoryTotals(request);
         var existing = await _events.FindAsync(eventId, cancellationToken);
+        if (fromApp)
+        {
+            // The stored copy decides only for this baby's event; another baby's id is refused by the upsert rules below.
+            AppOrigin.EnsureAllowed(existing?.BabyId == babyId ? existing.Payload : null, request.Payload);
+        }
+
+        request = WithHistoryTotals(request);
         return existing is null
             ? await CreateAsync(babyId, eventId, request, cancellationToken)
             : await UpdateAsync(babyId, existing, request, cancellationToken);
