@@ -59,6 +59,8 @@ const SCENARIOS = [
   'wet',
   'dirty',
   'bottle',
+  'bottlepassed',
+  'bottlemilk',
   'bottlesleep',
   'stack',
   'caregiver',
@@ -682,6 +684,28 @@ function seedFor(scenario: Scenario, now: number): Seeded {
       return {
         baby,
         events: [...morning(now, 112), eventAt(now, 'feeding', 6, null, RUNNING_BOTTLE)],
+        predictions: prediction(now),
+      };
+    case 'bottlepassed':
+      // A formula bottle started 70 min ago: its limit (60 min from the start) has passed.
+      return {
+        baby,
+        events: [...morning(now, 112), eventAt(now, 'feeding', 70, null, RUNNING_BOTTLE)],
+        predictions: prediction(now),
+      };
+    case 'bottlemilk':
+      // A breast milk bottle paused 5 min ago: the limit is 2 h after that pause began.
+      return {
+        baby,
+        events: [
+          ...morning(now, 112),
+          eventAt(now, 'feeding', 18, null, {
+            method: 'bottle',
+            amount_ml: 90,
+            bottle_feeding_type: 'breast_milk',
+            paused_at: new Date(now - 5 * MIN).toISOString(),
+          }),
+        ],
         predictions: prediction(now),
       };
     case 'bottlesleep':

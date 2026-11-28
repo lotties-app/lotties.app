@@ -41,6 +41,13 @@ export interface Baby {
   /** Maternal RSV vaccination answer; `null` or absent = not answered. */
   rsvMaternalVaccination?: RsvMaternalAnswer | null;
   /**
+   * The family's bottle limits (docs/design/50-bottle-limit.md), from `GET /babies`: minutes a
+   * formula bottle may be used after its start, and a breast milk bottle after the baby finished
+   * (30-240); `null` or absent = the default (60 and 120, CDC guidance).
+   */
+  formulaLimitMinutes?: number | null;
+  breastMilkLimitMinutes?: number | null;
+  /**
    * The current user's server id (from `GET /babies`; the `createdBy` of the events they log).
    * `null`/absent until a babies refresh from a server that sends it.
    */
@@ -229,6 +236,12 @@ export interface Formula {
   startedOn: string | null;
   isCurrent: boolean;
   archived: boolean;
+  /**
+   * Minutes prepared formula may be used after the feeding starts, as the family copied them from
+   * the label (30-240; docs/design/50-bottle-limit.md); `null` = not entered, absent = unknown
+   * (a row from an older server: never sent, so the server keeps what it has).
+   */
+  labelLimitMinutes?: number | null;
   createdBy: string | null;
   createdAt: string;
   /** Local edit time until pushed; afterwards the server receive time (the delta cursor). */

@@ -142,6 +142,7 @@ internal sealed class BackupImportService : IBackupImportService
         {
             var baby = Baby.Create(babyId, profile.Name, profile.BirthDate, ownerUserId, _timeProvider.GetUtcNow(), profile.Label, profile.BirthWeekOnly == true);
             baby.UpdateVaccineProfile(VaccineProfile.Create(VaccineProfile.CoverageOf(profile.VaccineProfile), profile.GestationalAgeWeeks, profile.RsvMaternalVaccination));
+            baby.UpdateBottleLimits(BottleLimits.Create(profile.FormulaLimitMinutes, profile.BreastMilkLimitMinutes));
             await _babies.AddAsync(baby, cancellationToken);
             return null;
         }

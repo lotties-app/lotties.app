@@ -7,7 +7,7 @@ namespace Lotties.Api.Endpoints;
 /// <summary>
 /// Babies of the current user. The collection routes need only a signed-in user; the single-baby routes need
 /// <see cref="BabyPolicies.Read"/> (from the baby group), renaming needs <see cref="BabyPolicies.ManageMembers"/> (owner)
-/// and the vaccine profile needs <see cref="BabyPolicies.Write"/> (Owner, Parent).
+/// and the vaccine profile and the bottle limits need <see cref="BabyPolicies.Write"/> (Owner, Parent).
 /// Deleting a baby is not supported in the MVP (no route, so 405).
 /// </summary>
 internal static class BabyEndpoints
@@ -39,8 +39,16 @@ internal static class BabyEndpoints
             .WithName("UpdateBabyVaccineProfile")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
+        baby.MapPut("/bottle-limits", UpdateBottleLimitsAsync)
+            .RequireAuthorization(BabyPolicies.Write)
+            .WithName("UpdateBabyBottleLimits")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict);
         return baby;
     }
+
+    private static async Task<Ok<BabyResponse>> UpdateBottleLimitsAsync(Guid babyId, UpdateBottleLimitsRequest request, IBabyService babies, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await babies.UpdateBottleLimitsAsync(babyId, request, cancellationToken));
 
     private static async Task<Ok<IReadOnlyList<BabyResponse>>> ListAsync(IBabyService babies, CancellationToken cancellationToken) =>
         TypedResults.Ok(await babies.ListAsync(cancellationToken));

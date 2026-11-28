@@ -16,4 +16,7 @@ public interface IBabyService
 
     /// <summary>Replaces the baby's vaccine profile (coverage, gestational age, the mother's RSV vaccination).</summary>
     Task<BabyResponse> UpdateVaccineProfileAsync(Guid babyId, UpdateVaccineProfileRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Replaces the baby's bottle limits (formula and breast milk minutes; <c>null</c> = default).</summary>
+    Task<BabyResponse> UpdateBottleLimitsAsync(Guid babyId, UpdateBottleLimitsRequest request, CancellationToken cancellationToken = default);
 }

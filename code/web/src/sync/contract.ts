@@ -108,6 +108,9 @@ import type { VaccineNetwork } from '../vaccines/vaccineSchedule';
  *          (any signed-in user; `ETag` + `If-None-Match`, 304 without a body) serves the schedule
  *          the device caches. PUT /babies/{id}/vaccine-profile (Owner/Parent, online) replaces the
  *          baby's vaccine profile (`vaccineProfile`, `gestationalAgeWeeks`, `rsvMaternalVaccination`).
+ * - Bottle limits (docs/design/50-bottle-limit.md): PUT /babies/{id}/bottle-limits (Owner/Parent,
+ *          online) replaces `formulaLimitMinutes` and `breastMilkLimitMinutes` (30-240 or `null`);
+ *          `GET /babies` serves them. A formula's `labelLimitMinutes` rides on the formula upsert.
  * - Shared catalog: GET /catalog/products?q=, POST /catalog/products (409 `product_exists` carries
  *          the existing `product`), GET /catalog/products/{id} (a product a medication links to; pulled
  *          for the family's linked products only, the catalog itself is never synced: official ANVISA
@@ -164,6 +167,7 @@ export const apiPaths = {
   vaccination: (babyId: string, vaccinationId: string) =>
     `${API_PREFIX}/babies/${enc(babyId)}/vaccinations/${enc(vaccinationId)}`,
   vaccineProfile: (babyId: string) => `${API_PREFIX}/babies/${enc(babyId)}/vaccine-profile`,
+  bottleLimits: (babyId: string) => `${API_PREFIX}/babies/${enc(babyId)}/bottle-limits`,
   vaccineSchedule: () => `${API_PREFIX}/vaccine-schedule`,
   ageNorms: () => `${API_PREFIX}/age-norms`,
   notes: (babyId: string, since?: string) =>
@@ -224,7 +228,8 @@ export const apiPaths = {
   predictions: (babyId: string, utcOffsetMinutes: number, timeZone?: string) =>
     `${API_PREFIX}/babies/${enc(babyId)}/predictions?utcOffsetMinutes=${utcOffsetMinutes}` +
     (timeZone ? `&timeZone=${encodeURIComponent(timeZone)}` : ''),
-  predictionFeedback: (babyId: string) => `${API_PREFIX}/babies/${enc(babyId)}/predictions/feedback`,
+  predictionFeedback: (babyId: string) =>
+    `${API_PREFIX}/babies/${enc(babyId)}/predictions/feedback`,
   pushConfig: () => `${API_PREFIX}/push/config`,
   pushSubscriptions: () => `${API_PREFIX}/push/subscriptions`,
   /** Body `{ endpoint }`: the endpoint never travels in a URL. */
@@ -237,8 +242,7 @@ export const apiPaths = {
   /** The app installs that want silent pushes for their widgets (docs/design/37b-widget-silent-push.md). */
   pushDevices: () => `${API_PREFIX}/push/devices`,
   /** Whether silent pushes are on for `channel`, read before the app asks the phone for a token (37b section 5.4). */
-  silentPushStatus: (channel: string) =>
-    `${API_PREFIX}/push/silent/status?channel=${enc(channel)}`,
+  silentPushStatus: (channel: string) => `${API_PREFIX}/push/silent/status?channel=${enc(channel)}`,
   pushDevice: (deviceId: string) => `${API_PREFIX}/push/devices/${enc(deviceId)}`,
   /** Anonymous: body `{ action, token }`, the per-delivery token is the credential. */
   pushDeliveryAction: (deliveryId: string) =>
@@ -289,6 +293,10 @@ export interface BabyDto {
   rsvMaternalVaccination?: string | null;
   /** The sections shared with the caller when her role is Doctor (additive); `null` otherwise. */
   doctorScopes?: string[] | null;
+  /** Bottle limit of formula, minutes after the start (additive); `null` = default (60). */
+  formulaLimitMinutes?: number | null;
+  /** Bottle limit of breast milk, minutes after the baby finished (additive); `null` = default (120). */
+  breastMilkLimitMinutes?: number | null;
 }
 
 export interface FieldVisibilityDto {
@@ -499,7 +507,8 @@ export interface FeedingDurationPredictionDto {
 
 /** Probable cause of crying with normalized probability. */
 export interface CryCauseProbabilityDto {
-  cause: 'Hunger' | 'Overtired' | 'GasPostFeed' | 'PrePoopDiscomfort' | 'Overstimulation' | 'Unknown';
+  cause:
+    'Hunger' | 'Overtired' | 'GasPostFeed' | 'PrePoopDiscomfort' | 'Overstimulation' | 'Unknown';
   probability: number;
   reason: string;
 }
@@ -785,6 +794,43 @@ export function vaccineProfileFromDto(
   };
 }
 
+/** A limit in minutes the server sent: a whole number in bounds, `null` (default), else nothing (older server). */
+function limitMinutesFromDto(value: unknown): number | null | undefined {
+  if (value === null) return null;
+  return isLimitMinutes(value) ? value : undefined;
+}
+
+/** Whether `value` is a bottle limit the API accepts: whole minutes from 30 to 240. */
+export function isLimitMinutes(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= BOTTLE_LIMIT_BOUNDS.min &&
+    value <= BOTTLE_LIMIT_BOUNDS.max
+  );
+}
+
+/** API bounds of every bottle limit (family setting and a formula's label value). */
+export const BOTTLE_LIMIT_BOUNDS = { min: 30, max: 240 } as const;
+
+/** The bottle limit fields of a baby wire object; only the ones the server sent. */
+export function bottleLimitsFromDto(
+  dto: Pick<BabyDto, 'formulaLimitMinutes' | 'breastMilkLimitMinutes'>,
+): Pick<Baby, 'formulaLimitMinutes' | 'breastMilkLimitMinutes'> {
+  const formula = limitMinutesFromDto(dto.formulaLimitMinutes);
+  const breastMilk = limitMinutesFromDto(dto.breastMilkLimitMinutes);
+  return {
+    ...(formula !== undefined ? { formulaLimitMinutes: formula } : {}),
+    ...(breastMilk !== undefined ? { breastMilkLimitMinutes: breastMilk } : {}),
+  };
+}
+
+/** Body of `PUT /babies/{id}/bottle-limits` (full state; `null` = the default). */
+export interface BottleLimitsRequest {
+  formulaLimitMinutes: number | null;
+  breastMilkLimitMinutes: number | null;
+}
+
 export function fromBabyDto(dto: BabyDto): Baby {
   const role = matchEnum(ROLES, dto.role);
   // A missing role degrades to the least privilege; the server enforces roles regardless.
@@ -797,6 +843,7 @@ export function fromBabyDto(dto: BabyDto): Baby {
     role: role ?? 'Viewer',
     ...(typeof dto.userId === 'string' && dto.userId !== '' ? { userId: dto.userId } : {}),
     ...vaccineProfileFromDto(dto),
+    ...bottleLimitsFromDto(dto),
     ...(role === 'Doctor' ? { doctorScopes: parseScopes(dto.doctorScopes) } : {}),
   };
 }
@@ -1196,13 +1243,18 @@ export interface FormulaDto {
   startedOn?: string | null;
   isCurrent?: boolean;
   archived?: boolean;
+  /** Minutes after the feeding starts, as copied from the label (additive); `null` = not entered. */
+  labelLimitMinutes?: number | null;
   createdBy?: string | null;
   createdAt: string;
   updatedAt: string;
   clientUpdatedAt?: string | null;
 }
 
-/** The full editable state of a formula plus the client edit time (`PUT` replaces it). */
+/**
+ * The full editable state of a formula plus the client edit time (`PUT` replaces it), except
+ * `labelLimitMinutes`: left out, the server keeps the stored value (`null` clears it).
+ */
 export interface FormulaUpsertRequest {
   name: string;
   brand: string | null;
@@ -1211,6 +1263,7 @@ export interface FormulaUpsertRequest {
   startedOn: string | null;
   isCurrent: boolean;
   archived: boolean;
+  labelLimitMinutes?: number | null;
   updatedAt?: string;
 }
 
@@ -1223,6 +1276,8 @@ export function toFormulaUpsertRequest(f: Formula): FormulaUpsertRequest {
     startedOn: f.startedOn,
     isCurrent: f.isCurrent,
     archived: f.archived,
+    // Unknown on this device (a row from before the field): not sent, so it is never erased.
+    ...(f.labelLimitMinutes !== undefined ? { labelLimitMinutes: f.labelLimitMinutes } : {}),
     updatedAt: f.clientUpdatedAt ?? f.updatedAt,
   };
 }
@@ -1244,6 +1299,9 @@ export function fromFormulaDto(dto: FormulaDto): Formula {
     startedOn: dto.startedOn ?? null,
     isCurrent: dto.isCurrent === true && !archived,
     archived,
+    ...(dto.labelLimitMinutes === null || isLimitMinutes(dto.labelLimitMinutes)
+      ? { labelLimitMinutes: dto.labelLimitMinutes }
+      : {}),
     createdBy: dto.createdBy ?? null,
     createdAt: toUtcIso(dto.createdAt),
     updatedAt: toUtcIso(dto.updatedAt),
