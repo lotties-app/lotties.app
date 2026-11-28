@@ -49,6 +49,9 @@ internal sealed class BabyConfiguration : IEntityTypeConfiguration<Baby>
         builder.Property(baby => baby.GestationalAgeWeeks);
         builder.Property(baby => baby.RsvMaternalVaccination).HasConversion(RsvCode).HasMaxLength(CodeMaxLength);
         builder.Ignore(baby => baby.VaccineProfile);
+        builder.Property(baby => baby.FormulaLimitMinutes);
+        builder.Property(baby => baby.BreastMilkLimitMinutes);
+        builder.Ignore(baby => baby.BottleLimits);
         builder.HasMany(baby => baby.Members)
             .WithOne()
             .HasForeignKey(member => member.BabyId)

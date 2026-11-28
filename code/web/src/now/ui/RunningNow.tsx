@@ -12,6 +12,7 @@ import { effectiveElapsedSeconds, isPaused } from '../../timers/pauseMath';
 import { runningTimers, type RunningTimer } from '../../timers/runningTimers';
 import { PauseAnnouncer, PausedClock, PauseResumeButton } from '../../timers/TimerParts';
 import { TimerSheetHost } from '../../timers/TimerSheetHost';
+import { BottleLimitLine } from '../../timers/BottleLimitLine';
 import { BottleTimerTarget, TimerTarget } from '../../timers/TimerTarget';
 import { useTimerCommands } from '../../timers/useTimerCommands';
 import { useTimerTitle } from '../../timers/useTimerTitle';
@@ -237,7 +238,12 @@ function RunningCard({
         </Box>
       )}
       {timer.type?.babyId === null && timer.type.key === 'feeding' && (
-        <BottleTarget babyId={babyId} event={timer.event} nowMs={nowMs} />
+        <>
+          <BottleTarget babyId={babyId} event={timer.event} nowMs={nowMs} />
+          <Box sx={{ mt: 1, '&:empty': { display: 'none' } }}>
+            <BottleLimitLine babyId={babyId} event={timer.event} type={timer.type} nowMs={nowMs} />
+          </Box>
+        </>
       )}
       {!readOnly && (
         <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>

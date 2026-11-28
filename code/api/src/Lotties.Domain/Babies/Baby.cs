@@ -60,6 +60,15 @@ public sealed class Baby
     /// <summary>What the vaccine schedule needs to know about the baby besides the birth date.</summary>
     public VaccineProfile VaccineProfile => VaccineProfile.Create(VaccineCoverage, GestationalAgeWeeks, RsvMaternalVaccination);
 
+    /// <summary>Minutes a formula bottle may be used after its start, as the family set it; <c>null</c> = default.</summary>
+    public short? FormulaLimitMinutes { get; private set; }
+
+    /// <summary>Minutes a breast milk bottle may be used after the baby finished, as the family set it; <c>null</c> = default.</summary>
+    public short? BreastMilkLimitMinutes { get; private set; }
+
+    /// <summary>The family's bottle limits (docs/design/50-bottle-limit.md).</summary>
+    public BottleLimits BottleLimits => BottleLimits.Create(FormulaLimitMinutes, BreastMilkLimitMinutes);
+
     public static Baby Create(string? name, DateOnly birthDate, Guid ownerUserId, DateTimeOffset createdAt, string? label = null, bool weekOnly = false) =>
         Create(Guid.NewGuid(), name, birthDate, ownerUserId, createdAt, label, weekOnly);
 
@@ -118,6 +127,14 @@ public sealed class Baby
         VaccineCoverage = profile.Coverage;
         GestationalAgeWeeks = (short?)profile.GestationalAgeWeeks;
         RsvMaternalVaccination = profile.RsvMaternalVaccination;
+    }
+
+    /// <summary>Replaces the bottle limits (Owners and Parents, from Settings).</summary>
+    public void UpdateBottleLimits(BottleLimits limits)
+    {
+        ArgumentNullException.ThrowIfNull(limits);
+        FormulaLimitMinutes = (short?)limits.FormulaMinutes;
+        BreastMilkLimitMinutes = (short?)limits.BreastMilkMinutes;
     }
 
     public BabyMember? FindMember(Guid userId) => _members.Find(member => member.UserId == userId);

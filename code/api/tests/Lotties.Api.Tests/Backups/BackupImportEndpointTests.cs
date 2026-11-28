@@ -94,7 +94,46 @@ public sealed partial class BackupImportEndpointTests(ApiFactory factory) : ICla
         var babies = await (await restorer.GetAsync("/api/v1/babies").Ok()).Content.ReadFromJsonAsync<JsonArray>();
         var restoredBaby = babies!.OfType<JsonObject>().Single();
         Assert.Equal(("Lia", "Owner", "public+private", 36, "yes"), ((string?)restoredBaby["name"], (string?)restoredBaby["role"], (string?)restoredBaby["vaccineProfile"], (int?)restoredBaby["gestationalAgeWeeks"], (string?)restoredBaby["rsvMaternalVaccination"]));
+        Assert.Equal((45, 90), ((int?)restoredBaby["formulaLimitMinutes"], (int?)restoredBaby["breastMilkLimitMinutes"]));
         Assert.Equal(report.BabyId, (Guid)restoredBaby["id"]!);
+    }
+
+    [Fact]
+    public async Task Restore_AFileFromBeforeTheBottleLimits_ImportsWithTheDefaults()
+    {
+        var rich = await factory.SeedRichBabyAsync();
+        var file = BackupFixture.Parse(await rich.Owner.ExportTextAsync(rich.Baby.BabyId));
+        var older = BackupFixture.Seal(file with
+        {
+            Baby = file.Baby! with { FormulaLimitMinutes = null, BreastMilkLimitMinutes = null },
+            Formulas = file.Formulas!.Select(formula => formula with { LabelLimitMinutes = null }).ToArray(),
+        });
+        var restorer = factory.NewUser();
+
+        var report = await ReportAsync(await restorer.Restore(older));
+
+        Assert.Equal(0, report.IssueCount);
+        var baby = (await (await restorer.GetAsync(BackupFixture.BabyPath(report.BabyId)).Ok()).Content.ReadFromJsonAsync<JsonObject>())!;
+        Assert.Equal(((int?)null, (int?)null), ((int?)baby["formulaLimitMinutes"], (int?)baby["breastMilkLimitMinutes"]));
+        var formulas = (await (await restorer.GetAsync($"{BackupFixture.BabyPath(report.BabyId)}/formulas").Ok()).Content.ReadFromJsonAsync<JsonArray>())!.OfType<JsonObject>();
+        Assert.All(formulas, formula => Assert.Null((int?)formula["labelLimitMinutes"]));
+    }
+
+    [Fact]
+    public async Task Merge_AFileWithoutTheLabelValue_KeepsTheOneStored()
+    {
+        var rich = await factory.SeedRichBabyAsync();
+        var file = BackupFixture.Parse(await rich.Owner.ExportTextAsync(rich.Baby.BabyId));
+        var later = DateTimeOffset.UtcNow.AddMinutes(1);
+        var older = BackupFixture.Seal(file with
+        {
+            Formulas = file.Formulas!.Select(formula => formula with { LabelLimitMinutes = null, Notes = "from the file", ClientUpdatedAt = later }).ToArray(),
+        });
+
+        await ReportAsync(await rich.Owner.Merge(rich.Baby.BabyId, older));
+
+        var formula = (await (await rich.Owner.GetAsync($"{BackupFixture.BabyPath(rich.Baby.BabyId)}/formulas").Ok()).Content.ReadFromJsonAsync<JsonArray>())!.OfType<JsonObject>().Single(item => (string?)item["name"] == "Aptamil 2");
+        Assert.Equal(("from the file", 60), ((string?)formula["notes"], (int?)formula["labelLimitMinutes"]));
     }
 
     [Fact]

@@ -1,14 +1,24 @@
 import type { BabyRoutineDb } from './database';
 import type { Formula } from './models';
 import { enqueueMutation } from './outbox';
-import { toFormulaUpsertRequest } from '../sync/contract';
+import { isLimitMinutes, toFormulaUpsertRequest } from '../sync/contract';
 import type { CommandOptions } from './eventCommands';
 import { FORMULA_LIMITS } from '../formulas/formulaModel';
 
-/** The state a parent edits; ids, authorship and times are set by the commands. */
+/**
+ * The state a parent edits; ids, authorship and times are set by the commands. `labelLimitMinutes`
+ * left out keeps the formula's value (unknown values are never sent, so never erased).
+ */
 export type FormulaTerms = Pick<
   Formula,
-  'name' | 'brand' | 'stage' | 'notes' | 'startedOn' | 'isCurrent' | 'archived'
+  | 'name'
+  | 'brand'
+  | 'stage'
+  | 'notes'
+  | 'startedOn'
+  | 'isCurrent'
+  | 'archived'
+  | 'labelLimitMinutes'
 >;
 
 export class InvalidFormulaError extends Error {
@@ -31,7 +41,13 @@ export function formulaTermsOf(f: Formula): FormulaTerms {
     startedOn: f.startedOn,
     isCurrent: f.isCurrent,
     archived: f.archived,
+    ...(f.labelLimitMinutes !== undefined ? { labelLimitMinutes: f.labelLimitMinutes } : {}),
   };
+}
+
+/** A label value the server accepts (whole minutes, 30-240), `null` for none; anything else is none. */
+function labelMinutes(value: number | null): number | null {
+  return isLimitMinutes(value) ? value : null;
 }
 
 const optional = (value: string | null, max: number) => {
@@ -53,6 +69,9 @@ function normalized(terms: FormulaTerms): FormulaTerms {
     startedOn: terms.startedOn || null,
     isCurrent: terms.isCurrent && !terms.archived,
     archived: terms.archived,
+    ...(terms.labelLimitMinutes !== undefined
+      ? { labelLimitMinutes: labelMinutes(terms.labelLimitMinutes) }
+      : {}),
   };
 }
 

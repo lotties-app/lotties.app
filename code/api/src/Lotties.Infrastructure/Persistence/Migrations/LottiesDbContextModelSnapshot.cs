@@ -220,9 +220,17 @@ namespace Lotties.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("birth_date_week_only");
 
+                    b.Property<short?>("BreastMilkLimitMinutes")
+                        .HasColumnType("smallint")
+                        .HasColumnName("breast_milk_limit_minutes");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<short?>("FormulaLimitMinutes")
+                        .HasColumnType("smallint")
+                        .HasColumnName("formula_limit_minutes");
 
                     b.Property<short?>("GestationalAgeWeeks")
                         .HasColumnType("smallint")
@@ -1721,6 +1729,10 @@ namespace Lotties.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsCurrent")
                         .HasColumnType("boolean")
                         .HasColumnName("is_current");
+
+                    b.Property<short?>("LabelLimitMinutes")
+                        .HasColumnType("smallint")
+                        .HasColumnName("label_limit_minutes");
 
                     b.Property<string>("Name")
                         .IsRequired()

@@ -226,6 +226,8 @@ internal sealed class BackupExportService : IBackupExportService
         VaccineProfile = baby.VaccineProfile,
         GestationalAgeWeeks = baby.GestationalAgeWeeks,
         RsvMaternalVaccination = baby.RsvMaternalVaccination,
+        FormulaLimitMinutes = baby.FormulaLimitMinutes,
+        BreastMilkLimitMinutes = baby.BreastMilkLimitMinutes,
     };
 
     private static BackupEvent ToBackupEvent(EventResponse stored, AuthorBook authors) => new()

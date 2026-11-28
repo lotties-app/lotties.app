@@ -50,17 +50,17 @@ internal sealed class FormulaService : IFormulaService
     {
         ArgumentNullException.ThrowIfNull(request);
         EnsureFormulaId(formulaId);
-        var terms = (FormulaTerms)request;
         var existing = await _formulas.FindAsync(formulaId, cancellationToken);
         return existing is null
-            ? await CreateAsync(babyId, formulaId, terms, request.UpdatedAt, cancellationToken)
-            : await UpdateAsync(babyId, existing, terms, request.UpdatedAt, cancellationToken);
+            ? await CreateAsync(babyId, formulaId, request, cancellationToken)
+            : await UpdateAsync(babyId, existing, request.ToTerms(existing), request.UpdatedAt, cancellationToken);
     }
 
-    private async Task<UpsertFormulaResult> CreateAsync(Guid babyId, Guid formulaId, FormulaTerms terms, DateTimeOffset? clientUpdatedAt, CancellationToken cancellationToken)
+    private async Task<UpsertFormulaResult> CreateAsync(Guid babyId, Guid formulaId, UpsertFormulaRequest request, CancellationToken cancellationToken)
     {
+        var clientUpdatedAt = request.UpdatedAt;
         var user = await _currentUser.GetUserAsync(cancellationToken);
-        var created = Formula.Create(formulaId, babyId, terms, user.Id, _timeProvider.GetUtcNow(), clientUpdatedAt);
+        var created = Formula.Create(formulaId, babyId, request.ToTerms(null), user.Id, _timeProvider.GetUtcNow(), clientUpdatedAt);
         var conflict = await TrySaveNewAsync(created, clientUpdatedAt, cancellationToken);
         if (conflict is null)
         {
@@ -70,7 +70,7 @@ internal sealed class FormulaService : IFormulaService
 
         var winner = await _formulas.FindAsync(formulaId, cancellationToken) ?? throw conflict;
         _logger.LogInformation("Formula {FormulaId} was created concurrently; applying the request as an edit", formulaId);
-        return await UpdateAsync(babyId, winner, terms, clientUpdatedAt, cancellationToken);
+        return await UpdateAsync(babyId, winner, request.ToTerms(winner), clientUpdatedAt, cancellationToken);
     }
 
     private async Task<ConcurrentModificationException?> TrySaveNewAsync(Formula created, DateTimeOffset? clientUpdatedAt, CancellationToken cancellationToken)

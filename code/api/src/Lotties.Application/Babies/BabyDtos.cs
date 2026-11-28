@@ -54,6 +54,15 @@ public sealed record BabyResponse
     [JsonConverter(typeof(CamelCaseStringEnumConverter))]
     public RsvMaternalVaccination? RsvMaternalVaccination { get; init; }
 
+    /// <summary>
+    /// Minutes a formula bottle may be used after its start as the family set them, 30-240 (additive); <c>null</c> = the default
+    /// (60, CDC), and also for a Doctor the daily log is not shared with (docs/design/50-bottle-limit.md).
+    /// </summary>
+    public int? FormulaLimitMinutes { get; init; }
+
+    /// <summary>Minutes a breast milk bottle may be used after the baby finished, 30-240 (additive); <c>null</c> = the default (120, CDC).</summary>
+    public int? BreastMilkLimitMinutes { get; init; }
+
     public static BabyResponse For(Baby baby, BabyMember member)
     {
         ArgumentNullException.ThrowIfNull(baby);
@@ -70,8 +79,17 @@ public sealed record BabyResponse
             UserId = member.UserId,
             DoctorScopes = MemberScopeCodes.Of(member),
         };
-        return member.Sees(DoctorScope.Vaccines) ? WithVaccineProfile(response, baby) : response;
+        var view = SectionView.Of(member);
+        var withProfile = view.Sees(DoctorScope.Vaccines) ? WithVaccineProfile(response, baby) : response;
+        return view.Sees(DoctorScope.DailyLog) ? WithBottleLimits(withProfile, baby) : withProfile;
     }
+
+    /// <summary>The bottle limits belong to the daily log (feedings): a Doctor without that section never reads them.</summary>
+    private static BabyResponse WithBottleLimits(BabyResponse response, Baby baby) => response with
+    {
+        FormulaLimitMinutes = baby.FormulaLimitMinutes,
+        BreastMilkLimitMinutes = baby.BreastMilkLimitMinutes,
+    };
 
     private static BabyResponse WithVaccineProfile(BabyResponse response, Baby baby) => response with
     {
@@ -103,6 +121,24 @@ public sealed record UpdateVaccineProfileRequest
             Domain.Vaccinations.VaccineProfile.CoverageOf(request.VaccineProfile),
             request.GestationalAgeWeeks,
             request.RsvMaternalVaccination);
+    }
+}
+
+/// <summary>
+/// Body of <c>PUT /api/v1/babies/{babyId}/bottle-limits</c> (Owners and Parents): both limits, each 30-240 minutes or
+/// <c>null</c> (= the default; "restore default" sends <c>null</c>). Absent is <c>null</c>: the body is the full state.
+/// </summary>
+public sealed record UpdateBottleLimitsRequest
+{
+    public int? FormulaLimitMinutes { get; init; }
+
+    public int? BreastMilkLimitMinutes { get; init; }
+
+    /// <summary>Validates; throws <see cref="Domain.Exceptions.DomainValidationException"/> naming the field.</summary>
+    public static explicit operator BottleLimits(UpdateBottleLimitsRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return BottleLimits.Create(request.FormulaLimitMinutes, request.BreastMilkLimitMinutes);
     }
 }
 

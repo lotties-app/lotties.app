@@ -1,0 +1,38 @@
+{
+  "bottleLimit": {
+    "line": "Limit: {{time}} · {{left}} left",
+    "passed": "Limit passed at {{time}}",
+    "afterFinish": "Limit: {{duration}} after the baby finishes",
+    "announcePassed": "Bottle limit passed at {{time}}",
+    "source": {
+      "cdcFormula": "Reference: CDC. Follow your pediatrician and the formula label.",
+      "cdcBreastMilk": "Reference: CDC. Follow your pediatrician.",
+      "family": "This is the limit set by your family.",
+      "label": "This is the limit on the label of {{name}}, as entered by your family.",
+      "fromStart": "It counts from the start of the feeding. Time since the bottle was prepared is not tracked.",
+      "fromFinish": "It counts from when the baby finishes. A pause counts as finishing.",
+      "unknownContent": "The bottle content is not set, so the formula limit is used."
+    },
+    "settings": {
+      "title": "Bottle limit",
+      "intro": "A running bottle shows the time until which that same bottle may still be used. The same for everyone in the family.",
+      "formula": "Formula: minutes after the feeding starts",
+      "breastMilk": "Breast milk: minutes after the baby finishes",
+      "unit": "min",
+      "usingDefault": "Default: {{duration}}",
+      "restore": "Restore default",
+      "note": "The defaults follow CDC guidance: formula 1 hour from the start of the feeding, breast milk 2 hours after the baby finishes. A label value of a formula comes first. Follow your pediatrician and the formula label.",
+      "save": "Save",
+      "saved": "Saved",
+      "readOnly": "Only an Owner or a Parent can change these.",
+      "summaryFormula": "Formula: {{duration}} after the start",
+      "summaryBreastMilk": "Breast milk: {{duration}} after the baby finishes"
+    },
+    "formula": {
+      "label": "Use within, from the label",
+      "help": "Minutes after the feeding starts, as written on the can. Copy it from the label; leave it empty if the label does not say.",
+      "unit": "min",
+      "clear": "Clear"
+    }
+  }
+}

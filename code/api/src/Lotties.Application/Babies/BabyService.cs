@@ -68,6 +68,18 @@ internal sealed class BabyService : IBabyService
         return ToResponse(baby, user);
     }
 
+    public async Task<BabyResponse> UpdateBottleLimitsAsync(Guid babyId, UpdateBottleLimitsRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var limits = (BottleLimits)request;
+        var user = await _currentUser.GetUserAsync(cancellationToken);
+        var baby = await LoadAsync(babyId, cancellationToken);
+        baby.UpdateBottleLimits(limits);
+        await _babies.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("User {UserId} updated the bottle limits of baby {BabyId}", user.Id, baby.Id);
+        return ToResponse(baby, user);
+    }
+
     private async Task<Baby> LoadAsync(Guid babyId, CancellationToken cancellationToken) =>
         await _babies.FindAsync(babyId, cancellationToken) ?? throw new BabyNotFoundException(babyId);
 

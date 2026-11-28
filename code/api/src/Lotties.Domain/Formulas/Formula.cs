@@ -45,6 +45,9 @@ public sealed class Formula
 
     public bool IsArchived { get; private set; }
 
+    /// <summary>Minutes after the feeding starts, as the family copied them from the label; <c>null</c> = not entered.</summary>
+    public short? LabelLimitMinutes { get; private set; }
+
     public Guid CreatedBy { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -53,7 +56,7 @@ public sealed class Formula
 
     public DateTimeOffset ClientUpdatedAt { get; private set; }
 
-    public FormulaTerms Terms => FormulaTerms.Create(Name, Brand, Stage, Notes, StartedOn, IsCurrent, IsArchived);
+    public FormulaTerms Terms => FormulaTerms.Create(Name, Brand, Stage, Notes, StartedOn, IsCurrent, IsArchived, LabelLimitMinutes);
 
     public static Formula Create(Guid id, Guid babyId, FormulaTerms terms, Guid createdBy, DateTimeOffset now, DateTimeOffset? clientUpdatedAt = null)
     {
@@ -129,6 +132,7 @@ public sealed class Formula
         StartedOn = terms.StartedOn;
         IsCurrent = terms.IsCurrent;
         IsArchived = terms.IsArchived;
+        LabelLimitMinutes = (short?)terms.LabelLimitMinutes;
     }
 }
 
