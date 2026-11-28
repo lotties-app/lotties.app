@@ -12,9 +12,10 @@ public interface IEventService
     Task<UpsertEventResult> UpsertAsync(Guid babyId, Guid eventId, UpsertEventRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// <see cref="UpsertAsync"/> for the app (<c>PUT /events/{id}</c>): first the origin members are checked against the stored
-    /// event (<see cref="Domain.Assistants.AppOrigin"/>: the app writes no origin but <c>handsfree</c> and keeps the others as
-    /// stored), so a client never claims an assistant's name. Throws <see cref="Domain.Exceptions.DomainValidationException"/>.
+    /// <see cref="UpsertAsync"/> for the app (<c>PUT /events/{id}</c>): first the origin members are sanitized against the
+    /// stored event (<see cref="Domain.Assistants.AppOrigin.Sanitize"/>: the app writes no origin but <c>handsfree</c>; any
+    /// other value becomes the stored one or is dropped), so a client never claims an assistant's name nor creates a deletion
+    /// request, and no write is refused for them. The sanitized payload is what is stored and returned.
     /// </summary>
     Task<UpsertEventResult> UpsertFromAppAsync(Guid babyId, Guid eventId, UpsertEventRequest request, CancellationToken cancellationToken = default);
 

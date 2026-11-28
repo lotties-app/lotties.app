@@ -61,7 +61,7 @@ const MAX_FUTURE_END_MS = 5 * 60_000;
 /** The kind of entry an undo removed. */
 export type EntryKind = 'bottle' | 'nursing' | 'sleep' | 'diaper';
 
-/** What hands-free last wrote on this device (kept by lastWrite.ts, in memory only). */
+/** What hands-free last wrote on this device (kept by lastWrite.ts in the device's storage, per account). */
 export type LastWrite =
   | {
       kind: 'created';

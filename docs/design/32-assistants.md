@@ -267,10 +267,11 @@ The Android app's voice shortcuts do the same with `Lotties-Client: android` (ad
 
 The in-app hands-free mode of the phone apps (docs/design/49b-hands-free-logging.md) is not an adapter: it writes through
 the app's local store, as the app, with `via: handsfree` / `updated_via: handsfree` ("Added by Hands-free"). It is the only
-origin the app may write: `PUT /events/{id}` checks the origin members (`AppOrigin`): a new event's `via` and
-`updated_via` are absent or `handsfree`, a stored event keeps its `via` and delete request (or drops them) and its
-`updated_via` may also become `handsfree`; anything else, another adapter's name above all, is 400 `validation_failed`.
-The command layer, the demo and a backup restore are not checked (they call `IEventService.UpsertAsync`).
+origin the app may write: `PUT /events/{id}` sanitizes the origin members (`AppOrigin.Sanitize`): a new event's `via`
+and `updated_via` are absent or `handsfree`, a stored event keeps its `via` and delete request (or drops them) and its
+`updated_via` may also become `handsfree`; any other value, another adapter's name above all, is replaced by the stored
+one or dropped, never refused (a refusal would dead-letter a real change in the app's outbox). The command layer, the
+demo and a backup restore are not sanitized (they call `IEventService.UpsertAsync`).
 
 ## 5.3 Assistants never delete
 

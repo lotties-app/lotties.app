@@ -88,8 +88,15 @@ internal sealed class EventService : IEventService
         var existing = await _events.FindAsync(eventId, cancellationToken);
         if (fromApp)
         {
-            // The stored copy decides only for this baby's event; another baby's id is refused by the upsert rules below.
-            AppOrigin.EnsureAllowed(existing?.BabyId == babyId ? existing.Payload : null, request.Payload);
+            // Never a refusal: an origin the app may not write becomes the stored one (or is dropped). The stored copy counts
+            // only for this baby's event; another baby's id is refused by the upsert rules below. The stale and replay rules
+            // then apply to the sanitized request as to any other.
+            var sanitized = AppOrigin.Sanitize(existing?.BabyId == babyId ? existing.Payload : null, request.Payload);
+            if (!ReferenceEquals(sanitized.Value, request.Payload.Value))
+            {
+                _logger.LogInformation("Upsert of event {EventId} for baby {BabyId}: origin members the app may not write were reset", eventId, babyId);
+                request = request with { Payload = sanitized };
+            }
         }
 
         request = WithHistoryTotals(request);

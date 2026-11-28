@@ -1,67 +1,86 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Lotties.Domain.Events;
-using Lotties.Domain.Exceptions;
 
 namespace Lotties.Domain.Assistants;
 
 /// <summary>
 /// What the app, a normal client of <c>PUT /events/{id}</c>, may write in the origin members of an event payload
-/// (docs/design/49b-hands-free-logging.md section 5; docs/design/32-assistants.md section 5.2). The only origin the app
+/// (docs/design/49b-hands-free-logging.md section 4; docs/design/32-assistants.md section 5.2). The only origin the app
 /// itself writes is <see cref="HandsFree"/>, the in-app hands-free mode of the phone apps:
 /// <list type="bullet">
 /// <item>a new event: <c>via</c> and <c>updated_via</c> absent or <c>handsfree</c>, no delete request;</item>
-/// <item>a stored event: <c>via</c> and the delete request as stored or removed (Keep removes the request), and
-/// <c>updated_via</c> as stored, removed, or <c>handsfree</c> (hands-free stopped a timer another origin started).</item>
+/// <item>a stored event: <c>via</c> and the delete request (<c>delete_requested_via</c>, <c>delete_requested_at</c>) as
+/// stored or removed (Keep removes the request), and <c>updated_via</c> as stored, removed, or <c>handsfree</c>
+/// (hands-free stopped a timer another origin started).</item>
 /// </list>
-/// Anything else, another assistant's name above all, is refused: the app can never claim Alexa, Siri, Android or an AI
-/// assistant, nor ask for a deletion in an assistant's name. An edit that keeps what is stored passes, so a normal edit of
-/// an assistant's entry behaves as before. The assistant adapters write through the command layer, which this check does
-/// not apply to; neither does a backup restore (a file Lotties exported, applied through the event service).
+/// A write is never refused for these members (that would dead-letter a real change in the outbox: an offline edit made
+/// before a Keep elsewhere, the app's "Undo" of a delete that copies an assistant's entry into a new event, an older
+/// app): a value the app may not write is replaced by the stored one, or dropped when there is none (<see cref="Sanitize"/>).
+/// So the app can never claim Alexa, Siri, Android or an AI assistant, nor create a deletion request, and an edit that
+/// keeps what is stored passes unchanged, as before. The assistant adapters write through the command layer, which this
+/// does not apply to; neither does a backup restore (a file Lotties exported, applied through the event service).
 /// </summary>
 public static class AppOrigin
 {
     /// <summary>The origin of the in-app hands-free mode (<c>via</c> / <c>updated_via</c>).</summary>
     public const string HandsFree = "handsfree";
 
-    /// <summary>Throws <see cref="DomainValidationException"/> when <paramref name="requested"/> writes an origin the app may not write.</summary>
+    /// <summary>
+    /// <paramref name="requested"/> with every origin member the app may not write replaced by the stored value, or removed
+    /// when <paramref name="stored"/> has none (a new event, or a member it does not carry). The same instance when nothing
+    /// had to change, so an allowed request keeps its exact representation; deterministic, so a replay gives the same payload.
+    /// </summary>
     /// <param name="stored">The stored event's payload, <c>null</c> for a new event.</param>
     /// <param name="requested">The payload the client sent.</param>
-    public static void EnsureAllowed(EventPayload? stored, EventPayload requested)
+    public static EventPayload Sanitize(EventPayload? stored, EventPayload requested)
     {
-        using var asked = JsonDocument.Parse(requested.Value);
-        if (asked.RootElement.ValueKind != JsonValueKind.Object)
+        if (JsonNode.Parse(requested.Value) is not JsonObject asked)
         {
-            return;
+            return requested;
         }
 
-        using var kept = stored is { } before ? JsonDocument.Parse(before.Value) : null;
-        var keptRoot = kept?.RootElement;
-        Check(asked.RootElement, keptRoot, AssistantOrigin.ViaMember, handsFreeAllowed: stored is null);
-        Check(asked.RootElement, keptRoot, AssistantOrigin.UpdatedViaMember, handsFreeAllowed: true);
-        Check(asked.RootElement, keptRoot, AssistantOrigin.DeleteRequestedViaMember, handsFreeAllowed: false);
+        var kept = stored is { } before ? JsonNode.Parse(before.Value) as JsonObject : null;
+        var isNew = stored is null;
+        var changed = Settle(asked, kept, AssistantOrigin.ViaMember, handsFreeAllowed: isNew);
+        changed |= Settle(asked, kept, AssistantOrigin.UpdatedViaMember, handsFreeAllowed: true);
+        changed |= Settle(asked, kept, AssistantOrigin.DeleteRequestedViaMember, handsFreeAllowed: false);
+        changed |= Settle(asked, kept, AssistantOrigin.DeleteRequestedAtMember, handsFreeAllowed: false);
+        return changed ? EventPayload.From(asked.ToJsonString()) : requested;
     }
 
-    private static void Check(JsonElement asked, JsonElement? stored, string member, bool handsFreeAllowed)
+    private static bool IsHandsFree(JsonNode? value) =>
+        value is JsonValue text && text.GetValueKind() == JsonValueKind.String && text.GetValue<string>() == HandsFree;
+
+    /// <summary>Puts back the stored value of <paramref name="member"/> (or removes it) when the asked one is not allowed; true when it changed.</summary>
+    private static bool Settle(JsonObject asked, JsonObject? stored, string member, bool handsFreeAllowed)
     {
-        if (!asked.TryGetProperty(member, out var value))
+        if (!asked.TryGetPropertyValue(member, out var value))
         {
-            return;
+            return false;
         }
 
-        if (handsFreeAllowed && value.ValueKind == JsonValueKind.String && value.GetString() == HandsFree)
+        if (handsFreeAllowed && IsHandsFree(value))
         {
-            return;
+            return false;
         }
 
-        if (stored is { ValueKind: JsonValueKind.Object } kept
-            && kept.TryGetProperty(member, out var storedValue)
-            && JsonElement.DeepEquals(storedValue, value))
+        JsonNode? storedValue = null;
+        var storedHas = stored is not null && stored.TryGetPropertyValue(member, out storedValue);
+        if (storedHas && JsonNode.DeepEquals(storedValue, value))
         {
-            return;
+            return false;
         }
 
-        throw new DomainValidationException(
-            $"payload.{member}",
-            $"The app may not set '{member}' to this value: it keeps the stored value, removes it, or writes '{HandsFree}' where hands-free may.");
+        if (storedHas)
+        {
+            asked[member] = storedValue?.DeepClone();
+        }
+        else
+        {
+            asked.Remove(member);
+        }
+
+        return true;
     }
 }

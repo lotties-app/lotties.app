@@ -64,7 +64,10 @@ One pure module decides, one module writes:
   `handsFree/onlyWriter.test.ts` fails if any other source of `handsFree/`, `voiceLab/` or `voice/` writes (app write
   commands, the store's write calls, the outbox), if the runner uses another command, or if anything but
   `voiceLab/useHandsFree.ts` calls the runner (the guided test never does).
-- `code/web/src/handsFree/lastWrite.ts`: what hands-free last wrote on this device (memory only, for this app session).
+- `code/web/src/handsFree/lastWrite.ts`: what hands-free last wrote on this device, kept per account in the device's
+  storage (`settings/handsFreeLastWrite.ts`, key `lotties.hands-free.last-write`: kind, account, baby, event id, entry
+  kind, when, edit stamp; never anything said), validated on read (corrupt or foreign data is "nothing to undo"),
+  cleared at sign-out and on an account switch (`session/deviceState.ts`) and when hands-free is switched off.
 
 **Rule 1, the origin marker.** Every entry it creates carries `via: "handsfree"` (including the `woke_up` marker). A stop
 of an entry another origin made adds `updated_via: "handsfree"` and keeps that entry's `via`; stopping its own entry
@@ -72,13 +75,20 @@ changes no marker (the assistants' `AssistantOrigin.Changed`). The web shows "Ad
 livres" and "Finished by Hands-free" / "Finalizado por Mãos livres" (`assistants.origin.*`) wherever the assistants'
 origin shows (day row, event sheet, read-only sheet); the editor keeps the members through a normal edit, as for
 assistant entries. Sync and backup carry the payload as is (no change needed). **Server:** `PUT /events/{id}` now
-checks the origin members (`Lotties.Domain/Assistants/AppOrigin.cs`, called by `EventService.UpsertFromAppAsync`): on a
-new event `via` and `updated_via` may be absent or `handsfree` and there is no delete request; on a stored event `via`
-and the delete request stay as stored or are removed (Keep), and `updated_via` may also become `handsfree`. Anything
-else is 400 `validation_failed` (`payload.via`, `payload.updated_via`, `payload.delete_requested_via`): the app can never
-claim Alexa, Siri, Android or an AI assistant. Before this change the server accepted any client value. The assistant
-adapters (command layer), the demo and a backup restore write through `UpsertAsync` and are not checked. Alexa and MCP
-behaviour is unchanged.
+sanitizes the origin members (`Lotties.Domain/Assistants/AppOrigin.cs` `Sanitize`, called by
+`EventService.UpsertFromAppAsync`): on a new event `via` and `updated_via` may be absent or `handsfree` and there is no
+delete request; on a stored event `via` and the delete request (`delete_requested_via`, `delete_requested_at`) stay as
+stored or are removed (Keep), and `updated_via` may also become `handsfree`. Any other value is **replaced by the stored
+one, or dropped** when the stored event (or a new one) has none; a write is never refused for it. So the app can never
+claim Alexa, Siri, Android or an AI assistant nor create a deletion request, and no real change is lost: the web outbox
+dead-letters a 400 (`sync/failures.ts`: 4xx is permanent) and the app has a path that copies a whole payload into a new
+event (`restoreDeletedEvent`, the Undo of a delete, `now/nightEndsWakeUp.ts`), which now stores the copy without the
+assistant's marks instead of failing. The sanitized payload is what is stored and returned; an allowed request keeps its
+exact representation; a replay gives the same sanitized payload (same representation, no new timestamp); a stale write
+is still ignored by the last-write-wins rule, so a Keep followed by an older offline edit carrying the request keeps the
+request removed, and a newer edit carrying it is applied without it (`AppOriginTests`). Before this change the server
+accepted any client value. The assistant adapters (command layer), the demo and a backup restore write through
+`UpsertAsync` and are not sanitized. Alexa and MCP behaviour is unchanged.
 
 **Rule 2, only stops on others' entries.** On an entry it did not create, the only change is stopping it while it runs
 (there is no pause or resume command in this version; when one is added, a pause follows the stop rule and a resume is
@@ -108,7 +118,8 @@ minutes since hands-free created it (`undo_expired` after); still marked `via: h
 hands-free wrote, so any edit by a person, here or synced from another phone, refuses it (`undo_edited`); the person's
 own entry and one she may change (`undo_not_own`); a role that logs (`not_allowed`). One level: after an undo the slot is
 empty, so a second undo says "nothing to undo" and never walks back to older entries; an entry already deleted is
-"nothing to undo". The slot is memory only: closing the app forgets it (then "nothing to undo"). This is a deliberate
+"nothing to undo". The slot survives the app being closed or killed by the phone, so the 60 minutes are real; it is
+forgotten at sign-out, on an account switch and when hands-free is switched off. This is a deliberate
 exception for hands-free; the remote assistants still never delete (design 32 section 5.3, CLAUDE.md).
 
 ## 5. Privacy
@@ -138,7 +149,8 @@ Screenshots (pt-BR, 360 px, generated from `/dev/voice-lab`): `docs/design/scree
 - A nursing stop that would change a non-empty value (sides switched) is refused rather than relaxed.
 - Low confidence: above 0 and below 0.4 for the alternative used; 0 and missing are "not reported" (engines differ).
 - One undo slot for the device (not per baby); undo for another baby than the slot's says "nothing to undo".
-- The slot lives in memory only (no storage, nothing to clear at sign-out).
+- The slot is stored per account on the device (coordinator review: the phone often kills the app at night), with
+  the same refusals after a restart.
 - No dry-run toggle in Speak; the guided test is the dry mode.
 - "apagar"/"delete" and medicine words get their own reasons instead of "no command words".
 - The Hands-free tab of the voice commands page shows only in the phone apps of a build with it.

@@ -798,12 +798,16 @@ What is new for privacy:
   another origin started): the word only, never what was said. Undo is the normal soft delete of hands-free's own last
   entry (rules in design 49b section 4).
 - **Not stored:** the audio (never, as before), the recognised text and the n-best list (page memory only, dropped when the
-  page closes; never logged, exported or sent), and the undo slot (which entry hands-free made last, in memory only until
-  the app closes).
+  page closes; never logged, exported or sent).
+- **Kept on the device:** the undo slot (`localStorage` `lotties.hands-free.last-write`: which entry hands-free made last,
+  for which account and baby, when, and its edit stamp, or that the last thing was a stop; ids and times only), until
+  hands-free writes again, she switches it off, signs out or another account signs in, so undo still works after the
+  phone closed the app; the policy's device-storage line says so.
 - **No new recipient, no new third party, no new server call:** the writes are the existing `PUT`/`DELETE
-  /babies/{id}/events/{eventId}` of the sync. The server now refuses a client-supplied origin other than `handsfree`
-  (`AppOrigin`, 400 `validation_failed` on `payload.via`, `payload.updated_via`, `payload.delete_requested_via`), so the app
-  cannot claim Alexa, Siri, Android or an AI assistant; a backup restore still carries the origins its file holds.
+  /babies/{id}/events/{eventId}` of the sync. The server now sanitizes the origin members a client sends (`AppOrigin`):
+  any value but `handsfree` where hands-free may write it becomes the stored value or is dropped (never a refusal, so no
+  real change is dead-lettered), so the app cannot claim Alexa, Siri, Android or an AI assistant nor create a deletion
+  request; a backup restore still carries the origins its file holds.
 - **The opt-in does not carry over:** the stored value changed (`lotties.voice-test.opt-in` = `logs`); a person who turned
   on the policy-18 test (`on`) reads as off, sees "Hands-free changed: it now logs entries" and the new explainer.
 
@@ -824,8 +828,8 @@ Facts, checked against `feat/handsfree-log` on 2026-11-28:
 | Every created entry carries `via: handsfree`; a stop of another origin's entry adds `updated_via: handsfree` | `handsFree/handsFreeRules.ts` (`marked`, `markedChanged`), tests |
 | The text is not kept: the alternatives go from the listen result to the parser inside the runner and are dropped; the page keeps the last five results (heard text and outcome) in React state only; nothing is logged | `voiceLab/useHandsFree.ts`, `voiceLab/VoiceLabPage.test.tsx` (console and app log spied) |
 | The guided test never writes (tested on a real local store) | `voiceLab/VoiceLabPage.test.tsx` |
-| The undo slot is memory only | `handsFree/lastWrite.ts` |
-| The server accepts only `handsfree` from the app | `Lotties.Domain/Assistants/AppOrigin.cs`, `EventService.UpsertFromAppAsync`, `AppOriginTests` |
+| The undo slot holds ids and times only, is validated on read, and is cleared at sign-out, on an account switch and when hands-free is switched off | `handsFree/lastWrite.ts`, `settings/handsFreeLastWrite.ts`, `session/deviceState.ts`, `handsFree/lastWrite.test.ts` |
+| The server stores no client origin but `handsfree` (others reset to the stored value or dropped, never refused) | `Lotties.Domain/Assistants/AppOrigin.cs`, `EventService.UpsertFromAppAsync`, `AppOriginTests` |
 | Viewer and Doctor write nothing; a Caregiver keeps the app's lock on someone else's timer | `handsFree/handsFreeRules.ts`, tests |
 
 Version: **minor, policy 19, consent entry `2026-11-28.2`** (design 38 section 2, decision 3, and section 11). Reasoning:
@@ -833,7 +837,8 @@ no new kind of data reaches Lotties (the entries are the same events a tap write
 undeclared payload member the assistants and the cry monitor already write), no new recipient, no change of rights,
 purpose of the service or controller; the feature stays opt-in, off by default, and asks again before it logs. Existing
 consents stay valid (the newest material entry is still `2026-11-15.1`). This is the recommended default, not a legal
-review: no lawyer has approved it.
+review: no lawyer has approved it. Not published yet: the device-storage line (the undo slot kept on the device) was edited in
+place and the entry's `textDigest` updated, no new entry.
 
 Open points (not decided here):
 

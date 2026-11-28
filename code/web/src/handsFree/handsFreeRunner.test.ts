@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BabyRoutineDb } from '../db/database';
 import { createEvent, editEvent } from '../db/eventCommands';
 import type { BabyRole } from '../db/models';
@@ -192,5 +192,42 @@ describe('undo', () => {
     await say('fralda de xixi', 0);
     expect((await undo(1, 'Viewer')).outcome.code).toBe('not_allowed');
     expect((await db.events.get('hf-1'))?.deletedAt).toBeNull();
+  });
+
+  it('survives the app being closed and opened again within the 60 minutes', async () => {
+    await say('mamadeira de 90', 0);
+    // A restart: every module is loaded afresh; only the device's storage and the local store remain.
+    vi.resetModules();
+    const fresh = await import('./handsFreeRunner');
+    const run = await fresh.runCommand(db, { kind: 'undo' }, context(45));
+    expect(run.outcome.code).toBe('undone');
+    expect((await db.events.get('hf-1'))?.deletedAt).toBe(at(45).toISOString());
+    // One level, after the restart too.
+    expect((await fresh.runCommand(db, { kind: 'undo' }, context(46))).outcome.code).toBe(
+      'nothing_to_undo',
+    );
+  });
+
+  it('after a restart still refuses past 60 minutes, after a stop, and on corrupt stored data', async () => {
+    await say('fralda de xixi', 0);
+    vi.resetModules();
+    const late = await import('./handsFreeRunner');
+    expect((await late.runCommand(db, { kind: 'undo' }, context(61))).outcome.code).toBe(
+      'undo_expired',
+    );
+
+    await say('dormiu', 62);
+    await say('acordou', 90);
+    vi.resetModules();
+    const afterStop = await import('./handsFreeRunner');
+    expect((await afterStop.runCommand(db, { kind: 'undo' }, context(91))).outcome.code).toBe(
+      'undo_stop',
+    );
+
+    await say('fralda de cocô', 92);
+    window.localStorage.setItem('lotties.hands-free.last-write', '{"kind":"created","eventId":');
+    expect((await undo(93)).outcome.code).toBe('nothing_to_undo');
+    // Diaper, sleep, wake-up marker, diaper: nothing was removed.
+    expect(await live()).toHaveLength(4);
   });
 });

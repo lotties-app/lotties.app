@@ -10,6 +10,8 @@
  * app entry must never reach the voice test's code (voiceLab/voiceLabSwitch.test.tsx).
  */
 
+import { clearHandsFreeLastWrite } from './handsFreeLastWrite';
+
 const KEY = 'lotties.voice-test.opt-in';
 /**
  * The opt-in of this version: hands-free logs entries (docs/design/49b-hands-free-logging.md). The value of
@@ -44,6 +46,8 @@ export function readVoiceTestOptInChanged(): boolean {
 }
 
 export function writeVoiceTestOptIn(on: boolean): void {
+  // Off: nothing hands-free wrote can be undone any more.
+  if (!on) clearHandsFreeLastWrite();
   try {
     if (on) window.localStorage.setItem(KEY, ON);
     else window.localStorage.removeItem(KEY);

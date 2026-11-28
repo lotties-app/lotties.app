@@ -583,7 +583,7 @@ export const privacyPtBR: PolicyDocument = {
             'Preferências e atalhos: idioma, tema, o bebê selecionado, botões fixados, cartões dispensados, valores e estimativas recentes e quantas vezes você abre cada item da Central (para ordenar seus atalhos).',
             'Um link de convite enquanto você faz login, por um instante (armazenamento de sessão).',
             'Se você usar o Monitor de choro: que você concordou neste aparelho (quando, e com qual versão do texto) e a sensibilidade escolhida. Nunca nenhum som.',
-            'Se você ligar o modo mãos livres em um app de celular: que ele está ligado, até você desligar ou sair da conta, e, enquanto o app fica aberto, qual registro ele fez por último (para o Desfazer). Nunca nenhum som nem texto reconhecido.',
+            'Se você ligar o modo mãos livres em um app de celular: que ele está ligado, e qual registro ele fez por último e quando (para o Desfazer funcionar mesmo depois que o app foi fechado), até você desligar ou sair da conta. Nunca nenhum som nem texto reconhecido.',
             'Os arquivos do próprio app, para que ele abra offline. Nenhum registro fica nesse cache.',
           ],
         },

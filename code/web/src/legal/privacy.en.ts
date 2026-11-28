@@ -579,7 +579,7 @@ export const privacyEn: PolicyDocument = {
             'Preferences and shortcuts: language, theme, the selected baby, pinned buttons, dismissed cards, recent values and estimates, and how often you open each place in the Hub (to order your shortcuts).',
             'An invite link while you sign in, for a moment (session storage).',
             'If you use the Cry monitor: that you agreed on this device (when, and to which version of the text) and the sensitivity you chose. Never any sound.',
-            'If you turn on the hands-free mode in a phone app: that it is on, until you turn it off or sign out, and, while the app stays open, which entry it logged last (for Undo). Never any sound or recognised text.',
+            'If you turn on the hands-free mode in a phone app: that it is on, and which entry it logged last and when (so that Undo still works after the app was closed), until you turn it off or sign out. Never any sound or recognised text.',
             "The app's own files, so that it opens offline. No records are kept in that cache.",
           ],
         },
