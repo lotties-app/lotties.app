@@ -122,10 +122,12 @@ every alternative gets the rules of tap and speak (`tapParser.ts` `tapRefusal`):
 - `cut_short`: the sentence ends on a connector, a preposition or an article ("de", "com", "e", "o", "a", "no", "pra"...;
   "of", "with", "and", "the", "to"...), for every command: the recogniser may have cut it before the word that mattered
   ("mamadeira de 120 com", "dei 100 ml de leite com", "bottle of 120 of");
-- `formula_dose`: a dose verb ("dei", "deu", "tomou"..., "gave"...) with "fórmula" and no bottle word ("mamadeira",
-  "bottle") and no "leite" / "milk" anywhere: a compounded medicine is also a "fórmula" ("dei 30 da fórmula"). "mamadeira
-  de 90 de fórmula", "dei a mamadeira de 90 de fórmula", "dei 90 de leite artificial" and "90 ml bottle of formula" still
-  write; "deu 90 de fórmula" (vector `pt-num-15`) now refuses;
+- `formula_dose`: a dose verb ("dei", "deu", "tomou"..., "gave"...) with "fórmula", no bottle word ("mamadeira",
+  "bottle"), no "leite" / "milk" anywhere, and an amount of 30 ml or less (after the unit: 1 fl oz counts as small) or
+  none: a compounded medicine is also a "fórmula" ("dei 30 da fórmula", "dei 25 ml da fórmula"). Fix round 2
+  (orchestrator decision): a larger amount is how people log a formula bottle, so "deu 120 de fórmula", "dei 90 ml de
+  fórmula", "deu 60 de fórmula", "gave 120 ml of formula", "she had 4 ounces of formula" write, as do "mamadeira de 90
+  de fórmula" and "90 ml bottle of formula";
 - `question`: "já" ("ela já acordou", "ela já fez xixi") and the English "yet", and a question tag at the end ("she woke
   up right", unless it is the side of a breastfeed);
 - `instruction`: an order to someone to change a diaper: "troca a fralda" ("troca de fralda" is the noun and writes),
@@ -137,10 +139,18 @@ outside the closed vocabulary (`NOISE_MAX_UNKNOWN`): "hmm" or a lone unknown nam
 "usei <name> no nariz", "passei <name>", "applied ointment" refuse the list. The medicine list gained the forms and names
 the tester used (pomada, creme, nebulizar and inalar forms, termômetro, sachê, atrovent, maresis, daktarin, amoxil,
 clavulin, floratil, enterogermina, remedinho, pedialyte...; ointment, cream, shots, nebulizer, thermometer...), and
-"cólica" joined "febre" as a dose context ("dei o da cólica"). "nenê" is a word for the baby, like "neném". Pronouns stay
+"cólica" joined "febre" as a dose context ("dei o da cólica"). Fix round 2 added "magnésia" ("leite de magnésia",
+"milk of magnesia" hold the milk word, so the name refuses them as a medicine in every position of the list), bactrim,
+novamox, hidrafix, tamiflu, cataflam, fluimucil, benzetacil, simeco, klaricid, manipulado / manipulada and compounded;
+generic words such as "tosse", "dor" or "sono" are not medicine words (they would break normal commands). "nenê" is a word for the baby, like "neném". Pronouns stay
 accepted ("ele acordou"). `tapRunner.test.ts` runs the corpus, his medicine sentences and the tier B cases through
 `runHeard` on a real store, with the parser wrapped so a test can make it let a small bottle through: removing `tapGate`
 or the strict reading fails it (checked by mutation).
+
+**Known holes (accepted, fix round 2).** A lone word outside the vocabulary in a lower alternative is noise
+(`NOISE_MAX_UNKNOWN`), so ["mamadeira de 120", "<a name>"] writes the bottle; trailing fillers ("aí", "então", "so")
+and a leading "aí" ("aí acordou") read as fillers, so they do not refuse; pronouns ("ele acordou") are accepted; a
+recogniser that turns a medicine's name into a vocabulary word in the best alternative cannot be told apart.
 
 **The plan check.** `handsFree/tapRules.ts` `tapGate` runs on the plan before the runner writes: it asks `wakeTier` (the
 wake mode's tier, handsFree/wakeRules.ts) and refuses any tier B reason except the two tap and speak was approved to
@@ -154,10 +164,11 @@ later does not compile until it is decided there. `noisy` cannot happen (no wake
 the person's units, never a medicine name, never advice. `tapPipeline.test.ts` fails for a reason without a sentence.
 The screen's hint and the voice commands page say to say only the command.
 
-**What it costs.** 25 of the 152 command vectors (24, and `pt-num-15` "deu 90 de fórmula" since fix round 1) of the parser now refuse in tap and speak (states such as "mamando",
+**What it costs.** 24 of the 152 command vectors (`pt-num-15` "deu 90 de fórmula" refused in fix round 1 and writes
+again since fix round 2) of the parser now refuse in tap and speak (states such as "mamando",
 "ela está dormindo"; sides alone such as "esquerdo", "left side"; bare stops "parou", "terminou", "stop", "done"; "ela
 tomou 120 ml" and "she drank about 90 ml" without a bottle word; "terminou a mamadeira de 120"; the 16 ml and 500 ml
-bottles), pinned in `tapPipeline.test.ts` `TAP_REFUSES`; of the tester's 136 normal commands, the 31 that write in
+bottles), pinned in `tapPipeline.test.ts` `TAP_REFUSES`; of the tester's 136 normal commands, the 30 that write in
 no log are pinned in `NORMAL_REFUSED`; the parser vectors themselves are unchanged. Two of the 35
 guided test phrases (pt 9 "mamando no lado esquerdo", en 3 "left side") are now phrases that must log nothing. The voice
 commands guide lists "left breast", "done nursing" and "terminou a mamada" instead of "left side", "done" and "parou".

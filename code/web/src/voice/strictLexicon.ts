@@ -236,6 +236,21 @@ const PT_MEDICINE = [
   'lactulona',
   'muvinlax',
   'pedialyte',
+  // fix round 2
+  'magnesia',
+  'bactrim',
+  'novamox',
+  'hidrafix',
+  'tamiflu',
+  'cataflam',
+  'fluimucil',
+  'benzetacil',
+  'simeco',
+  'klaricid',
+  'manipulado',
+  'manipulada',
+  'manipulados',
+  'manipuladas',
 ];
 
 const EN_MEDICINE = [
@@ -304,6 +319,11 @@ const EN_MEDICINE = [
   'zarbees',
   'amoxil',
   'atrovent',
+  // fix round 2
+  'magnesia',
+  'compounded',
+  'tamiflu',
+  'bactrim',
 ];
 
 function ptWords(): Omit<StrictWords, 'vocabulary' | 'seqOnly' | 'sequences'> {

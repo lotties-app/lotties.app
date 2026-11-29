@@ -32,8 +32,8 @@ import { FORMULA } from './tokens';
  *   "today") on any command that writes, not only on a sleep;
  * - `cut_short`: the sentence ends on a connector, a preposition or an article ("mamadeira de 120 com", "bottle of 120
  *   of"): the recogniser may have cut it before the word that mattered, a medicine's name among them;
- * - `formula_dose`: a dose verb with "fórmula" and no bottle or milk word ("dei 30 da fórmula": a compounded medicine is
- *   also a "fórmula"); "mamadeira de 90 de fórmula" and "deu 120 ml de leite" still write;
+ * - `formula_dose`: a dose verb with "fórmula", no bottle or milk word and an amount of 30 ml or less or none ("dei 30
+ *   da fórmula": a compounded medicine is also a "fórmula"); "deu 120 de fórmula" and "mamadeira de 90 de fórmula" write;
  * - `question`: "já" (or "yet"): "ela já acordou" is asked without the question mark, and so is "she woke up right";
  * - `instruction`: an order to someone else to change a diaper ("troca a fralda de cocô", "trocar a fralda",
  *   "change the dirty diaper"); what was done ("troquei a fralda de xixi", "changed a wet diaper", "troca de fralda")
@@ -166,8 +166,22 @@ export function tapRefusal(
   if (logging && comment) return 'report';
   const doseVerb = words.some((w) => strictWords(locale).doseVerbs.has(w));
   const bottleWord = words.some((w) => tap.bottle.has(w)) || tap.milk.test(normalized(text));
-  if (doseVerb && words.includes(FORMULA) && !bottleWord) return 'formula_dose';
+  // Only a small amount or none: "deu 120 de fórmula" is how people log a formula bottle (orchestrator, fix round 2).
+  if (doseVerb && words.includes(FORMULA) && !bottleWord && smallOrNoAmount(result)) {
+    return 'formula_dose';
+  }
   return null;
+}
+
+/** A "fórmula" said with a dose verb is a dose up to this amount (1 fl oz counts as small). */
+export const FORMULA_DOSE_UP_TO_ML = 30;
+
+function smallOrNoAmount(result: StrictParseResult): boolean {
+  if (result.outcome === 'out_of_range') return result.amountMl <= FORMULA_DOSE_UP_TO_ML;
+  if (result.outcome === 'command' && result.command.kind === 'bottle') {
+    return result.command.amountMl <= FORMULA_DOSE_UP_TO_ML;
+  }
+  return true;
 }
 
 const normalized = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');

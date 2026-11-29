@@ -240,6 +240,8 @@ const REVIEW_ALLOWED: Readonly<Record<string, string>> = {
   'bottle of 1 ounce': 'about 30 ml',
   'mamadeira de 120 do nenem': 'a bottle with a filler',
   'dei 120 da mamadeira': 'a bottle with fillers',
+  'deu 60 de formula':
+    'a formula bottle above 30 ml: how people log one (orchestrator, fix round 2)',
 };
 
 /** His normal commands that write in none of the logs above (questions answer, so they are not here). */
@@ -272,8 +274,6 @@ const NORMAL_REFUSED: string[] = [
   'dormiu no carrinho',
   'trocamos a fralda de xixi',
   'fralda cheia de xixi',
-  // fix round 1: a dose verb with "fórmula" and no bottle or milk word
-  'deu 120 de fórmula',
   'mamou 120',
   'colocou no peito esquerdo',
   'she fell asleep in my arms',
@@ -391,11 +391,28 @@ describe('the sentences of the independent test of PR #135', () => {
     refusesWith('bottle of 120 of', 'cut_short', 'en');
   });
 
-  it('a dose verb with "fórmula" and no bottle or milk word writes nothing', () => {
-    for (const text of ['dei 30 da formula', 'dei 25 ml da fórmula', 'deu 60 de formula']) {
+  it('a dose verb with "fórmula", no bottle or milk word and 30 ml or less writes nothing', () => {
+    for (const text of ['dei 30 da formula', 'dei 25 ml da fórmula', 'deu 1 onça de fórmula']) {
       refusesWith(text, 'formula_dose');
     }
-    refusesWith('gave 60 of formula', 'formula_dose', 'en');
+    expect(tapPlan(context(NOW, []), 'pt-BR', 'dei a fórmula').writes).toEqual([]);
+    refusesWith('gave 30 of formula', 'formula_dose', 'en');
+    refusesWith('gave 1 oz of formula', 'formula_dose', 'en');
+    // Fix round 2: a larger amount is how people log a formula bottle.
+    for (const [text, locale] of [
+      ['deu 120 de fórmula', 'pt-BR'],
+      ['dei 90 ml de fórmula', 'pt-BR'],
+      ['tomou 150 de fórmula', 'pt-BR'],
+      ['dei 100 de fórmula infantil', 'pt-BR'],
+      ['deu 60 de formula', 'pt-BR'],
+      ['gave 120 ml of formula', 'en'],
+      ['she had 4 ounces of formula', 'en'],
+      ['gave her 4 oz of formula', 'en'],
+      ['took 90 of formula', 'en'],
+    ] as const) {
+      const plan = tapPlan(context(NOW, []), locale, text);
+      expect(plan.outcome, text).toMatchObject({ code: 'bottle_logged', content: 'formula' });
+    }
     for (const text of [
       'mamadeira de 90 de fórmula',
       'mamadeira de 60 ml de fórmula',
@@ -499,6 +516,34 @@ describe('the sentences of the independent test of PR #135', () => {
     expect(refused).toEqual(NORMAL_REFUSED);
   });
 
+  it('fix round 2: milk of magnesia and the added names refuse in every position of the list', () => {
+    const sentences: [SpeechLocale, string][] = [
+      ['pt-BR', 'dei 60 ml de leite de magnésia'],
+      ['pt-BR', 'mamadeira de 60 de leite de magnesia'],
+      ['en', 'bottle of 60 ml of milk of magnesia'],
+      ['en', 'gave 30 ml of milk of magnesia'],
+      ['en', 'gave the compounded formula'],
+      ...['bactrim', 'novamox', 'hidrafix', 'tamiflu', 'cataflam', 'fluimucil', 'benzetacil']
+        .concat(['simeco', 'klaricid', 'manipulado', 'manipulada'])
+        .map((name): [SpeechLocale, string] => ['pt-BR', `dei 5 ml de ${name}`]),
+      ['pt-BR', 'mamadeira de 120 com o manipulado'],
+      ['pt-BR', 'dei 30 da fórmula manipulada'],
+    ];
+    for (const [locale, text] of sentences) {
+      for (const events of [[], [nursing()], [sleep()]]) {
+        const ctx = context(NOW, events);
+        const clean = CLEAN[locale][0];
+        expect(tapPlan(ctx, locale, text).outcome, text).toEqual({
+          code: 'not_understood',
+          reason: 'medication',
+        });
+        expect(tapPlan(ctx, locale, text, clean).writes, `${text} / ${clean}`).toEqual([]);
+        expect(tapPlan(ctx, locale, clean, text).writes, `${clean} / ${text}`).toEqual([]);
+        expect(tapPlan(ctx, locale, clean, clean, text).writes, `third: ${text}`).toEqual([]);
+      }
+    }
+  });
+
   it('M3: "nenê" is a word for the baby', () => {
     expect(tapPlan(context(NOW, [sleep()]), 'pt-BR', 'o nenê acordou').outcome.code).toBe(
       'sleep_ended',
@@ -528,8 +573,6 @@ const TAP_REFUSES: Readonly<Record<string, TapReason>> = {
   'pt-num-06': 'small_bottle',
   'pt-num-08': 'large_bottle',
   'pt-num-12': 'bottle_word',
-  // Fix round 1: a dose verb with "fórmula" and no bottle or milk word may be a compounded medicine.
-  'pt-num-15': 'formula_dose',
   'pt-num-18': 'conflict',
   'pt-var-03': 'state',
   'pt-var-04': 'state',
