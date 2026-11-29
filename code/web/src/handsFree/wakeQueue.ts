@@ -6,14 +6,15 @@ import {
   type HandsFreeCommand,
   type PauseTarget,
 } from '../voice/commandParser';
-import {
-  planHandsFree,
-  type HandsFreeCode,
-  type EntryKind,
-  type HandsFreePlan,
-  type LastWrite,
+import type {
+  EntryKind,
+  HandsFreeCode,
+  HandsFreeContext,
+  HandsFreePlan,
+  LastWrite,
 } from './handsFreeRules';
-import { contextFromSlice, type PlanningSlice } from './planningSlice';
+import type { PlanningSlice } from './planningSlice';
+import { EARLIEST_SPOKEN_AT, planOnSlice, wakeTier, type WakePlan } from './wakeRules';
 
 /*
  * The native queue of parsed commands (docs/design/51-wake-word.md sections 3.3 and 3.4, iOS with the screen locked):
@@ -32,15 +33,15 @@ export interface WakeQueueEntry {
   /** Epoch ms of the spoken moment: the clock of the plan, now and at the drain. */
   spokenAt: number;
   command: HandsFreeCommand;
+  /** What native decided at speak time; never trusted alone (`needsConfirmation` decides again). */
   tier: 'A' | 'B';
-  /** Epoch ms of the "sim" (tier B only); a tier B entry without it is never written. */
+  /** Epoch ms of the "sim"; an entry that needs one and lacks it is never written. */
   confirmedAt: number | null;
   /** What the phone said at speak time (an outcome code, never words). */
   preOutcome: HandsFreeCode;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const CODE = /^[a-z_]{1,40}$/;
 const PAUSE_TARGETS: readonly (PauseTarget | null)[] = ['nursing', 'bottle', 'sleep', null];
 
 type Loose = Record<string, unknown>;
@@ -107,13 +108,68 @@ const ENTRY_KEYS = [
   'preOutcome',
 ];
 
-const epoch = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && value > 0;
+/** Every outcome code the phone may have said (`satisfies` keeps the list equal to the type). */
+const OUTCOME_CODES = {
+  bottle_logged: true,
+  bottle_started: true,
+  nursing_started: true,
+  nursing_stopped: true,
+  sleep_started: true,
+  sleep_ended: true,
+  diaper_logged: true,
+  undone: true,
+  timer_paused: true,
+  timer_resumed: true,
+  last_feed: true,
+  no_feeds: true,
+  milk_today: true,
+  no_milk_today: true,
+  needs_amount: true,
+  out_of_range: true,
+  ambiguous: true,
+  low_confidence: true,
+  not_understood: true,
+  not_allowed: true,
+  not_available: true,
+  invalid: true,
+  sleep_already_running: true,
+  nursing_already_running: true,
+  no_running_sleep: true,
+  several_running_sleeps: true,
+  no_running_nursing: true,
+  several_running_nursing: true,
+  locked: true,
+  stop_changes_entry: true,
+  needs_details: true,
+  nothing_to_undo: true,
+  undo_stop: true,
+  undo_expired: true,
+  undo_edited: true,
+  undo_not_own: true,
+  undo_pause: true,
+  pause_nothing_running: true,
+  already_paused: true,
+  not_paused: true,
+  none_to_pause: true,
+  none_to_resume: true,
+  several_timers: true,
+  pause_unsupported: true,
+  pause_changes_entry: true,
+} satisfies Record<HandsFreeCode, true>;
 
-/** One entry of `hands-free-queue.json` as native returns it, checked member by member; null when it is not one. */
+/** A "sim" comes within this after the command (the question, `confirm.listenMs`, and the answer): later is a bad file. */
+export const CONFIRM_WITHIN_MS = 60_000;
+
+const epoch = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= EARLIEST_SPOKEN_AT;
+
+/**
+ * One entry of `hands-free-queue.json` as native returns it, checked member by member; null when it is not one. The
+ * stored `tier` is kept only as extra strictness: whether a "sim" is needed is decided again (`needsConfirmation`).
+ */
 export function queueEntryOf(value: unknown): WakeQueueEntry | null {
   if (!isRecord(value) || !hasOnly(value, ENTRY_KEYS)) return null;
-  const id = member(value, 'id');
+  const rawId = member(value, 'id');
   const account = member(value, 'account');
   const babyId = member(value, 'babyId');
   const spokenAt = member(value, 'spokenAt');
@@ -121,7 +177,8 @@ export function queueEntryOf(value: unknown): WakeQueueEntry | null {
   const confirmedAt = member(value, 'confirmedAt') ?? null;
   const preOutcome = member(value, 'preOutcome');
   const command = queuedCommandOf(member(value, 'command'));
-  if (typeof id !== 'string' || !UUID.test(id)) return null;
+  const id = typeof rawId === 'string' ? rawId.toLowerCase() : null;
+  if (id === null || !UUID.test(id)) return null;
   if (
     typeof account !== 'string' ||
     account === '' ||
@@ -131,8 +188,11 @@ export function queueEntryOf(value: unknown): WakeQueueEntry | null {
     return null;
   }
   if (!epoch(spokenAt) || !command || (tier !== 'A' && tier !== 'B')) return null;
-  if (confirmedAt !== null && !(epoch(confirmedAt) && confirmedAt >= spokenAt)) return null;
-  if (typeof preOutcome !== 'string' || !CODE.test(preOutcome)) return null;
+  const confirmedOk =
+    confirmedAt === null ||
+    (epoch(confirmedAt) && confirmedAt >= spokenAt && confirmedAt <= spokenAt + CONFIRM_WITHIN_MS);
+  if (!confirmedOk) return null;
+  if (typeof preOutcome !== 'string' || !Object.hasOwn(OUTCOME_CODES, preOutcome)) return null;
   return {
     id,
     account,
@@ -146,8 +206,8 @@ export function queueEntryOf(value: unknown): WakeQueueEntry | null {
 }
 
 /**
- * The entries a drain or a projection may apply for this account and baby, oldest first: a tier B entry counts only
- * with its "sim".
+ * The entries a drain or a projection may consider for this account and baby, oldest first. An undo is never applied
+ * without its "sim", whatever tier the file says; every other entry is decided on its plan (`needsConfirmation`).
  */
 export function pendingEntries(
   entries: readonly WakeQueueEntry[],
@@ -156,13 +216,33 @@ export function pendingEntries(
 ): WakeQueueEntry[] {
   return entries
     .filter((entry) => entry.account === account && entry.babyId === babyId)
-    .filter((entry) => entry.tier === 'A' || entry.confirmedAt !== null)
+    .filter((entry) => entry.command.kind !== 'undo' || entry.confirmedAt !== null)
     .sort((a, b) => a.spokenAt - b.spokenAt || a.id.localeCompare(b.id));
+}
+
+/**
+ * Whether `plan` (the entry's command planned again) may be applied only with a "sim": its tier recomputed on the data
+ * it touches now (undo, another's entry, a bottle above 300 ml or of 20 ml or less: design 51 section 4.3), or the tier
+ * native stored, which can only add strictness. The noisy state and the n-best amounts are known at speak time only:
+ * native stores tier B for them.
+ */
+export function needsConfirmation(
+  entry: WakeQueueEntry,
+  plan: WakePlan,
+  context: Pick<HandsFreeContext, 'baby' | 'events'>,
+): boolean {
+  const tier = wakeTier(plan, context, { noisy: false, amountsAgree: true });
+  return entry.tier === 'B' || tier.tier === 'B';
 }
 
 /** The id of the n-th entry a queued command creates: the entry id for the one an undo removes. */
 const createdId = (entry: WakeQueueEntry, n: number, undoable: boolean) =>
   undoable ? entry.id : `${entry.id}#${n}`;
+
+/** Whether the slice already holds what the entry wrote (drained but not yet acknowledged by native). */
+const alreadyWritten = (slice: PlanningSlice, entry: WakeQueueEntry) =>
+  slice.events.some((event) => event.id === entry.id || event.id.startsWith(`${entry.id}#`)) ||
+  slice.lastStored?.id === entry.id;
 
 /** `plan` applied to the slice's events, as the runner would write it at the spoken moment (memory only). */
 function applied(slice: PlanningSlice, entry: WakeQueueEntry, plan: HandsFreePlan): PlanningSlice {
@@ -224,32 +304,40 @@ function applied(slice: PlanningSlice, entry: WakeQueueEntry, plan: HandsFreePla
 
 /**
  * The slice with the pending entries projected on top, oldest first, each planned at its spoken moment on what came
- * before it; an entry that would write nothing now is skipped (as the drain would skip it).
+ * before it (`planOnSlice`: the consent and the spoken-moment guards apply). Skipped, as the drain would skip them: an
+ * entry already written (drained, not yet acknowledged), one that would write nothing now, and one that needs a "sim"
+ * it does not have. Without a current consent nothing is projected.
  */
 export function projectQueue(
   slice: PlanningSlice,
   entries: readonly WakeQueueEntry[],
 ): PlanningSlice {
+  if (!slice.consentOk) return slice;
   return pendingEntries(entries, slice.account, slice.baby.id).reduce((projected, entry) => {
-    const plan = planHandsFree(
-      entry.command,
-      contextFromSlice(projected, new Date(entry.spokenAt)),
-    );
-    return plan.writes.length === 0 ? projected : applied(projected, entry, plan);
+    if (alreadyWritten(projected, entry)) return projected;
+    const moment = new Date(entry.spokenAt);
+    const plan = planOnSlice(entry.command, projected, moment);
+    if (plan.writes.length === 0 || plan.outcome.code === 'consent_required') return projected;
+    if (needsConfirmation(entry, plan, projected) && entry.confirmedAt === null) return projected;
+    return applied(projected, entry, plan as HandsFreePlan);
   }, slice);
 }
 
 /**
  * "Desfazer" on a command still in the queue (design 51 section 3.4): when the undo's plan (made on the projected
- * slice, so the undo rules apply: own, last, 60 minutes, unedited) deletes what a queued entry would create, that entry
- * is removed from the queue instead and nothing is written. Returns its id, else null.
+ * slice, so the undo rules apply: own, last, 60 minutes, unedited) deletes what a queued entry would create, and that
+ * entry is not written yet (`written`: the slice before projection), the entry is removed from the queue instead and
+ * nothing is written. Returns its id, else null (a written entry is undone by the runner, as any other).
  */
 export function queuedUndoTarget(
-  plan: HandsFreePlan,
+  plan: WakePlan,
   entries: readonly WakeQueueEntry[],
+  written: PlanningSlice,
 ): string | null {
   if (plan.writes.length !== 1) return null;
   const [write] = plan.writes;
   if (write.op !== 'delete') return null;
-  return entries.some((entry) => entry.id === write.id) ? write.id : null;
+  const entry = entries.find((e) => e.id === write.id);
+  if (!entry || alreadyWritten(written, entry)) return null;
+  return entry.id;
 }

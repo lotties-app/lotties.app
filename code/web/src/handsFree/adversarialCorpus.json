@@ -1238,6 +1238,447 @@
       "id": "en-17",
       "locale": "en",
       "text": "stop listening to music"
+    },
+    {
+      "id": "fix1_bare_stop-01",
+      "locale": "pt-BR",
+      "text": "acabou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-02",
+      "locale": "pt-BR",
+      "text": "já acabou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-03",
+      "locale": "pt-BR",
+      "text": "terminou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-04",
+      "locale": "pt-BR",
+      "text": "já terminou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-05",
+      "locale": "pt-BR",
+      "text": "parou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-06",
+      "locale": "pt-BR",
+      "text": "encerrou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-07",
+      "locale": "pt-BR",
+      "text": "acabou agora",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-08",
+      "locale": "pt-BR",
+      "text": "lote acabou"
+    },
+    {
+      "id": "fix1_bare_stop-09",
+      "locale": "pt-BR",
+      "text": "ok lote acabou"
+    },
+    {
+      "id": "fix1_bare_stop-10",
+      "locale": "pt-BR",
+      "text": "lótus acabou"
+    },
+    {
+      "id": "fix1_bare_stop-11",
+      "locale": "pt-BR",
+      "text": "o primeiro lote acabou"
+    },
+    {
+      "id": "fix1_bare_stop-12",
+      "locale": "pt-BR",
+      "text": "e acabou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-13",
+      "locale": "pt-BR",
+      "text": "aí acabou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-14",
+      "locale": "pt-BR",
+      "text": "então acabou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-15",
+      "locale": "pt-BR",
+      "text": "pronto acabou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-16",
+      "locale": "pt-BR",
+      "text": "ok pronto",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-17",
+      "locale": "pt-BR",
+      "text": "ela parou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-18",
+      "locale": "pt-BR",
+      "text": "terminou agora",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-01",
+      "locale": "pt-BR",
+      "text": "duas mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-02",
+      "locale": "pt-BR",
+      "text": "três mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-03",
+      "locale": "pt-BR",
+      "text": "lote com 2 mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-04",
+      "locale": "pt-BR",
+      "text": "lote 3 mamadeira",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-05",
+      "locale": "pt-BR",
+      "text": "lote com duas mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-06",
+      "locale": "pt-BR",
+      "text": "lote 2 mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-07",
+      "locale": "pt-BR",
+      "text": "com duas mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-08",
+      "locale": "pt-BR",
+      "text": "2 mamadeiras de 120"
+    },
+    {
+      "id": "fix1_counts-09",
+      "locale": "pt-BR",
+      "text": "uma mamadeira e duas mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-10",
+      "locale": "pt-BR",
+      "text": "120 mamadeira",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_cut_numbers-01",
+      "locale": "pt-BR",
+      "text": "mamadeira de cento e",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_cut_numbers-02",
+      "locale": "pt-BR",
+      "text": "mamadeira de duzentos e",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_cut_numbers-03",
+      "locale": "pt-BR",
+      "text": "mamadeira de trezentos e",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_cut_numbers-04",
+      "locale": "pt-BR",
+      "text": "mamadeira de noventa e",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_cut_numbers-05",
+      "locale": "pt-BR",
+      "text": "mamadeira de 120 e",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-01",
+      "locale": "pt-BR",
+      "text": "à direita",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-02",
+      "locale": "pt-BR",
+      "text": "esquerdo",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-03",
+      "locale": "pt-BR",
+      "text": "a direita",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-04",
+      "locale": "pt-BR",
+      "text": "na direita",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-05",
+      "locale": "pt-BR",
+      "text": "à esquerda",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-06",
+      "locale": "pt-BR",
+      "text": "do lado direito",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-07",
+      "locale": "pt-BR",
+      "text": "o lado direito",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-08",
+      "locale": "pt-BR",
+      "text": "lado direito",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-09",
+      "locale": "pt-BR",
+      "text": "direito",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-01",
+      "locale": "pt-BR",
+      "text": "pare de cocô",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-02",
+      "locale": "pt-BR",
+      "text": "pare de cem de leite materno",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-03",
+      "locale": "pt-BR",
+      "text": "pare de xixi e cocô",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-04",
+      "locale": "pt-BR",
+      "text": "pare de quarenta de leite materno",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-05",
+      "locale": "pt-BR",
+      "text": "acabou de um",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-06",
+      "locale": "pt-BR",
+      "text": "parou de um",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-07",
+      "locale": "pt-BR",
+      "text": "terminou de um",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-08",
+      "locale": "pt-BR",
+      "text": "pegou no peito",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-09",
+      "locale": "pt-BR",
+      "text": "caiu no peito direito",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-10",
+      "locale": "pt-BR",
+      "text": "troquei a mamadeira de duzentos de fórmula",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-01",
+      "locale": "pt-BR",
+      "text": "mamadeira de 120 com remédio"
+    },
+    {
+      "id": "fix1_medicine-02",
+      "locale": "pt-BR",
+      "text": "mamadeira de 120 de novalgina",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-03",
+      "locale": "pt-BR",
+      "text": "novalgina cinco"
+    },
+    {
+      "id": "fix1_medicine-04",
+      "locale": "pt-BR",
+      "text": "o tylenol"
+    },
+    {
+      "id": "fix1_medicine-05",
+      "locale": "pt-BR",
+      "text": "dei 20 ml de novalgina",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-06",
+      "locale": "pt-BR",
+      "text": "dei duas gotas"
+    },
+    {
+      "id": "fix1_medicine-07",
+      "locale": "pt-BR",
+      "text": "um comprimido"
+    },
+    {
+      "id": "fix1_medicine-08",
+      "locale": "pt-BR",
+      "text": "dois puffs da bombinha"
+    },
+    {
+      "id": "fix1_medicine-09",
+      "locale": "pt-BR",
+      "text": "xarope de 5 ml"
+    },
+    {
+      "id": "fix1_medicine-10",
+      "locale": "pt-BR",
+      "text": "soro no nariz"
+    },
+    {
+      "id": "fix1_medicine-11",
+      "locale": "pt-BR",
+      "text": "vitamina d"
+    },
+    {
+      "id": "fix1_medicine-12",
+      "locale": "pt-BR",
+      "text": "deu antitérmico com 38 graus",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-13",
+      "locale": "pt-BR",
+      "text": "dei 5 ml com 38 graus"
+    },
+    {
+      "id": "fix1_medicine-14",
+      "locale": "pt-BR",
+      "text": "dei 3 ml de alivium",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-15",
+      "locale": "pt-BR",
+      "text": "5 ml de predsim",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-16",
+      "locale": "pt-BR",
+      "text": "duas gotas de addera"
+    },
+    {
+      "id": "fix1_medicine-17",
+      "locale": "pt-BR",
+      "text": "dei luftal"
+    },
+    {
+      "id": "fix1_medicine-18",
+      "locale": "pt-BR",
+      "text": "dei 10 gotas de colikids"
+    },
+    {
+      "id": "fix1_medicine-19",
+      "locale": "pt-BR",
+      "text": "dei 2,5 ml de amoxicilina",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-20",
+      "locale": "pt-BR",
+      "text": "tomou 1 comprimido de dipirona"
+    },
+    {
+      "id": "fix1_medicine-21",
+      "locale": "pt-BR",
+      "text": "dei a vitamina na mamadeira de 60",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-22",
+      "locale": "pt-BR",
+      "text": "mamadeira de 90 com probiótico",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-23",
+      "locale": "pt-BR",
+      "text": "dei 4 mg",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-24",
+      "locale": "pt-BR",
+      "text": "uma dose de 5 ml"
+    },
+    {
+      "id": "fix1_medicine-25",
+      "locale": "pt-BR",
+      "text": "pinguei soro"
     }
   ]
 }

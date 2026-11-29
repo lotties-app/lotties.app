@@ -6,6 +6,8 @@ import type { HandsFreeCommand } from '../voice/commandParser';
 import { planHandsFree } from './handsFreeRules';
 import { contextFromSlice, planningSlice, type PlanningSlice } from './planningSlice';
 import {
+  CONFIRM_WITHIN_MS,
+  needsConfirmation,
   pendingEntries,
   projectQueue,
   queuedCommandOf,
@@ -63,7 +65,11 @@ describe('queueEntryOf: native data is read strictly', () => {
     ['a spoken moment that is not a time', { spokenAt: 'now' }],
     ['a tier that does not exist', { tier: 'C' }],
     ['a "sim" before the command', { confirmedAt: valid.spokenAt - 1 }],
+    ['a "sim" days after the command', { confirmedAt: valid.spokenAt + 3 * 24 * 60 * MIN }],
+    ['a "sim" past the answer window', { confirmedAt: valid.spokenAt + CONFIRM_WITHIN_MS + 1 }],
     ['an outcome that is not a code', { preOutcome: 'Mamadeira anotada' }],
+    ['an outcome code that does not exist', { preOutcome: 'bottle_poured' }],
+    ['a spoken moment in 1970', { spokenAt: 1 }],
     ['a question (never queued)', { command: { kind: 'ask_last_feed' } }],
     ['a bottle out of range', { command: { kind: 'bottle', amountMl: 900, content: null } }],
     [
@@ -73,6 +79,10 @@ describe('queueEntryOf: native data is read strictly', () => {
     ['a side that does not exist', { command: { kind: 'nursing_start', side: 'both' } }],
   ])('refuses %s', (_, change) => {
     expect(queueEntryOf({ ...raw, ...change })).toBeNull();
+  });
+
+  it('reads an upper-case UUID as the same id, in lower case', () => {
+    expect(queueEntryOf({ ...raw, id: ID(1).toUpperCase() })?.id).toBe(ID(1));
   });
 
   it('reads back every command the parser gives, and nothing else', () => {
@@ -124,7 +134,8 @@ describe('projectQueue: the next command is planned as if the queue were written
     const running = entry(SLEEP_TYPE.id, new Date(NOW.getTime() - 90 * MIN), {}, { kind: 'night' });
     const projected = projectQueue(sliceOf([running]), [
       queued(1, 60, { kind: 'sleep_start' }),
-      queued(2, 30, { kind: 'sleep_end' }),
+      // Someone else's sleep: tier B whatever the file says, so it needs its "sim".
+      queued(2, 30, { kind: 'sleep_end' }, { confirmedAt: NOW.getTime() - 30 * MIN + 3000 }),
     ]);
     const stopped = projected.events.find((e) => e.id === running.id);
     expect(stopped?.endedAt).toBe(new Date(NOW.getTime() - 30 * MIN).toISOString());
@@ -157,19 +168,19 @@ describe('"desfazer" on a command still in the queue', () => {
     ];
     const plan = planOn(projectQueue(sliceOf(), entries), { kind: 'undo' });
     expect(plan.outcome.code).toBe('undone');
-    expect(queuedUndoTarget(plan, entries)).toBe(ID(1));
+    expect(queuedUndoTarget(plan, entries, sliceOf())).toBe(ID(1));
   });
 
   it('follows the undo rules: past 60 minutes, or after a stop, nothing is removed', () => {
     const old = [queued(1, 61, { kind: 'diaper', diaper: 'wet' })];
     const expired = planOn(projectQueue(sliceOf(), old), { kind: 'undo' });
     expect(expired.outcome.code).toBe('undo_expired');
-    expect(queuedUndoTarget(expired, old)).toBeNull();
+    expect(queuedUndoTarget(expired, old, sliceOf())).toBeNull();
 
     const stopped = [queued(1, 30, { kind: 'sleep_start' }), queued(2, 10, { kind: 'sleep_end' })];
     const afterStop = planOn(projectQueue(sliceOf(), stopped), { kind: 'undo' });
     expect(afterStop.outcome.code).toBe('undo_stop');
-    expect(queuedUndoTarget(afterStop, stopped)).toBeNull();
+    expect(queuedUndoTarget(afterStop, stopped, sliceOf())).toBeNull();
   });
 
   it('is not a queued undo when the entry to delete was already written', () => {
@@ -178,6 +189,69 @@ describe('"desfazer" on a command still in the queue', () => {
       writes: [{ op: 'delete' as const, id: 'e-written' }],
       remember: 'undone' as const,
     };
-    expect(queuedUndoTarget(plan, [queued(1, 10, { kind: 'diaper', diaper: 'wet' })])).toBeNull();
+    expect(
+      queuedUndoTarget(plan, [queued(1, 10, { kind: 'diaper', diaper: 'wet' })], sliceOf()),
+    ).toBeNull();
+  });
+});
+
+describe('fix round 1: the stored tier is never trusted alone', () => {
+  it('never applies an undo without its "sim", whatever tier the file says', () => {
+    const undo = queued(2, 5, { kind: 'undo' }, { tier: 'A' });
+    expect(pendingEntries([undo], ACCOUNT, BABY)).toEqual([]);
+    const confirmed = { ...undo, confirmedAt: undo.spokenAt + 2000 };
+    expect(pendingEntries([confirmed], ACCOUNT, BABY)).toEqual([confirmed]);
+  });
+
+  it('needs a "sim" for a change of an entry of another origin, or a large bottle, stored as tier A', () => {
+    const running = entry(SLEEP_TYPE.id, new Date(NOW.getTime() - 90 * MIN), {}, { kind: 'nap' });
+    const slice = sliceOf([running]);
+    const wakeUp = queued(1, 10, { kind: 'sleep_end' }, { tier: 'A' });
+    expect(needsConfirmation(wakeUp, planOn(slice, wakeUp.command), slice)).toBe(true);
+    const stopped = projectQueue(slice, [wakeUp]).events.find((e) => e.id === running.id);
+    expect(stopped?.endedAt).toBeNull();
+    const big = queued(2, 10, { kind: 'bottle', amountMl: 400, content: null }, { tier: 'A' });
+    expect(needsConfirmation(big, planOn(slice, big.command), slice)).toBe(true);
+    expect(projectQueue(slice, [big]).events.some((e) => e.id === ID(2))).toBe(false);
+    const fine = queued(3, 10, { kind: 'bottle', amountMl: 120, content: null });
+    expect(needsConfirmation(fine, planOn(slice, fine.command), slice)).toBe(false);
+  });
+
+  it('keeps a stored tier B (noisy, amounts disagreeing) even when the plan alone is tier A', () => {
+    const noisy = queued(1, 10, { kind: 'diaper', diaper: 'wet' }, { tier: 'B' });
+    expect(projectQueue(sliceOf(), [noisy]).events).toEqual([]);
+  });
+});
+
+describe('fix round 1: drained, not yet acknowledged; consent', () => {
+  const bottle = queued(
+    8,
+    20,
+    { kind: 'bottle', amountMl: 120, content: null },
+    { preOutcome: 'bottle_logged' },
+  );
+
+  it('projects an entry the drain already wrote only once', () => {
+    const drained = projectQueue(sliceOf(), [bottle]);
+    const again = projectQueue(drained, [bottle]);
+    expect(again.events.filter((e) => e.id === ID(8))).toHaveLength(1);
+    expect(planOn(again, { kind: 'ask_milk_today' }).outcome).toEqual({
+      code: 'milk_today',
+      drunkMl: 120,
+      preparedMl: 120,
+    });
+  });
+
+  it('never removes a queue entry whose event is already written: the runner undoes it', () => {
+    const written = projectQueue(sliceOf(), [bottle]);
+    const plan = planOn(projectQueue(written, [bottle]), { kind: 'undo' });
+    expect(plan.outcome.code).toBe('undone');
+    expect(queuedUndoTarget(plan, [bottle], written)).toBeNull();
+    expect(queuedUndoTarget(plan, [bottle], sliceOf())).toBe(ID(8));
+  });
+
+  it('projects nothing without a current consent', () => {
+    const slice = { ...sliceOf(), consentOk: false };
+    expect(projectQueue(slice, [bottle])).toEqual(slice);
   });
 });

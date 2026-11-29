@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "model": "vosk-model-small-pt-0.3",
   "language": "pt-BR",
   "phrases": [
@@ -1590,10 +1590,6 @@
     "mamadeira de cento e vinte de leite",
     "peito esquerdo",
     "peito direito",
-    "lado esquerdo",
-    "lado direito",
-    "esquerdo",
-    "direito",
     "começou no peito esquerdo",
     "começou no peito direito",
     "começou a mamar",
@@ -1616,9 +1612,6 @@
     "acabou de acordar",
     "terminou a soneca",
     "despertou",
-    "parou",
-    "terminou",
-    "acabou",
     "fralda de xixi",
     "fralda de cocô",
     "fralda de xixi e cocô",

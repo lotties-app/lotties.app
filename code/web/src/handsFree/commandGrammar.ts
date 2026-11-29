@@ -13,10 +13,11 @@ import { WAKE_CONFIG, WAKE_MODEL, type WakeConfig } from './wakeConfig';
  * word with `vosk_model_find_word` and refuses to listen on a miss; CI checks the same words against the real model
  * (code/web/scripts/wake-model-check.py reads commandGrammar.json, which commandGrammar.test.ts keeps equal to
  * `commandGrammar()`). Step 1 commands only (design 51 section 5); T8 adds steps 2 and 3. Every phrase parses to a
- * command, a session control or "say the amount" (the test), so the grammar never drifts from the lexicon.
+ * command, a session control or "say the amount" (the test), so the grammar never drifts from the lexicon. Version 2
+ * (fix round 1): no bare stop ("parou") and no side alone ("lado esquerdo"): the strict parser refuses both.
  */
 
-export const COMMAND_GRAMMAR_VERSION = 1;
+export const COMMAND_GRAMMAR_VERSION = 2;
 export const COMMAND_GRAMMAR_MAX_PHRASES = 20_000;
 export const UNK = '[unk]';
 
@@ -100,10 +101,6 @@ function bottlePhrases(): string[] {
 const NURSING = [
   'peito esquerdo',
   'peito direito',
-  'lado esquerdo',
-  'lado direito',
-  'esquerdo',
-  'direito',
   'começou no peito esquerdo',
   'começou no peito direito',
   'começou a mamar',
@@ -130,8 +127,6 @@ const SLEEP = [
   'terminou a soneca',
   'despertou',
 ];
-
-const BARE_STOP = ['parou', 'terminou', 'acabou'];
 
 const DIAPER = [
   'fralda de xixi',
@@ -181,7 +176,6 @@ export function commandGrammarPhrases(config: Pick<WakeConfig, 'wake'> = WAKE_CO
     ...bottlePhrases(),
     ...NURSING,
     ...SLEEP,
-    ...BARE_STOP,
     ...DIAPER,
     ...QUESTIONS,
     ...UNDO,

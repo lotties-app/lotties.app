@@ -134,6 +134,7 @@ export function busyDay(): HandsFreeContext {
         side: 'left',
         side_since: before(now, 20).toISOString(),
         via: 'handsfree',
+        mood: 'vovó Rita',
       },
     ),
     entry(
@@ -159,6 +160,13 @@ export function busyDay(): HandsFreeContext {
       new Date(now.getTime() + 60 * MIN),
       { endedAt: null },
       { method: 'bottle', amount_ml: 80 },
+    ),
+    // Dated after now by another phone's clock: the rules read it once the spoken moment passes it.
+    entry(
+      FEEDING_TYPE.id,
+      new Date(now.getTime() + 30 * MIN),
+      { endedAt: new Date(now.getTime() + 40 * MIN).toISOString() },
+      { method: 'bottle', amount_ml: 70 },
     ),
     entry(SLEEP_TYPE.id, before(now, 26 * 60), { endedAt: ended(now, 25 * 60) }, { kind: 'nap' }),
     entry(SLEEP_TYPE.id, before(now, 100), { endedAt: ended(now, 100) }, { kind: 'bed_time' }),
@@ -194,7 +202,7 @@ export function busyDay(): HandsFreeContext {
 export function evening(role: BabyRole = 'Owner'): HandsFreeContext {
   const now = new Date('2026-11-28T21:30:00');
   const events = [
-    entry(SLEEP_TYPE.id, before(now, 90), {}, { kind: 'night' }),
+    entry(SLEEP_TYPE.id, before(now, 90), {}, { kind: 'night', mood: 'briga com o pai' }),
     entry(
       SLEEP_TYPE.id,
       before(now, 5),

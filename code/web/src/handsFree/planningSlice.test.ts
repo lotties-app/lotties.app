@@ -5,11 +5,13 @@ import handsFreeVectors from '../voice/handsFreeCommandVectors.json';
 import type { HandsFreeCommand } from '../voice/commandParser';
 import type { SpeechLocale } from '../voice/numberWords';
 import corpus from './adversarialCorpus.json';
-import { planHandsFree, type HandsFreeContext } from './handsFreeRules';
+import { planHandsFree, type HandsFreeContext, type HandsFreePlan } from './handsFreeRules';
 import {
   contextFromSlice,
   PLANNING_SLICE_KEYS,
   planningSlice,
+  FREE_TEXT_KEYS,
+  withoutFreeText,
   type PlanningSlice,
 } from './planningSlice';
 import wakeVectors from './wakeCommandVectors.json';
@@ -19,6 +21,16 @@ import { understandWake } from './wakeRules';
  * The snapshot slice of design 51 section 3.3: the guard (every vector plans the same on the slice as on the full
  * context) and its minimality (nothing the section does not list).
  */
+
+/** A plan without the family's words, which the slice never keeps (the drain plans again on the real data). */
+const decision = (plan: HandsFreePlan) => ({
+  ...plan,
+  writes: plan.writes.map((w) =>
+    'payload' in w ? { ...w, payload: withoutFreeText(w.payload) } : w,
+  ),
+});
+const plan = (command: HandsFreeCommand, context: HandsFreeContext) =>
+  decision(planHandsFree(command, context));
 
 const sliceOf = (context: HandsFreeContext): PlanningSlice =>
   planningSlice(context, { units: 'metric', consentOk: true });
@@ -50,9 +62,7 @@ describe('planningSlice: the guard of design 51 section 3.3', () => {
   it.each(allContexts())('%s: every command plans the same on the slice', (_, context) => {
     const slice = onSlice(context);
     for (const command of COMMANDS) {
-      expect(planHandsFree(command, slice), JSON.stringify(command)).toEqual(
-        planHandsFree(command, context),
-      );
+      expect(plan(command, slice), JSON.stringify(command)).toEqual(plan(command, context));
     }
   });
 
@@ -71,8 +81,8 @@ describe('planningSlice: the guard of design 51 section 3.3', () => {
     for (const minutes of [1, 30, 90]) {
       const later = new Date(context.now.getTime() + minutes * 60_000);
       for (const command of COMMANDS) {
-        expect(planHandsFree(command, contextFromSlice(slice, later))).toEqual(
-          planHandsFree(command, { ...context, now: later }),
+        expect(plan(command, contextFromSlice(slice, later))).toEqual(
+          plan(command, { ...context, now: later }),
         );
       }
     }
@@ -117,6 +127,7 @@ describe('planningSlice holds nothing more than design 51 section 3.3 lists', ()
       expect.objectContaining({ method: 'breast', side: 'left', via: 'handsfree' }),
       expect.objectContaining({ method: 'breast', last_side: 'right' }),
       { method: 'bottle', amount_ml: 80 },
+      { method: 'bottle', amount_ml: 70 },
       { kind: 'bed_time' },
       { amount_left_ml: 40, note_text: 'family words' },
     ]);
@@ -157,13 +168,33 @@ describe('planningSlice holds nothing more than design 51 section 3.3 lists', ()
     expect(planningSlice(evening(), { units: 'metric', consentOk: true }).lastStored).toBeNull();
   });
 
+  it("never keeps the family's own words (food, mood, custom)", () => {
+    for (const [, context] of allContexts()) {
+      const text = JSON.stringify(sliceOf(context));
+      expect(text).not.toContain('vovó Rita');
+      expect(text).not.toContain('briga com o pai');
+      for (const event of sliceOf(context).events) {
+        for (const key of FREE_TEXT_KEYS) expect(Object.hasOwn(event.payload, key)).toBe(false);
+      }
+    }
+  });
+
+  it('plans the same as the full context once the spoken moment passes an entry dated after now', () => {
+    const context = busyDay();
+    const slice = sliceOf(context);
+    const later = new Date(context.now.getTime() + 60 * 60_000);
+    for (const command of [{ kind: 'ask_last_feed' }, { kind: 'ask_milk_today' }] as const) {
+      expect(plan(command, contextFromSlice(slice, later))).toEqual(
+        plan(command, { ...context, now: later }),
+      );
+    }
+  });
+
   it('survives a JSON round trip (the snapshot file) with the same plans', () => {
     const context = busyDay();
     const revived = JSON.parse(JSON.stringify(sliceOf(context))) as PlanningSlice;
     for (const command of COMMANDS) {
-      expect(planHandsFree(command, contextFromSlice(revived, context.now))).toEqual(
-        planHandsFree(command, context),
-      );
+      expect(plan(command, contextFromSlice(revived, context.now))).toEqual(plan(command, context));
     }
   });
 });

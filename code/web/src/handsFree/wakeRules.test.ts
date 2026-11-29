@@ -17,8 +17,12 @@ import corpus from './adversarialCorpus.json';
 import { planHandsFree, type HandsFreeContext, type HandsFreePlan } from './handsFreeRules';
 import { WAKE_CONFIG } from './wakeConfig';
 import vectors from './wakeCommandVectors.json';
+import { planningSlice } from './planningSlice';
 import {
   atSpokenMoment,
+  CONFIRM_BOTTLE_UP_TO_ML,
+  planOnSlice,
+  planWake,
   CONFIRM_BOTTLE_ABOVE_ML,
   parseConfirmation,
   samePlan,
@@ -201,14 +205,23 @@ describe('tier none: nothing written, the answer is said at once', () => {
 });
 
 describe('understandWake', () => {
-  it('reads the running timers for a bare stop', () => {
-    expect(understandIn(context(NOW, [nursing({})]), 'lótis, parou')).toMatchObject({
+  it('never stops on a bare stop verb, even with one timer running (fix round 1: "o primeiro lote acabou")', () => {
+    for (const text of [
+      'lótis, parou',
+      'acabou',
+      'já acabou',
+      'lote acabou',
+      'ok lote acabou',
+      'lótus acabou',
+    ]) {
+      expect(understandIn(context(NOW, [nursing({})]), text), text).toMatchObject({
+        ok: false,
+        outcome: { code: 'not_understood', reason: 'bare_stop' },
+      });
+    }
+    expect(understandIn(context(NOW, [nursing({})]), 'lótis, parou de mamar')).toMatchObject({
       ok: true,
       command: { kind: 'nursing_stop' },
-    });
-    expect(understandIn(context(NOW, []), 'lótis, parou')).toMatchObject({
-      ok: false,
-      outcome: { code: 'not_understood', reason: 'no_running' },
     });
   });
 
@@ -290,7 +303,7 @@ describe('samePlan: a "sim" writes only the plan that was asked', () => {
 describe('parseConfirmation: only the configured yes words confirm', () => {
   const answer = (
     alternatives: string[],
-    confidences: (number | null)[] = alternatives.map(() => null),
+    confidences: (number | null)[] = alternatives.map(() => 0.9),
   ) => parseConfirmation({ alternatives, confidences });
 
   it.each([['sim'], ['Sim.'], ['SIM!'], ['pode'], ['confirmo'], ['sim sim'], ['sim, pode']])(
@@ -317,6 +330,17 @@ describe('parseConfirmation: only the configured yes words confirm', () => {
     ['ok'],
     ['isso'],
     ['yes'],
+    ['sim?'],
+    ['pode?'],
+    ['¿sim'],
+    ['sim 120'],
+    ['sim, 120'],
+    ['sim 2'],
+    ['sím'],
+    ['pôde'],
+    ['s i m'],
+    ['simão'],
+    ['confirma'],
   ])('"%s" is not a yes', (text) => {
     expect(answer([text])).toBe('none');
   });
@@ -324,19 +348,32 @@ describe('parseConfirmation: only the configured yes words confirm', () => {
   it('is none for silence and no when any alternative says no', () => {
     expect(answer([])).toBe('none');
     expect(answer(['sim', 'não'])).toBe('no');
+    expect(answer(['sim', 'não sei'], [0.9, 0.1])).toBe('no');
   });
 
-  it('is none for a yes heard below the confidence threshold', () => {
+  it('is a yes only when every alternative is a yes', () => {
+    expect(answer(['sim', 'assim'])).toBe('none');
+    expect(answer(['', 'sim'])).toBe('none');
+    expect(answer(['sim', 'sim sim'])).toBe('yes');
+  });
+
+  it('is none for a yes whose confidence is low, missing or not a number', () => {
     expect(answer(['sim'], [0.5])).toBe('none');
     expect(answer(['sim'], [0.6])).toBe('yes');
+    expect(answer(['sim'], [null])).toBe('none');
+    expect(answer(['sim'], [])).toBe('none');
+    expect(answer(['sim'], [Number.NaN])).toBe('none');
+    expect(answer(['sim'], [-1])).toBe('none');
+    expect(answer(['sim'], [1.5])).toBe('none');
   });
 
   it('reads the yes and no words from the wake data', () => {
     expect(WAKE_CONFIG.confirm.yes).toEqual(['sim', 'pode', 'confirmo']);
     const config = { confirm: { yes: ['bora'], no: ['nunca'], listenMs: 4000 } };
-    expect(parseConfirmation(heard('bora'), config)).toBe('yes');
-    expect(parseConfirmation(heard('sim'), config)).toBe('none');
-    expect(parseConfirmation(heard('nunca'), config)).toBe('no');
+    const sure = (text: string) => ({ alternatives: [text], confidences: [0.9] });
+    expect(parseConfirmation(sure('bora'), config)).toBe('yes');
+    expect(parseConfirmation(sure('sim'), config)).toBe('none');
+    expect(parseConfirmation(sure('nunca'), config)).toBe('no');
   });
 });
 
@@ -350,6 +387,9 @@ describe('the clock is the spoken moment', () => {
     );
     expect(spokenMoment(NOW.getTime() + 6 * MIN, NOW.getTime())).toBeNull();
     expect(spokenMoment(Number.NaN, NOW.getTime())).toBeNull();
+    expect(spokenMoment(0, NOW.getTime())).toBeNull();
+    expect(spokenMoment(-5, NOW.getTime())).toBeNull();
+    expect(spokenMoment(1, NOW.getTime())).toBeNull();
   });
 
   it('starts and ends an entry when the person spoke, not when the page planned it', () => {
@@ -383,5 +423,78 @@ describe('the clock is the spoken moment', () => {
     expect(planHandsFree({ kind: 'undo' }, ctx).outcome.code).toBe('undo_expired');
     const saidInTime = atSpokenMoment(ctx, new Date(at.getTime() + 50 * MIN));
     expect(planHandsFree({ kind: 'undo' }, saidInTime).outcome.code).toBe('undone');
+  });
+});
+
+describe('fix round 1: tiers, guards of the spoken moment, consent', () => {
+  it(`puts a bottle of ${CONFIRM_BOTTLE_UP_TO_ML} ml or less in tier B (a count or a dose heard as ml)`, () => {
+    for (const amountMl of [1, 2, 5, 20]) {
+      expect(tierOf({ kind: 'bottle', amountMl, content: null })).toEqual({
+        tier: 'B',
+        reasons: ['small_bottle'],
+      });
+    }
+    expect(tierOf({ kind: 'bottle', amountMl: 21, content: null })).toEqual({ tier: 'A' });
+  });
+
+  const spoken = new Date(NOW.getTime() - 10 * MIN);
+  const after = (minutes: number) => new Date(spoken.getTime() + minutes * MIN);
+
+  it.each([1, 3, 5, 6, 30])(
+    'never stops or pauses an entry that started %i minutes after the person spoke',
+    (minutes) => {
+      const later = { createdBy: OTHER, startedAt: after(minutes).toISOString() };
+      const atT = (events: BabyEvent[]) => atSpokenMoment(context(NOW, events), spoken);
+      expect(planWake({ kind: 'sleep_end' }, atT([sleep({}, later)])).writes).toEqual([]);
+      expect(planWake({ kind: 'nursing_stop' }, atT([nursing({}, later)])).writes).toEqual([]);
+      expect(planWake({ kind: 'pause', target: 'sleep' }, atT([sleep({}, later)])).writes).toEqual(
+        [],
+      );
+    },
+  );
+
+  it('still stops what was running when the person spoke', () => {
+    const before = sleep({}, { startedAt: new Date(spoken.getTime() - MIN).toISOString() });
+    const plan = planWake({ kind: 'sleep_end' }, atSpokenMoment(context(NOW, [before]), spoken));
+    expect(plan.outcome.code).toBe('sleep_ended');
+  });
+
+  it('never undoes what hands-free wrote after the person spoke', () => {
+    const at = after(5);
+    const diaper = entry(
+      DIAPER_TYPE.id,
+      at,
+      { createdBy: null, endedAt: at.toISOString() },
+      { content: 'WET', via: 'handsfree' },
+    );
+    const last = {
+      kind: 'created' as const,
+      account: ACCOUNT,
+      babyId: BABY,
+      eventId: diaper.id,
+      entry: 'diaper' as const,
+      at: diaper.startedAt,
+      stamp: diaper.updatedAt,
+    };
+    const ctx = atSpokenMoment(context(NOW, [diaper], { last, lastStored: diaper }), spoken);
+    expect(planHandsFree({ kind: 'undo' }, ctx).outcome.code).toBe('undone');
+    expect(planWake({ kind: 'undo' }, ctx)).toEqual({
+      outcome: { code: 'nothing_to_undo' },
+      writes: [],
+      remember: null,
+    });
+  });
+
+  it('plans nothing on a snapshot without a current consent', () => {
+    const withoutConsent = planningSlice(context(NOW, []), { units: 'metric', consentOk: false });
+    expect(planOnSlice({ kind: 'diaper', diaper: 'wet' }, withoutConsent, NOW)).toEqual({
+      outcome: { code: 'consent_required' },
+      writes: [],
+      remember: null,
+    });
+    const withConsent = { ...withoutConsent, consentOk: true };
+    expect(planOnSlice({ kind: 'diaper', diaper: 'wet' }, withConsent, NOW).outcome.code).toBe(
+      'diaper_logged',
+    );
   });
 });

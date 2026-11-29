@@ -1,4 +1,4 @@
-import type { BabyEvent, EventType, Formula } from '../db/models';
+import type { BabyEvent, EventPayload, EventType, Formula } from '../db/models';
 import { currentFormula } from '../formulas/formulaModel';
 import { DAY_MS, HOUR_MS, pastLiveEvents, typeForKey } from '../now/eventFacts';
 import { isNursingEvent } from '../now/nursing';
@@ -12,11 +12,12 @@ import type { HandsFreeContext } from './handsFreeRules';
  * hands-free context, only what the rules read, so `hands-free-snapshot.json` holds as little as the rules allow.
  * Pure. Kept: the baby's id, role and the person's id; the built-in kinds the rules use (feeding, sleep, diaper); the
  * running events (a timer the rules do not touch keeps only its pause state); the last feed; today's finished
- * bottles; the last finished breastfeed of the last 7 days; the bed-time markers of the last 3 hours (the sleep kind
- * reads them); the undo slot and the entry it names; the current formula (its id and name go into a bottle); "Time
- * bottle feedings"; the unit system and whether the core consent is current. Never a note, another kind of entry, an
- * older entry, another formula or anything about other members. The guard test (planningSlice.test.ts) runs every
- * vector on the full context and on the slice and requires the same plan.
+ * bottles; feeds and sleeps dated after now (another phone's clock); the last finished breastfeed of the last 7 days;
+ * the bed-time markers of the last 3 hours (the sleep kind reads them); the undo slot and the entry it names; the
+ * current formula (its id and name go into a bottle); "Time bottle feedings"; the unit system and whether the core
+ * consent is current. Never a note or the family's words (`FREE_TEXT_KEYS`: a plan on the slice equals the real one
+ * apart from them), another kind of entry, an older entry, another formula or anything about other members. The guard
+ * test (planningSlice.test.ts) runs every vector on the full context and on the slice and requires the same plan.
  */
 
 export const PLANNING_SLICE_VERSION = 1;
@@ -102,13 +103,30 @@ function eventsTheRulesRead(context: HandsFreeContext): BabyEvent[] {
       Date.parse(e.startedAt) >= dayStart &&
       getOwn(e.payload, 'method') === 'bottle') ||
     (nursings.includes(e) && e.startedAt === lastNursingAt) ||
-    isBedTime(e);
+    isBedTime(e) ||
+    // Dated after now (another phone's clock): the rules read it once the spoken moment reaches it.
+    (e.deletedAt === null &&
+      (e.typeId === feedingId || e.typeId === sleepId) &&
+      Date.parse(e.startedAt) > now);
   return context.events.filter(keep);
+}
+
+/**
+ * The family's own words in a payload (design 51 section 5: never filled by voice, never changed by hands-free): the
+ * snapshot does not keep them. A plan on the slice differs from the real plan only by them (`withoutFreeText`).
+ */
+export const FREE_TEXT_KEYS: readonly string[] = ['food', 'mood', 'custom'];
+
+/** `payload` without the family's own words. */
+export function withoutFreeText(payload: EventPayload): EventPayload {
+  return Object.fromEntries(
+    Object.entries(payload).filter(([key]) => !FREE_TEXT_KEYS.includes(key)),
+  );
 }
 
 /** A running timer of a kind the rules never write keeps only its pause state (it only makes a bare pause ambiguous). */
 function trimmed(event: BabyEvent, ruleTypeIds: ReadonlySet<string>): BabyEvent {
-  const base = { ...event, notes: null };
+  const base = { ...event, notes: null, payload: withoutFreeText(event.payload) };
   if (ruleTypeIds.has(event.typeId)) return base;
   const payload = Object.fromEntries(
     PAUSE_KEYS.filter((k) => Object.hasOwn(event.payload, k)).map((k) => [
@@ -160,7 +178,9 @@ export function planningSlice(
     formulas: formulaSlice(context.formulas),
     timeBottles: context.timeBottles,
     last: context.last,
-    lastStored: context.lastStored ? { ...context.lastStored, notes: null } : null,
+    lastStored: context.lastStored
+      ? { ...context.lastStored, notes: null, payload: withoutFreeText(context.lastStored.payload) }
+      : null,
     units: extras.units,
     consentOk: extras.consentOk,
   };

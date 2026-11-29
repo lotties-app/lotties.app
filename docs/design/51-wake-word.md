@@ -333,7 +333,7 @@ the snapshot and the undo slot are deleted and the native listening stops; anoth
 
 | Tier A (writes at once) | Tier B ("... Confirma? Diga sim." then 4 s for "sim", "pode", "confirmo"; anything else or silence: "Não anotei") |
 | --- | --- |
-| Bottle with one clear amount (all n-best agree on it), diaper, sleep start and wake-up when no one else's entry changes, nursing start, stop and side switch of hands-free's own entries, pause and resume of own entries, simple activities without numbers (bath, tummy time, outdoor, nail trim, skin care, nasal suction, massage, pump start, crying start and stop), small spit-up, solid feed without food, bed time, night waking and back asleep, the two questions, session control | **Undo**; any **stop, pause or resume of an entry another origin made** (49b rule 2 entries); **temperature**; **symptom**; **belly pain**; **vomit**; **milestone**; **teething**; pump amounts; a bottle whose n-best list disagrees on the amount or above 300 ml; any command after a wake in the adaptive (noisy) state |
+| Bottle with one clear amount (all n-best agree on it), diaper, sleep start and wake-up when no one else's entry changes, nursing start, stop and side switch of hands-free's own entries, pause and resume of own entries, simple activities without numbers (bath, tummy time, outdoor, nail trim, skin care, nasal suction, massage, pump start, crying start and stop), small spit-up, solid feed without food, bed time, night waking and back asleep, the two questions, session control | **Undo**; any **stop, pause or resume of an entry another origin made** (49b rule 2 entries); **temperature**; **symptom**; **belly pain**; **vomit**; **milestone**; **teething**; pump amounts; a bottle whose n-best list disagrees on the amount, above 300 ml or of 20 ml or less (fix round 1: a count or a dose heard as millilitres); any command after a wake in the adaptive (noisy) state |
 
 ### 4.4 TV, crying, other people
 
@@ -405,89 +405,102 @@ answer, marked unverified until run on a real phone), the vectors, `speechHints.
 (generated from the lexicon, so it never drifts) and the CI vocabulary list (section 6.2). Words outside the Vosk
 vocabulary (`mamando`, `golfou`, `coriza`...) get in-vocabulary synonyms in the grammar.
 
-### 5.1 Step 1 as built (T1, 2026-11-29)
+### 5.1 Step 1 as built (T1, 2026-11-29; fix round 1 the same day)
 
-Pure modules in `code/web/src/handsFree/`, nothing reachable yet (no host, no UI: T4); tap and speak
-(`voice/commandParser.ts`, `handsFreeCommandVectors.json`) is unchanged, the wake mode is a separate entry on top of it.
+Pure modules, nothing reachable yet (no host, no UI: T4). Tap and speak (`voice/commandParser.ts`, its vectors, its
+`understand` and runner) is unchanged; the owner decides separately whether it adopts the strict rules.
 
-- **Parser** (`wakeParser.ts`, words in `wakeLexicon.ts`). The wake form is stripped **only at the start**: an opener
-  ("ok", "ei") only before a spelling, an ask form (`recognized.askForms` of wakeConfig.json: "peça ao", "pede pro"...)
-  only before a spelling, the spellings (`recognized.spellings`: "lótis", "lotis", "lôtis", "lótus", "lotus", "lotes",
-  "lote", "lotties", "lottie", "loti"; parser data, never grammar words, to be tuned by the guided test), then a request
-  verb (imperative or infinitive: "marque", "marca", "marcar", "anote", "anota", "anotar", "registre", "registra",
-  "registrar"; "para"/"pra" only right before an infinitive, else "para" stays the stop verb: "lótis, para a mamada" is
-  a nursing stop) and "que". Then the tap parser runs on the rest, and all its refusals win. Added in wake mode only,
-  because a false wake must not write:
-  - `report`: any other form of the request and ask verbs ("o lótis marcou a mamadeira de 120", "anotei", "pediu"), and
-    a past feed verb outside a bottle ("acordou e mamou");
-  - `state`: a copula ("é" with its accent, "está", "tá", "estava", "ficou", "continua"...) or a gerund or participle
-    ("dormindo", "acordada", "mamando", "chorando"): "ela está dormindo" is a description from the room or the TV;
-  - `unknown_word` (the **closed vocabulary**): every word must be one the parser reads for a command (the lexicon's
-    roles, the two questions, "troquei"/"trocou"/"troque" for a diaper); a name, a place, an object, a medicine the
-    medicine list lacks, or a spelling of "lótis" after the start makes the sentence talk ("comprei uma mamadeira de
-    250 ml", "o cachorro fez xixi no tapete", "dei 120 ml de amoxicilina", "a Lia dormiu");
-  - `bottle_word`: a bottle needs "mamadeira" or a milk word, so "dei 5 ml" or "tomou 2,5 ml" (a dose) is never a bottle;
-  - `fragment`: a command never starts with "de", "da", "do", "em"...: that is the rest of "lotes de fralda de cocô"
-    on TV after "lotes" woke the phone;
-  - `conflict`: a stop word with another command ("terminou a mamadeira de 120" is never a new bottle), two diaper nouns;
-  - `undo_alone`: "desfazer" only with "isso", "o último registro" (never a subject: "ela desfaz isso");
-  - `no_intent`: a bare stop without a stop verb ("pronto", "fim", "done" alone).
-  - Articles: "uma mamadeira de 120" is 120 ml; "uma" is one only right before a unit ("uma onça").
-  - Session control (`{outcome: 'session'}`, writes nothing): "pare de ouvir", "pare de escutar", "parar de ouvir",
-    "pausa a escuta" (en "stop listening", "pause listening"), only alone (with "por favor", "agora"), never as a
-    question or negated; the host maps it to the native `control` answer (`stop` / `pause`).
-  - n-best: walked as tap and speak does (only alternatives with no command words are skipped); the amounts every
-    alternative names (as tap reads them) come back for the tier.
-- **Rules** (`wakeRules.ts`): `understandWake` (parser + running timers + the 0.4 confidence rule, as `understand`);
-  `wakeTier(plan, context, {noisy, amountsAgree})`:
+- **Strict parser** (`voice/strictParser.ts`, words in `voice/strictLexicon.ts`): the tap parser plus the refusals a
+  command said without a tap needs, because a false write is worse than a miss. The wake mode always uses it; tap and
+  speak can adopt it with one switch (replace `parseAlternatives` by `parseAlternativesStrict` in `understand`, plus the
+  sentences of the new reasons, which are UI text and not written here). Every tap refusal stays and wins. Added:
+  - `medication`: a longer medicine and dose list than tap's (kinds, forms, routes, units: "gotas", "comprimido",
+    "puff", "bombinha", "xarope", "soro", "vitamina", "mg"; generic and Brazilian brand names: "novalgina",
+    "alivium", "predsim", "addera", "colikids"...), or a dose verb with a temperature ("deu antitérmico com 38 graus").
+    The list is never complete: a medicine it lacks is still refused by the closed vocabulary, with another reason;
+  - `fragment`: a command never starts with "de", "da", "do", "em", "com"...: the rest of "lotes de fralda de cocô" or
+    "lote com duas mamadeiras" on TV after "lotes" woke the phone;
+  - `report`: another form of a request verb ("o lótis marcou...", "anotei", "pediu"), a past feed verb outside a
+    bottle ("acordou e mamou");
+  - `state`: a copula ("é" with its accent, "está", "tá", "ficou"...) or a gerund or participle ("dormindo",
+    "acordada", "mamando"), except in the two questions (they only read);
+  - `unknown_word` (the **closed vocabulary**): every word must be one the parser reads for a command; a sequence word
+    only inside its sequence ("pegou" only in "pegou no sono", so "pegou no peito" is refused); names, places, objects,
+    a spelling of "lótis" after the start;
+  - `cut_number`: a number cut after its connector ("mamadeira de cento e" is never 100 ml);
+  - `undo_alone`: "desfazer" with a subject ("ela desfaz isso");
+  - `conflict`: a stop word with another command ("terminou a mamadeira de 120" is never a new bottle), "pare"/"para"
+    with anything but a breastfeed stop ("pare de cocô"), two diaper nouns, "troquei" without a diaper;
+  - `bare_stop`: **a stop must name what stops** ("parou de mamar", "o sono acabou", "acordou"): "acabou", "terminou",
+    "parou", "pronto", "fim", "done", "stop" alone write nothing (TV: "o primeiro lote acabou");
+  - `count`: a plural bottle word or a number right before "mamadeira" ("duas mamadeiras", "lote 3 mamadeira");
+  - `bottle_word`: an amount without "mamadeira" or a milk word ("dei 5 ml" is a dose, never a bottle);
+  - `side_alone`: a side needs a breast or feed word ("à direita", "esquerdo", "lado direito" alone start nothing).
+  - Articles stay articles: "uma mamadeira de 120" is 120 ml; "uma" is one only right before a unit ("uma onça").
+  - **n-best** (`decideAlternatives`): the best alternative decides and is never skipped for a later one; a medicine
+    or a negation in any alternative refuses; any other alternative that is a different command (kind or slot), or a
+    reason to do nothing, refuses (`alternatives_disagree`); only alternatives with no command words at all, and the
+    bottle amount (then tier B), may differ.
+- **Wake parser** (`handsFree/wakeParser.ts`, words in `wakeLexicon.ts`): strips the wake form **only at the start**
+  (an opener "ok"/"ei" only before a spelling; an ask form from wakeConfig.json `recognized.askForms` only before a
+  spelling; the spellings `recognized.spellings`, parser data, never grammar words, to be tuned by the guided test;
+  then a request verb, imperative or infinitive, "para"/"pra" only right before an infinitive, and "que"), reads the
+  session controls ("pare de ouvir", "pare de escutar", "pausa a escuta"; en "stop listening", "pause listening"; only
+  alone, never asked or negated), and hands the rest to the strict parser with the spellings out of its vocabulary.
+- **Rules** (`handsFree/wakeRules.ts`): `understandWake`; `planWake` (planHandsFree, then nothing when a stop, pause or
+  resume would reach an entry that started after the spoken moment, so never a zero-length stop, or when an undo
+  would remove what hands-free wrote after it); `planOnSlice` (also `consent_required` without a current core
+  consent); `wakeTier(plan, context, {noisy, amountsAgree})`:
 
   | Tier | When |
   | --- | --- |
-  | `none` (answer at once) | the plan writes nothing: the two questions, every refusal (noisy or not: "Não anotei" is about writes) |
+  | `none` (answer at once) | the plan writes nothing: the two questions, every refusal ("Não anotei" is about writes) |
   | `B` `undo` | any delete (the guarded undo) |
   | `B` `others_entry` | a stop, pause or resume of an entry whose `via` is not `handsfree` or that another person created (also a night waking stopped with an own sleep) |
-  | `B` `large_bottle` | a bottle above 300 ml |
+  | `B` `large_bottle` / `small_bottle` | a bottle above 300 ml / of 20 ml or less |
   | `B` `amounts_disagree` | a bottle when the n-best list names more than one amount |
   | `B` `noisy` | anything that writes after a wake in the adaptive state (`WakeUtterance.noisy`) |
-  | `A` | every other write: a bottle with one clear amount up to 300 ml, a diaper, sleep start, nursing start, a stop, pause or resume of its own entry |
+  | `A` | every other write: a bottle of 21 to 300 ml with one clear amount, a diaper, sleep start, nursing start, a named stop, pause or resume of its own entry |
 
-  Session controls are not plans (said and done at once). `samePlan` is the check after a "sim" (plan again, write
-  only an equal plan). `parseConfirmation`: `yes` only when the best alternative holds only `confirm.yes` words (and a
-  reported confidence is at least 0.6, the Android service's threshold), `no` when any alternative holds a `confirm.no`
-  word, else `none` (silence included). The clock: `spokenMoment(spokenAt, plannedAt)` (null when not a time or more
-  than 5 minutes ahead) and `atSpokenMoment(context, moment)`: every rule's "now" is the spoken moment; the runner
-  takes it through its existing `options.now` (T4 wires it).
-- **Snapshot** (`planningSlice.ts`): `planningSlice(context, {units, consentOk})` keeps exactly `version`, `account`,
-  `baby` (id, role, userId), the feeding, sleep and diaper types, the running events (a timer of another kind keeps
-  only its pause keys), the last feed, today's finished bottles, the last finished breastfeed of 7 days, the **bed-time
-  markers of the last 3 hours** (the sleep kind reads them: missing from the list above), the undo slot and its entry,
-  the current formula (id and name only: a bottle writes both; "formulas' ids" above was short), "Time bottle
-  feedings", units and consent; no note anywhere. Guard: every command of every vector file and every slot value plans
-  the same on the slice as on the full context in seven logs (day, evening, night, empty; Owner, Caregiver, Viewer),
-  also 1 to 90 minutes later and after a JSON round trip, and every phrase is understood the same.
-- **Queue** (`wakeQueue.ts`): `queueEntryOf` reads a native entry strictly (exactly the members of 3.3, `spokenAt` and
-  `confirmedAt` epoch ms, the command one of the parser's, never a question or any text); `pendingEntries` (this
-  account and baby, oldest first, tier B only with `confirmedAt`); `projectQueue(slice, entries)` plans each entry at
-  its spoken moment on what came before and applies it in memory (the undoable entry's id is the queue id);
-  `queuedUndoTarget(plan, entries)`: the queue id an undo removes instead of writing.
-- **Command grammar** (`commandGrammar.ts`, committed `commandGrammar.json`, version 1): the contract T3 wrote on
+  `samePlan` is the check after a "sim". `parseConfirmation`: `yes` only when every alternative holds only the
+  configured yes words exactly (no question mark, no digit, no other word; "sím", "pôde" are not them) and the best
+  one's confidence is reported, a number, and at least 0.6 (the Android service's threshold); `no` when any
+  alternative holds a no word (accent or not); else `none`, silence included. The clock: `spokenMoment(spokenAt,
+  plannedAt)` (null when not a time, before 2020, or more than 5 minutes ahead) and `atSpokenMoment`.
+- **Snapshot** (`handsFree/planningSlice.ts`): `version`, `account`, `baby` (id, role, userId), the feeding, sleep
+  and diaper types, the running events (a timer of another kind keeps only its pause keys), the last feed, today's
+  finished bottles, feeds and sleeps dated after now (another phone's clock: the slice must not diverge once the
+  spoken moment passes them), the last finished breastfeed of 7 days, the **bed-time markers of the last 3 hours** (the
+  sleep kind reads them: missing from the list above), the undo slot and its entry, the current formula (id and name:
+  a bottle writes both; "formulas' ids" above was short), "Time bottle feedings", units, consent; no note and none of
+  the family's words (`food`, `mood`, `custom`). Guard: every command of every vector file and every slot value gives
+  the same plan, apart from those words, on the slice and on the full context in seven logs (day, evening, night,
+  empty; Owner, Caregiver, Viewer), also 1 to 90 minutes later and after a JSON round trip.
+- **Queue** (`handsFree/wakeQueue.ts`): `queueEntryOf` reads a native entry strictly (exactly the members of 3.3, a
+  UUID read in lower case, `spokenAt` from 2020, `confirmedAt` within 60 s after it, an outcome code that exists, the
+  command one of the parser's, never a question or any text); the stored `tier` is never trusted alone:
+  `pendingEntries` never applies an undo without `confirmedAt`, and `needsConfirmation` recomputes the tier on the
+  plan (another's entry, a large or small bottle), a stored B only adding strictness; `projectQueue(slice, entries)`
+  plans each entry with `planOnSlice` at its spoken moment, skips one already written (drained, not yet
+  acknowledged), one that writes nothing and one that lacks its "sim", and projects nothing without consent;
+  `queuedUndoTarget(plan, entries, written)`: the queue id an undo removes instead of writing, never one whose event
+  is already written (the runner undoes that one).
+- **Command grammar** (`commandGrammar.ts`, committed `commandGrammar.json`, version 2): the contract T3 wrote on
   `feat/wake-android` (its section 3.6, `WakeCommandGrammar` in `platform/wakeWordTypes.ts`, `CommandGrammar` in
   `WakeData.kt`): `{version, model, language: 'pt-BR', phrases}`, lower-case NFC words, `[unk]` (here the last
-  phrase), at most 20,000, no duplicate; `commandGrammarProblems` makes the native checks; 1,685 phrases, 116 words: the wake phrases, "mamadeira de N"
-  (with "ml", "mililitros") for every N from 1 to 500 spelled in words, contents, ounces 1 to 16, and the other step-1
-  commands, request verbs and session controls. Every phrase parses to a command, a session control or "say the
-  amount" (test), and the committed file must equal the generator. `wake-model-check.py` now also checks every word of
-  `commandGrammar.json` with `find_word` (and the workflow runs when the file changes).
-- **Vectors**: `wakeCommandVectors.json` (39 pt-BR and 13 en prefixes x 44 commands, 37 cases with tap's own result,
-  8 n-best lists) and `adversarialCorpus.json` (233 sentences: "lotes" news and ads, talk about the app, reports and
-  plans, states, statements and past forms of every verb, negations, questions, two commands, numbers, medicines,
-  names), each also after every prefix and with every running state, plus every logging vector negated, moved in time,
-  planned, asked, hedged, reported by the app, placed, given another subject, doubled or described. `tapLogs: true`
-  pins the 73 corpus sentences tap and speak does turn into a write (known, unchanged).
+  phrase), at most 20,000, no duplicate; `commandGrammarProblems` makes the native checks. "mamadeira de N" (with
+  "ml", "mililitros") for every N from 1 to 500 in words, contents, ounces 1 to 16, the other step-1 commands, request
+  verbs and session controls; version 2 drops the bare stops and the sides alone. Every phrase parses to a command, a
+  session control or "say the amount"; a bigram walk of the grammar can still produce other chains ("pare de cocô"),
+  which the strict parser refuses. `wake-model-check.py` checks every word of `commandGrammar.json` with `find_word`.
+- **Vectors**: `wakeCommandVectors.json` (every prefix x every step-1 command, cases with tap's own result, n-best
+  lists including the tester's) and `adversarialCorpus.json` (sentences that must never write, each also after every
+  prefix and with every running state; `tapLogs: true` pins those tap and speak does turn into a write).
+  `voice/strictParser.test.ts` pins the 22 tap vectors (of 152 commands) the strict rules refuse: states (7), a side
+  alone (6), a bare stop (6), an amount without "mamadeira" (2), "terminou a mamadeira de 120" (1).
 
-Not done here (T4, T7, T8): the host and runner entry point, the spoken sentences of the new reasons (`unknown_word`,
-`state`, `bottle_word`, `fragment`) and of session control, `docs/VOICE-COMMANDS.md` and the catalog (the command is not reachable
-yet), `speechHints.ts`, steps 2 and 3.
+Not done here (T4, T7, T8): the host and runner entry point, the spoken sentences of the strict reasons and of session
+control, `docs/VOICE-COMMANDS.md` and the catalog (the command is not reachable yet), `speechHints.ts`, steps 2 and 3.
 
 ## 6. Validation and improvement (question E)
 
