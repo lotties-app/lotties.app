@@ -1,0 +1,329 @@
+{
+  "wakeWord": {
+    "settings": {
+      "title": "Ouvir “{{word}}” (experimental)",
+      "description": "Diga “{{word}}” e um comando, com a tela bloqueada também, sem tocar no celular. Só no Android.",
+      "on": "Ligado para esta conta neste celular.",
+      "language": "Idioma da escuta",
+      "languageApp": "O mesmo do app ({{language}})",
+      "languageNames": {
+        "pt-BR": "Português (Brasil)",
+        "en": "English"
+      },
+      "languageNote": "Um idioma por sessão: para trocar, pare e comece de novo.",
+      "lottieWarning": "Se alguém na sua casa se chama Lottie (ou o bebê), uma conversa com ou sobre essa pessoa pode ser entendida como comando. Nesse caso, não ligue.",
+      "limit": "Parar de ouvir depois de",
+      "limitHours_one": "{{count}} hora",
+      "limitHours_other": "{{count}} horas",
+      "limitUntilStopped": "Até eu parar",
+      "night": "Noite: só sinais sonoros",
+      "nightDescription": "Sem frases faladas: um sinal quando anota, outro quando não anota. Comandos que precisam de um “{{yes}}” falado não são anotados.",
+      "listenOnly": "Só ouvir (teste)",
+      "listenOnlyDescription": "Ouve e entende, mas não anota nada e não fala nada.",
+      "start": "Começar a ouvir",
+      "starting": "Começando…",
+      "pause": "Pausar {{minutes}} min",
+      "resume": "Retomar",
+      "stop": "Parar",
+      "turnOff": "Desligar a escuta neste celular",
+      "turnOffNote": "Para de ouvir e apaga os modelos de fala deste celular.",
+      "speakBlocked": "A escuta de “{{word}}” está ligada: diga “{{word}}” e o comando, em vez de tocar."
+    },
+    "model": {
+      "title": "Modelo de fala ({{language}})",
+      "size": "{{size}} MB, baixado uma vez do servidor do Lotties. Use Wi-Fi se puder.",
+      "absent": "Ainda não baixado.",
+      "download": "Baixar",
+      "downloading": "Baixando: {{received}} de {{total}} MB",
+      "ready": "Baixado.",
+      "delete": "Apagar este modelo",
+      "busy": "Outro download está em andamento. Tente de novo quando ele terminar.",
+      "retry": "Tentar de novo",
+      "problem": {
+        "not_pinned": "Este modelo não está disponível nesta versão do app.",
+        "network": "O download parou: sem conexão. Tente de novo para continuar de onde parou.",
+        "http": "O servidor não enviou o arquivo. Tente mais tarde.",
+        "size": "O arquivo não era o esperado e não foi instalado.",
+        "checksum": "O arquivo não era o esperado e não foi instalado.",
+        "unzip": "O arquivo estava danificado e não foi instalado.",
+        "storage": "Não há espaço suficiente neste celular.",
+        "load": "O modelo não pôde ser carregado. Apague e baixe de novo."
+      }
+    },
+    "permissions": {
+      "title": "Permissões",
+      "microphone": "Microfone",
+      "notifications": "Notificações (uma notificação aparece o tempo todo enquanto ouve)",
+      "granted": "Permitido",
+      "denied": "Não permitido: ative para o Lotties nas configurações do celular.",
+      "prompt": "Ainda não pedido",
+      "ask": "Permitir"
+    },
+    "battery": {
+      "title": "Bateria",
+      "text": "Alguns celulares fecham apps em segundo plano para poupar bateria. Se a escuta parar sozinha, deixe o uso de bateria do Lotties como “Sem restrições” nas configurações do celular (Apps > Lotties > Bateria). A escuta também para quando a bateria está abaixo de {{percent}}% e o celular não está carregando."
+    },
+    "explainer": {
+      "title": "Ouvir “{{word}}”",
+      "points": {
+        "experimental": "Experimental, só no app de Android.",
+        "always": "Enquanto estiver ligado, o microfone fica ligado, com a tela bloqueada também, até você parar, pausar ou acabar o tempo que escolheu. Uma notificação aparece o tempo todo.",
+        "onPhone": "O som é analisado dentro do app Lotties neste celular para notar “{{word}}” e depois o comando. Se o reconhecimento de fala do próprio celular, no modo do aparelho, for usado para o comando, o som dele vai para esse serviço no celular. Nada é gravado, guardado ou enviado, e o texto reconhecido é descartado na hora.",
+        "anyone": "Qualquer pessoa perto do celular é ouvida e pode dar um comando, e a TV também. As anotações ficam marcadas como feitas pelo Mãos livres.",
+        "logs": "Ele anota na hora o que entende, como um toque. Para alguns comandos (desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum) ele primeiro pede que você diga “{{yes}}”. Ele nunca anota um remédio.",
+        "model": "Um modelo de fala de {{size}} MB é baixado do servidor do Lotties na primeira vez. Nada sobre você ou o bebê é enviado com ele.",
+        "stop": "Pare no app, na notificação ou dizendo “{{word}}, {{stopPhrase}}”."
+      },
+      "checkListens": "Entendo que o Lotties ouve o tempo todo enquanto isto estiver ligado, com a tela bloqueada também.",
+      "checkHousehold": "Vou avisar as pessoas da casa que o celular está ouvindo.",
+      "turnOn": "Ligar"
+    },
+    "state": {
+      "off": "Não está ouvindo.",
+      "starting": "Começando…",
+      "listening": "Ouvindo “{{word}}”",
+      "listenOnly": "Só ouvir (teste): nada é anotado.",
+      "wake_heard": "Ouvi “{{word}}”: diga o comando.",
+      "command": "Ouvindo o comando…",
+      "waiting_page": "Anotando…",
+      "writing": "Anotando…",
+      "answering": "Respondendo…",
+      "confirming": "Esperando o “{{yes}}”…",
+      "paused": {
+        "user": "Pausado até {{time}}.",
+        "call": "Pausado durante uma ligação.",
+        "mic_taken": "Pausado: outro app está usando o microfone."
+      },
+      "night": "Noite: só sinais sonoros.",
+      "noisy": "Está barulhento aqui: todo comando pede um “{{yes}}” antes.",
+      "tonesOnly": "Este celular não tem voz offline em {{language}}: você vai ouvir só sinais sonoros, e comandos que precisam de um “{{yes}}” não são anotados.",
+      "endsAt": "Ouve até {{time}}.",
+      "stopped": "A escuta parou: {{reason}}",
+      "lastStop": "A escuta parou às {{time}}: {{reason}}",
+      "dismiss": "Fechar",
+      "missingWords": "Palavras que o modelo não conhece: {{words}}."
+    },
+    "stopReason": {
+      "user": "você parou.",
+      "voice": "parada por voz.",
+      "limit": "acabou o tempo que você escolheu.",
+      "battery": "a bateria estava baixa.",
+      "task_removed": "o app foi fechado.",
+      "signed_out": "você saiu da conta.",
+      "account_switch": "outra conta entrou.",
+      "consent_required": "os termos precisam do seu consentimento de novo.",
+      "role_cannot_log": "seu papel para este bebê não pode anotar.",
+      "opted_out": "você desligou.",
+      "model_problem": "o modelo de fala tem um problema.",
+      "command_engine_unavailable": "este celular não consegue reconhecer comandos offline.",
+      "microphone_denied": "o microfone não está permitido.",
+      "notifications_denied": "as notificações estão desligadas, e ele nunca ouve sem a notificação.",
+      "audio_error": "não foi possível usar o microfone.",
+      "error": "algo deu errado.",
+      "reboot": "o celular reiniciou.",
+      "killed": "o Android fechou o app."
+    },
+    "startError": {
+      "busy": "A escuta ainda está parando. Tente de novo em um instante.",
+      "not_visible": "Abra o app e toque em Começar de novo.",
+      "microphone_denied": "Permita o microfone antes.",
+      "notifications_denied": "Permita as notificações antes: ele nunca ouve sem a notificação.",
+      "model_absent": "Baixe o modelo de fala antes.",
+      "model_problem": "O modelo de fala tem um problema. Apague e baixe de novo.",
+      "command_engine_unavailable": "Este celular não consegue reconhecer comandos offline.",
+      "battery": "A bateria está baixa demais para começar.",
+      "invalid": "Estas configurações não podem ser usadas.",
+      "other": "Não foi possível começar a ouvir."
+    },
+    "speech": {
+      "ml_one": "{{count}} mililitro",
+      "ml_other": "{{count}} mililitros",
+      "ounces_one": "{{count}} onça",
+      "ounces_other": "{{count}} onças",
+      "ouncesDecimal": "{{value}} onças",
+      "minutes_one": "{{count}} minuto",
+      "minutes_other": "{{count}} minutos",
+      "hoursMinutes": "{{hours}} e {{minutes}}",
+      "hours_one": "{{count}} hora",
+      "hours_other": "{{count}} horas",
+      "bottleFormula": "{{amount}} de fórmula",
+      "bottleBreastMilk": "{{amount}} de leite materno",
+      "done": {
+        "bottleLogged": "Mamadeira de {{amount}} anotada.",
+        "bottleStarted": "Mamadeira de {{amount}} iniciada. Termine no aplicativo.",
+        "nursingStarted": {
+          "left": "Mamada no peito esquerdo iniciada.",
+          "right": "Mamada no peito direito iniciada."
+        },
+        "nursingStopped": "Mamada encerrada, depois de {{duration}}.",
+        "sleepStarted": {
+          "nap": "Soneca iniciada.",
+          "night": "Sono da noite iniciado."
+        },
+        "sleepEnded": "Acordou, depois de {{duration}} de sono.",
+        "diaper": {
+          "wet": "Fralda de xixi anotada.",
+          "dirty": "Fralda de cocô anotada.",
+          "both": "Fralda de xixi e cocô anotada."
+        },
+        "undone": {
+          "bottle": "Removi a última mamadeira anotada por voz.",
+          "nursing": "Removi a última mamada anotada por voz.",
+          "sleep": "Removi o último sono anotado por voz.",
+          "diaper": "Removi a última fralda anotada por voz."
+        },
+        "paused": {
+          "nursing": "Mamada pausada.",
+          "bottle": "Mamadeira pausada.",
+          "sleep": "Sono pausado.",
+          "waking": "Despertar noturno pausado."
+        },
+        "resumed": {
+          "nursing": "Mamada retomada.",
+          "bottle": "Mamadeira retomada.",
+          "sleep": "Sono retomado.",
+          "waking": "Despertar noturno retomado."
+        }
+      },
+      "answer": {
+        "lastFeedBottle": "A última mamada foi uma mamadeira de {{amount}}, às {{time}}, {{ago}}.",
+        "lastFeedBreast": {
+          "left": "A última mamada foi no peito esquerdo, às {{time}}, {{ago}}.",
+          "right": "A última mamada foi no peito direito, às {{time}}, {{ago}}.",
+          "both": "A última mamada foi nos dois peitos, às {{time}}, {{ago}}.",
+          "unknown": "A última mamada foi no peito, às {{time}}, {{ago}}."
+        },
+        "lastFeedOther": "A última mamada foi às {{time}}, {{ago}}.",
+        "lastFeedRunning": "Uma mamada está em andamento desde as {{time}}.",
+        "lastFeedRunningBottle": "Uma mamadeira está em andamento desde as {{time}}.",
+        "no_feeds": "Nenhuma mamada anotada nos últimos 30 dias.",
+        "milkToday": "Hoje: {{drunk}} de leite tomados.",
+        "milkTodayPrepared": "Hoje: {{drunk}} de leite tomados, de {{prepared}} preparados.",
+        "no_milk_today": "Nenhuma mamadeira terminada com quantidade hoje."
+      },
+      "ask": {
+        "bottle": "Diga sim para anotar uma mamadeira de {{amount}}.",
+        "bottleStarted": "Diga sim para começar uma mamadeira de {{amount}}.",
+        "nursingStarted": {
+          "left": "Diga sim para começar a mamada no peito esquerdo.",
+          "right": "Diga sim para começar a mamada no peito direito."
+        },
+        "nursingStopped": "Diga sim para encerrar a mamada.",
+        "sleepStarted": {
+          "nap": "Diga sim para começar uma soneca.",
+          "night": "Diga sim para começar o sono da noite."
+        },
+        "sleepEnded": "Diga sim para anotar que o bebê acordou.",
+        "diaper": {
+          "wet": "Diga sim para anotar uma fralda de xixi.",
+          "dirty": "Diga sim para anotar uma fralda de cocô.",
+          "both": "Diga sim para anotar uma fralda de xixi e cocô."
+        },
+        "undone": {
+          "bottle": "Diga sim para remover a última mamadeira anotada por voz.",
+          "nursing": "Diga sim para remover a última mamada anotada por voz.",
+          "sleep": "Diga sim para remover o último sono anotado por voz.",
+          "diaper": "Diga sim para remover a última fralda anotada por voz."
+        },
+        "paused": {
+          "nursing": "Diga sim para pausar a mamada.",
+          "bottle": "Diga sim para pausar a mamadeira.",
+          "sleep": "Diga sim para pausar o sono.",
+          "waking": "Diga sim para pausar o despertar noturno."
+        },
+        "resumed": {
+          "nursing": "Diga sim para retomar a mamada.",
+          "bottle": "Diga sim para retomar a mamadeira.",
+          "sleep": "Diga sim para retomar o sono.",
+          "waking": "Diga sim para retomar o despertar noturno."
+        },
+        "temperature": "Diga sim para anotar a temperatura de {{value}} graus.",
+        "duplicate": "{{what}} Diga sim para anotar de novo."
+      },
+      "control": {
+        "pause": "Escuta pausada por {{minutes}} minutos.",
+        "stop": "Parei de ouvir."
+      },
+      "refused": {
+        "needs_amount": "Não anotei: diga a quantidade.",
+        "out_of_range": "Não anotei: {{amount}} está fora do limite por voz.",
+        "ambiguous": "Não mudei nada: uma mamada e um sono estão em andamento.",
+        "low_confidence": "Não anotei: não tive certeza do que ouvi.",
+        "not_allowed": "Não anotei: seu papel para este bebê só permite perguntas.",
+        "not_available": "Não anotei: este tipo de anotação não está disponível para este bebê.",
+        "invalid": "Não anotei: os valores não servem.",
+        "sleep_already_running": "Não anotei: já tem um sono em andamento.",
+        "nursing_already_running": "Não anotei: já tem uma mamada em andamento.",
+        "no_running_sleep": "Não mudei nada: nenhum sono em andamento.",
+        "several_running_sleeps": "Não mudei nada: há vários sonos em andamento. Use o aplicativo.",
+        "no_running_nursing": "Não mudei nada: nenhuma mamada em andamento.",
+        "several_running_nursing": "Não mudei nada: há várias mamadas em andamento. Use o aplicativo.",
+        "locked": "Não mudei nada: outra pessoa começou este cronômetro, e seu papel não permite mudar.",
+        "stop_changes_entry": "Não mudei nada: pare no aplicativo.",
+        "needs_details": "Não mudei nada: esta anotação precisa de detalhes. Termine no aplicativo.",
+        "nothing_to_undo": "Não há nada para desfazer.",
+        "undo_stop": "Não removi nada: desfazer nunca volta uma parada.",
+        "undo_expired": "Não removi nada: essa anotação tem mais de uma hora.",
+        "undo_edited": "Não removi nada: alguém mudou essa anotação.",
+        "undo_not_own": "Não removi nada: essa anotação não foi feita neste celular.",
+        "undo_pause": "Não removi nada: desfazer nunca volta uma pausa ou uma retomada.",
+        "pause_changes_entry": "Não mudei nada: faça no aplicativo.",
+        "pause_unsupported": "Não mudei nada: este cronômetro não pode ser pausado por voz.",
+        "pause_nothing_running": "Não mudei nada: nenhum cronômetro em andamento.",
+        "already_paused": "Não mudei nada: já está pausado.",
+        "not_paused": "Não mudei nada: não está pausado.",
+        "none_to_pause": "Não mudei nada: nenhum deles pode ser pausado.",
+        "none_to_resume": "Não mudei nada: nenhum deles está pausado.",
+        "several_timers": "Não mudei nada: há vários cronômetros em andamento. Diga qual.",
+        "consent_required": "Não anotei: abra o aplicativo para aceitar os termos.",
+        "clock": "Não anotei: o relógio do celular parece errado.",
+        "changed": "Não anotei: o registro mudou nesse meio tempo.",
+        "noBaby": "Não anotei: escolha um bebê no aplicativo.",
+        "notReady": "Não anotei: abra o aplicativo.",
+        "medication": "Remédios não são anotados por voz.",
+        "notUnderstood": "Não anotei: não entendi.",
+        "reason": {
+          "empty": "Não ouvi um comando.",
+          "no_intent": "Não anotei: não entendi.",
+          "negation": "Não anotei: pareceu um não.",
+          "question": "Não anotei: pareceu uma pergunta.",
+          "report": "Não anotei: diga como um comando.",
+          "time": "Não anotei: só anoto o que acontece agora.",
+          "conflict": "Não anotei: pareceram duas coisas ao mesmo tempo.",
+          "stray_number": "Não anotei: não entendi o número.",
+          "ambiguous_amount": "Não anotei: diga uma quantidade só.",
+          "content_conflict": "Não anotei: diga fórmula ou leite materno, não os dois.",
+          "invalid_number": "Não anotei: não entendi o número.",
+          "diaper_kind": "Não anotei: diga xixi, cocô ou os dois.",
+          "no_running": "Não mudei nada: nada assim está em andamento.",
+          "medication": "Remédios não são anotados por voz.",
+          "delete": "Não apaguei nada: apague anotações no aplicativo.",
+          "undo_alone": "Não desfiz nada: diga só desfazer.",
+          "pause_alone": "Não mudei nada: diga o que pausar ou retomar.",
+          "unknown_word": "Não anotei: não entendi todas as palavras.",
+          "state": "Não anotei: diga como um comando.",
+          "bottle_word": "Não anotei: diga mamadeira e a quantidade.",
+          "fragment": "Não anotei: ouvi só parte de uma frase.",
+          "bare_stop": "Não mudei nada: diga o que parou.",
+          "count": "Não anotei: diga uma mamadeira por vez.",
+          "cut_number": "Não anotei: o número ficou cortado.",
+          "side_alone": "Não anotei: diga mamada e o lado.",
+          "alternatives_disagree": "Não anotei: não tive certeza do que ouvi.",
+          "cut_short": "Não anotei: a frase ficou cortada.",
+          "formula_dose": "Não anotei: diga mamadeira e a quantidade.",
+          "instruction": "Não anotei: pareceu uma instrução para alguém.",
+          "small_bottle": "Não anotei: diga a quantidade de novo.",
+          "large_bottle": "Não anotei: diga a quantidade de novo.",
+          "amounts_disagree": "Não anotei: não tive certeza da quantidade."
+        }
+      },
+      "twin": {
+        "bottle": "Já existe uma mamadeira anotada agora há pouco.",
+        "diaper": "Já existe uma fralda anotada agora há pouco.",
+        "nursing": "Já existe uma mamada anotada agora há pouco.",
+        "sleep": "Já existe um sono anotado agora há pouco.",
+        "other": "Já existe uma anotação igual de agora há pouco."
+      }
+    }
+  }
+}

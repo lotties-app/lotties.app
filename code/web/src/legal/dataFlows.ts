@@ -39,15 +39,20 @@ export type DataCategoryId = (typeof DATA_CATEGORY_IDS)[number];
  * privacy.<lang>.ts files, the audit and the policy version.
  */
 export interface OnDeviceFlow {
-  id: 'cryMonitor' | 'handsFree';
+  id: 'cryMonitor' | 'handsFree' | 'wakeWord';
   /**
    * `active`: built and offered behind its own consent (the cry monitor, web app only). `experimental`: in the published phone
    * apps as an experimental feature, off until the person turns it on in Settings > Experimental, never in the web app (the
-   * hands-free mode, `VITE_VOICE_LAB` in the phone builds only, docs/design/49b-hands-free-logging.md).
+   * hands-free mode, `VITE_VOICE_LAB` in the phone builds only, docs/design/49b-hands-free-logging.md). `notPublic`: built
+   * behind build flags no published app sets (the wake word mode: `VITE_WAKE_WORD` and the Android Gradle flag
+   * `LOTTIES_WAKE_WORD`, docs/design/51-wake-word.md); the policy says it is not available to the public yet.
    */
-  status: 'active' | 'experimental';
-  /** The permissions it asks for, only when the person chooses to use it (`speechRecognition`: iOS only). */
-  permissions: readonly ('microphone' | 'speechRecognition')[];
+  status: 'active' | 'experimental' | 'notPublic';
+  /**
+   * The permissions it asks for, only when the person chooses to use it (`speechRecognition`: iOS only; `notifications`: the
+   * wake word mode, which never listens without its notification).
+   */
+  permissions: readonly ('microphone' | 'speechRecognition' | 'notifications')[];
   /** Off until the person chooses to use it on a device. */
   trigger: 'optIn';
   defaultOn: false;
@@ -61,10 +66,13 @@ export interface OnDeviceFlow {
   rawSignal: { stored: false; sent: false };
   /**
    * Text made from the signal. `none`: the cry monitor makes only a score. `memoryUntilExported`: the recognised text stays in
-   * memory on the screen until she leaves it; only the guided test's records (fixed test phrases) can leave the phone, in a
-   * results file she exports herself (what is said in Speak is never exported).
+   * memory (hands-free: on the screen until she leaves it; the wake word mode: parsed and dropped, except in its guided test,
+   * where the text of the test's steps is kept in the app's memory only while she turns on its switch); only a guided test's
+   * records (fixed test phrases) can leave the phone, in a results file or report she looks at and exports herself (what is
+   * said in Speak, or to the wake word outside its guided test, is never exported). `memoryOnly`: parsed in memory and
+   * dropped, never shown, kept or exported.
    */
-  derivedText: 'none' | 'memoryUntilExported';
+  derivedText: 'none' | 'memoryUntilExported' | 'memoryOnly';
   /**
    * What it saves in the baby's log, synced like any entry. `cryingSpells`: a crying spell marked as detected automatically.
    * `spokenCommands`: the entry a spoken command describes (a bottle, a breastfeed, a sleep, a wake-up, a diaper change), marked
@@ -77,8 +85,21 @@ export interface OnDeviceFlow {
   /**
    * Where the model runs from. `ownServer`: our own files, run in the page (the cry monitor). `phoneSystem`: the phone's own
    * speech recognition, asked for its on-device mode only (no server engine; refused, never replaced, where the phone cannot).
+   * Both, for the wake word mode: our own speech model (downloaded once from our server, run in the app) and, for the command,
+   * the phone's on-device recognition where it has one.
    */
-  modelFrom: 'ownServer' | 'phoneSystem';
+  modelFrom: 'ownServer' | 'phoneSystem' | readonly ('ownServer' | 'phoneSystem')[];
+  /**
+   * When it listens, if not only while its screen is open or after a tap: `background`, from a tap until she stops it,
+   * screen locked included, with a notification the whole time (the wake word mode).
+   */
+  listening?: 'background';
+  /**
+   * Test counters kept on the device (the wake word mode's listen-only soak, docs/design/51-wake-word.md section 6.4):
+   * times, counts, codes, battery and processor readings, never sound or words, per account, until reset, opt-out or
+   * sign-out; they leave the phone only in the report she shares herself.
+   */
+  testCounters?: 'deviceNoSpeech';
   /** Companies that receive something because of it from Lotties (the cry monitor: the encrypted alert to opted-in family members). */
   recipients: readonly ThirdPartyId[];
   /** The platforms that offer it. */
@@ -118,6 +139,26 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     modelFrom: 'phoneSystem',
     recipients: [],
     platforms: ['android', 'ios'],
+  },
+  {
+    // Policy 21: listening for "lótis" / "Lotties" (docs/design/51-wake-word.md section 7), built behind VITE_WAKE_WORD and
+    // the Android flag LOTTIES_WAKE_WORD, in no published app: the policy says it is not available to the public yet.
+    // Its guided test and listen-only counters (design 51 section 6, T5) are in the same version: not published either.
+    id: 'wakeWord',
+    status: 'notPublic',
+    permissions: ['microphone', 'notifications'],
+    trigger: 'optIn',
+    defaultOn: false,
+    consentBy: 'self',
+    rawSignal: { stored: false, sent: false },
+    derivedText: 'memoryUntilExported',
+    savedEntries: 'spokenCommands',
+    dataCategory: 'handsFree',
+    modelFrom: ['ownServer', 'phoneSystem'],
+    listening: 'background',
+    testCounters: 'deviceNoSpeech',
+    recipients: [],
+    platforms: ['android'],
   },
 ];
 
@@ -302,12 +343,15 @@ export const CURATED_CREDIT_PRIVACY: Readonly<Record<CuratedId, CreditPrivacy>> 
   dotnet: { kind: 'selfHosted' },
   buildtools: { kind: 'noPersonalData' },
   webpush: { kind: 'recipient', thirdParty: 'pushServices' },
+  // The wake word engine runs inside the Android app (builds with LOTTIES_WAKE_WORD only); nothing goes to its authors.
+  voskEngine: { kind: 'noPersonalData' },
   fraunces: { kind: 'noPersonalData' },
   tabler: { kind: 'noPersonalData' },
   // The Cry monitor's model runs on the device, served by our own server: nothing goes to its authors.
   yamnet: { kind: 'noPersonalData' },
-  // The wake word model is a file our own server hosts; the phone downloads it from us, never from its authors.
+  // The wake word models are files our own server hosts; the phone downloads them from us, never from their authors.
   voskModel: { kind: 'noPersonalData' },
+  voskModelEn: { kind: 'noPersonalData' },
   audioset: { kind: 'noPersonalData' },
   art: { kind: 'noPersonalData' },
 };

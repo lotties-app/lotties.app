@@ -845,7 +845,16 @@ describe('what the wake mode asks about first: refused, or written as approved',
 
   it('decides every tier B reason (a new one does not compile until it is decided)', () => {
     expect(Object.keys(TAP_TIER_B).sort()).toEqual(
-      ['amounts_disagree', 'large_bottle', 'noisy', 'others_entry', 'small_bottle', 'undo'].sort(),
+      [
+        'amounts_disagree',
+        'duplicate',
+        'large_bottle',
+        'may_be_question',
+        'noisy',
+        'others_entry',
+        'small_bottle',
+        'undo',
+      ].sort(),
     );
     const writes = Object.entries(TAP_TIER_B)
       .filter(([, refusal]) => refusal === null)

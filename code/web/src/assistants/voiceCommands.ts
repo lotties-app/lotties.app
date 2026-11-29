@@ -10,16 +10,19 @@
  * - `handsFree`: the command of the in-app hands-free mode that every quoted phrase of the entry's `say`
  *   text gives through its strict reading (voice/tapParser.ts) and logs or answers through its whole
  *   pipeline (handsFree/tapPipeline.test.ts), in English and in Portuguese (experimental, phone apps
- *   only, docs/design/49b-hands-free-logging.md; the tab shows only where hands-free exists).
+ *   only, docs/design/49b-hands-free-logging.md; the tab shows only where hands-free exists);
+ * - `wake`: the command or session control of the wake word mode ("lótis" / "Lotties") that every quoted
+ *   phrase gives through the wake parser (handsFree/wakeParser.ts), in the catalog's own language (Android app
+ *   only, in builds with VITE_WAKE_WORD, docs/design/51-wake-word.md; not yet run on a real phone).
  * Texts live in the catalog: `voiceCommands.say.<say>` (the phrase or shortcut, per assistant) and
  * `voiceCommands.actions.<action>.does|answer` (shared: the same server sentence answers every
  * assistant). Static content: nothing here reads or sends data.
  */
 
-export const VOICE_ASSISTANTS = ['siri', 'alexa', 'android', 'handsfree'] as const;
+export const VOICE_ASSISTANTS = ['siri', 'alexa', 'android', 'handsfree', 'wake'] as const;
 export type VoiceAssistant = (typeof VOICE_ASSISTANTS)[number];
 
-export const VOICE_TOPICS = ['log', 'ask', 'undo', 'medication'] as const;
+export const VOICE_TOPICS = ['log', 'ask', 'undo', 'listening', 'medication'] as const;
 export type VoiceTopic = (typeof VOICE_TOPICS)[number];
 
 /** The shape every entry has; the catalog below keeps its literal keys (typed `t()` calls). */
@@ -32,7 +35,11 @@ export interface VoiceCommandShape {
   siriPhrases?: readonly string[];
   androidShortcut?: string;
   handsFree?: HandsFreeKind;
+  wake?: WakeKind;
 }
+
+/** What a wake word phrase gives: a hands-free command, or a session control (stop or pause listening). */
+export type WakeKind = HandsFreeKind | 'stop_listening' | 'pause_listening';
 
 /** The commands of hands-free (voice/commandParser.ts `HandsFreeCommand['kind']`). */
 export type HandsFreeKind =
@@ -418,14 +425,43 @@ export const VOICE_COMMANDS = {
     { say: 'handsFreeUndo', action: 'handsFreeUndo', topic: 'undo', handsFree: 'undo' },
     { say: 'handsFreeNoMedication', action: 'handsFreeNoMedication', topic: 'medication' },
   ],
+  wake: [
+    { say: 'wakeBottle', action: 'wakeBottle', topic: 'log', wake: 'bottle' },
+    { say: 'wakeNursing', action: 'wakeNursing', topic: 'log', wake: 'nursing_start' },
+    { say: 'wakeNursingStop', action: 'wakeNursingStop', topic: 'log', wake: 'nursing_stop' },
+    { say: 'wakePause', action: 'wakePause', topic: 'log', wake: 'pause' },
+    { say: 'wakeResume', action: 'wakeResume', topic: 'log', wake: 'resume' },
+    { say: 'wakeSleepStart', action: 'wakeSleepStart', topic: 'log', wake: 'sleep_start' },
+    { say: 'wakeSleepEnd', action: 'wakeSleepEnd', topic: 'log', wake: 'sleep_end' },
+    { say: 'wakeDiaper', action: 'wakeDiaper', topic: 'log', wake: 'diaper' },
+    { say: 'wakeLastFeed', action: 'wakeLastFeed', topic: 'ask', wake: 'ask_last_feed' },
+    { say: 'wakeMilkToday', action: 'wakeMilkToday', topic: 'ask', wake: 'ask_milk_today' },
+    { say: 'wakeUndo', action: 'wakeUndo', topic: 'undo', wake: 'undo' },
+    {
+      say: 'wakeStopListening',
+      action: 'wakeStopListening',
+      topic: 'listening',
+      wake: 'stop_listening',
+    },
+    {
+      say: 'wakePauseListening',
+      action: 'wakePauseListening',
+      topic: 'listening',
+      wake: 'pause_listening',
+    },
+    { say: 'wakeNoMedication', action: 'wakeNoMedication', topic: 'medication' },
+  ],
 } as const satisfies Record<VoiceAssistant, readonly VoiceCommandShape[]>;
 
 /**
  * The assistants whose tab shows here: hands-free only in the phone app of a build that has it
- * (VITE_VOICE_LAB, docs/design/49b-hands-free-logging.md), the others everywhere.
+ * (VITE_VOICE_LAB, docs/design/49b-hands-free-logging.md), the wake word only in the Android app of a build that
+ * also has VITE_WAKE_WORD (docs/design/51-wake-word.md), the others everywhere.
  */
-export function shownAssistants(handsFreeHere: boolean): VoiceAssistant[] {
-  return VOICE_ASSISTANTS.filter((id) => id !== 'handsfree' || handsFreeHere);
+export function shownAssistants(handsFreeHere: boolean, wakeHere = false): VoiceAssistant[] {
+  return VOICE_ASSISTANTS.filter(
+    (id) => (id !== 'handsfree' || handsFreeHere) && (id !== 'wake' || (handsFreeHere && wakeHere)),
+  );
 }
 
 export type VoiceCommand = (typeof VOICE_COMMANDS)[VoiceAssistant][number];

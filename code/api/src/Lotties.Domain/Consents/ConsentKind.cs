@@ -17,13 +17,16 @@ public enum ConsentKind
 
     /// <summary>Keeping a baby's records in a database of the person's own (docs/design/47-bring-your-own-database.md section 10).</summary>
     ByoDatabase,
+
+    /// <summary>Listening for the wake word on the person's phone (docs/design/51-wake-word.md section 7): recorded when she turns that mode on or off.</summary>
+    WakeWord,
 }
 
-/// <summary>Wire names of <see cref="ConsentKind"/>: <c>core</c>, <c>push</c>, <c>alexa</c>, <c>mcp</c>, <c>byo_database</c>.</summary>
+/// <summary>Wire names of <see cref="ConsentKind"/>: <c>core</c>, <c>push</c>, <c>alexa</c>, <c>mcp</c>, <c>byo_database</c>, <c>wake_word</c>.</summary>
 public static class ConsentKinds
 {
     /// <summary>The optional kinds, in the order the API lists them.</summary>
-    public static IReadOnlyList<ConsentKind> Optional { get; } = [ConsentKind.Push, ConsentKind.Alexa, ConsentKind.Mcp, ConsentKind.ByoDatabase];
+    public static IReadOnlyList<ConsentKind> Optional { get; } = [ConsentKind.Push, ConsentKind.Alexa, ConsentKind.Mcp, ConsentKind.ByoDatabase, ConsentKind.WakeWord];
 
     public static string NameOf(ConsentKind kind) => kind switch
     {
@@ -32,6 +35,7 @@ public static class ConsentKinds
         ConsentKind.Alexa => "alexa",
         ConsentKind.Mcp => "mcp",
         ConsentKind.ByoDatabase => "byo_database",
+        ConsentKind.WakeWord => "wake_word",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 

@@ -281,6 +281,21 @@ public sealed class ConsentEndpointTests : IClassFixture<ApiFactory>
         Assert.Empty(await _factory.QueryAsync(context => context.UserConsentHistory.Where(row => row.UserId == userId).ToListAsync()));
     }
 
+    [Fact]
+    public async Task PutOptional_WakeWord_IsRecordedOnAndOff_AsWakeWord()
+    {
+        // docs/design/51-wake-word.md section 7: the optional consent of listening for the wake word, stored as `wake_word`.
+        var client = NewClient(out _);
+
+        var on = await (await client.PutAsJsonAsync($"{Path}/optional/wake_word", new { granted = true, locale = "pt-BR" })).ReadAsync<JsonElement>();
+        var off = await (await client.PutAsJsonAsync($"{Path}/optional/wake_word", new { granted = false })).ReadAsync<JsonElement>();
+
+        Assert.True(on.GetProperty("optional").GetProperty("wakeWord").GetProperty("accepted").GetBoolean());
+        Assert.Equal("pt-BR", on.GetProperty("optional").GetProperty("wakeWord").GetProperty("locale").GetString());
+        Assert.False(off.GetProperty("optional").GetProperty("wakeWord").GetProperty("accepted").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, off.GetProperty("optional").GetProperty("push").ValueKind);
+    }
+
     [Theory]
     [InlineData("core")]
     [InlineData("sms")]

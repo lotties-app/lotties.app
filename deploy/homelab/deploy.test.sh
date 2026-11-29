@@ -418,6 +418,14 @@ check "wake model: a value other than true or false is refused" out_has 'WAKE_MO
 EXPECT_FAIL=1 run "wake model mirror" WAKE_MODEL=true WAKE_MODEL_URL=http://mirror.example.test/m.zip SKIP_BUILD=1
 check "wake model: a mirror that is not https is refused" out_has 'WAKE_MODEL_URL must be an https URL'
 
+run "wake model English mirror" WAKE_MODEL=true WAKE_MODEL_EN_URL=https://mirror.example.test/en.zip && {
+  check "wake model: the English mirror reaches the web build" log_has '^podman build .*lotties-web:src-[0-9a-f]{12} .*--build-arg WAKE_MODEL_EN_URL=https://mirror\.example\.test/en\.zip --build-arg WAKE_MODEL=true '
+  check "wake model: the English mirror is not passed to the API build" log_lacks '^podman build .*lotties-api:.*WAKE_MODEL_EN_URL'
+}
+
+EXPECT_FAIL=1 run "wake model English mirror scheme" WAKE_MODEL=true WAKE_MODEL_EN_URL=http://mirror.example.test/en.zip SKIP_BUILD=1
+check "wake model: an English mirror that is not https is refused" out_has 'WAKE_MODEL_EN_URL must be an https URL'
+
 EXPECT_FAIL=1 run "placeholder" VITE_OIDC_CLIENT_ID='<spa-client-id>' SKIP_BUILD=1
 check "placeholder: refused" out_has 'VITE_OIDC_CLIENT_ID is still the .env.example placeholder'
 

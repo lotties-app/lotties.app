@@ -1,0 +1,78 @@
+{
+  "wakeLab": {
+    "unavailable": "Ouvir a palavra de ativação não está disponível neste celular.",
+    "optInFirst": "Primeiro ligue Ouvir “{{word}}” em Ajustes > Experimental > Mãos livres.",
+    "intro": "Teste se o celular ouve bem “{{word}}” e depois nos envie o relatório. Nada aqui registra um evento ou fala.",
+    "guided": {
+      "title": "Teste guiado da ativação",
+      "intro": "Leia cada frase em voz alta como faria em casa e toque em Próxima. A escuta roda no modo só ouvir: nada é registrado e nada é dito.",
+      "includeText": "Colocar no relatório o que o celular entendeu",
+      "includeTextNotice": "Só nas etapas do teste. Pessoas falando por perto também podem ser escritas.",
+      "includeTextOn": "O texto fica na memória deste celular e vai só para um relatório que você compartilhar. Leia o relatório antes de enviar.",
+      "stopFirst": "A escuta está ligada e pode registrar eventos. Pare-a primeiro: o teste ouve no modo só ouvir.",
+      "start": "Começar o teste guiado",
+      "clear": "Apagar os resultados do teste",
+      "previous": "Etapa {{id}}: {{outcome}}",
+      "outcome": {
+        "hit": "ativou",
+        "miss": "não ativou",
+        "false_wake": "ativou, e não devia",
+        "quiet": "não ativou (certo)",
+        "skipped": "pulada"
+      },
+      "step": "Etapa {{n}} de {{total}}",
+      "kind": {
+        "wake": "Diga só a palavra de ativação:",
+        "command": "Diga a palavra de ativação e o comando:",
+        "negative": "Diga isto. Não pode ativar o celular:",
+        "silence": "Fique em silêncio ou deixe a TV ligada por {{seconds}} segundos e toque em Próxima:"
+      },
+      "woke": "Ativou: {{spelling}} ({{confidence}})",
+      "notYet": "Ainda não ativou.",
+      "done": "Todas as etapas feitas. Toque em Encerrar teste.",
+      "waiting": "Esperando a escuta começar…",
+      "next": "Próxima",
+      "repeat": "Repetir",
+      "skip": "Pular",
+      "end": "Encerrar teste",
+      "summary": "Ativou em {{hits}} de {{wakeSteps}} etapas que deviam ativar; {{falseWakes}} ativações falsas em {{negativeSteps}} etapas que não deviam; {{skipped}} puladas.",
+      "latency": "Tempo mediano até ativar: {{ms}} ms."
+    },
+    "soak": {
+      "title": "Contadores do modo só ouvir",
+      "intro": "Para um teste de noite: ligue Só ouvir em Ajustes, comece a escuta e deixe o celular como sempre. Os contadores rodam enquanto uma sessão só ouvir está ligada (não durante o teste guiado). Nada é registrado nem dito, e nenhuma palavra é guardada.",
+      "empty": "Nada contado ainda.",
+      "since": "Desde {{time}}, {{sessions}} sessões.",
+      "listening": "Ouviu {{listening}}, em pausa {{paused}}.",
+      "wakes_one": "{{count}} ativação ({{perHour}} por hora).",
+      "wakes_other": "{{count}} ativações ({{perHour}} por hora).",
+      "commands_one": "{{count}} teria sido um comando.",
+      "commands_other": "{{count}} teriam sido comandos.",
+      "rejected_one": "{{count}} quase ativação que o celular ignorou.",
+      "rejected_other": "{{count}} quase ativações que o celular ignorou.",
+      "rejectedUnknown": "Quase ativações: esta versão não informa.",
+      "events": "Pausas {{pauses}}, paradas {{stops}}, erros {{errors}}.",
+      "battery": "Bateria: primeira {{first}}, última {{last}}.",
+      "batteryValue": "{{percent}}% às {{time}}",
+      "batteryCharging": "{{percent}}% carregando às {{time}}",
+      "notReported": "não informada",
+      "cpu": "Tempo de processador do app: {{seconds}} s.",
+      "cpuUnknown": "Tempo de processador: esta versão não informa.",
+      "reset": "Zerar os contadores"
+    },
+    "report": {
+      "title": "Relatório",
+      "intro": "Um texto com os resultados do teste e os contadores, para enviar aos desenvolvedores. Não tem dados de conta, bebê ou família, nem áudio.",
+      "preview": "Ver o relatório",
+      "previewTitle": "Relatório da palavra de ativação",
+      "holdsText": "Este relatório inclui o que o celular entendeu nas etapas do teste. Qualquer pessoa falando por perto pode estar nele.",
+      "review": "Leia antes de compartilhar. Ele só sai do celular para onde você enviar.",
+      "share": "Compartilhar",
+      "copy": "Copiar",
+      "close": "Fechar",
+      "shared": "Compartilhado.",
+      "copied": "Copiado.",
+      "failed": "Não deu certo. Tente Copiar."
+    }
+  }
+}

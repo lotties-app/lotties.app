@@ -6,3 +6,8 @@ export function shippedLockKeys(
   manifest: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> },
   shippedDev?: string[],
 ): string[];
+export function nativeNoticesMd(data: {
+  title: string;
+  intro: string;
+  items: { name: string; version: string; license: string; source: string; text: string | null }[];
+}): string;

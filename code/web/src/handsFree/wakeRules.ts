@@ -1,8 +1,9 @@
 import { isOwnEvent } from '../baby/permissions';
 import type { BabyEvent } from '../db/models';
-import { HANDS_FREE_VIA, VIA_KEY } from '../events/assistantOrigin';
+import { ASSISTANT_KEYS, HANDS_FREE_VIA, VIA_KEY } from '../events/assistantOrigin';
 import { getOwn } from '../util/ownProperty';
 import type { HandsFreeCommand } from '../voice/commandParser';
+import type { EntryKind } from './handsFreeRules';
 import { BOTTLE_ASK_ABOVE_ML, BOTTLE_ASK_UP_TO_ML } from '../voice/strictParser';
 import {
   LOW_CONFIDENCE,
@@ -51,6 +52,8 @@ export type WakeUnderstood =
       index: number | null;
       /** Every alternative of the n-best list named the same bottle amount (or none). */
       amountsAgree: boolean;
+      /** Worded as a statement that could be a question by intonation (wakePhrasing.ts): tier B. */
+      statement: boolean;
     }
   | { ok: true; session: SessionControl; index: number | null }
   | { ok: false; outcome: WakeRefusal; index: number | null };
@@ -61,7 +64,7 @@ export type WakeUnderstood =
  */
 export function understandWake(heard: Heard, context: UnderstandContext): WakeUnderstood {
   const timers = runningTimersOf(context.events, context.types);
-  const { result, index, amountsMl } = parseWakeAlternatives(heard.alternatives, {
+  const { result, index, amountsMl, statement } = parseWakeAlternatives(heard.alternatives, {
     locale: context.locale,
     units: context.units,
     running: { nursing: timers.nursing.length > 0, sleep: timers.sleep.length > 0 },
@@ -74,7 +77,13 @@ export function understandWake(heard: Heard, context: UnderstandContext): WakeUn
       if (confidence !== null && confidence > 0 && confidence < LOW_CONFIDENCE) {
         return { ok: false, outcome: { code: 'low_confidence' }, index };
       }
-      return { ok: true, command: result.command, index, amountsAgree: amountsMl.length <= 1 };
+      return {
+        ok: true,
+        command: result.command,
+        index,
+        amountsAgree: amountsMl.length <= 1,
+        statement,
+      };
     }
     case 'needs_amount':
       return { ok: false, outcome: { code: 'needs_amount' }, index };
@@ -100,7 +109,11 @@ export type TierReason =
   /** The n-best list names more than one amount. */
   | 'amounts_disagree'
   /** Heard while the wake threshold was raised (TV, crying: design 51 section 4.1). */
-  | 'noisy';
+  | 'noisy'
+  /** Worded as a statement that could be a question asked by intonation (no "?" from the recogniser). */
+  | 'may_be_question'
+  /** The same entry (no conflicting value) was created for this baby a moment ago, by anyone (a repeat). */
+  | 'duplicate';
 
 /**
  * `none`: the plan writes nothing (a question, a refusal): the answer is said at once. `A`: written at once, then said,
@@ -113,6 +126,10 @@ export interface TierSignals {
   noisy: boolean;
   /** From `understandWake`: every alternative named the same amount. */
   amountsAgree: boolean;
+  /** From `understandWake`: worded as a statement that could be a question (the wake mode only; tap leaves it out). */
+  statement?: boolean;
+  /** Ask when anyone created a like entry a moment ago (`recentTwin`; the wake mode only). */
+  checkTwins?: boolean;
 }
 
 const isOthers = (context: Pick<HandsFreeContext, 'baby'>, stored: BabyEvent | undefined) =>
@@ -151,7 +168,62 @@ export function wakeTier(
     }
   }
   if (signals.noisy) reasons.add('noisy');
+  if (signals.statement) reasons.add('may_be_question');
+  if (signals.checkTwins && recentTwin(plan, context)) reasons.add('duplicate');
   return reasons.size === 0 ? { tier: 'A' } : { tier: 'B', reasons: [...reasons] };
+}
+
+/** How long after an entry was created a like entry counts as a repeat, per kind (default 2 min). */
+export const TWIN_WINDOW_MS: Readonly<Record<EntryKind | 'other', number>> = {
+  bottle: 2 * 60_000,
+  diaper: 2 * 60_000,
+  nursing: 2 * 60_000,
+  sleep: 2 * 60_000,
+  other: 2 * 60_000,
+};
+
+/** The values of a payload that describe the entry (the origin marks of assistants and hands-free left out). */
+function entryValues(payload: BabyEvent['payload']): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.keys(payload)
+      .filter((key) => !ASSISTANT_KEYS.includes(key))
+      .map((key) => [key, getOwn(payload, key)]),
+  );
+}
+
+/** Every value of `small` is the same in `large` (a bottle of 120 ml in a bottle of 120 ml of formula). */
+const containedIn = (small: Record<string, unknown>, large: Record<string, unknown>) =>
+  Object.keys(small).every((key) => Object.hasOwn(large, key) && sameJson(small[key], large[key]));
+
+/**
+ * The entry a plan would create again (fix rounds 1 and 2 of T4): a live entry of the same type for the same baby (the
+ * context's events are that baby's), of **any origin** (a tap in the app, Alexa, Siri, hands-free), whose values do not
+ * conflict with the new one's (one side's values are all in the other's: "mamadeira de 120" and "mamadeira de 120 de
+ * fórmula" either way; different amounts or diaper contents are separate entries), started **and created** within the
+ * kind's window of the new one (creation recency: editing or backfilling an old entry never counts). A person who missed
+ * the answer and says it again, or says what someone just tapped, gets a question ("Já existe um registro de agora há
+ * pouco: ... Diga sim para anotar de novo."), never a silent drop and never a second entry without a yes. Null when the
+ * plan creates nothing or nothing matches.
+ */
+export function recentTwin(
+  plan: Pick<WakePlan, 'writes'>,
+  context: Pick<HandsFreeContext, 'events'>,
+): BabyEvent | null {
+  for (const write of plan.writes) {
+    if (write.op !== 'create') continue;
+    const window = TWIN_WINDOW_MS[write.undoable ?? 'other'];
+    const at = Date.parse(write.startedAt);
+    const near = (iso: string) => Math.abs(Date.parse(iso) - at) <= window;
+    const values = entryValues(write.payload);
+    const twin = context.events.find((event) => {
+      if (event.deletedAt !== null || event.typeId !== write.typeId) return false;
+      if (!near(event.startedAt) || !near(event.createdAt)) return false;
+      const stored = entryValues(event.payload);
+      return containedIn(values, stored) || containedIn(stored, values);
+    });
+    if (twin) return twin;
+  }
+  return null;
 }
 
 /**
@@ -216,6 +288,20 @@ export function spokenMoment(spokenAt: number, plannedAt: number): Date | null {
   return new Date(spokenAt);
 }
 
+/**
+ * The oldest a live utterance (Android, the page answers while native waits) may be when it is planned or confirmed:
+ * native's own deadlines end well within it (the command, a question, 4 s for "sim", 3 s for the page). Older means a
+ * broken clock or a message that should not be there: nothing is written (fix round 1 of T4). The iOS queue keeps
+ * `spokenMoment` alone (it drains hours later by design).
+ */
+export const LIVE_SPOKEN_MAX_AGE_MS = 2 * 60_000;
+
+/** `spokenMoment` for the live path: also null when the spoken moment is more than `LIVE_SPOKEN_MAX_AGE_MS` old. */
+export function liveSpokenMoment(spokenAt: number, plannedAt: number): Date | null {
+  const moment = spokenMoment(spokenAt, plannedAt);
+  return moment && plannedAt - moment.getTime() <= LIVE_SPOKEN_MAX_AGE_MS ? moment : null;
+}
+
 /** `context` planned at the spoken moment (every rule's "now": the end at most 5 minutes ahead, undo's 60 minutes). */
 export function atSpokenMoment<T extends Pick<HandsFreeContext, 'now'>>(
   context: T,
@@ -238,24 +324,40 @@ export type WakePlan =
  * The plan of a wake command at the spoken moment `context.now` (design 51 section 3.5): planHandsFree, then the guards
  * a command said before it is planned needs. Nothing is written when a stop, pause or resume would reach an entry that
  * started after the person spoke (it was not running then: never a zero-length stop), nor by an undo of something
- * hands-free wrote after that moment. Tap and speak plans at the tap itself; it can adopt the same guards with this.
+ * hands-free wrote after that moment, nor (fix round 1 of T4) when the entry a stop, pause, resume or undo reaches was
+ * edited after the spoken moment (its `clientUpdatedAt`, the client clock of the last edit): its update would carry the spoken
+ * moment as its edit time, older than the stored version, and the server's last-write-wins would drop it although the
+ * person heard it was done. Then nothing is written and the answer says to do it in the app. Tap and speak plans at
+ * the tap itself; it can adopt the same guards with this.
  */
 export function planWake(command: HandsFreeCommand, context: HandsFreeContext): HandsFreePlan {
   const plan = planHandsFree(command, context);
   const now = context.now.getTime();
+  const editedAfter = (id: string) => {
+    const stored = context.events.find((event) => event.id === id);
+    // The client clock of the last edit only: never the server's `updatedAt` (the sync contract).
+    const edited = stored?.clientUpdatedAt;
+    return edited !== undefined && Date.parse(edited) > now;
+  };
   const startedAfter = (id: string) => {
     const stored = context.events.find((event) => event.id === id);
     return !stored || Date.parse(stored.startedAt) > now;
   };
   for (const write of plan.writes) {
-    if (write.op === 'stop' && startedAfter(write.id)) {
+    if (write.op === 'stop' && (startedAfter(write.id) || editedAfter(write.id))) {
       return nothingPlanned({ code: 'stop_changes_entry' });
     }
-    if ((write.op === 'pause' || write.op === 'resume') && startedAfter(write.id)) {
+    if (
+      (write.op === 'pause' || write.op === 'resume') &&
+      (startedAfter(write.id) || editedAfter(write.id))
+    ) {
       return nothingPlanned({ code: 'pause_changes_entry' });
     }
     if (write.op === 'delete' && (!context.last || Date.parse(context.last.at) > now)) {
       return nothingPlanned({ code: 'nothing_to_undo' });
+    }
+    if (write.op === 'delete' && editedAfter(write.id)) {
+      return nothingPlanned({ code: 'undo_edited' });
     }
   }
   return plan;

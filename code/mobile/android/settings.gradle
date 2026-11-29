@@ -1,5 +1,8 @@
 include ':app'
 include ':capacitor-cordova-android-plugins'
+// The wake word service (docs/design/51-wake-word.md "Android service (as built)"): always compiled, linted and
+// unit-tested, but part of the app only in a build with LOTTIES_WAKE_WORD=true (app/build.gradle).
+include ':wake'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
 
 apply from: 'capacitor.settings.gradle'

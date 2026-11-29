@@ -75,6 +75,7 @@ export function SpeakPanel({ lab, handsFree }: { lab: VoiceLab; handsFree: Hands
   const listening = lab.speaking === 'free';
   const error = lab.errorFor('free');
   const busy = lab.speaking !== null || handsFree.busy;
+  const held = handsFree.wakeHold.active;
   return (
     <Paper variant="outlined" sx={{ p: 2 }} data-testid="voice-lab-free">
       <Stack spacing={2}>
@@ -85,10 +86,15 @@ export function SpeakPanel({ lab, handsFree }: { lab: VoiceLab; handsFree: Hands
           size="large"
           listening={listening}
           state={lab.listenState}
-          disabled={busy}
+          disabled={busy || held}
           onSpeak={() => void handsFree.speak()}
           onCancel={lab.cancel}
         />
+        {held && (
+          <Alert severity="info" data-testid="speak-wake-held">
+            {t('wakeWord.settings.speakBlocked', { word: handsFree.wakeHold.word ?? '' })}
+          </Alert>
+        )}
         {handsFree.busy && (
           <Typography variant="body2" color="text.secondary" role="status">
             {t('voiceLab.tryIt.working')}

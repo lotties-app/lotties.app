@@ -9,7 +9,8 @@
     "modes": {
       "label": "Modo",
       "try": "Falar",
-      "guided": "Teste guiado"
+      "guided": "Teste guiado",
+      "wake": "Ativação"
     },
     "settings": {
       "section": "Experimental",

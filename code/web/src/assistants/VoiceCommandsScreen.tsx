@@ -27,6 +27,23 @@ const HANDS_FREE_SAFETY = [
 /** The hands-free tab: only in the phone app of a build with it (the inline flag keeps others free of it). */
 const handsFreeHere = () => import.meta.env.VITE_VOICE_LAB === 'true' && isNativeApp();
 
+/** The wake word tab: only in the Android app of a build with VITE_WAKE_WORD (docs/design/51-wake-word.md). */
+const wakeHere = () =>
+  import.meta.env.VITE_WAKE_WORD === 'true' && isNativeApp() && nativePlatform() === 'android';
+
+/** The wake word mode's own notes: it listens all the time, some commands ask "yes", anyone is heard. */
+const WAKE_SAFETY = [
+  'facts',
+  'wakeAlways',
+  'wakeAnyone',
+  'wakeYes',
+  'handsFreeMedication',
+  'wakeSpoken',
+  'handsFreeUndo',
+  'handsFreeOffline',
+  'wakeExperimental',
+] as const;
+
 /**
  * Settings > Voice assistants > Voice commands (docs/VOICE-COMMANDS.md): what to say to Siri, Alexa
  * and Android (and, in the phone apps that have it, the experimental hands-free mode), what it does and
@@ -49,7 +66,7 @@ export function VoiceCommandsScreen() {
         aria-label={t('voiceCommands.tabsLabel')}
         variant="fullWidth"
       >
-        {shownAssistants(handsFreeHere()).map((id) => (
+        {shownAssistants(handsFreeHere(), wakeHere()).map((id) => (
           <Tab
             key={id}
             value={id}
@@ -77,7 +94,12 @@ export function VoiceCommandsScreen() {
           {t('voiceCommands.safety.title')}
         </Typography>
         <Box component="ul" sx={{ m: 0, pl: 3 }}>
-          {(assistant === 'handsfree' ? HANDS_FREE_SAFETY : SAFETY).map((key) => (
+          {(assistant === 'handsfree'
+            ? HANDS_FREE_SAFETY
+            : assistant === 'wake'
+              ? WAKE_SAFETY
+              : SAFETY
+          ).map((key) => (
             <Typography key={key} component="li" variant="body2" sx={{ mb: 0.5 }}>
               {t(`voiceCommands.safety.${key}`)}
             </Typography>

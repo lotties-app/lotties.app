@@ -3,6 +3,17 @@ apply plugin: 'org.jetbrains.kotlin.android'
 // Jetpack Glance (Compose) for the home-screen widgets; the version is kotlinVersion (android/build.gradle).
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
+// The experimental wake word service (docs/design/51-wake-word.md "Android service (as built)", module :wake). Off
+// unless the build sets LOTTIES_WAKE_WORD=true (Gradle property -PLOTTIES_WAKE_WORD=true or environment variable). Off,
+// the app does not depend on :wake: no wake service, no FOREGROUND_SERVICE_MICROPHONE in the merged manifest (so no Play
+// foreground service declaration), no Vosk or JNA in the APK, and no LottiesWake plugin (the web contract then answers
+// `available: false`). On, all of these are in. Any other value stops the build.
+def wakeWordFlag = (project.findProperty('LOTTIES_WAKE_WORD') ?: System.getenv('LOTTIES_WAKE_WORD') ?: '').toString().trim()
+if (!(wakeWordFlag in ['', 'false', 'true'])) {
+    throw new GradleException("LOTTIES_WAKE_WORD must be true, false or empty, got: ${wakeWordFlag}")
+}
+def wakeWord = wakeWordFlag == 'true'
+
 android {
     namespace = "app.lotties.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -35,11 +46,27 @@ android {
     buildFeatures {
         compose = true
     }
+    // WakeWordPlugins: the LottiesWake plugin with the flag on, nothing with it off (MainActivity registers the list).
+    sourceSets {
+        main {
+            java.srcDir(wakeWord ? 'src/wakeOn/java' : 'src/wakeOff/java')
+        }
+    }
     // The widgets and the voice answers follow the app's language, not the phone's (createConfigurationContext): every language's native
     // strings must be installed, so the Play bundle does not split by language (a few kB of strings).
     bundle {
         language {
             enableSplit = false
+        }
+    }
+    // The wake word build: JNA (a Vosk dependency) brings libjnidispatch.so for armeabi (ARMv5/6), mips and mips64, ABIs
+    // no phone of the app runs (Android 7+ phones are armeabi-v7a, arm64-v8a, x86 or x86_64); they are never packaged
+    // (docs/design/51-wake-word.md section 3.7). The compile check fails if one is in the wake word APK.
+    if (wakeWord) {
+        packaging {
+            jniLibs {
+                excludes.addAll(['**/armeabi/*.so', '**/mips/*.so', '**/mips64/*.so'])
+            }
         }
     }
     buildTypes {
@@ -85,6 +112,9 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+    if (wakeWord) {
+        implementation project(':wake')
+    }
 }
 
 apply from: 'capacitor.build.gradle'

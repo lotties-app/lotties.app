@@ -27,6 +27,18 @@ import {
 } from './handsFreeRules';
 import { readLastWrite, rememberLastWrite } from './lastWrite';
 import { tapGate } from './tapRules';
+import {
+  atSpokenMoment,
+  liveSpokenMoment,
+  planWake,
+  samePlan,
+  understandWake,
+  wakeTier,
+  type WakePlan,
+  type WakeRefusal,
+  type WakeTier,
+} from './wakeRules';
+import type { SessionControl } from './wakeParser';
 
 /*
  * The only writer of hands-free (docs/design/49b-hands-free-logging.md section 4; the guard is
@@ -208,4 +220,135 @@ export function runCommand(
   context: HandsFreeRunContext,
 ): Promise<HandsFreeRun> {
   return run(db, context, (loaded) => ({ plan: planHandsFree(command, loaded), index: null }));
+}
+
+/* ---------- the wake word mode (docs/design/51-wake-word.md sections 3.4 to 3.6) ---------- */
+
+/**
+ * A wake command: what the Android service heard after the wake word, in the session's language. The entry's clock is
+ * the spoken moment (`spokenAt`, epoch ms), never the moment the page plans it; the one entry a plan creates gets the
+ * utterance id (`eventId`), so a replay is idempotent.
+ */
+export interface WakeRunContext extends Omit<HandsFreeRunContext, 'options'> {
+  eventId: string;
+  spokenAt: number;
+  /** Heard while the wake threshold was raised: every write is tier B. */
+  noisy: boolean;
+  /** Tests: the page's clock (the plan's "is the spoken moment plausible" check). */
+  plannedAt?: () => number;
+}
+
+/** What a wake utterance comes to, read on the local store and nothing written. */
+export type WakeDecision =
+  | { kind: 'session'; control: SessionControl }
+  | { kind: 'refused'; outcome: WakeRefusal | { code: 'clock' } }
+  | { kind: 'plan'; command: HandsFreeCommand; plan: WakePlan; tier: WakeTier };
+
+/**
+ * The spoken moment of a wake context, or null when native's clock cannot be right or the utterance is older than a
+ * live one can be (`liveSpokenMoment`): nothing is planned.
+ */
+function momentOf(context: WakeRunContext): Date | null {
+  return liveSpokenMoment(context.spokenAt, context.plannedAt?.() ?? Date.now());
+}
+
+/** The hands-free context at the spoken moment, read in one read-only transaction. */
+async function readAt(
+  db: BabyRoutineDb,
+  context: WakeRunContext,
+  moment: Date,
+): Promise<HandsFreeContext> {
+  return db.transaction('r', [db.events, db.eventTypes, db.formulas], () =>
+    loadContext(db, context, moment),
+  );
+}
+
+/**
+ * Understands and plans a wake utterance (wakeRules.ts `understandWake`, `planWake`, `wakeTier`) on the local store at
+ * the spoken moment. Writes nothing: the host claims the utterance first and then calls `writeWake`.
+ */
+export async function planWakeHeard(
+  db: BabyRoutineDb,
+  heard: Heard,
+  context: WakeRunContext,
+): Promise<WakeDecision> {
+  const moment = momentOf(context);
+  if (!moment) return { kind: 'refused', outcome: { code: 'clock' } };
+  const loaded = await readAt(db, context, moment);
+  const understood = understandWake(heard, {
+    locale: context.locale,
+    units: context.units,
+    events: loaded.events,
+    types: loaded.types,
+  });
+  if (!understood.ok) return { kind: 'refused', outcome: understood.outcome };
+  if ('session' in understood) return { kind: 'session', control: understood.session };
+  const plan = planWake(understood.command, loaded);
+  const tier = wakeTier(plan, loaded, {
+    noisy: context.noisy,
+    amountsAgree: understood.amountsAgree,
+    // No punctuation can be relied on (wakePhrasing.ts), and a repeat asks first (wakeRules.ts `recentTwin`).
+    statement: understood.statement,
+    checkTwins: true,
+  });
+  return { kind: 'plan', command: understood.command, plan, tier };
+}
+
+/** The result of `writeWake`. */
+export type WakeWrite =
+  /** Written (after a granted claim). */
+  | { status: 'written'; outcome: HandsFreeOutcome; createdId: string | null }
+  /** The plan made again is not the expected one (another phone changed the log): nothing written. */
+  | { status: 'changed'; claimed: boolean }
+  /** Native refused the claim (late, another session, listen-only, the call failed): nothing written. */
+  | { status: 'not_claimed' }
+  /** An entry with the utterance id exists already (a replayed utterance): nothing written, nothing claimed. */
+  | { status: 'replayed' };
+
+class PlanChanged extends Error {}
+
+/**
+ * Writes a wake command (design 51 section 3.6, "What the web host calls", steps 5 and 6): plans it again on the
+ * current data at the spoken moment, and only when that plan equals `expected` (the one answered or confirmed) asks
+ * `claim`; only a granted claim writes, in one transaction that plans a third time and rolls back if the plan moved.
+ * Clock = the spoken moment; the created entry's id = the utterance id. The writes are the plan's, applied as every
+ * hands-free write is (`apply`).
+ */
+export async function writeWake(
+  db: BabyRoutineDb,
+  command: HandsFreeCommand,
+  context: WakeRunContext,
+  expected: WakePlan,
+  claim: () => Promise<boolean>,
+): Promise<WakeWrite> {
+  const moment = momentOf(context);
+  if (!moment) return { status: 'changed', claimed: false };
+  // The utterance id is the entry's id: one that exists (even deleted by an undo) is never written again, so a
+  // replayed utterance cannot revive an undone entry through the create's put.
+  if (await db.events.get(context.eventId)) return { status: 'replayed' };
+  const before = planWake(command, await readAt(db, context, moment));
+  if (!samePlan(expected, before)) return { status: 'changed', claimed: false };
+  if (before.writes.length === 0) return { status: 'changed', claimed: false };
+  if (!(await claim())) return { status: 'not_claimed' };
+  let ids = 0;
+  const options: CommandOptions = {
+    now: () => moment,
+    newId: () => {
+      ids += 1;
+      // A plan creates at most one entry; a second id would collide, so it rolls the whole write back.
+      if (ids > 1) throw new Error('hands-free: a wake plan creates one entry at most');
+      return context.eventId;
+    },
+  };
+  try {
+    const result = await run(db, { ...context, options }, (loaded) => {
+      const again = planWake(command, atSpokenMoment(loaded, moment));
+      if (!samePlan(expected, again)) throw new PlanChanged();
+      return { plan: again, index: null };
+    });
+    return { status: 'written', outcome: result.outcome, createdId: result.createdId };
+  } catch (error) {
+    if (error instanceof PlanChanged) return { status: 'changed', claimed: true };
+    throw error;
+  }
 }

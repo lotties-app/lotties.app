@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { enCatalog } from '../i18n/catalogEn';
 import { ptBRCatalog } from '../i18n/catalogPtBR';
+import { parseWakeAlternatives } from '../handsFree/wakeParser';
 import { parseTapAlternatives } from '../voice/tapParser';
 import {
   VOICE_ASSISTANTS,
@@ -13,6 +14,7 @@ import {
   shownAssistants,
   type HandsFreeKind,
   type VoiceCommandShape,
+  type WakeKind,
 } from './voiceCommands';
 
 /*
@@ -206,8 +208,80 @@ describe('voice commands catalog', () => {
     expect(medication.map((command) => command.handsFree)).toEqual([undefined]);
   });
 
-  it('shows the hands-free tab only where hands-free exists', () => {
+  it('shows the hands-free tab only where hands-free exists, and the wake word tab only with it', () => {
     expect(shownAssistants(false)).toEqual(['siri', 'alexa', 'android']);
     expect(shownAssistants(true)).toEqual(['siri', 'alexa', 'android', 'handsfree']);
+    expect(shownAssistants(false, true)).toEqual(['siri', 'alexa', 'android']);
+    expect(shownAssistants(true, true)).toEqual(['siri', 'alexa', 'android', 'handsfree', 'wake']);
+  });
+
+  it('lists wake word phrases the wake parser reads as the listed command, in the catalog language', () => {
+    // docs/design/51-wake-word.md: the wake word itself is part of every quoted phrase; not yet run on a phone.
+    const quoted = (text: string) => [...text.matchAll(/“([^”]+)”/g)].map((m) => m[1]);
+    const kinds = new Set<WakeKind>();
+    for (const command of all('wake')) {
+      const kind = command.wake;
+      if (!kind) continue;
+      kinds.add(kind);
+      for (const [catalog, locale] of [
+        [enCatalog, 'en'],
+        [ptBRCatalog, 'pt-BR'],
+      ] as const) {
+        const text = String(at(catalog, `voiceCommands.say.${command.say}`));
+        const phrases = quoted(text);
+        expect(phrases.length, `${locale} ${command.say}`).toBeGreaterThan(0);
+        for (const phrase of phrases) {
+          expect(phrase.toLowerCase(), phrase).toMatch(locale === 'en' ? /^lotties, / : /^lótis, /);
+          const { result } = parseWakeAlternatives([phrase], {
+            locale,
+            units: 'metric',
+            running: { nursing: kind === 'nursing_stop', sleep: kind === 'sleep_end' },
+          });
+          const got =
+            result.outcome === 'command'
+              ? result.command.kind
+              : result.outcome === 'session'
+                ? `${result.control}_listening`
+                : result;
+          expect(got, `${locale}: ${phrase}`).toBe(kind);
+          // A phrase worded as a statement (it could be a question) asks for a yes: the page says so.
+          const { statement } = parseWakeAlternatives([phrase], {
+            locale,
+            units: 'metric',
+            running: { nursing: kind === 'nursing_stop', sleep: kind === 'sleep_end' },
+          });
+          const writes = ![
+            'ask_last_feed',
+            'ask_milk_today',
+            'stop_listening',
+            'pause_listening',
+          ].includes(kind);
+          if (statement && writes) {
+            expect(text, `${locale}: ${phrase}`).toMatch(
+              locale === 'en' ? /asks for a yes first/ : /pede um sim antes/,
+            );
+          }
+        }
+      }
+    }
+    expect(sorted(kinds)).toEqual(
+      sorted([
+        'bottle',
+        'nursing_start',
+        'nursing_stop',
+        'sleep_start',
+        'sleep_end',
+        'diaper',
+        'ask_milk_today',
+        'ask_last_feed',
+        'undo',
+        'pause',
+        'resume',
+        'stop_listening',
+        'pause_listening',
+      ]),
+    );
+    const wakeMedication: readonly VoiceCommandShape[] = commandsOf('wake', 'medication');
+    expect(wakeMedication.map((command) => command.wake)).toEqual([undefined]);
   });
 });

@@ -1,0 +1,12 @@
+{
+  "pt-BR": {
+    "config": "wakeConfig.json",
+    "model": "wakeModel.json",
+    "commandGrammar": "commandGrammar.json"
+  },
+  "en": {
+    "config": "wakeConfig.en.json",
+    "model": "wakeModel.en.json",
+    "commandGrammar": "commandGrammar.en.json"
+  }
+}

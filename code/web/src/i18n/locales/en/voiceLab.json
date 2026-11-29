@@ -9,7 +9,8 @@
     "modes": {
       "label": "Mode",
       "try": "Speak",
-      "guided": "Guided test"
+      "guided": "Guided test",
+      "wake": "Wake word"
     },
     "settings": {
       "section": "Experimental",

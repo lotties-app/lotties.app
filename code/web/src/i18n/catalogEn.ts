@@ -54,7 +54,9 @@ export type Catalog = typeof import('./locales/en/account.json') &
   typeof import('./locales/en/units.json') &
   typeof import('./locales/en/vaccines.json') &
   typeof import('./locales/en/voiceCommands.json') &
-  typeof import('./locales/en/voiceLab.json');
+  typeof import('./locales/en/voiceLab.json') &
+  typeof import('./locales/en/wakeLab.json') &
+  typeof import('./locales/en/wakeWord.json');
 
 /** The English catalog (source and fallback, in the main bundle): every `locales/en/*.json`, merged. */
 export const enCatalog = mergeCatalogFiles(
