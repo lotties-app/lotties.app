@@ -1,5 +1,5 @@
 # The wake word mode's speech models, one per language (pt-BR vosk-model-small-pt-0.3, 32,453,112 bytes; en
-# vosk-model-small-en-us-0.15, 41,205,931 bytes; both Apache-2.0; docs/design/51-wake-word.md T2 and section 15,
+# vosk-model-small-en-us-0.15, 41,205,931 bytes; both Apache-2.0; docs/design/51-wake-word.md T2 and section 16,
 # docs/DEPLOY.md "Wake word model"). Off unless WAKE_MODEL=true: off, this stage downloads nothing and the image serves
 # no model. On, scripts/fetch-wake-model.mjs downloads each from its author (or the https mirrors WAKE_MODEL_URL for
 # pt-BR and WAKE_MODEL_EN_URL for English) and checks the published size and MD5 and the SHA-256 pinned in

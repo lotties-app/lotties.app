@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Serviço da palavra de ativação (docs/design/51-wake-word.md seções 3.1, 3.4, 4.2 e 15.9), sessões em pt-BR. Só
+<!-- Serviço da palavra de ativação (docs/design/51-wake-word.md seções 3.1, 3.4, 4.2 e 16.9), sessões em pt-BR. Só
      texto genérico: nunca um registro, uma quantidade, o nome do bebê ou de uma pessoa. A notificação é pública na
      tela de bloqueio. As frases faladas (wake_say_*) nunca dizem a palavra de ativação nem o nome do app ("Lotties"
      soa como "lótis"): o celular se ouviria (SpokenStringsTest confere). -->

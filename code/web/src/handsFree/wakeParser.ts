@@ -17,7 +17,7 @@ import { tokenize } from '../voice/tokens';
 import { committedWakeWords, wakeKey, type WakeLexicon, type WakeWords } from './wakeLexicon';
 
 /*
- * The parser of the wake word mode (docs/design/51-wake-word.md sections 4.1, 4.4, 5.1 and 15): what the command
+ * The parser of the wake word mode (docs/design/51-wake-word.md sections 4.1, 4.4, 5.1 and 16): what the command
  * recogniser heard after the wake word to one command, a session control, or the reason nothing may be done. Pure, no
  * I/O, no clock; the text is dropped by the caller. The wake form ("lótis", "peça ao lótis para", "marque", "anote
  * que"; "Lotties", "ask Lotties to", "can you log", "note that") is a filler only at the start; "pare de ouvir" /

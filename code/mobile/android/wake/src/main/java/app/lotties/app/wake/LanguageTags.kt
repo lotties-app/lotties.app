@@ -3,7 +3,7 @@ package app.lotties.app.wake
 import java.util.Locale
 
 /*
- * Language tags of a wake session (docs/design/51-wake-word.md sections 3.6 and 15.9). A session has one wake language
+ * Language tags of a wake session (docs/design/51-wake-word.md sections 3.6 and 16.9). A session has one wake language
  * (`pt-BR` or `en`: it picks the config, the model, the strings) and one locale (the tag of the phone's own recogniser
  * and voice, `recognizerTag` of code/web/src/platform/speechLocale.ts: `pt-BR`, or English with a region such as
  * `en-GB`). The recogniser and the voice fall back the way the app's speech plugin does (app/.../speech/SpeechCodes

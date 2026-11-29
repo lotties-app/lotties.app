@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * The service's own strings (res/values: English sessions; res/values-pt-rBR: pt-BR sessions; design 51 sections 4.2
- * and 15.9): the sentences the phone speaks never name the wake word, a wake phrase or a spelling of it (the phone would
+ * and 16.9): the sentences the phone speaks never name the wake word, a wake phrase or a spelling of it (the phone would
  * wake itself), in either language; the notification names the wake word the person says in that language.
  */
 class SpokenStringsTest {

@@ -1,5 +1,5 @@
 /**
- * The wake word mode's data (docs/design/51-wake-word.md sections 2.3, 2.5, 4.1, 6.7 and 15), kept as versioned JSON
+ * The wake word mode's data (docs/design/51-wake-word.md sections 2.3, 2.5, 4.1, 6.7 and 16), kept as versioned JSON
  * per language so the web and both native hosts read the same values and tuning is a data change. wakeLanguages.json
  * names the three files of each language (pt-BR: wakeConfig.json, wakeModel.json, commandGrammar.json, the first
  * language, whose names stay as they were; en: the same names with `.en`):
@@ -198,7 +198,7 @@ export function wakeConfigProblems(c: WakeConfig = WAKE_CONFIG, m: WakeModel = p
 
   if (!positiveInt(c.version)) fail('version must be a positive integer');
   if (!isWakeLanguage(c.language)) {
-    fail(`language must be one of ${WAKE_LANGUAGES.join(', ')} (design 51 section 15)`);
+    fail(`language must be one of ${WAKE_LANGUAGES.join(', ')} (design 51 section 16)`);
   }
   if (c.model !== m.name) fail(`model "${c.model}" is not the pinned model "${m.name}"`);
 

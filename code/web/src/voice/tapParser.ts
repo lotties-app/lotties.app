@@ -318,7 +318,7 @@ const notNoise = (text: string, locale: SpeechLocale) =>
 /**
  * One alternative as tap and speak reads it, from its strict reading (`parseCommandStrict`): English's own reading
  * (`englishReading`), then the rules of tap and speak (`tapRefusal`). The English wake word mode reads every
- * alternative through this too (handsFree/wakeParser.ts, design 51 section 15), so both modes refuse the same words.
+ * alternative through this too (handsFree/wakeParser.ts, design 51 section 16), so both modes refuse the same words.
  */
 export function tapReadingOf(
   text: string,

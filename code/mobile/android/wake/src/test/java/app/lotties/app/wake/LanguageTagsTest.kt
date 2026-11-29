@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * The session's locale and the on-device recogniser language (design 51 sections 3.6 and 15.9), the rule of the app's
+ * The session's locale and the on-device recogniser language (design 51 sections 3.6 and 16.9), the rule of the app's
  * speech plugin (SpeechCodes.resolveLanguage): English regions stand in for each other, pt-BR is exact, never bare
  * `en`, never another primary language.
  */

@@ -1,6 +1,6 @@
 name: Wake model check
 
-# The wake word data against the real speech models (docs/design/51-wake-word.md sections 6.2 and 15), one language
+# The wake word data against the real speech models (docs/design/51-wake-word.md sections 6.2 and 16), one language
 # after the other (code/web/src/handsFree/wakeLanguages.json: pt-BR vosk-model-small-pt-0.3, en
 # vosk-model-small-en-us-0.15): downloads each pinned model from its author, checks the published size and MD5 and the
 # pinned SHA-256 (prints the computed one, which is how each pin was obtained), and fails on any grammar word of that

@@ -137,7 +137,7 @@ object SafeUnzip {
 /**
  * The installed models: `<root>/model-<12 hex of the SHA-256>/` per pin, holding the archive's single top folder or its
  * files, with `model-<12 hex>.files.json` (the install manifest) and, while downloading, `download-<12 hex>.part`.
- * Several pins coexist (one per wake language, design 51 section 15.9): an install removes only what belongs to no pin
+ * Several pins coexist (one per wake language, design 51 section 16.9): an install removes only what belongs to no pin
  * of the build (an older pin, a leftover), and a delete removes one pin or all.
  */
 object ModelInstall {

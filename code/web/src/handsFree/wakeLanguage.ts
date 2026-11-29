@@ -12,7 +12,7 @@ import {
 
 /*
  * How a host (the web host T4, the Android service through it, the iOS host later) picks the wake word data of a
- * language (docs/design/51-wake-word.md section 15.5): the app's language gives the wake language; the wake language
+ * language (docs/design/51-wake-word.md section 16.5): the app's language gives the wake language; the wake language
  * gives the wake config (wake phrases, garbage, yes/no words, thresholds), the model pin and where it is served, the
  * stage 2 command grammar, and the tag the phone's own recogniser and voice are asked for. One language per session:
  * the person changes the app's language, the host stops and starts the session again with the other data. Pure apart
@@ -30,7 +30,7 @@ export function wakeLanguageFor(appLocale: string): WakeLanguage | null {
   return appLocale.trim().toLowerCase().replace('_', '-') === 'pt-br' ? 'pt-BR' : null;
 }
 
-/** Everything a host hands native for one language (`WakeStartOptions`, design 51 sections 3.6 and 15.5). */
+/** Everything a host hands native for one language (`WakeStartOptions`, design 51 sections 3.6 and 16.5). */
 export interface WakeLanguageData {
   language: WakeLanguage;
   /** What the person says (for the explainer and the notification copy); never a grammar word. */

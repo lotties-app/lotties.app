@@ -6,7 +6,7 @@ screens and states only. Builds on docs/design/49b-hands-free-logging.md (tap an
 docs/design/49a-voice-lab.md (the guided test) and the product design 49 (branch `feat/hands-free-design`, sections 3.1 to
 3.5, 6, 8, 11). Assumes the pause and resume commands of branch `feat/handsfree-pause` (nursing, bottle and sleep timers).
 **Update 2026-11-29**: the owner decided English ships too, wake word "Lotties" (overrides Q17); its model, data,
-parser, rules, vectors, corpus and the Android contract are in **section 15**.
+parser, rules, vectors, corpus and the Android contract are in **section 16** (section 15 is the iPhone prototype).
 
 **Owner decisions (2026-11-28, final).** (1) The person can opt in to listening all the time for a wake word, **including
 with the screen locked**. (2) Wake phrase **"lótis"** ("lótis, marque uma mamadeira de 120 ml") and the form **"peça ao
@@ -112,7 +112,7 @@ word list, not the model) and looked up words:
 | `[unk]` | **not in this list** (the list holds the words on G's arcs; whether the symbol table has `[unk]` is UNVERIFIED) |
 
 For English, the small en-us 0.15 list has `lottie`, `lotty`, `lotus`, `[unk]`, not `lotties` (confirmed on the real
-model by CI on 2026-11-29; English wake word: section 15).
+model by CI on 2026-11-29; English wake word: section 16).
 
 Caveat: this list is a third party's extraction, not the official file; it is strong evidence, and CI confirms it on the
 real model with `find_word` (section 6.2).
@@ -313,7 +313,7 @@ per field) and `platform/wakeWord.ts` (`wakeWordPlatform()`: non-null only insid
 loaded lazily, every native payload checked before the page sees it; test `wakeWord.test.ts`). Native: plugin
 `LottiesWake` (`code/mobile/android/wake`, section 3.7). Nothing calls it yet.
 
-**Languages.** Two wake languages, `pt-BR` (the person says "lótis") and `en` ("Lotties"), section 15. Each has its own
+**Languages.** Two wake languages, `pt-BR` (the person says "lótis") and `en` ("Lotties"), section 16. Each has its own
 data (`handsFree/wakeLanguages.json`: config, model pin, command grammar), compiled into the service, and its own model
 on the phone; both models may be installed at once. A session runs in **one** language, fixed at start; to change it
 the page stops and starts again. Every utterance, confirmation and status of the session carries its `language`, and
@@ -866,7 +866,7 @@ section 3.7); it ships only in builds with `LOTTIES_WAKE_WORD=true`.
 
 **Every language (2026-11-29).** The check now runs once per language of `handsFree/wakeLanguages.json` (pt-BR, then
 English, each with its own wake config, pin and command grammar; a miss or a checksum problem in either fails the run);
-the pt-BR checks and values are unchanged. English: section 15.1 to 15.3.
+the pt-BR checks and values are unchanged. English: section 16.1 to 16.3.
 
 ### 6.3 In-app guided wake test (no writes)
 
@@ -994,7 +994,7 @@ battery, signed out, consent required, role cannot log); listen-only running.
 | Q14 | Custom event types by voice | Not in this design |
 | Q15 | Viewer: wake mode for the two questions? | No (continuous listening for two questions is not proportionate) |
 | Q16 | More questions (last diaper, sleeping since when) | After step 3, cheap |
-| Q17 | English | pt-BR only first; English needs its own wake form (`lottie` is in the English model). **Overridden 2026-11-29**: English ships too, wake word "Lotties" (section 15) |
+| Q17 | English | pt-BR only first; English needs its own wake form (`lottie` is in the English model). **Overridden 2026-11-29**: English ships too, wake word "Lotties" (section 16) |
 | Q18 | Twins | The selected baby only, never a name spoken |
 
 ## 11. Risks
@@ -1031,7 +1031,7 @@ iOS Vosk build; whether Google's on-device recogniser accepts `EXTRA_AUDIO_SOURC
 WebView's JavaScript after hours locked; Apple's recogniser and `SpeechTranscriber` in the background and pt-BR support of
 the latter; `AVSpeechSynthesizer` buffer rendering while locked; resuming after interruptions; App Review's answer;
 OEM killers; per-ABI sizes; that a consent kind needs no migration; Play's reading of the system recogniser as another
-app; livekit-wakeword's model licence and Portuguese quality. English: section 15.10 (pronunciations of the stand-ins,
+app; livekit-wakeword's model licence and Portuguese quality. English: section 16.10 (pronunciations of the stand-ins,
 every rate, accents).
 
 ## 14. Sources (read 2026-11-28 unless marked)
@@ -1072,19 +1072,185 @@ every rate, accents).
 - [W34] Third-party notes on `SpeechAnalyzer` with a live microphone: https://dev.to/simple_memo/ios-26s-speechanalyzer-on-a-live-mic-the-5-things-the-docs-dont-tell-you-2ng5
 - Design 49 sources [S1]-[S34] (Android and iOS recognisers, Play Data safety, App Review, Vosk, whisper.cpp, Picovoice) as listed there.
 - [W35] Vosk model list (machine-readable, read 2026-11-29: `vosk-model-small-en-us-0.15`, `lang` en-us, size 41205931, md5 09ab50ccd62b674cbaa231b825f9c1cb, type small, not obsolete): https://alphacephei.com/vosk/models/model-list.json
-- [W36] The run of the `Wake model check` workflow on branch `feat/wake-en` that printed the English SHA-256 and the vocabulary facts of section 15.3 (run 46279324814, 2026-11-29): https://github.com/lotties-app/lotties.app/actions/runs/46279324814
+- [W36] The run of the `Wake model check` workflow on branch `feat/wake-en` that printed the English SHA-256 and the vocabulary facts of section 16.3 (run 46279324814, 2026-11-29): https://github.com/lotties-app/lotties.app/actions/runs/46279324814
 - [W37] The run on pull request #138 that passed with the pin and the final English data (run 46282984206, 2026-11-29): https://github.com/lotties-app/lotties.app/actions/runs/46282984206
 
-## 15. English: the wake word "Lotties" (below the UI, 2026-11-29)
+## 15. iPhone prototype (spike, 2026-11-29)
+
+A small diagnostic build for the owner's iPhone (iOS 27), made before T10 to answer three questions on a real device:
+(1) does Vosk build for iOS and hear the wake word and short commands; (2) does it keep listening with the screen
+locked; (3) what happens after a call, Siri, an alarm or another app taking the audio. It is T9 (the from-source build)
+plus the smallest native host that can measure (2) and (3). Owner checklist (pt-BR): docs/IPHONE-WAKE-TEST.md. Sources
+of this section are [I1]-[I13] at its end.
+
+### 15.1 What it can and cannot prove
+
+| It shows | It does not show |
+| --- | --- |
+| The Vosk library built from source links into the app, loads `vosk-model-small-pt-0.3` and `vosk-model-small-en-us-0.15`, and finds every wake grammar word with `vosk_model_find_word` (else "model problem", no listening) | Accuracy figures: there is no guided protocol with fixed phrases or a scored soak here (T5); the owner's counts are indicative |
+| Wakes: time, which configured spelling fired, its lowest word confidence, final or partial | False writes: nothing is parsed or planned (no JavaScriptCore core, no queue: T10) |
+| What stage 2 heard after a wake (command grammar, else free-form), on the screen only | Spoken answers while locked: only a 150 ms tone through our own engine |
+| Listening with the screen locked: a heartbeat (`alive`) every 5 minutes with the audio seconds received, `screen_locked`, `app_background`, wakes while locked, whether the tone plays | App Review's answer to background recording for voice commands (2.5.4, section 3.2) |
+| Interruptions: begin (reason, was-suspended), end (should-resume), every resume attempt (`setActive` + engine start) with its OSStatus (`'!int'`...) and the app state (background or not), route and media-services changes, any other session notification by its system name (the iOS 27 life-cycle ones included) | The iOS 27 life-cycle notifications handled as in T10: the prototype is built with the iOS 26.5 SDK of the release (Xcode 26.5) and only logs them |
+| A session that ended without Stop (killed, restarted), at the next launch; battery at start and now (5 % steps), charging, thermal state | Battery cost of the real design: no energy gate, so this is an upper bound |
+
+### 15.2 Vosk for iOS from source (T9)
+
+**No official iOS build exists.** The install page still says "Available on request" (read again 2026-11-29) [I1] and
+`ios/README` of vosk-api still asks to mail Alpha Cephei; no other trustworthy publisher was found, and third-party
+binaries are not used. Alpha Cephei's own iOS demo project links a static `libvosk.a` with `Accelerate.framework` and
+`libc++` [I2], which is what this build produces.
+
+**Recipe** (`code/mobile/ios/WakeSpike/vosk/build-vosk-ios.sh`, pins in `sources.env`): each source fetched by commit and
+checked against its commit and tree id; vosk-api `4ab98215` (2026-10-15, includes "emit locale-independent JSON floats",
+which matters on a pt-BR iPhone), the alphacep Kaldi fork branch `vosk` `bc5baf14` (the branch the Linux builds use),
+the alphacep OpenFST fork `18e94e63` (OpenFst 1.8.0). OpenFST with autotools for `arm-apple-darwin` (static, ngram and
+lookahead FSTs, as Vosk's Android script); Kaldi with a hand-written static `kaldi.mk` (Kaldi's `configure` has only a
+macOS profile, with `-msse`) and `-DHAVE_CLAPACK` so `matrix/kaldi-blas.h` takes Accelerate's CLAPACK on `__APPLE__`;
+only the 19 libraries Vosk links (`make -C src/<dir> kaldi-<dir>.a`); Vosk's six sources; one `libtool -static`
+archive; a link check (a small iPhone program calling every function the prototype uses must link with only `libc++`
+and Accelerate); `xcodebuild -create-xcframework` (ios-arm64 only: the prototype is for a device, no simulator slice).
+iOS 15.0 minimum (CapApp-SPM's floor). Built on the `macos-26` runner with Xcode 26.5, cached by the pins, uploaded as
+the artifact `vosk-ios` (14 days), never committed.
+
+**Result (2026-11-29): it builds.** First run, no fix needed: OpenFST 1 min 20 s, the 19 Kaldi libraries 6 min,
+Vosk 50 s, the whole job 9 min 20 s on `macos-26` (3 cores; run 46283770411); later runs take the cache (21 s).
+`libvosk.a` 45,839,024 bytes (SHA-256 `52ece7175ebdc0ca79dc7c043563e025a0a38c6903468eeeb60a753aacdf6d16`, iOS SDK
+26.5), the XCFramework 44 MB, the artifact 11.8 MB compressed; the link check passed with only `libc++` and Accelerate.
+The prototype variant then compiled unsigned for a device (run 46284759643): `check-app.sh prototype` found all six
+signals and the app is 143 MB, of which the two models are about 124 MB (pt-BR 53 MB, en 71 MB). What it does on an
+iPhone is the owner's test (docs/IPHONE-WAKE-TEST.md): nothing here has run on a device. Go/no-go of T9: **go** for
+the build; the device answers decide T10's shape (section 3.2 fallback if locked listening fails).
+
+### 15.3 The prototype
+
+- **Code:** `code/mobile/ios/WakeSpike/`, a Swift package `LottiesWakeSpike` (no Capacitor, no network code, no import
+  of the web app or of the hands-free runner: it cannot write anything) with `WakeEngine` (the two Vosk stages on one
+  serial queue), `WakeSpikeController` (session, interruptions, heartbeat), `WakeLog`, `WakeReport`, `WakeSpikeScreen`
+  (plain system list), a `CVosk` target carrying `vosk_api.h` and the `libvosk` binary target.
+- **Entry:** a Home Screen quick action "Wake word test" (touch and hold the icon), declared only in the prototype's
+  Info.plist; `SceneDelegate` calls the package inside `#if canImport(LottiesWakeSpike)`. Closing the screen stops
+  listening (the web app's tap-and-speak uses the same audio session).
+- **Audio:** `AVAudioSession` `.playAndRecord`, mode default, `.mixWithOthers` + `.defaultToSpeaker`, optional
+  `setPrefersNoInterruptionsFromSystemAlerts` [I3], activated on the Start tap in the foreground; `AVAudioEngine` input
+  tap, `AVAudioConverter` to 16 kHz mono 16-bit, the engine queue. `UIBackgroundModes` gains `audio` in this build only.
+- **Stage 1:** the wake grammar of `wakeConfig.json` (pt-BR) or the English copy (below) with `[unk]` and distractors,
+  word confidences on; a wake is a final result, or two agreeing partials, whose every word is at least `confidenceMin`
+  sure: the rule of the Android engine (`VoskResults.kt`).
+- **Stage 2:** the audio from the wake word's end (a 10 s ring buffer, memory only, replayed) plus live audio, into the
+  command grammar (`commandGrammar.json`; English: the copy below), or the free-form recogniser when a grammar word is
+  missing from the model (logged as `command_words_missing`); the first non-empty final result or 8 s.
+- **English:** branch `feat/wake-en` (commit f86c5d5, not merged) holds `wakeConfig.en.json` ("lottie's", "hey lottie's",
+  "ask lottie's", `[unk]`, distractors), `commandGrammar.en.json` and the model pin without a SHA-256; the prototype keeps
+  copies in `WakeSpike/data/` and prefers the repository's files once they exist. The prototype pinned the SHA-256 of
+  `vosk-model-small-en-us-0.15`: `30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498` (computed on the CI
+  runner after the size, 41,205,931 bytes, and Alpha Cephei's published MD5 matched, as T2 did for pt-BR).
+- **Models:** downloaded by the CI (`fetch_models.py`: size, published MD5, pinned SHA-256, unpacked with a path check)
+  and bundled into the prototype only (about 70 MB unpacked). Not the opt-in download of section 2.5 (prototype only).
+- **What is kept:** recognised text and audio in memory only (the text of the last 50 commands on the screen, gone when
+  the screen closes or the app ends). On disk only `Application Support/LottiesWakeSpike/log.jsonl`: time, code,
+  language, a spelling from the configured wake list (checked against it before writing), a confidence, a yes/no, a
+  system code, battery, app state; `completeUntilFirstUserAuthentication` (writable while locked), excluded from
+  backup, at most 5,000 entries, "Clear the event log" deletes it.
+- **Codes:** `app_launch`, `previous_session_unexpected_end`, `session_start`/`session_stop`, `wake`, `command_end`
+  (reason, milliseconds, whether anything was recognised), `interruption_began`/`interruption_ended`, `resume` (trigger,
+  OSStatus), `route_change`, `media_services_lost`/`media_services_reset`, `engine_config_change`, `session_note` (any
+  other session notification), `app_background`/`app_foreground`, `screen_locked`/`screen_unlocked`, `memory_warning`,
+  `app_terminating`, `thermal_state`, `alive`, `mic_denied`, `model_words_missing`, `command_words_missing`,
+  `model_load_failed`, `audio_start_failed`.
+- **Copy report:** the build (pins, sizes, checksums), phone model and iOS version, settings, counts per spelling with
+  confidences, after-wake counts, interruption and resume counts, and the log above. Never the command text, audio, an
+  account, a member or a baby.
+
+### 15.4 Isolation
+
+- **The switch is the workflow, off by default.** Only `.github/workflows/ios-wake-spike.yml` runs
+  `scripts/prepare_variant.py`, which, on the runner, after `cap sync` (which rewrites that file anyway), adds the
+  package to `CapApp-SPM/Package.swift` and edits `Info.plist`: `audio` background mode, the quick action, the name
+  "Lotties Wake", a `LottiesWakeSpikeBuild` marker, the prototype's microphone text (also in `InfoPlist.strings`). No
+  setting, variable or file in git turns it on, so no normal build can contain it by accident.
+- **In git** the normal project differs only by the two `#if canImport(LottiesWakeSpike)` blocks of `SceneDelegate.swift`,
+  compiled out when the module is absent. The web app and the Android app have no change; nothing is in the web bundle.
+- **Guard** `scripts/check-app.sh <App.app> default` fails on any of: the audio background mode, the marker, the quick
+  action, a `LottiesWakeSpike` bundle, a model file (`final.mdl`, `*.fst`, `*vosk*`) outside `public/`, Vosk, Kaldi or
+  prototype strings in any binary. It runs in `ios-compile-check.yml` (every pull request that touches the iOS project)
+  and in `mobile-release.yml` right after the archive, before any export or upload (read-only; the only change to that
+  workflow; a normal build passes it). The prototype workflow runs `check-app.sh ... prototype`, which fails unless all of
+  them are present, so the guard is shown to see the prototype.
+
+### 15.5 iOS 27 and the current SDK (read 2026-11-29)
+
+| Topic | Finding | Status |
+| --- | --- | --- |
+| Interruptions | iOS 27 adds life-cycle notifications on `AVAudioSession`: `didBecomeActiveNotification`, `didBecomeInactiveNotification` (a `DeactivationContext`: source app or system, the interruption's reason) and `resumptionRecommendationNotification` (`ResumptionContext`: `.shouldResume` / `.shouldNotResume`), posted on the main queue; they "don't get out of sync when the system can't deliver an end event", and the recommendation also comes "in some cases when activation was rejected"; async `activate()`; the legacy `interruptionNotification` is deprecated in later releases [I3] | Official. T10 must build with the iOS 27 SDK and use them (legacy path for iOS 16-26) |
+| | A developer (October 2026, iOS 27.0.1) reports `AVAudioRecorder` losing the audio before a Siri interruption with the new notifications; no answer [I4] | Developer report |
+| Background recording | No Apple statement found that iOS 27 changes recording in the background with the `audio` mode; DTS's 2025 answer (section 3.2) is still the reference. A developer reports iOS 26 killing a recording app about 50 s after locking despite the audio mode; no answer [I5] | UNVERIFIED (search result summary); the prototype's heartbeat shows it |
+| Background modes at upload | App Store Connect checks `UIBackgroundModes` values on upload (an iOS 27 value was rejected until DTS fixed the allowlist, August 2026) [I6] | Developer report with DTS replies; `audio` is long-standing |
+| Speech | iOS 27 adds `CaptureInputSequenceProvider` (feeds `SpeechAnalyzer` from an `AVCaptureSession`); Apple's sample transcribes live audio with `DictationTranscriber` (iOS 26), a custom language model and custom pronunciations (`SFCustomLanguageModelData`); nothing about the background or a wake word [I7] | Official; a custom vocabulary with a pronunciation for "lótis" is a possible foreground stage 2 later (UNVERIFIED for pt-BR) |
+| Wake word API | The iOS 27 developer guide lists no wake word or voice activation API; App Intents gains intent schemas, View Annotations and AppIntentsTesting [I8] | Official (absence in the guide) |
+| App Intents | `LongRunningIntent` runs past the 30 s limit with progress and appears as a Live Activity with a stop button; `ExecutionTargets`; nothing about the microphone from an intent; no App Shortcuts limit change found [I9] | Official session; not a way to listen continuously |
+| Vosk | No official iOS build (15.2) [I1] | Official |
+
+### 15.6 Getting it on the iPhone, and going back
+
+- **How:** the owner (or the orchestrator with the owner's approval) runs "iOS wake prototype" by hand with
+  `upload_testflight` ticked and `build_number` = the latest normal build number, a dot and a counter (`41.1` after
+  `41`). The job validates the number, signs with the same secrets and profiles as `mobile-release.yml` (same app id
+  `app.lotties.app`; background modes need no new capability), archives, checks the archive is the prototype, uploads.
+  Default (pull requests, or by hand without the box): compile only, unsigned, nothing uploaded. Not run here.
+- **It replaces the normal build on the phone.** It is the same app, so TestFlight installs it in place of the installed
+  Lotties: "The build you choose will replace what's currently installed" [I10]. Testers with automatic updates get
+  the newest available build, and `41.1` is newer than `41`: before uploading, the owner checks that the internal group
+  that would receive it has no automatic distribution, or tells its testers [I10].
+- **Back:** TestFlight > Lotties > Previous Builds > the normal build [I10]; or the next normal release (`42` > `41.1`)
+  replaces it. The prototype can be expired in App Store Connect ("no longer allows internal and external testers to
+  install it") [I11]; every build stops opening after 90 days [I10]. App data stays in the same app container, so it
+  should survive both swaps (Apple does not state it for TestFlight: UNVERIFIED); let the app sync before swapping.
+- **Build numbers:** `41.1` sorts after `41` and before `42`, so the release workflow's run numbers keep working.
+- **Review:** Apple requires a build "approved by App Review for TestFlight" only for external testers; internal testers
+  (team members) can have new builds distributed to them automatically [I13]. Adding the prototype to an external group
+  would send it to review (the 2.5.4 risk of section 3.2): keep it internal.
+- **Alternative (owner work, not built):** a separate bundle id (for example `app.lotties.app.wake`) with its own App ID,
+  profiles and App Store Connect record installs next to the normal app.
+
+### 15.7 Open points
+
+- The screen is a plain system list and the entry a quick action: chosen here because it is a test tool; the
+  orchestrator may change both.
+- The English wake list and grammar are a copy of an unmerged branch whose CI vocabulary check had not passed; the
+  prototype refuses to listen if a wake word is missing and falls back to free-form for a missing grammar word.
+- Built with Xcode 26.5 (the release toolchain); an `xcode-27` runner image exists as a preview [I12].
+- No simulator slice of the library; no energy gate; one iPhone, one iOS version.
+- Memory: Alpha Cephei says a small model "requires about 300Mb of memory in runtime" [W1]; iOS may end a background app
+  that uses much memory (limits not published: UNVERIFIED). The heartbeat gap, `memory_warning` and
+  `previous_session_unexpected_end` show it if it happens.
+
+### 15.8 Sources of section 15 (read 2026-11-29)
+
+- [I1] Vosk install page (iOS "Available on request"): https://alphacephei.com/vosk/install ; vosk-api `ios/README`: https://github.com/alphacep/vosk-api/tree/master/ios
+- [I2] Vosk iOS demo project (links `libvosk.a`, `Accelerate.framework`, `libc++.tbd`): https://github.com/alphacep/vosk-api/blob/master/ios/VoskApiTest.xcodeproj/project.pbxproj
+- [I3] Handling audio interruptions (iOS 27 life-cycle notifications, `setPrefersNoInterruptionsFromSystemAlerts`): https://developer.apple.com/documentation/avfaudio/handling-audio-interruptions
+- [I4] AVAudioRecorder loses earlier audio after Siri with iOS 27 lifecycle notifications: https://developer.apple.com/forums/thread/852971
+- [I5] Recording app killed about 50 s after locking (search result summary, thread not opened): https://developer.apple.com/forums/thread/826462
+- [I6] `screen-capture` background mode rejected at upload for iOS 27 (DTS replies): https://developer.apple.com/forums/thread/840821
+- [I7] Recognizing speech in live audio (iOS 27 sample, `CaptureInputSequenceProvider`): https://developer.apple.com/documentation/speech/recognizing-speech-in-live-audio
+- [I8] What's new in iOS 27 (developer guide): https://developer.apple.com/wwdc26/guides/ios/
+- [I9] WWDC26 "Discover new capabilities in the App Intents framework": https://developer.apple.com/videos/play/wwdc2026/345
+- [I10] TestFlight for testers (previous builds replace the installed one, automatic updates, 90 days): https://testflight.apple.com/
+- [I11] App Store Connect Help, stop testing a build: https://developer.apple.com/help/app-store-connect/test-a-beta-version/stop-testing-a-build
+- [I12] GitHub runner images (macos-26 arm64 with Xcode 26.x; `xcode-27` preview): https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md , https://github.com/actions/runner-images/issues/14404
+- [I13] TestFlight overview (internal and external testers, automatic distribution to internal testers): https://developer.apple.com/testflight/
+
+## 16. English: the wake word "Lotties" (below the UI, 2026-11-29)
 
 Status: **data, parser, rules, vectors, corpus, model hosting and CI check built; the Android service speaks both
-languages (section 15.9, done in fix round 2 of PR #137); nothing reachable** (no host, no UI: T4; no iOS change).
+languages (section 16.9, done in fix round 2 of PR #137); nothing reachable** (no host, no UI: T4; no iOS change).
 pt-BR wake behaviour and tap and speak in both languages are unchanged (their tests pass unmodified).
 
 **Owner decision (2026-11-29, overrides Q17).** The wake word mode ships in English too, not pt-BR only. The English
 wake word is simply **"Lotties"**, said as "lótis" is said in Portuguese.
 
-### 15.1 Model
+### 16.1 Model
 
 | | |
 | --- | --- |
@@ -1103,7 +1269,7 @@ data. The phrase rule is per language: English words are ASCII letters with at m
 model writes possessives so: `charlotte's`, `t's` are words of it); pt-BR's rule is unchanged. The CI check
 (`wake-model-check.py`) and the workflow run every language of the index; a language fails alone and the run fails.
 
-### 15.2 What was checked, and how
+### 16.2 What was checked, and how
 
 The first run ([W36]) downloaded the English model, matched the published size and MD5, printed the SHA-256 (then
 pinned) and looked up the first draft's grammar words and about 190 candidate words with `vosk_model_find_word`. The
@@ -1129,7 +1295,7 @@ With the pin and the final phrases, the check passed on the pull request (run 46
 every grammar word (wake, yes/no, command grammar) is in the vocabulary and the model is the pinned file", and the image
 build's fetch script wrote `vosk-model-small-en-us-0.15-30f26242c4eb.zip (41205931 bytes, md5 and sha256 verified)`.
 
-### 15.3 Vocabulary facts (English model, CI)
+### 16.3 Vocabulary facts (English model, CI)
 
 | Words | In the vocabulary |
 | --- | --- |
@@ -1144,7 +1310,7 @@ So, as in pt-BR, **the word the person says is not in the model**: "Lotties" nee
 note (section 2.3, from the third party's list) is confirmed on the real file. The pronunciations the model's lexicon
 gives these words are not published (UNVERIFIED): for example whether `lottes` is said "lots" or "lotties".
 
-### 15.4 Wake phrases, distractors and false-wake risks
+### 16.4 Wake phrases, distractors and false-wake risks
 
 `wakeConfig.en.json` (engine spellings are data, never shown; the person says "Lotties"):
 
@@ -1160,7 +1326,7 @@ gives these words are not published (UNVERIFIED): for example whether `lottes` i
 - **Recognised spellings** (stage 2 writes "Lotties" its own way; parser only): `lotties`, `lottie's`, `lottie`,
   `lotty`, `lotty's`, `lottys`, `lotti`, `lottis`, `lottes`, `lotus`; ask forms `ask`, `tell`. "Lottie's" is read as
   "lottie is" by the English normalizer and matches its own key, so it is stripped too.
-- **Yes and no** `yes`, `yeah`, `confirm` / `no`, `nope` (section 15.6).
+- **Yes and no** `yes`, `yeah`, `confirm` / `no`, `nope` (section 16.6).
 
 **False-wake risks, honestly.** Nothing has been measured: no false-wake or false-write rate is claimed.
 - **"Lottie" as a person's name** (a popular girl's name in the UK; also short for Charlotte): `lottie` is a wake phrase,
@@ -1175,7 +1341,7 @@ gives these words are not published (UNVERIFIED): for example whether `lottes` i
 - **TV and ads**: after any false wake a valid English command has to follow at once (section 4.1); "Lottie Dottie
   Chicken", "lots of fun", "potty training made easy" write nothing (corpus).
 
-### 15.5 How a host selects the language (contract for the web host and the native hosts)
+### 16.5 How a host selects the language (contract for the web host and the native hosts)
 
 `handsFree/wakeLanguage.ts`:
 - `wakeLanguageFor(appLocale)`: the app's language (`i18n/config.ts` `Locale`, or a tag) to the wake language:
@@ -1190,7 +1356,7 @@ gives these words are not published (UNVERIFIED): for example whether `lottes` i
   The page parses with `locale = language` (`understandWake`), answers in that language, and checks the "yes" with that
   language's `config.confirm` (`parseConfirmation(heard, WAKE_CONFIGS[language])`).
 
-### 15.6 Parser and rules (English)
+### 16.6 Parser and rules (English)
 
 - **Wake form** (stripped at the start only, `handsFree/wakeLexicon.ts`, `wakeParser.ts`): opener (`ok`, `okay`, `hey`,
   `hi`) before a spelling; ask form (`ask`, `tell`) before a spelling; spellings; a wake phrase of several words that no
@@ -1225,7 +1391,7 @@ gives these words are not published (UNVERIFIED): for example whether `lottes` i
   Calpol, Nurofen, Piriton, Infacol, Gaviscon, Dentinox, Bonjela, Pedialyte, Dioralyte...) after every wake form, also
   next to a valid alternative, writes nothing (`medication`, the closed vocabulary or `formula_dose`).
 
-### 15.7 English command grammar (Vosk stage 2, `commandGrammar.en.json` version 1)
+### 16.7 English command grammar (Vosk stage 2, `commandGrammar.en.json` version 1)
 
 1,721 phrases, 106 words, `[unk]` last, model `vosk-model-small-en-us-0.15`, language `en`: the wake phrases (a trace),
 "bottle of N" for N = 1 to 500 in words (US style, "one hundred twenty five") with nothing, `ml` and `milliliters`,
@@ -1235,7 +1401,7 @@ session controls, request verbs with their objects, polite forms and the phrases
 parses to a command, a session control or "say the amount" (test); `unlatched` was dropped (not in the model; the parser
 still reads it). The CI check looks up every word.
 
-### 15.8 Vectors and corpus
+### 16.8 Vectors and corpus
 
 - `handsFree/wakeEnglishVectors.json`: 41 prefixes (every recognised spelling, `lot ease`, openers, ask forms, polite
   forms, request verbs) x 45 commands (bottles metric and US, nursing, sleep, diaper, questions, undo and "cancel that",
@@ -1251,7 +1417,7 @@ still reads it). The CI check looks up every word.
 - Tests: `wakeEnglish.test.ts`, `wakeLanguages.test.ts` (index, English config and pin, host selection, fetch
   selection, image wiring), `commandGrammar.en.test.ts`. Result: all pass; nothing measured on audio.
 
-### 15.9 What the Android service (branch `feat/wake-android-2`, PR #137) needs for English (done, fix round 2)
+### 16.9 What the Android service (branch `feat/wake-android-2`, PR #137) needs for English (done, fix round 2)
 
 **Done (2026-11-29, fix round 2 of the Android service, sections 3.6 and 3.7)**: every row below is built, as the
 right column asks, with JVM tests (`WakeDataTest` reads both languages' files and the compiled `WAKE_DATA_JSON`,
@@ -1285,12 +1451,12 @@ The table as written before the work (read with `git show`), every place that wa
 Nothing else in the service depends on the language (audio, gate, ring buffer, timings, session limits, tones, the
 notification's layout, the last-state file).
 
-### 15.10 Not done here, open, risks
+### 16.10 Not done here, open, risks
 
 - Not done (by plan): the host and UI (T4: the language choice above, the English sentences of every outcome and
   reason, the explainer naming the Lottie risk), the guided wake test and soak in English (T5), `VOICE-COMMANDS.md` and
   the catalog (the mode is not reachable yet), the privacy policy text (T7; the English model is the same kind of file
-  from our own server, no new recipient), Android and iOS changes (15.9). `WAKE_MODEL` stays off.
+  from our own server, no new recipient), Android and iOS changes (16.9). `WAKE_MODEL` stays off.
 - UNVERIFIED: how the English model pronounces `lottie`, `lot ease`, `lottes`; whether "Lotties" said by a person is
   heard as `lottie` or `lot ease` above the threshold, and how often `lot is`, `lots` or `lottie` take it (misses); every
   false-wake and false-write rate; accent coverage of a US English model for UK, Australian or Brazilian-accented

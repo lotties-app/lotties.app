@@ -13,7 +13,7 @@ import { WAKE_CONFIGS, WAKE_MODELS, wakeGrammarWords } from './wakeConfig';
 import { parseWakeCommand } from './wakeParser';
 
 /*
- * The English stage 2 command grammar of the Vosk fallback (design 51 sections 2.4, 5 and 15) and its committed copy,
+ * The English stage 2 command grammar of the Vosk fallback (design 51 sections 2.4, 5 and 16) and its committed copy,
  * which the CI vocabulary check reads. Regenerate the copy after a change with:
  *   WRITE_COMMAND_GRAMMAR=1 npx vitest run src/handsFree/commandGrammar.en.test.ts
  */

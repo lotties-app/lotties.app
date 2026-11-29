@@ -167,7 +167,7 @@ Cry monitor files (docs/design/35-cry-engine.md section 4): the cry monitor is s
 The experimental wake word mode of the phone apps (docs/design/51-wake-word.md; the app side is not built yet) listens
 with a Vosk speech model by Alpha Cephei, one per language (`src/handsFree/wakeLanguages.json`): for "lótis" in pt-BR
 `vosk-model-small-pt-0.3` (Apache-2.0, 32,453,112 bytes), for "Lotties" in English `vosk-model-small-en-us-0.15`
-(Apache-2.0, 41,205,931 bytes; design 51 section 15). The apps never bundle them: they download the model of the
+(Apache-2.0, 41,205,931 bytes; design 51 section 16). The apps never bundle them: they download the model of the
 person's language from the Lotties server only when someone turns the mode on (design 51 Q10), so the web image is what
 serves them.
 

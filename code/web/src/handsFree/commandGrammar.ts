@@ -11,12 +11,12 @@ import {
 } from './wakeConfig';
 
 /*
- * The stage 2 grammar of the Vosk fallback (docs/design/51-wake-word.md sections 2.4, 2.5, 5 and 15): the phrases the
+ * The stage 2 grammar of the Vosk fallback (docs/design/51-wake-word.md sections 2.4, 2.5, 5 and 16): the phrases the
  * command recogniser is biased towards when the phone's own recogniser cannot take our audio (Android 12 or older, no
  * on-device language) and on iOS while locked. Vosk compiles the phrases into a bigram language model, so they bias
  * rather than force; whatever it hears still goes through the parser (handsFree/wakeParser.ts), which decides.
  *
- * Contract (the Android service reads it as `WakeStartOptions.commandGrammar`, design 51 sections 3.6 and 15): a JSON
+ * Contract (the Android service reads it as `WakeStartOptions.commandGrammar`, design 51 sections 3.6 and 16): a JSON
  * object `{ version, model, language, phrases }`, one per language (pt-BR: commandGrammar.json, en:
  * commandGrammar.en.json); `model` is the `name` of that language's pin; `language` is the wake language ("pt-BR",
  * "en"); every phrase is lower-case words separated by single spaces, NFC (as the model's word list writes them:
@@ -27,7 +27,7 @@ import {
  * `commandGrammar(language)`). Step 1 commands only (design 51 section 5); T8 adds steps 2 and 3. Every phrase parses
  * to a command, a session control or "say the amount" (the tests), so the grammar never drifts from the lexicon.
  * pt-BR version 2 (fix round 1): no bare stop ("parou") and no side alone ("lado esquerdo"): the strict parser refuses
- * both. English version 1: the same commands in English, words the English model has (design 51 section 15).
+ * both. English version 1: the same commands in English, words the English model has (design 51 section 16).
  */
 
 /** The pt-BR grammar's version. */
@@ -186,7 +186,7 @@ const AFTER_ASK = [
   'pra marcar fralda de xixi',
 ];
 
-/* ---- English (design 51 section 15) ---- */
+/* ---- English (design 51 section 16) ---- */
 
 const EN_UNITS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 const EN_TEENS = [

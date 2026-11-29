@@ -6,7 +6,7 @@ import java.net.URI
 import java.text.Normalizer
 
 /*
- * The wake data as native reads it (docs/design/51-wake-word.md sections 2.3, 2.5, 4.1, 6.2, 15). Every language of
+ * The wake data as native reads it (docs/design/51-wake-word.md sections 2.3, 2.5, 4.1, 6.2, 16). Every language of
  * code/web/src/handsFree/wakeLanguages.json (pt-BR: wakeConfig.json + wakeModel.json; en: wakeConfig.en.json +
  * wakeModel.en.json) is compiled into BuildConfig.WAKE_DATA_JSON (wake/build.gradle), so these classes parse the very
  * files the web and the CI vocabulary check read. Pure: no Android API, JVM unit tests.

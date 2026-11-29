@@ -128,7 +128,7 @@ describe('wake word platform', () => {
     expect(plugin.start).toHaveBeenCalledWith(options);
   });
 
-  it('builds the start options of each language from its wake data (design 51 sections 3.6 and 15.5)', () => {
+  it('builds the start options of each language from its wake data (design 51 sections 3.6 and 16.5)', () => {
     const english = wakeLanguageData('en', ['pt-BR', 'en-GB']);
     const options: WakeStartOptions = {
       language: english.language,

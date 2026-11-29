@@ -19,7 +19,7 @@ import {
 import { parseConfirmation, planWake, understandWake, wakeTier } from './wakeRules';
 
 /*
- * The English wake word mode (docs/design/51-wake-word.md section 15): the person says "Lotties"; the parser strips
+ * The English wake word mode (docs/design/51-wake-word.md section 16): the person says "Lotties"; the parser strips
  * the English wake forms, reads every alternative as English tap and speak does (voice/tapParser.ts) and the wake tiers
  * apply on top (a spoken "yes" for tier B). Vectors in wakeEnglishVectors.json, the corpus in adversarialCorpus.en.json.
  */

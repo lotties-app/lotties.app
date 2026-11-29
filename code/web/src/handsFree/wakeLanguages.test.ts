@@ -24,7 +24,7 @@ import {
 import { wakeLanguageData, wakeLanguageFor } from './wakeLanguage';
 
 /*
- * The wake data per language (docs/design/51-wake-word.md section 15): the language index, the English wake config
+ * The wake data per language (docs/design/51-wake-word.md section 16): the language index, the English wake config
  * and pin (vosk-model-small-en-us-0.15), how a host picks a language, and the image wiring of the second model. The
  * vocabulary of each model is checked by .github/workflows/wake-model-check.yml, not here.
  */
@@ -236,7 +236,7 @@ describe('fetch-wake-model.mjs: which languages', () => {
   });
 });
 
-describe('how a host picks the wake data of a language (design 51 section 15.5)', () => {
+describe('how a host picks the wake data of a language (design 51 section 16.5)', () => {
   it.each([
     ['pt-BR', 'pt-BR'],
     ['pt_BR', 'pt-BR'],

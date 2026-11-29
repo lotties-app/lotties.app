@@ -1,0 +1,166 @@
+import SwiftUI
+import UIKit
+
+/// The prototype's diagnostic screen: plain system list, no Lotties design (it is a test tool, never shipped to users).
+/// Shows start/stop, the state, the time listening, the battery, the wakes (time, configured spelling, confidence),
+/// what was recognised after each wake (memory only), the times-and-codes events, "Copy report" and the build.
+struct WakeSpikeScreen: View {
+    @ObservedObject var controller: WakeSpikeController
+    let onClose: () -> Void
+    @State private var copied = false
+
+    init(controller: WakeSpikeController, onClose: @escaping () -> Void) {
+        self.controller = controller
+        self.onClose = onClose
+    }
+
+    private var running: Bool {
+        [.loading, .listening, .command, .paused].contains(controller.state)
+    }
+
+    var body: some View {
+        NavigationView {
+            List {
+                Section {
+                    Text(SpikeText.t(
+                        "Test build only. It writes nothing: no entry, no baby data, nothing sent. The sound is analysed on this iPhone and never recorded; what is heard after the wake word is shown here only and forgotten when you close this screen. Start it here, then lock the phone. Closing this screen stops listening.",
+                        "Só para teste. Não registra nada: nenhuma entrada, nenhum dado do bebê, nada é enviado. O som é analisado neste iPhone e nunca gravado; o que é ouvido depois da palavra aparece só aqui e é esquecido ao fechar esta tela. Inicie aqui e depois bloqueie o celular. Fechar esta tela para a escuta."))
+                        .font(.footnote)
+                }
+                Section(header: Text(SpikeText.t("Setup", "Ajustes"))) {
+                    Picker(SpikeText.t("Language", "Idioma"), selection: $controller.languageCode) {
+                        Text("Português: lótis").tag("pt-BR")
+                        Text("English: lotties").tag("en")
+                    }
+                    .pickerStyle(.segmented)
+                    .disabled(running)
+                    Toggle(SpikeText.t("Beep when the wake word is heard", "Bipe ao ouvir a palavra"),
+                           isOn: $controller.beepOnWake)
+                        .disabled(running)
+                    Toggle(SpikeText.t("Ask iOS not to interrupt for call alerts", "Pedir ao iOS para não interromper em alertas de chamada"),
+                           isOn: $controller.noInterruptionsFromAlerts)
+                        .disabled(running)
+                }
+                Section(header: Text(SpikeText.t("Listening", "Escuta"))) {
+                    Text(SpikeText.state(controller.state))
+                    if running {
+                        Button(role: .destructive, action: controller.stop) { Text(SpikeText.t("Stop", "Parar")) }
+                    } else {
+                        Button(action: controller.start) { Text(SpikeText.t("Start listening", "Começar a ouvir")) }
+                    }
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        row(SpikeText.t("Time listening", "Tempo ouvindo"),
+                            WakeSpikeController.duration(controller.totalListenedSeconds))
+                    }
+                    if let started = controller.sessionStartedAt {
+                        row(SpikeText.t("Started at", "Começou às"), Self.time(started))
+                    }
+                    row(SpikeText.t("Battery at start", "Bateria no início"), Self.percent(controller.batteryAtStart))
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in
+                        row(SpikeText.t("Battery now", "Bateria agora"), Self.percent(WakeSpikeController.batteryPercent))
+                    }
+                    if !controller.missingWords.isEmpty {
+                        Text(SpikeText.t("Not in the model: ", "Fora do modelo: ") + controller.missingWords.joined(separator: ", "))
+                            .font(.footnote)
+                    }
+                }
+                Section(header: Text(SpikeText.t("Wake word heard", "Palavra ouvida") + " (\(controller.wakes.count))")) {
+                    if controller.wakes.isEmpty {
+                        Text(SpikeText.t("None yet", "Nenhuma ainda")).foregroundColor(.secondary)
+                    }
+                    ForEach(controller.wakes) { wake in
+                        HStack {
+                            Text(Self.time(wake.at)).font(.caption.monospaced())
+                            Text(wake.phrase)
+                            Spacer()
+                            Text(String(format: "%.2f", wake.confidence) + (wake.partial ? " p" : ""))
+                                .font(.caption.monospaced())
+                        }
+                    }
+                }
+                Section(header: Text(SpikeText.t(
+                    "Heard after the wake word (this screen only, never saved)",
+                    "Ouvido depois da palavra (só nesta tela, nunca salvo)"))) {
+                    if controller.commands.isEmpty {
+                        Text(SpikeText.t("Nothing yet", "Nada ainda")).foregroundColor(.secondary)
+                    }
+                    ForEach(controller.commands) { command in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(Self.time(command.at)) \(command.reason) \(command.durationMs) ms")
+                                .font(.caption.monospaced())
+                            Text(command.text.isEmpty ? SpikeText.t("(nothing recognised)", "(nada reconhecido)") : command.text)
+                        }
+                    }
+                }
+                Section(header: Text(SpikeText.t(
+                    "Events (times and codes, kept on this iPhone)", "Eventos (horários e códigos, ficam neste iPhone)"))) {
+                    ForEach(Array(controller.events.reversed())) { entry in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(Self.time(entry.at)) \(entry.code)\(entry.ok.map { $0 ? " ok" : " no" } ?? "")")
+                                .font(.caption.monospaced())
+                            if let detail = entry.detail, !detail.isEmpty {
+                                Text(detail).font(.caption2).foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Button(copied ? SpikeText.t("Report copied", "Relatório copiado") : SpikeText.t("Copy report", "Copiar relatório")) {
+                        UIPasteboard.general.string = controller.report()
+                        copied = true
+                    }
+                    Button(SpikeText.t("Clear the event log", "Apagar o registro de eventos"), role: .destructive) {
+                        controller.clearLog()
+                    }
+                    .disabled(running)
+                }
+                Section(header: Text(SpikeText.t("Build", "Versão"))) {
+                    ForEach(WakeBundle.buildLines, id: \.self) { line in
+                        Text(line).font(.caption2.monospaced())
+                    }
+                    NavigationLink(destination: NoticesView()) {
+                        Text(SpikeText.t("Licences (Vosk, Kaldi, OpenFST, models)", "Licenças (Vosk, Kaldi, OpenFST, modelos)"))
+                    }
+                }
+            }
+            .navigationTitle(SpikeText.t("Wake word test", "Teste da palavra de ativação"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(SpikeText.t("Close", "Fechar"), action: onClose)
+                }
+            }
+        }
+        .navigationViewStyle(.stack)
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        HStack {
+            Text(label)
+            Spacer()
+            Text(value).font(.body.monospacedDigit())
+        }
+    }
+
+    static func time(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd/MM HH:mm:ss"
+        return formatter.string(from: date)
+    }
+
+    static func percent(_ value: Int?) -> String {
+        value.map { "\($0)%" } ?? "?"
+    }
+}
+
+private struct NoticesView: View {
+    var body: some View {
+        ScrollView {
+            Text(WakeBundle.notices)
+                .font(.caption2.monospaced())
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+        }
+        .navigationTitle(SpikeText.t("Licences", "Licenças"))
+    }
+}
