@@ -410,8 +410,24 @@ on-device language) fail with `command_engine_unavailable`.
 - **Dependency**: `com.alphacephei:vosk-android:0.3.75` (Apache-2.0, POM and Gradle module read on Maven Central
   2026-11-29), whose module metadata adds `net.java.dev.jna:jna:5.18.1` as an aar (Apache-2.0 OR LGPL-2.1-or-later,
   used under Apache-2.0; no `NOTICE` file in JNA 5.18.1, its native part bundles libffi, MIT, "Copyright (c) 1996-2022
-  Anthony Green, Red Hat, Inc and others", in `native/libffi/LICENSE`). Credits: curated `voskEngine`. Size: the AAR is
-  13,472,638 bytes for four ABIs; the per-APK increase is printed by the compile check's summary.
+  Anthony Green, Red Hat, Inc and others", in `native/libffi/LICENSE`). Credits: curated `voskEngine`. Size (compile check of
+  2026-11-29): the universal debug APK grows from 20,609,951 to 62,777,608 bytes (+42.2 MB: native libraries are
+  stored uncompressed for every ABI); `libvosk.so` is 10.0 MB (arm64-v8a), 9.0 MB (armeabi-v7a), 10.4 MB (x86), 10.3 MB
+  (x86_64), `libjnidispatch.so` 0.12-0.18 MB per ABI. A Play bundle splits by ABI, so a phone gets about +10.2 MB
+  installed (arm64; the download is smaller, UNVERIFIED). JNA also brings `armeabi`, `mips` and `mips64` copies of
+  `libjnidispatch.so` that no Lotties phone uses: exclude them (`packaging.jniLibs.excludes`) before a release with the
+  flag. The only permission the flag adds is `FOREGROUND_SERVICE_MICROPHONE` (the others were already merged from
+  Firebase and WorkManager).
+- **Never run on a device** (checklist for T6, with the `android-debug-apk-wake-word` artifact; T4's host or a debug
+  page has to call the plugin first): `vosk_model_find_word` resolves in the AAR's `libvosk.so`; the model loads from
+  no-backup storage and every grammar word is found; the download resumes after a cut and refuses a wrong file; the
+  service starts from a tap and shows the notification (and refuses from the background); the spotter wakes on
+  "lótis" spoken as "lotes"/"lótus" and how often on TV; wake-to-command timing (the ring buffer start 60 ms before the
+  Vosk word end); whether Google's on-device recogniser reads our pipe (`audioPath`) or opens the microphone, and its
+  n-best quality; offline pt-BR voice present or tones only; tones not heard as speech; the page answers within 3 s
+  after 1 h and 8 h locked; a call pauses and resumes (Android 10+; below 10 only the audio mode is seen); another
+  capturer pauses; Pause 30 min reopens the microphone from the background; swipe-away, battery under 15 % and the
+  limit stop; after a reboot or a kill `lastStop()` says `reboot` or `killed`; CPU and battery per hour.
 
 ## 4. Safety against false activations (question C)
 
