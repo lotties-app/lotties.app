@@ -72,11 +72,11 @@ class WakeWireTest {
         val json = WakeWire.utterance(utterance, spokenAt = 1_700_000_000_000, answerBy = 1_700_000_003_000)
         assertEquals(
             setOf("id", "spokenAt", "answerBy", "alternatives", "confidences", "engine", "audioPath", "wake", "paused", "noisy", "listenOnly"),
-            json.keySet(),
+            json.keyNames(),
         )
         assertEquals("own_mic", json.getString("audioPath"))
         assertEquals(JSONObject.NULL, json.getJSONArray("confidences").get(1))
-        assertEquals(setOf("phrase", "confidence"), json.getJSONObject("wake").keySet())
+        assertEquals(setOf("phrase", "confidence"), json.getJSONObject("wake").keyNames())
     }
 
     @Test
@@ -100,12 +100,12 @@ class WakeWireTest {
                 "available", "phase", "reason", "since", "sessionEndsAt", "pausedUntil", "listenOnly", "night",
                 "commandEngine", "noisy", "missingWords", "model", "speech",
             ),
-            json.keySet(),
+            json.keyNames(),
         )
-        assertEquals(setOf("state", "problem", "receivedBytes", "totalBytes"), json.getJSONObject("model").keySet())
+        assertEquals(setOf("state", "problem", "receivedBytes", "totalBytes"), json.getJSONObject("model").keyNames())
         assertEquals(
             setOf("id", "token", "answer", "answerBy"),
-            WakeWire.confirmation("u1", "t", ConfirmAnswer.YES, 5).keySet(),
+            WakeWire.confirmation("u1", "t", ConfirmAnswer.YES, 5).keyNames(),
         )
     }
 

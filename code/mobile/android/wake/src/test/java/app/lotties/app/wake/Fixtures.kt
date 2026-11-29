@@ -13,3 +13,6 @@ object Fixtures {
 
     val sentences = NativeSentences(pageTimeout = "TIMEOUT", notConfirmed = "NOT CONFIRMED", checkInApp = "CHECK")
 }
+
+/** The key names (android.jar's org.json, which the tests compile against, has `keys()` but no `keySet()`). */
+fun org.json.JSONObject.keyNames(): Set<String> = keys().asSequence().toSet()
