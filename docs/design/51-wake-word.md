@@ -750,7 +750,7 @@ A small diagnostic build for the owner's iPhone (iOS 27), made before T10 to ans
 (1) does Vosk build for iOS and hear the wake word and short commands; (2) does it keep listening with the screen
 locked; (3) what happens after a call, Siri, an alarm or another app taking the audio. It is T9 (the from-source build)
 plus the smallest native host that can measure (2) and (3). Owner checklist (pt-BR): docs/IPHONE-WAKE-TEST.md. Sources
-of this section are [I1]-[I12] at its end.
+of this section are [I1]-[I13] at its end.
 
 ### 15.1 What it can and cannot prove
 
@@ -876,6 +876,9 @@ the build; the device answers decide T10's shape (section 3.2 fallback if locked
   install it") [I11]; every build stops opening after 90 days [I10]. App data stays in the same app container, so it
   should survive both swaps (Apple does not state it for TestFlight: UNVERIFIED); let the app sync before swapping.
 - **Build numbers:** `41.1` sorts after `41` and before `42`, so the release workflow's run numbers keep working.
+- **Review:** Apple requires a build "approved by App Review for TestFlight" only for external testers; internal testers
+  (team members) can have new builds distributed to them automatically [I13]. Adding the prototype to an external group
+  would send it to review (the 2.5.4 risk of section 3.2): keep it internal.
 - **Alternative (owner work, not built):** a separate bundle id (for example `app.lotties.app.wake`) with its own App ID,
   profiles and App Store Connect record installs next to the normal app.
 
@@ -887,6 +890,9 @@ the build; the device answers decide T10's shape (section 3.2 fallback if locked
   prototype refuses to listen if a wake word is missing and falls back to free-form for a missing grammar word.
 - Built with Xcode 26.5 (the release toolchain); an `xcode-27` runner image exists as a preview [I12].
 - No simulator slice of the library; no energy gate; one iPhone, one iOS version.
+- Memory: Alpha Cephei says a small model "requires about 300Mb of memory in runtime" [W1]; iOS may end a background app
+  that uses much memory (limits not published: UNVERIFIED). The heartbeat gap, `memory_warning` and
+  `previous_session_unexpected_end` show it if it happens.
 
 ### 15.8 Sources of section 15 (read 2026-11-29)
 
@@ -902,3 +908,4 @@ the build; the device answers decide T10's shape (section 3.2 fallback if locked
 - [I10] TestFlight for testers (previous builds replace the installed one, automatic updates, 90 days): https://testflight.apple.com/
 - [I11] App Store Connect Help, stop testing a build: https://developer.apple.com/help/app-store-connect/test-a-beta-version/stop-testing-a-build
 - [I12] GitHub runner images (macos-26 arm64 with Xcode 26.x; `xcode-27` preview): https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md , https://github.com/actions/runner-images/issues/14404
+- [I13] TestFlight overview (internal and external testers, automatic distribution to internal testers): https://developer.apple.com/testflight/
