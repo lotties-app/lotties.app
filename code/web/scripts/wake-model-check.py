@@ -50,7 +50,7 @@ INFO_WORDS = {
         "ease", "tees", "teas", "tease", "t's", "lott", "lotts", "charlotte", "charlotte's",
         # Near misses, possible distractors
         "lotion", "lottery", "lotto", "lattice", "naughty", "potty", "dotty", "hottie", "body", "lady", "ladies",
-        "lazy", "motto", "a", "of", "is", "totally", "notice",
+        "lazy", "motto", "a", "of", "is", "totally", "notice", "easier", "lots", "lottes",
         # Forms around the wake word and yes/no
         "hey", "hi", "ok", "okay", "ask", "tell", "please", "can", "could", "would", "you", "yes", "yeah", "yep",
         "yup", "confirm", "correct", "sure", "no", "nope", "cancel",

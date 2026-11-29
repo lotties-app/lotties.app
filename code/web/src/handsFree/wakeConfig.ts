@@ -4,9 +4,10 @@
  * names the three files of each language (pt-BR: wakeConfig.json, wakeModel.json, commandGrammar.json, the first
  * language, whose names stay as they were; en: the same names with `.en`):
  *  - the wake config: the engine spellings of the wake word (pt-BR: the person says "lótis", the Vosk model only knows
- *    stand-ins such as "lotes"; en: she says "Lotties", the model knows "lottie's"), the garbage path for everything
- *    else, the yes/no words of the spoken confirmation, the starting threshold and the time and session limits, and how
- *    the command recogniser writes the wake word (`recognized`, read by the parser only, never a grammar word);
+ *    stand-ins such as "lotes"; en: she says "Lotties", the model knows "lottie" and "lot ease"), the garbage path for
+ *    everything else, the yes/no words of the spoken confirmation, the starting threshold and the time and session
+ *    limits, and how the command recogniser writes the wake word (`recognized`, read by the parser only, never a
+ *    grammar word);
  *  - the model pin (vosk-model-small-pt-0.3, vosk-model-small-en-us-0.15, both Apache-2.0): its upstream URL, the size
  *    and MD5 the publisher lists, and the SHA-256 Lotties pins (null until the first wake-model-check run printed it).
  *    The web image serves a file only when pinned (scripts/fetch-wake-model.mjs, WAKE_MODEL=true), at wakeModelPath().

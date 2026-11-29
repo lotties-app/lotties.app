@@ -179,6 +179,14 @@
       "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     {
+      "id": "voskModelEn",
+      "kind": "asset",
+      "name": "Vosk small US English speech model 0.15 (Alpha Cephei)",
+      "url": "https://alphacephei.com/vosk/models",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    {
       "id": "audioset",
       "kind": "data",
       "name": "AudioSet ontology (Google)",
