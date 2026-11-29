@@ -1,13 +1,16 @@
 import AVFoundation
 import Combine
+import LottiesWakeSpikeCore
 import UIKit
 
 /// The prototype's listening session (docs/design/51-wake-word.md section 15). It answers three questions on a real
 /// iPhone: does Vosk hear the wake word and short commands; does listening go on with the screen locked
 /// (`UIBackgroundModes` audio, `.playAndRecord` + `.mixWithOthers`, started by a tap in the foreground); what happens
 /// after a call, Siri, an alarm or another app taking the audio. It WRITES NOTHING: no baby data, no event, no outbox,
-/// no server call; it does not touch the web app. Audio and recognised text stay in memory; the on-device log
-/// (`WakeLog`) holds times and codes only. Main thread, except the audio tap and the engine queue.
+/// no server call; it does not touch the web app. Audio is never kept; recognised text stays in memory (the screen's
+/// list, and the guided test's steps only when the tester turns "include recognised text" on) and is forgotten when
+/// the screen closes; the on-device log (`WakeLog`) holds times and codes only. Main thread, except the audio tap and
+/// the engine queue.
 final class WakeSpikeController: ObservableObject {
     static let shared = WakeSpikeController()
 
@@ -45,6 +48,14 @@ final class WakeSpikeController: ObservableObject {
     @Published private(set) var commands: [CommandRow] = []
     @Published private(set) var events: [WakeLog.Entry] = []
     @Published private(set) var missingWords: [String] = []
+    /// Stage 2 of the running (or last) session: grammar, free-form, or free-form (grammar words missing).
+    @Published private(set) var commandMode = "?"
+    @Published private(set) var commandWordsMissing: [String] = []
+    /// The guided test on the screen, and the ones ended during this visit of the screen (memory only).
+    @Published private(set) var guided: GuidedSession?
+    @Published private(set) var guidedRuns: [GuidedSession] = []
+    /// Off by default; only the guided test's steps ever keep text, in memory, and only while this is on.
+    @Published private(set) var includeRecognisedText = false
 
     let log = WakeLog()
 
@@ -60,6 +71,11 @@ final class WakeSpikeController: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var samplesAtLastHeartbeat: Int64 = 0
     private var sessionActive = false
+    /// Identifies the load in progress: a Stop, or a newer Start, makes an older load's answer void.
+    private var loadToken = UUID()
+    /// Start the guided test's step as soon as listening begins (the test was started while stopped).
+    private var guidedWanted = false
+    private var guidedTimer: Timer?
 
     private init() {
         UIDevice.current.isBatteryMonitoringEnabled = true
@@ -79,29 +95,42 @@ final class WakeSpikeController: ObservableObject {
             record("previous_session_unexpected_end", detail: "last entry \(Self.isoTime(last.at)) \(last.code)")
         }
         record("app_launch")
+        WakeShareFile.delete()
     }
 
     func start() {
         guard [.idle, .failed, .modelProblem, .micDenied].contains(state) else { return }
         guard let language = WakeBundle.language(languageCode) else {
             state = .failed
+            guidedWanted = false
             record("bundle_missing", lang: languageCode)
             return
         }
+        // A new session never shows the rows of an earlier one, also when it fails to start (model problem).
         missingWords = []
+        commandWordsMissing = []
+        commandMode = "?"
+        wakes = []
+        commands = []
+        let token = UUID()
+        loadToken = token
         state = .loading
         requestMicrophone { [weak self] granted in
-            guard let self else { return }
+            guard let self, self.loadToken == token else { return }
             guard granted else {
                 self.state = .micDenied
+                self.guidedWanted = false
                 self.record("mic_denied", lang: language.code)
                 return
             }
-            self.load(language)
+            self.load(language, token: token)
         }
     }
 
     func stop() {
+        loadToken = UUID()
+        guidedWanted = false
+        pauseGuided()
         guard sessionActive || state == .loading else {
             state = .idle
             return
@@ -127,24 +156,33 @@ final class WakeSpikeController: ObservableObject {
         listenedSeconds + (listeningSince.map { Date().timeIntervalSince($0) } ?? 0)
     }
 
-    private func load(_ language: WakeLanguage) {
+    /// Loads off the main thread; the answer counts only if this is still the latest Start (`token`), so a load that a
+    /// Stop or a newer Start (perhaps in the other language) replaced can neither start listening nor show its error.
+    private func load(_ language: WakeLanguage, token: UUID) {
         let engine = WakeEngine(language: language)
         engine.onWake = { [weak self] wake in DispatchQueue.main.async { self?.heard(wake) } }
         engine.onCommand = { [weak self] command in DispatchQueue.main.async { self?.heard(command) } }
         engine.queue.async { [weak self] in
             do {
                 try engine.load()
-                DispatchQueue.main.async { self?.begin(language, engine) }
+                DispatchQueue.main.async {
+                    guard let self = self, self.loadToken == token else { return }
+                    self.begin(language, engine)
+                }
             } catch WakeEngine.LoadError.wordsMissing(let words) {
                 DispatchQueue.main.async {
-                    self?.missingWords = words
-                    self?.state = .modelProblem
-                    self?.record("model_words_missing", lang: language.code, detail: words.joined(separator: " "))
+                    guard let self = self, self.loadToken == token else { return }
+                    self.missingWords = words
+                    self.state = .modelProblem
+                    self.guidedWanted = false
+                    self.record("model_words_missing", lang: language.code, detail: words.joined(separator: " "))
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self?.state = .failed
-                    self?.record("model_load_failed", lang: language.code, detail: "\(error)")
+                    guard let self = self, self.loadToken == token else { return }
+                    self.state = .failed
+                    self.guidedWanted = false
+                    self.record("model_load_failed", lang: language.code, detail: "\(error)")
                 }
             }
         }
@@ -154,8 +192,8 @@ final class WakeSpikeController: ObservableObject {
         guard state == .loading else { return }
         self.language = language
         wakeEngine = engine
-        wakes = []
-        commands = []
+        commandMode = engine.commandMode
+        commandWordsMissing = engine.commandWordsMissing
         listenedSeconds = 0
         sessionStartedAt = Date()
         batteryAtStart = Self.batteryPercent
@@ -165,6 +203,7 @@ final class WakeSpikeController: ObservableObject {
             stopAudio(deactivate: true)
             wakeEngine = nil
             state = .failed
+            guidedWanted = false
             record("audio_start_failed", lang: language.code, ok: false, detail: Self.code(error))
             return
         }
@@ -179,6 +218,10 @@ final class WakeSpikeController: ObservableObject {
             record("command_words_missing", lang: language.code, detail: engine.commandWordsMissing.joined(separator: " "))
         }
         startHeartbeat()
+        if guidedWanted {
+            guidedWanted = false
+            beginGuidedStep()
+        }
     }
 
     // MARK: - Audio
@@ -323,6 +366,9 @@ final class WakeSpikeController: ObservableObject {
             detail: wake.partial ? "partial" : "final")
         state = .command
         if beepOnWake { playTone() }
+        guided?.wake(
+            at: wake.at, phrase: wake.phrase, confidence: wake.confidence, partial: wake.partial,
+            screenLocked: Self.screenLocked, appState: Self.appState)
     }
 
     private func heard(_ command: WakeEngine.Command) {
@@ -335,6 +381,171 @@ final class WakeSpikeController: ObservableObject {
         record("command_end", lang: language?.code, ok: !command.text.isEmpty,
                detail: "\(command.reason) \(command.durationMs) ms")
         if state == .command { state = .listening }
+        // The guided test keeps the text only when the tester turned it on (GuidedSession.commandEnded).
+        guided?.commandEnded(reason: command.reason, durationMs: command.durationMs, text: command.text)
+    }
+
+    // MARK: - Guided test (docs/design/51-wake-word.md section 15.3)
+
+    /// Every guided test of this visit of the screen, the one on the screen last.
+    var allGuidedRuns: [GuidedSession] { guidedRuns + (guided.map { [$0] } ?? []) }
+
+    /// Starts a new guided test (an earlier one is ended and kept for the report): in the language being listened to,
+    /// or in the picked language, starting to listen first.
+    func startGuided() {
+        endGuided()
+        let code = sessionActive ? (language?.code ?? languageCode) : languageCode
+        let prompts = GuidedScript.prompts(code)
+        guided = GuidedSession(language: code, prompts: prompts, startedAt: Date(), includeText: includeRecognisedText)
+        record("guided_start", lang: code, detail: "steps \(prompts.count) text \(includeRecognisedText ? 1 : 0)")
+        if sessionActive {
+            beginGuidedStep()
+        } else {
+            guidedWanted = true
+            start()
+        }
+    }
+
+    /// Continue, after a stop: the next prompt, in the test's own language (listening first when needed). If listening
+    /// already runs in the other language, a new test starts in that language instead (the old one is kept).
+    func continueGuided() {
+        guard let guided, !guided.finished, guided.current == nil else { return }
+        if sessionActive {
+            if language?.code == guided.language {
+                beginGuidedStep()
+            } else {
+                startGuided()
+            }
+        } else {
+            languageCode = guided.language
+            guidedWanted = true
+            start()
+        }
+    }
+
+    func guidedNext() {
+        changeGuidedStep { run, context in run.next(context, at: Date()) }
+    }
+
+    func guidedRepeat() {
+        changeGuidedStep { run, context in run.repeatStep(context, at: Date()) }
+    }
+
+    func guidedSkip() {
+        changeGuidedStep { run, context in run.skip(context, at: Date()) }
+    }
+
+    /// Ends the guided test on the screen; it stays in the report until the screen closes.
+    func endGuided() {
+        guidedTimer?.invalidate()
+        guidedTimer = nil
+        guidedWanted = false
+        guard var run = guided else { return }
+        let finishedBefore = run.steps.count
+        run.end(at: Date())
+        logSteps(of: run, from: finishedBefore)
+        let summary = run.summary
+        record(
+            "guided_end", lang: run.language,
+            detail: "hit \(summary.hits)/\(summary.wakeSteps) false_wakes \(summary.falseWakes) skipped \(summary.skipped)")
+        guidedRuns.append(run)
+        guided = nil
+    }
+
+    func setIncludeRecognisedText(_ on: Bool) {
+        includeRecognisedText = on
+        guided?.setIncludeText(on)
+        // Turning it off forgets the text of the ended tests too; turning it on never adds text to them.
+        if !on {
+            for index in guidedRuns.indices { guidedRuns[index].setIncludeText(false) }
+        }
+    }
+
+    func setGuidedNote(_ note: String) {
+        guided?.setNote(note)
+    }
+
+    /// The note for the whole test: the one on the screen, else the last one ended.
+    func setGuidedEndNote(_ note: String) {
+        if guided != nil {
+            guided?.setEndNote(note)
+        } else if !guidedRuns.isEmpty {
+            guidedRuns[guidedRuns.count - 1].setEndNote(note)
+        }
+    }
+
+    var guidedEndNote: String {
+        guided?.endNote ?? guidedRuns.last?.endNote ?? ""
+    }
+
+    /// Closing the screen: everything heard is forgotten (the lists, the guided tests and their text), the switch goes
+    /// back to off, and any report file left for the share sheet is deleted.
+    func forgetScreen() {
+        guidedTimer?.invalidate()
+        guidedTimer = nil
+        guidedWanted = false
+        guided = nil
+        guidedRuns = []
+        includeRecognisedText = false
+        wakes = []
+        commands = []
+        WakeShareFile.delete()
+    }
+
+    private var guidedContext: GuidedContext {
+        GuidedContext(commandMode: commandMode, listeningState: state.rawValue, screenLocked: Self.screenLocked)
+    }
+
+    private func beginGuidedStep() {
+        guard sessionActive, guided != nil else { return }
+        let context = guidedContext
+        if guided?.begin(context, at: Date()) == true { scheduleGuidedTimer() }
+    }
+
+    private func changeGuidedStep(_ change: (inout GuidedSession, GuidedContext) -> Void) {
+        guard var run = guided, run.current != nil else { return }
+        let finishedBefore = run.steps.count
+        change(&run, guidedContext)
+        guided = run
+        logSteps(of: run, from: finishedBefore)
+        if run.finished {
+            endGuided()
+        } else {
+            scheduleGuidedTimer()
+        }
+    }
+
+    /// Listening stopped: the running step ends as it is; Start continues with the next prompt.
+    private func pauseGuided() {
+        guidedTimer?.invalidate()
+        guidedTimer = nil
+        guard var run = guided, run.current != nil else { return }
+        let finishedBefore = run.steps.count
+        run.pause(at: Date())
+        guided = run
+        logSteps(of: run, from: finishedBefore)
+    }
+
+    /// A timed step (silence or TV) moves on by itself when its time is up.
+    private func scheduleGuidedTimer() {
+        guidedTimer?.invalidate()
+        guidedTimer = nil
+        guard let step = guided?.current, let seconds = guided?.currentPrompt?.seconds else { return }
+        let seq = step.seq
+        let timer = Timer(timeInterval: TimeInterval(seconds), repeats: false) { [weak self] _ in
+            guard let self, self.guided?.current?.seq == seq else { return }
+            self.guidedNext()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        guidedTimer = timer
+    }
+
+    /// The log gets each finished step as codes (prompt id, attempt, outcome), never what was said.
+    private func logSteps(of run: GuidedSession, from start: Int) {
+        guard run.steps.count > start else { return }
+        for step in run.steps[start...] {
+            record("guided_step", lang: run.language, detail: "\(step.promptId) #\(step.attempt) \(step.outcome.rawValue)")
+        }
     }
 
     // MARK: - Observers
@@ -491,6 +702,12 @@ final class WakeSpikeController: ObservableObject {
     static var batteryPercent: Int? {
         let level = UIDevice.current.batteryLevel
         return level < 0 ? nil : Int((level * 100).rounded())
+    }
+
+    /// Whether iOS reports the protected data unavailable: the phone is locked with a passcode (a few seconds after the
+    /// lock). Without a passcode it stays false, so "unlocked" in a report may still mean locked.
+    static var screenLocked: Bool {
+        !UIApplication.shared.isProtectedDataAvailable
     }
 
     static var appState: String {

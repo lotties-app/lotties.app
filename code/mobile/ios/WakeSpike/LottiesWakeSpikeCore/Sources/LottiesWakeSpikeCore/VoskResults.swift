@@ -1,42 +1,60 @@
 import Foundation
 
 /// One word of a Vosk answer: its MBR confidence and its times on the recogniser's clock (seconds of audio fed).
-struct HeardWord: Equatable {
-    let word: String
-    let start: Double
-    let end: Double
-    let conf: Double
+public struct HeardWord: Equatable {
+    public let word: String
+    public let start: Double
+    public let end: Double
+    public let conf: Double
+
+    public init(word: String, start: Double, end: Double, conf: Double) {
+        self.word = word
+        self.start = start
+        self.end = end
+        self.conf = conf
+    }
 }
 
 /// A wake: which configured spelling fired, its lowest word confidence, where it ended on the recogniser's clock.
-struct WakeHit: Equatable {
-    let phrase: String
-    let confidence: Double
-    let endSeconds: Double
+public struct WakeHit: Equatable {
+    public let phrase: String
+    public let confidence: Double
+    public let endSeconds: Double
+
+    public init(phrase: String, confidence: Double, endSeconds: Double) {
+        self.phrase = phrase
+        self.confidence = confidence
+        self.endSeconds = endSeconds
+    }
 }
 
 /// Reading Vosk's JSON answers; the same rules as the Android engine (VoskResults.kt on the Android wake branch).
-enum VoskResults {
-    static let unk = "[unk]"
+public enum VoskResults {
+    public static let unk = "[unk]"
 
-    static func words(_ json: String) -> [HeardWord] {
+    public static func words(_ json: String) -> [HeardWord] {
         guard let root = object(json) else { return [] }
         let list = (root["partial_result"] as? [[String: Any]]) ?? (root["result"] as? [[String: Any]]) ?? []
         return list.compactMap { item in
             guard let word = item["word"] as? String, !word.isEmpty else { return nil }
             return HeardWord(
-                word: word,
-                start: (item["start"] as? NSNumber)?.doubleValue ?? 0,
-                end: (item["end"] as? NSNumber)?.doubleValue ?? 0,
-                conf: (item["conf"] as? NSNumber)?.doubleValue ?? 0)
+                word: word, start: number(item["start"]), end: number(item["end"]), conf: number(item["conf"]))
         }
     }
 
     /// The text of a final answer without `[unk]`; empty when nothing but noise was heard. Kept in memory only.
-    static func text(_ json: String) -> String {
+    public static func text(_ json: String) -> String {
         guard let root = object(json) else { return "" }
         let text = root["text"] as? String ?? ""
         return text.split(separator: " ").filter { $0 != unk }.joined(separator: " ")
+    }
+
+    /// A JSON number as a Double (an NSNumber on Apple platforms; possibly a Swift number on Linux, where the tests run).
+    private static func number(_ value: Any?) -> Double {
+        if let number = value as? NSNumber { return number.doubleValue }
+        if let double = value as? Double { return double }
+        if let int = value as? Int { return Double(int) }
+        return 0
     }
 
     private static func object(_ json: String) -> [String: Any]? {
@@ -45,19 +63,33 @@ enum VoskResults {
     }
 }
 
-/// Finds the configured wake phrases in a word sequence (stage 1).
-struct WakeMatcher {
-    static let endToleranceSeconds = 0.1
+/// The words of a grammar (phrases split on spaces, `[unk]` kept whole), sorted and unique: each one is checked against
+/// the model's vocabulary, since Vosk silently drops a missing word from a grammar ("lot ease" needs "lot" and "ease").
+public enum GrammarWords {
+    public static func of(_ phrases: [String]) -> [String] {
+        var words = Set<String>()
+        for phrase in phrases {
+            if phrase == VoskResults.unk { words.insert(phrase); continue }
+            for word in phrase.split(separator: " ") where !word.isEmpty { words.insert(String(word)) }
+        }
+        return words.sorted()
+    }
+}
+
+/// Finds the configured wake phrases in a word sequence (stage 1). A phrase of several words ("lot ease", "hey lottie")
+/// fires only as consecutive words, each at least `threshold` sure.
+public struct WakeMatcher {
+    public static let endToleranceSeconds = 0.1
     private let phrases: [(phrase: String, tokens: [String])]
 
-    init(_ phrases: [String]) {
+    public init(_ phrases: [String]) {
         self.phrases = phrases
             .map { (phrase: $0, tokens: $0.split(separator: " ").map(String.init)) }
             .filter { !$0.tokens.isEmpty }
     }
 
     /// The latest phrase whose every word is at least `threshold` sure; at the same end the longest wins.
-    func find(_ words: [HeardWord], threshold: Double) -> WakeHit? {
+    public func find(_ words: [HeardWord], threshold: Double) -> WakeHit? {
         var best: WakeHit?
         var bestLength = 0
         for (phrase, tokens) in phrases where tokens.count <= words.count {
@@ -80,10 +112,12 @@ struct WakeMatcher {
 }
 
 /// A partial answer can still change: a partial wake counts only when two partials in a row agree.
-struct WakeDebounce {
+public struct WakeDebounce {
     private var last: WakeHit?
 
-    mutating func partial(_ hit: WakeHit?) -> WakeHit? {
+    public init() {}
+
+    public mutating func partial(_ hit: WakeHit?) -> WakeHit? {
         let previous = last
         last = hit
         guard let hit, let previous else { return nil }
@@ -92,25 +126,25 @@ struct WakeDebounce {
         return same ? hit : nil
     }
 
-    mutating func reset() {
+    public mutating func reset() {
         last = nil
     }
 }
 
 /// The last seconds of 16 kHz audio, memory only, so the command said in the same breath as the wake word is not lost.
-struct RingBuffer {
+public struct RingBuffer {
     private var storage: [Int16]
     private var head = 0
     /// Global index (samples since the session started) of the sample after the newest one.
-    private(set) var end: Int64 = 0
+    public private(set) var end: Int64 = 0
 
-    init(capacity: Int) {
+    public init(capacity: Int) {
         storage = [Int16](repeating: 0, count: max(capacity, 1))
     }
 
-    var start: Int64 { max(0, end - Int64(storage.count)) }
+    public var start: Int64 { max(0, end - Int64(storage.count)) }
 
-    mutating func append(_ samples: [Int16]) {
+    public mutating func append(_ samples: [Int16]) {
         for sample in samples {
             storage[head] = sample
             head = (head + 1) % storage.count
@@ -119,7 +153,7 @@ struct RingBuffer {
     }
 
     /// The samples with global indices in [from, end), clamped to what is still held.
-    func samples(from: Int64) -> [Int16] {
+    public func samples(from: Int64) -> [Int16] {
         let first = max(from, start)
         guard first < end else { return [] }
         let count = Int(end - first)
@@ -133,7 +167,7 @@ struct RingBuffer {
         return result
     }
 
-    mutating func clear() {
+    public mutating func clear() {
         head = 0
         end = 0
         for index in storage.indices { storage[index] = 0 }

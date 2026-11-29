@@ -4,7 +4,7 @@
   "model": "vosk-model-small-en-us-0.15",
   "spokenWakeWord": "lotties",
   "wake": {
-    "phrases": ["lottie's", "hey lottie's", "ask lottie's"],
+    "phrases": ["lottie", "lot ease", "hey lottie", "ask lottie"],
     "confidenceMin": 0.8,
     "adaptive": { "raiseBy": 0.1, "gateOpenShare": 0.8, "windowMs": 60000 },
     "commandStartWindowMs": 1500,
@@ -21,13 +21,32 @@
       "lottys",
       "lotti",
       "lottis",
+      "lottes",
       "lotus"
     ],
     "askForms": ["ask", "tell"]
   },
   "garbage": {
     "word": "[unk]",
-    "distractors": ["lottie", "lots of", "a lot of", "lot is", "lattes", "lotte", "lotion", "lottery"]
+    "distractors": [
+      "lots of",
+      "a lot of",
+      "a lot",
+      "lots",
+      "lot is",
+      "a lot easier",
+      "lotte",
+      "latte",
+      "lattes",
+      "lotion",
+      "lottery",
+      "lotto",
+      "potty",
+      "naughty",
+      "body",
+      "dotty",
+      "charlotte"
+    ]
   },
   "confirm": { "yes": ["yes", "yeah", "confirm"], "no": ["no", "nope"], "listenMs": 4000 },
   "audio": {

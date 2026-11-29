@@ -1,5 +1,6 @@
 import CVosk
 import Foundation
+import LottiesWakeSpikeCore
 
 /// The two Vosk stages of docs/design/51-wake-word.md section 2.5, on one serial queue: stage 1 listens with the wake
 /// grammar (the configured spellings plus `[unk]` and distractors); after a wake, stage 2 (the command grammar, or the

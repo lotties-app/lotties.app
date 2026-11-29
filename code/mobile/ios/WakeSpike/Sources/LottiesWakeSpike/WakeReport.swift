@@ -1,13 +1,20 @@
+import LottiesWakeSpikeCore
 import UIKit
 
-/// "Copy report": times, codes, the configured wake spellings that fired, confidences and counts, plus the build and
-/// phone model. Never what was said after a wake (the command text), never audio, no account or baby data.
+/// The report ("Copy report", and the file of "Preview and share"): the build, the phone model and iOS version, the
+/// app version, the state and its problem codes (missing vocabulary words included), the guided tests (per step: the
+/// prompt, woke or not, the configured spelling, confidence, latency, what stage 2 did), counts, and the times-and-codes
+/// log. Never audio, no account, no member, no baby data, no device name. What was recognised after a wake is in it
+/// only for guided test steps (and false wakes during a guided test) while the tester had "include recognised text"
+/// on; the free listening mode never puts it in.
 extension WakeSpikeController {
     func report() -> String {
+        let runs = allGuidedRuns
         var lines: [String] = []
         lines.append("Lotties wake word prototype report")
         lines.append("generated \(Self.isoTime(Date()))")
         lines.append("device \(Self.deviceModel) iOS \(UIDevice.current.systemVersion)")
+        lines.append("app \(Self.appVersion)")
         lines.append(contentsOf: WakeBundle.buildLines.map { "build \($0)" })
         lines.append("language \(languageCode)")
         if let started = sessionStartedAt { lines.append("session started \(Self.isoTime(started))") }
@@ -16,7 +23,18 @@ extension WakeSpikeController {
         lines.append(
             "battery at start \(batteryAtStart.map { "\($0)%" } ?? "?"), now \(Self.batteryPercent.map { "\($0)%" } ?? "?"), charging \(charging ? "yes" : "no")")
         lines.append("beep on wake \(beepOnWake ? "on" : "off"), no interruptions from call alerts \(noInterruptionsFromAlerts ? "on" : "off")")
+        let codes = stateCodes
+        lines.append(contentsOf: codes)
+        if runs.contains(where: \.includeText) {
+            lines.append(
+                "NOTE: this report includes text recognised during guided test steps (the tester turned it on); "
+                    + "anyone speaking nearby may be in it.")
+        }
 
+        lines.append("")
+        lines.append(contentsOf: GuidedReport.lines(runs, time: Self.isoTime))
+
+        lines.append("")
         let wakeEntries = log.entries.filter { $0.code == "wake" }
         lines.append("wakes in the log: \(wakeEntries.count)")
         let bySpelling = Dictionary(grouping: wakeEntries) { $0.phrase ?? "?" }
@@ -44,12 +62,54 @@ extension WakeSpikeController {
             ]
             lines.append(fields.map { $0 ?? "-" }.joined(separator: " | "))
         }
+
+        lines.append("")
+        lines.append("---- guided test as JSON (lotties-wake-guided 1) ----")
+        let meta: [String: String] = [
+            "device": Self.deviceModel,
+            "ios": UIDevice.current.systemVersion,
+            "app": Self.appVersion,
+            "build": WakeBundle.buildLines.joined(separator: "; "),
+            "language": languageCode,
+            "generated": Self.isoTime(Date()),
+        ]
+        lines.append(GuidedReport.json(runs, meta: meta, codes: codes))
         return lines.joined(separator: "\n")
+    }
+
+    /// The state and its problem codes: stage 2's mode, words missing from the model (wake words stop listening;
+    /// command words switch stage 2 to free-form), and the last problem the log recorded.
+    var stateCodes: [String] {
+        var lines = ["state \(state.rawValue), command mode \(commandMode)"]
+        if state == .modelProblem, !missingWords.isEmpty {
+            lines.append("wake words missing from the model: \(missingWords.joined(separator: " "))")
+        }
+        if !commandWordsMissing.isEmpty {
+            lines.append("command words missing from the model: \(commandWordsMissing.joined(separator: " "))")
+        }
+        let problems: Set<String> = [
+            "bundle_missing", "mic_denied", "model_words_missing", "model_load_failed", "audio_start_failed",
+            "command_words_missing",
+        ]
+        if let last = log.entries.last(where: { problems.contains($0.code) }) {
+            lines.append(
+                "last problem \(Self.isoTime(last.at)) \(last.code) \(last.lang ?? "-") \(last.detail ?? "")"
+                    .trimmingCharacters(in: .whitespaces))
+        }
+        return lines
     }
 
     static func duration(_ seconds: TimeInterval) -> String {
         let total = Int(seconds)
         return String(format: "%d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
+    }
+
+    /// Marketing version and build number (for example 1.4.0 (62.2)).
+    static var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(version) (\(build))"
     }
 
     static var deviceModel: String {
@@ -59,5 +119,28 @@ extension WakeSpikeController {
             .prefix { $0 != 0 }
             .map { UInt8(bitPattern: $0) }
         return String(decoding: bytes, as: UTF8.self)
+    }
+}
+
+/// The report file handed to the share sheet: in the app's temporary folder, complete file protection, deleted when
+/// the share sheet closes, when the screen closes and at the next launch (in case the app ended in between).
+enum WakeShareFile {
+    static var directory: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("LottiesWakeSpikeShare", isDirectory: true)
+    }
+
+    static func write(_ text: String) throws -> URL {
+        delete()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let url = directory.appendingPathComponent("lotties-wake-report-\(formatter.string(from: Date())).txt")
+        try Data(text.utf8).write(to: url, options: [.atomic, .completeFileProtection])
+        return url
+    }
+
+    static func delete() {
+        try? FileManager.default.removeItem(at: directory)
     }
 }

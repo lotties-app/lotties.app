@@ -5,6 +5,8 @@ name: iOS wake prototype
 # (code/mobile/ios/WakeSpike/scripts/check-app.sh). This workflow:
 #   vosk       builds the Vosk engine for iOS from pinned sources (code/mobile/ios/WakeSpike/vosk), cached by its pins;
 #   models     downloads the pt-BR and English Vosk models and checks size, MD5 and the pinned SHA-256;
+#   core       runs the Swift tests of the prototype's pure logic (LottiesWakeSpikeCore: matcher, grammar words,
+#              guided test and its report) on Linux, against the wake data the prototype bundles;
 #   prototype  builds the web app, adds the prototype to a copy of the iOS project (prepare_variant.py), compiles it
 #              without signing and checks it is the prototype; ONLY when run by hand with upload_testflight, it signs
 #              the prototype and uploads it to TestFlight (the owner's decision: see the design, section 15.6).
@@ -112,9 +114,23 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  core:
+    name: Test the prototype's pure logic (Swift on Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: swift test (LottiesWakeSpikeCore)
+        run: |
+          set -euo pipefail
+          swift --version
+          swift test --package-path code/mobile/ios/WakeSpike/LottiesWakeSpikeCore
+
   prototype:
     name: Compile the prototype variant
-    needs: [vosk, models]
+    needs: [vosk, models, core]
     runs-on: macos-26
     timeout-minutes: 60
     env:
