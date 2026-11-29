@@ -116,6 +116,7 @@ const PT: Lexicon = {
     'bebezinha',
     'bebezinho',
     'nenem',
+    'nene',
     'neneca',
     'agora',
     'agorinha',

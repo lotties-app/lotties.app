@@ -218,7 +218,10 @@
       "alternatives_disagree": "the phone was not sure between different things; please say it again",
       "small_bottle": "a bottle of {{small}} or less is not logged by voice; add it in the app",
       "large_bottle": "a bottle of more than {{large}} is not logged by voice; add it in the app",
-      "amounts_disagree": "the phone heard different amounts; say it again, such as “bottle of 120 ml”, or add it in the app"
+      "amounts_disagree": "the phone heard different amounts; say it again, such as “bottle of 120 ml”, or add it in the app",
+      "cut_short": "the sentence stopped in the middle; say the whole command again, such as “bottle of 120 ml”",
+      "formula_dose": "“formula” with a word like “gave” and no bottle; say it with the bottle, such as “bottle of 90 ml of formula”",
+      "instruction": "an instruction, not something that was done; say what was done, such as “changed a wet diaper” or “wet diaper”"
     },
     "seconds": "{{value}} s",
     "summary": {

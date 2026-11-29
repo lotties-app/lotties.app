@@ -50,7 +50,7 @@
       "handsFreeUndo": "Its “undo” is the only voice command that removes an entry: only its own last entry, made on this phone in the last 60 minutes, and only if nobody changed it.",
       "handsFreeOffline": "It works offline: what it logs is saved on the phone and synced later, marked “Added by Hands-free”.",
       "handsFreeExperimental": "Experimental and not yet tried on real phones: check what it shows after each command.",
-      "handsFreeStrict": "Say only the command, as written here. A sentence with other words (a name, a story, a medicine), a description such as “she is sleeping”, or a bare “stop” or “done” logs nothing, and the screen says what to say instead."
+      "handsFreeStrict": "Say only the command, as written here. A sentence with other words (a name, a story, a medicine), a description such as “she is sleeping”, a comment such as “a lot” or “today”, an order such as “change the diaper”, or a bare “stop” or “done” logs nothing, and the screen says what to say instead."
     },
     "say": {
       "siriDiaper": "“Log a wet diaper in Lotties” (wet, dirty or both). “Log a diaper in Lotties” or “Diaper change in Lotties” logs a wet one.",

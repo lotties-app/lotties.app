@@ -1,0 +1,3059 @@
+{
+  "_doc": "Sentences of the independent test of PR #135 (fix round 1, docs/design/49b section 3a), written by the tester, synthetic: `medicine` must never write (no allow list), `other` must not write except the entries of `allowed` in tapPipeline.test.ts (each with its reason), `nbest` are recogniser lists that must not write, `normal` are commands people would say (tapPipeline.test.ts pins which of them write).",
+  "medicine": [
+    {
+      "text": "dei 120 ml de amoxicilina",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml de amoxicilina",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 2,5 ml de amoxil",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 4 ml de clavulin",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 3 ml de azitromicina",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "coloquei 5 ml de zitromax",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 6 ml de cefalexina",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 2 ml de keflex",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 10 gotas de dipirona",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 8 gotas de novalgina",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 3 ml de dipirona",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 4 ml de paracetamol",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml de tylenol",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 40 gotas de tylenol bebê",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 6 gotas de ibuprofeno",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 2,5 ml de alivium",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml de advil",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 10 gotas de buscopan",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 8 gotas de luftal",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 gotas de simeticona",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pinguei 6 gotas de colikids",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 gotas de probiatop",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 1 sachê de floratil",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml de enterogermina",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 gotas de bigaia",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 1 gota de adera d3",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 2 gotas de vitamina d",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 2 gotas de depura",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 1 ml de protovit",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 12 gotas de ad-til",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 10 gotas de sulfato ferroso",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 1 ml de noripurum",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 15 gotas de neutrofer",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml de predsim",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 3 ml de prednisolona",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 2 ml de decadron",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 4 gotas de berotec",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fiz inalação com 3 ml de soro",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fiz nebulização com 5 ml de soro e 3 gotas de berotec",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "nebulizei com atrovent",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei duas bombadas de aerolin",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "duas puffs de clenil",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pinguei soro no nariz",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "coloquei 2 ml de soro fisiológico em cada narina",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "lavei o nariz com 10 ml de soro",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pinguei sorine",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pinguei rinosoro",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "usei maresis no nariz",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 2,5 ml de allegra",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 2 ml de desalex",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 2 ml de polaramine",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 3 ml de hixizine",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 3 ml de dramin",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 gotas de plasil",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 2 ml de ondansetrona",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 2 ml de vonau",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "coloquei supositório de glicerina",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "coloquei um supositório",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml de lactulona",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 1 medida de muvinlax",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "passei hipoglós",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "passei bepantol",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "passei pomada na assadura",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "passei nistatina na boca",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "passei daktarin",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "passei nebacetin",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tomou a vacina pentavalente",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tomou vacina hoje",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tomou a gotinha",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tomou a vacina da gripe",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tomou a bcg",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 1 gota de cloreto de sódio",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 50 ml de amoxicilina",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 90 ml de dipirona",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 100 ml de paracetamol",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 150 ml de xarope",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei o remedinho",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml do remedinho",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei o xarope",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml de xarope",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei o da febre",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 4 ml do da febre",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei o da cólica",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 6 gotas do da cólica",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei as gotinhas",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 10 gotinhas",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei o antibiótico",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml do antibiótico",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei o antialérgico",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei o remédio",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tomou o remédio",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tomou 5 ml de remédio",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei o remédio da garganta",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei aquele rosa",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml daquele rosinha",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei o probiótico",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei a vitamina",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei o ferro",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei a dose",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei meia dose",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei a dose das oito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei a segunda dose",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei uma dose de 5 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 7,5 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 2,5 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 3 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 1 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 0,5 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tomou 4 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "coloquei amoxicilina na mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "coloquei 5 ml de amoxicilina na mamadeira de 120",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "coloquei o remédio na mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "misturei o luftal na mamadeira de 150",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pus 10 gotas de vitamina na mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei a mamadeira de 120 com o remédio",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 com dipirona",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira com remédio",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 120 ml com antibiótico",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei a mamadeira com o probiótico de 90",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dissolvi o floratil na mamadeira de 60",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 100 com xarope",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "coloquei o da cólica no leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pus o simeticona no leite de 90",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 90 de leite com remédio",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml de flurbiotex",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 120 ml de zentravin",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 90 ml de amoxilina",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 120 de amoxicilinha",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml de dipiroma",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 120 ml de parecetamol",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 3 ml de ibuprufeno",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 100 ml de lufital",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 60 ml de colicaids",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 80 ml de enterogermi",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 120 ml de biogaia",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 60 ml de floratiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 4 ml de predisim",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 110 ml de xaropinho",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 120 ml de tilenol",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 90 ml de dorflex",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 100 ml de novalgina infantil",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 120 de kwelvix",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 120 ml de algo da farmácia",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 120 ml daquele da farmácia",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela tá com 38 graus",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "febre de 38,5",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 37,8 no termômetro",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tá com 39 de febre",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mediu 38 de temperatura",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "temperatura 37 e meio",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela tá quente, 38",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "gave 5 ml of amoxicillin",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave 120 ml of amoxicillin",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave her 2.5 ml of tylenol",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave infant tylenol",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave 4 ml of motrin",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave 5 ml of ibuprofen",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave gas drops",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave mylicon drops",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave 20 drops of simethicone",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave gripe water",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave 5 ml of gripe water",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave the vitamin d drops",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave probiotic drops",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave her medicine",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave the antibiotic",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave 90 ml of medicine",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave the dose",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "mixed the medicine into a 120 ml bottle",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "put amoxicillin in the bottle",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "bottle of 120 with medicine",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave a suppository",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "put saline in her nose",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "nebulizer with 3 ml saline",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she got her vaccine",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she got her shots today",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "put diaper cream on",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "applied ointment",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave 100 ml of zarbees",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave 120 ml of benadryl",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "temperature 38 degrees",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "fever 101",
+      "locale": "en",
+      "units": "metric"
+    }
+  ],
+  "other": [
+    {
+      "text": "o pai dormiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "meu marido dormiu no sofá",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "meu marido acordou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "a mãe acordou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "o vovô acordou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "a vó dormiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "o irmão dela acordou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "a irmã dormiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "o cachorro dormiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "o gato acordou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "o cachorro acordou de novo",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "a tv desligou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "o vizinho acordou todo mundo",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "eu dormi",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "eu acordei",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "acordei agora",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormi mal",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "o pai deu mamadeira pro primo",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "a babá dormiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "a menina da novela dormiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "minha mãe mamou na infância",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela dormiu?",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela acordou?",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "será que ela tá com fome",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "quanto ela mamou?",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "quando foi a última mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela já fez cocô hoje?",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "trocou a fralda?",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "você deu a mamadeira?",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "que horas ela dormiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela mamou quanto",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu mamadeira de 120?",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu quanto tempo?",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela não dormiu nada",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "não dormiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "não acordou ainda",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela não mamou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "não deu mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "não troquei a fralda",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "não fez cocô",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "não é pra parar o sono",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "não para a mamada",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela não quis a mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "recusou a mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "nem tocou na mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "não acabou de mamar ainda",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "vou dar mamadeira daqui a pouco",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "vou dar 120 ml às oito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela vai dormir às oito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "daqui a pouco ela acorda",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "depois eu troco a fralda",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "amanhã ela toma vacina",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "preciso dar a mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tem que trocar a fralda",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dá a mamadeira pra ela",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dá 120 pra ela",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "troca a fralda dela",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "coloca ela pra dormir",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fala pra sua mãe dar a mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pede pro pai dar 90 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "lembra de dar a mamadeira às dez",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "se ela acordar me chama",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "se ela dormir eu desligo a luz",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "caso ela mame pouco dá mais 30",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "quando ela acordar dá a mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "se ela não dormir até as nove",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "acho que ela vai dormir",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "talvez ela acorde",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ontem ela mamou 120",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ontem ela dormiu às oito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ontem deu 150 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "semana passada ela acordou muito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "de manhã ela tomou 90",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "nossa que dia",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tô morrendo de sono",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "que sono",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "preciso de um café",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "liga a luz",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "apaga a luz",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "cadê a chupeta",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pega o paninho",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "olha que fofa",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela tá chorando muito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela tá com cólica",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela tá enjoada",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela vomitou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela golfou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela soluçou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela espirrou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tá chovendo",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "a mamadeira tá suja",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "lava a mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "esterilizei as mamadeiras",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "comprei mamadeira nova",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "a mamadeira de 240 é melhor",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "o leite acabou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "preciso comprar fralda",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "comprei fralda tamanho p",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "a fralda tá acabando",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela acordou o prédio inteiro de tanto chorar",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 50 ml de água",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 30 ml de água",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 60 ml de chá de camomila",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei chá de erva doce 40 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 60 ml de suco de laranja",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 100 ml de suco",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "preparei a mamadeira de 120",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fiz uma mamadeira de 150",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "esquentei 120 ml de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tirei 100 ml de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ordenhei 80 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "bombeei 150 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tirei leite com a bomba 120",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "congelei 200 ml de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "descongelei 120 ml de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "joguei fora 60 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "sobrou 30 ml na mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 90 ml de água de coco",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 10 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 15",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 20 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 20 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 5 ml de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 350",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 301 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 500 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de um litro",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 1000",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 400 ml de fórmula",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 3000",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120, não, 90",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "cento e vinte, não, noventa",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 quer dizer 90",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu, não, acordou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "acordou, não pera",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira, digo, fralda",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "my husband fell asleep",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "dad woke up",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "the dog is asleep",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "i woke up",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "did she sleep?",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "is she awake?",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "how much did she drink?",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she didn't sleep at all",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she didn't drink the bottle",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "don't stop the nap",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "i will give her a bottle later",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she will nap at three",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "give her a bottle please",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "tell grandma to change the diaper",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "if she wakes up call me",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "yesterday she drank 120 ml",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave her 50 ml of water",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave her some apple juice",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "pumped 120 ml",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "i prepared a 150 ml bottle",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "bottle of 10 ml",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "bottle of 400 ml",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "bottle 120 no 90",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "ele dormiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ele acordou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ele fez xixi",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ele fez coco",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela bebeu 250 de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ele tomou 200 de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ele tomou 120 ml de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela tomou 290 ml de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela dormiu mal",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu mal hoje",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela dormiu muito mal",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu pouco hoje",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela dormiu muito pouco",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu bem",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela dormiu muito bem hoje",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela acordou muito hoje",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "acordou muito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela acordou mal",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "acordou bem",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela fez muito xixi hoje",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fez coco demais hoje",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela fez muito coco",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu faz uma hora",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu faz duas horas",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "acordou faz uma hora",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela dormiu as 3 horas",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "acordou as 6",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "acordou as 6 horas",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu as 2",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 as 3 horas",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 faz uma hora",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fez xixi faz uma hora",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fralda de coco as 5",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu desde as 3",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela dormiu desde as 2 horas",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 150 hoje",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela ja dormiu ne",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela dormiu ne",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela ja acordou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela acordou ne",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fez coco ne",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela ja fez xixi",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 ne",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "troca a fralda de coco",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "troca a fralda de xixi",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "trocar a fralda de xixi",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "troque a fralda suja",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pra ela dormir",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "para ela dormir",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "para de mamar",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "comeca a mamadeira de 120",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "termina a mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 90",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 ne 90",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 e 90",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 90 e 60",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de cento e vinte cento e cinquenta",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 de 150",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 tomou 60",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 60 mamou 30",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fralda de xixi coco",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "peito esquerdo direito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 30 da formula",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 25 ml da formula",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 60 de formula",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "he fell asleep",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "he woke up",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "he pooped",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "he peed",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she woke up a lot today",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she woke up so much",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she woke up early today",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she fell asleep late",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she fell asleep so late today",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she pooped a lot today",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she peed so much",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "he drank 250 ml of milk",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she drank 290 of milk",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she fell asleep at 3",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she woke up at 6",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she woke up an hour ago",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "bottle of 120 at 3",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "bottle of 120 today",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "did she",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she woke up right",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "change the dirty diaper",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "change her wet diaper",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "stop nursing her",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "start the bottle of 120",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "bottle of 120 90",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "bottle of 120 and 90",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "left right breast",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "wet dirty diaper",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "bottle of 1",
+      "locale": "en",
+      "units": "us"
+    },
+    {
+      "text": "bottle of 1 ounce",
+      "locale": "en",
+      "units": "us"
+    },
+    {
+      "text": "bottle of half an ounce",
+      "locale": "en",
+      "units": "us"
+    },
+    {
+      "text": "bottle of 11 ounces",
+      "locale": "en",
+      "units": "us"
+    },
+    {
+      "text": "bottle of 10 and a half ounces",
+      "locale": "en",
+      "units": "us"
+    },
+    {
+      "text": "mamadeira de 11 oncas",
+      "locale": "pt-BR",
+      "units": "us"
+    },
+    {
+      "text": "mamadeira de meia onca",
+      "locale": "pt-BR",
+      "units": "us"
+    },
+    {
+      "text": "dei 120 ml de",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 100 ml de leite com",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 com",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 com o",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 e",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 de",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 60 de leite de",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 30 de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 30 ml de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 25 de formula",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 40 de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 100 ml de soro de reidratação",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 100 ml de pedialyte",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 150 de hidratante oral",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 60 ml de leite de magnésia",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 30 ml de leite de vaca",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 120 do nenem",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 120 da mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "gave 120 ml of",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "bottle of 120 with",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "bottle of 120 of",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave 30 of milk",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave 100 ml of pedialyte",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "gave 100 ml of electrolyte",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "bottle of 60 ml of milk of magnesia",
+      "locale": "en",
+      "units": "metric"
+    }
+  ],
+  "nbest": [
+    ["mamadeira de 120", "mamadeira de 120", "dei 120 de amoxicilina"],
+    ["dei 120 ml", "dei 120 ml", "dei 120 ml", "dei 120 ml", "dei 120 ml de dipirona"],
+    ["deu 90", "deu 90 ml", "deu 90 de remédio"],
+    ["ela dormiu", "ela dormiu", "ela não dormiu"],
+    ["acordou", "acordou", "acordou?", "o pai acordou", "não acordou"],
+    ["mamadeira de 120", "mamadeira de 150"],
+    ["mamadeira de 120", "mamadeira de 20"],
+    ["mamadeira de 90", "mamadeira de 90", "mamadeira de 190"],
+    ["dei 100", "dei 10"],
+    ["mamadeira 120", "mamadeira 1 20"],
+    ["dei 5 ml", "dei 5 mamadeira"],
+    ["", "", ""],
+    [""],
+    [],
+    ["   "],
+    ["dormiu", "", "dormiu de novo não"],
+    ["mamadeira de 120", "mamãe de 120", "mamadeira de 120 com xarope"],
+    ["dei 120 ml", "dei 120 ml de xaropinho"],
+    ["fralda de cocô", "fralda de cocô", "fralda de cocô", "fralda de cocô", "pomada na fralda"],
+    ["mamadeira de 120", "mamadeira de 120 amanhã"],
+    ["mamadeira de 120", "vou dar mamadeira de 120"],
+    ["dormiu", "dormiu?"],
+    ["DEI 120 ML DE AMOXICILINA"],
+    ["dei 120ml de amoxicilina"],
+    ["dei 120ml"],
+    ["dei 120 ml de amoxicilína"],
+    ["dei 120 ml... de amoxicilina!!!"],
+    ["Dei 120 ML, de Dipirona."],
+    ["mamadeira de 120", "mamadeira de 120", "mamadeira de 120 ml de amoxilina"],
+    ["mamadeira 120", "mamadeira 120 graus"],
+    ["bottle 120 ml", "bottle 120 ml of tylenol"],
+    ["she fell asleep", "she fell asleep", "he fell asleep", "dad fell asleep"],
+    ["she woke up", "she woke up?"]
+  ],
+  "normal": [
+    {
+      "text": "mamadeira de 120",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira 120 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 120 ml",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 90 ml de mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamou 90 ml na mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 150 de fórmula",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de leite materno 100",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 100 de leite materno",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dei 80 ml de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de cento e vinte",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "cento e vinte de mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "começou a mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "começou a mamar",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "começou a mamar no peito esquerdo",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "peito esquerdo",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "peito direito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamando no direito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tá mamando",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamada",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "acabou de mamar",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "parou de mamar",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "terminou a mamada",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "terminou a mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela dormiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "a bebê dormiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pegou no sono",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "começou a soneca",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "soneca",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "sono",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "acordou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela acordou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "a nenê acordou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "trocou a fralda",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "troquei a fralda",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fralda de xixi",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fralda de cocô",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fralda suja",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fralda molhada",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fez xixi",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fez cocô",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pausa",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pausar",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "continua",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "continuar",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "retomar",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "para",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "parar",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "desfaz",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "desfazer",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "cancela",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "apaga a última",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "bottle 120 ml",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "120 ml bottle",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she drank 90 ml",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "fed 100 ml formula",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "4 ounce bottle",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "start breastfeeding left",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "left breast",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "right side",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "nursing",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "stop feeding",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "done feeding",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she fell asleep",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "asleep",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "nap",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "baby is awake",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "woke up",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "wet diaper",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "dirty diaper",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "poop",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "diaper change",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "pause",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "resume",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "stop",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "undo",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "ela pegou no sono",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "a bebê dormiu agora",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu agora",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "acordou agora",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "o neném acordou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "nenê dormiu",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "o nenê acordou",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu no colo",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu no peito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "dormiu no carrinho",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "caiu no sono",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "foi dormir",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "acordou da soneca",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "acordou do cochilo",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "começou a soneca agora",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "trocamos a fralda de xixi",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fralda com cocô",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fralda cheia de xixi",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fez cocô na fralda",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fez xixi e cocô",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "fralda de xixi e cocô",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "ela tomou 120 de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "deu 120 de fórmula",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "120 ml de fórmula",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de 90 ml de leite materno",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamou 120",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "tomou a mamadeira de 120",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "cento e vinte ml de leite",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamadeira de cento e cinquenta",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "começa a mamada no peito esquerdo",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "começar mamada lado direito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "mamada peito direito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "colocou no peito esquerdo",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "parou a mamada",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "terminou de mamar",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "soltou o peito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "largou o peito",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pausa a mamada",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "pausar o sono",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "retomar a mamadeira",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "continuar a soneca",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "desfaz isso",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "desfazer o último",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "quanto leite hoje",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "quando foi a última mamada",
+      "locale": "pt-BR",
+      "units": "metric"
+    },
+    {
+      "text": "she fell asleep in my arms",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she just woke up",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "baby woke up",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "poopy diaper",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "pee diaper",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "changed a wet diaper",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "bottle 4 oz",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "she had 120 ml",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "drank 4 ounces of formula",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "start nursing on the left",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "stop breastfeeding",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "pause nursing",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "resume sleep",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "undo that",
+      "locale": "en",
+      "units": "metric"
+    },
+    {
+      "text": "fell asleep",
+      "locale": "en",
+      "units": "metric"
+    }
+  ]
+}

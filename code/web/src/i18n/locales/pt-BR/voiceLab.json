@@ -218,7 +218,10 @@
       "alternatives_disagree": "o celular ficou em dúvida entre coisas diferentes; fale de novo",
       "small_bottle": "mamadeira de {{small}} ou menos não é registrada por voz; registre no app",
       "large_bottle": "mamadeira de mais de {{large}} não é registrada por voz; registre no app",
-      "amounts_disagree": "o celular ouviu quantidades diferentes; fale de novo, como “mamadeira de 120”, ou registre no app"
+      "amounts_disagree": "o celular ouviu quantidades diferentes; fale de novo, como “mamadeira de 120”, ou registre no app",
+      "cut_short": "a frase parou no meio; fale o comando inteiro de novo, como “mamadeira de 120”",
+      "formula_dose": "“fórmula” com uma palavra como “dei” e sem a mamadeira; fale com a mamadeira, como “mamadeira de 90 de fórmula”",
+      "instruction": "uma instrução, não algo que foi feito; fale o que foi feito, como “troquei a fralda de xixi” ou “fralda de xixi”"
     },
     "seconds": "{{value}} s",
     "summary": {

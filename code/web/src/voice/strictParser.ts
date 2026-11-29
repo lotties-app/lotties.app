@@ -81,7 +81,8 @@ const isBottle = (result: ParseResult) =>
   result.outcome === 'out_of_range' ||
   result.outcome === 'needs_amount';
 
-function tokenized(text: string, locale: SpeechLocale): Tokenized {
+/** `text` as the parsers tokenize it (normalized words, numbers read). */
+export function tokenized(text: string, locale: SpeechLocale): Tokenized {
   const lexicon = LEXICONS[locale];
   const isUnit = (word: string | undefined) =>
     word !== undefined && (Object.hasOwn(lexicon.volumeUnits, word) || lexicon.timeUnits.has(word));
@@ -220,7 +221,10 @@ export function tapAmountOf(result: ParseResult): number | null {
 }
 
 /** A result the n-best rule can compare: a strict result or (wake mode) a session control. */
-export type Decidable = StrictParseResult | { outcome: 'session'; control: string };
+export type Decidable =
+  | Exclude<ParseResult, { outcome: 'not_understood' }>
+  | { outcome: 'not_understood'; reason: string }
+  | { outcome: 'session'; control: string };
 
 export interface Alternative<R extends Decidable> {
   /** The strict (or wake) reading of the alternative. */

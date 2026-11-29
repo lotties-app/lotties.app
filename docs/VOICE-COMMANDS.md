@@ -183,9 +183,12 @@ reads strictly (docs/design/49b section 3a, `code/web/src/voice/tapParser.ts` ov
 mode): a sentence with any word no command has (a name, "o papai acordou", "o cachorro fez xixi no tapete", a medicine
 the app does not know), a description ("ela está dormindo", "she's asleep", "mamando"), a bare stop ("parou",
 "acabou", "pronto", "stop", "done"), a side without a breast word ("esquerdo", "left side"), an amount without
-"mamadeira" / "bottle" or "leite" / "milk" ("dei 120 ml"), a number of bottles, a number cut short, or recogniser
-alternatives that disagree (another command, a medicine or a negation in any of them, or a number in one that names no
-command) all log nothing. Other phrasings with the command words of the table still work.
+"mamadeira" / "bottle" or "leite" / "milk" ("dei 120 ml"), a number of bottles, a number cut short, a sentence that ends
+on "de", "com", "e", "of", "with"... (it may have been cut), a comment ("fez muito xixi hoje", "she pooped a lot today"),
+"já" ("ela já acordou", asked without the question mark), an order to someone ("troca a fralda de cocô", "change the
+diaper"), "dei" / "gave" with "fórmula" and no "mamadeira" / "leite" (say "mamadeira de 90 de fórmula"), or recogniser
+alternatives that disagree (another command, a medicine or a negation in any of them, or a number, a dose verb or more
+than one unknown word in one that names no command) all log nothing. Other phrasings with the command words of the table still work.
 
 | Command | English | Portuguese | What it does | Answer (example) |
 | --- | --- | --- | --- | --- |
