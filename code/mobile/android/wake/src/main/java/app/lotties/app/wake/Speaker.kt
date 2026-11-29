@@ -44,13 +44,21 @@ class Speaker(context: Context, private val locale: Locale, private val main: Ha
             offlineVoice = false
             return
         }
+        // Installed, offline voices only (VoiceChoice): never one that needs the network or is not downloaded.
         val voice =
             runCatching {
-                engine.voices.orEmpty().filter { voice ->
-                    voice.locale.language == locale.language &&
-                        voice.locale.country.equals(locale.country, ignoreCase = true) &&
-                        !voice.isNetworkConnectionRequired
-                }.maxByOrNull { it.quality }
+                val voices = engine.voices.orEmpty().toList()
+                val infos = voices.map { voice ->
+                    VoiceInfo(
+                        name = voice.name,
+                        language = voice.locale.language,
+                        country = voice.locale.country,
+                        networkRequired = voice.isNetworkConnectionRequired,
+                        features = voice.features.orEmpty(),
+                        quality = voice.quality,
+                    )
+                }
+                VoiceChoice.pick(infos, locale.language, locale.country)?.let { chosen -> voices[infos.indexOf(chosen)] }
             }.getOrNull()
         offlineVoice = voice != null && runCatching { engine.setVoice(voice) == TextToSpeech.SUCCESS }.getOrDefault(false)
         engine.setAudioAttributes(

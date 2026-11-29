@@ -78,6 +78,19 @@ class ModelFilesTest {
     }
 
     @Test
+    fun unzipReportsEveryFileWithItsSizeAndDigest() {
+        val archive = zip(temp.newFile(), mapOf("m/" to "", "m/a.txt" to "abc", "m/b/c.txt" to ""))
+        val files = SafeUnzip.extract(archive, File(temp.root, "listed"))
+        assertEquals(
+            mapOf(
+                "m/a.txt" to (3L to "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+                "m/b/c.txt" to (0L to "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+            ),
+            files,
+        )
+    }
+
+    @Test
     fun unzipRefusesTooManyOrTooLargeEntries() {
         val many = zip(temp.newFile(), (1..5).associate { "f$it.txt" to "x" })
         try {
@@ -124,7 +137,19 @@ class ModelFilesTest {
         assertEquals("graph", File(model, "HCLr.fst").readText())
         assertEquals(model, ModelInstall.modelDir(root, pin))
         assertFalse(archive.exists())
-        assertEquals(setOf(pin.installFolder()), root.list()!!.toSet())
+        val manifest = "${pin.installFolder()}${ModelInstall.MANIFEST_SUFFIX}"
+        assertEquals(setOf(pin.installFolder(), manifest), root.list()!!.toSet())
+
+        // The files still match what was unpacked: a load failure must not delete them.
+        assertTrue(ModelInstall.verify(root, pin))
+        File(model, "HCLr.fst").writeText("graph!")
+        assertFalse("a changed file", ModelInstall.verify(root, pin))
+        File(model, "HCLr.fst").writeText("graph")
+        assertTrue(ModelInstall.verify(root, pin))
+        File(model, "am/final.mdl").delete()
+        assertFalse("a missing file", ModelInstall.verify(root, pin))
+        File(root, manifest).writeText("{}")
+        assertFalse("a damaged manifest", ModelInstall.verify(root, pin))
 
         File(root, ModelInstall.PART_FILE).writeText("partial")
         File(root, "last-state.json").writeText("{}")

@@ -1,0 +1,62 @@
+{
+  "title": "Native libraries of the Android wake word builds",
+  "intro": "Only Android app builds made with the Gradle flag LOTTIES_WAKE_WORD=true carry these (docs/design/51-wake-word.md section 3.7); no published build does yet. vosk-android 0.3.75 bundles libvosk.so, built by its android/lib/build-vosk.sh from Vosk, Kaldi (alphacep fork, branch vosk-android), OpenFst 1.8.0 (alphacep fork), OpenBLAS 0.3.20 and CLAPACK 3.2.1 (alphacep fork, with libf2c); JNA 5.18.1 bundles libjnidispatch.so, which includes libffi. The Apache-2.0 text is reproduced above, with the packages under that license.",
+  "items": [
+    {
+      "name": "Vosk speech recognition API (vosk-android)",
+      "version": "0.3.75",
+      "license": "Apache-2.0",
+      "source": "https://github.com/alphacep/vosk-api",
+      "text": null
+    },
+    {
+      "name": "Kaldi speech recognition toolkit (alphacep fork, branch vosk-android)",
+      "version": "as built into vosk-android 0.3.75",
+      "license": "Apache-2.0 (contributors listed in its COPYING)",
+      "source": "https://github.com/alphacep/kaldi/blob/vosk-android/COPYING",
+      "text": null
+    },
+    {
+      "name": "OpenFst (alphacep fork)",
+      "version": "1.8.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/alphacep/openfst",
+      "text": null
+    },
+    {
+      "name": "OpenBLAS",
+      "version": "0.3.20",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/xianyi/OpenBLAS/blob/v0.3.20/LICENSE",
+      "text": "Copyright (c) 2011-2014, The OpenBLAS Project\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are\nmet:\n\n   1. Redistributions of source code must retain the above copyright\n      notice, this list of conditions and the following disclaimer.\n\n   2. Redistributions in binary form must reproduce the above copyright\n      notice, this list of conditions and the following disclaimer in\n      the documentation and/or other materials provided with the\n      distribution.\n   3. Neither the name of the OpenBLAS project nor the names of \n      its contributors may be used to endorse or promote products \n      derived from this software without specific prior written \n      permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE\nARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE\nLIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE\nUSE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."
+    },
+    {
+      "name": "CLAPACK (alphacep fork)",
+      "version": "3.2.1",
+      "license": "BSD-3-Clause (LAPACK, University of Tennessee)",
+      "source": "https://github.com/alphacep/clapack/blob/v3.2.1/COPYING",
+      "text": "Copyright (c) 1992-2008 The University of Tennessee.  All rights reserved.\n\n$COPYRIGHT$\n\nAdditional copyrights may follow\n\n$HEADER$\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are\nmet:\n\n- Redistributions of source code must retain the above copyright\n  notice, this list of conditions and the following disclaimer. \n  \n- Redistributions in binary form must reproduce the above copyright\n  notice, this list of conditions and the following disclaimer listed\n  in this license in the documentation and/or other materials\n  provided with the distribution.\n  \n- Neither the name of the copyright holders nor the names of its\n  contributors may be used to endorse or promote products derived from\n  this software without specific prior written permission.\n  \nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n\"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT  \nLIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\nA PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT \nOWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,\nSPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT\nLIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\nDATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\nTHEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT  \n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."
+    },
+    {
+      "name": "libf2c (in CLAPACK)",
+      "version": "as in CLAPACK 3.2.1",
+      "license": "f2c permission notice (AT&T, Lucent, Bellcore)",
+      "source": "https://github.com/alphacep/clapack/blob/v3.2.1/F2CLIBS/libf2c/Notice",
+      "text": "/****************************************************************\nCopyright 1990 - 1997 by AT&T, Lucent Technologies and Bellcore.\n\nPermission to use, copy, modify, and distribute this software\nand its documentation for any purpose and without fee is hereby\ngranted, provided that the above copyright notice appear in all\ncopies and that both that the copyright notice and this\npermission notice and warranty disclaimer appear in supporting\ndocumentation, and that the names of AT&T, Bell Laboratories,\nLucent or Bellcore or any of their entities not be used in\nadvertising or publicity pertaining to distribution of the\nsoftware without specific, written prior permission.\n\nAT&T, Lucent and Bellcore disclaim all warranties with regard to\nthis software, including all implied warranties of\nmerchantability and fitness.  In no event shall AT&T, Lucent or\nBellcore be liable for any special, indirect or consequential\ndamages or any damages whatsoever resulting from loss of use,\ndata or profits, whether in an action of contract, negligence or\nother tortious action, arising out of or in connection with the\nuse or performance of this software.\n****************************************************************/"
+    },
+    {
+      "name": "Java Native Access (JNA)",
+      "version": "5.18.1",
+      "license": "Apache-2.0 OR LGPL-2.1-or-later (used under Apache-2.0)",
+      "source": "https://github.com/java-native-access/jna/blob/5.18.1/LICENSE",
+      "text": null
+    },
+    {
+      "name": "libffi (in the native part of JNA)",
+      "version": "as in JNA 5.18.1",
+      "license": "MIT",
+      "source": "https://github.com/java-native-access/jna/blob/5.18.1/native/libffi/LICENSE",
+      "text": "libffi - Copyright (c) 1996-2022  Anthony Green, Red Hat, Inc and others.\nSee source files for details.\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n``Software''), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED ``AS IS'', WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,\nTORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE\nSOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+    }
+  ]
+}

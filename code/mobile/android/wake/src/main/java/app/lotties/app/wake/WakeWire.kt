@@ -12,6 +12,8 @@ import org.json.JSONObject
 /** `WakeStartOptions`. */
 data class StartOptions(
     val locale: String,
+    /** Opaque, from the page (one per account on this device): echoed on everything the session sends. */
+    val accountKey: String,
     val limitHours: Int?,
     val night: Boolean,
     val listenOnly: Boolean,
@@ -19,6 +21,9 @@ data class StartOptions(
     val commandEngine: String,
     val commandGrammar: CommandGrammar?,
 )
+
+/** Which session and account a page call is about (`WakeRef`): both must be the running session's. */
+data class SessionRef(val sessionId: String, val accountKey: String)
 
 /** The model's state for `WakeModelStatus`. */
 data class ModelStatus(
@@ -34,11 +39,14 @@ object WakeWire {
         try {
             val locale = options.getString("locale")
             if (locale != settings.language) throw IllegalArgumentException("locale must be ${settings.language}")
+            val accountKey = options.getString("accountKey")
+            if (!ACCOUNT_KEY.matches(accountKey)) throw IllegalArgumentException("accountKey")
             val limitHours = if (options.isNull("limitHours")) null else options.getInt("limitHours")
             val engine = options.optString("commandEngine", "auto")
             if (engine !in setOf("auto", "system", "vosk")) throw IllegalArgumentException("commandEngine")
             return StartOptions(
                 locale = locale,
+                accountKey = accountKey,
                 limitHours = limitHours,
                 night = options.optBoolean("night", false),
                 listenOnly = options.optBoolean("listenOnly", false),
@@ -48,6 +56,13 @@ object WakeWire {
         } catch (error: JSONException) {
             throw IllegalArgumentException("invalid start options")
         }
+    }
+
+    /** The `sessionId` and `accountKey` of a claim or an answer, or null when one is missing. */
+    fun ref(json: JSONObject): SessionRef? {
+        val sessionId = json.optString("sessionId", "").takeIf(String::isNotEmpty) ?: return null
+        val accountKey = json.optString("accountKey", "").takeIf(String::isNotEmpty) ?: return null
+        return SessionRef(sessionId, accountKey)
     }
 
     /** `WakeAnswer`, or null when it is not one. */
@@ -71,9 +86,11 @@ object WakeWire {
     }
 
     /** `WakeUtterance`; `spokenAt` and `answerBy` are epoch ms on the device clock. */
-    fun utterance(utterance: Utterance, spokenAt: Long, answerBy: Long): JSONObject =
+    fun utterance(utterance: Utterance, spokenAt: Long, answerBy: Long, session: SessionRef): JSONObject =
         JSONObject()
             .put("id", utterance.id)
+            .put("sessionId", session.sessionId)
+            .put("accountKey", session.accountKey)
             .put("spokenAt", spokenAt)
             .put("answerBy", answerBy)
             .put("alternatives", JSONArray(utterance.heard.alternatives))
@@ -86,9 +103,11 @@ object WakeWire {
             .put("listenOnly", utterance.listenOnly)
 
     /** `WakeConfirmation`. */
-    fun confirmation(id: String, token: String, answer: ConfirmAnswer, answerBy: Long?): JSONObject =
+    fun confirmation(id: String, token: String, answer: ConfirmAnswer, answerBy: Long?, session: SessionRef): JSONObject =
         JSONObject()
             .put("id", id)
+            .put("sessionId", session.sessionId)
+            .put("accountKey", session.accountKey)
             .put("token", token)
             .put("answer", answer.wire)
             .put("answerBy", answerBy ?: JSONObject.NULL)
@@ -114,9 +133,12 @@ object WakeWire {
         missingWords: List<String>,
         model: ModelStatus,
         speech: String,
+        session: SessionRef? = null,
     ): JSONObject =
         JSONObject()
             .put("available", true)
+            .put("sessionId", session?.sessionId ?: JSONObject.NULL)
+            .put("accountKey", session?.accountKey ?: JSONObject.NULL)
             .put("phase", phase.wire)
             .put("reason", reason ?: JSONObject.NULL)
             .put("since", since ?: JSONObject.NULL)
@@ -129,4 +151,7 @@ object WakeWire {
             .put("missingWords", JSONArray(missingWords))
             .put("model", model(model))
             .put("speech", speech)
+
+    /** What an account key may look like: opaque to native, never an e-mail or a name (no '@', no spaces). */
+    private val ACCOUNT_KEY = Regex("^[A-Za-z0-9._:-]{8,128}$")
 }

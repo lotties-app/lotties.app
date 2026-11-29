@@ -126,6 +126,9 @@ class LottiesWakePlugin : Plugin() {
 
     private fun notificationsOn(): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
+    /** Notifications on and our channel not blocked: the session must always be visible. */
+    private fun notificationVisible(): Boolean = WakeNotifier.visible(context)
+
     private fun permissionName(state: PermissionState?): String =
         when (state) {
             PermissionState.GRANTED -> "granted"
@@ -193,6 +196,7 @@ class LottiesWakePlugin : Plugin() {
         WakeHub.pendingStart = WakeWire.startOptions(call.data, settings)
         WakeHub.lastStatus = null
         try {
+            // A plain start from the visible app; the service promotes itself to a microphone foreground service.
             LottiesWakeService.start(context)
         } catch (error: Exception) {
             WakeHub.pendingStart = null
@@ -224,7 +228,7 @@ class LottiesWakePlugin : Plugin() {
         val visible = activity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
         if (!visible) return "not_visible" to "Start needs the app on screen"
         if (getPermissionState(MICROPHONE) != PermissionState.GRANTED) return "microphone_denied" to "Microphone permission"
-        if (!notificationsOn()) return "notifications_denied" to "Notifications are off"
+        if (!notificationVisible()) return "notifications_denied" to "Notifications are off or blocked"
         if (settings.problems(pin).isNotEmpty() || pin.problems().isNotEmpty()) return "model_problem" to "Wake data"
         val options =
             try {
@@ -270,11 +274,13 @@ class LottiesWakePlugin : Plugin() {
         main.post { resolve(call, WakeHub.session?.stop(reason) ?: currentStatus()) }
     }
 
+    /** Granted only for the running session and its account (`sessionId`, `accountKey`), before the deadline. */
     @PluginMethod
     fun claim(call: PluginCall) {
         val id = call.getString("id")
+        val ref = WakeWire.ref(call.data)
         main.post {
-            val granted = id != null && WakeHub.session?.claim(id) == true
+            val granted = id != null && ref != null && WakeHub.session?.claim(id, ref) == true
             call.resolve(JSObject().put("granted", granted))
         }
     }
@@ -282,12 +288,13 @@ class LottiesWakePlugin : Plugin() {
     @PluginMethod
     fun answer(call: PluginCall) {
         val answer = WakeWire.answer(call.data)
-        if (answer == null) {
+        val ref = WakeWire.ref(call.data)
+        if (answer == null || ref == null) {
             call.reject("Not an answer", "invalid")
             return
         }
         main.post {
-            val accepted = WakeHub.session?.answer(answer) == true
+            val accepted = WakeHub.session?.answer(answer, ref) == true
             call.resolve(JSObject().put("accepted", accepted))
         }
     }

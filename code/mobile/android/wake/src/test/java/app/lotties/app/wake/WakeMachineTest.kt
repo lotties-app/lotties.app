@@ -171,8 +171,9 @@ class WakeMachineTest {
     fun tierBAsksForSimThenThePagePlansAgainAndWrites() {
         val m = machine()
         heardCommand(m)
-        val ask = m.answer(2_600, PageAnswer.Ask("u1", "Temperatura de 38 vírgula 5 graus. Confirma? Diga sim.", "plan-7"))
-        assertEquals(Effect.Say("Temperatura de 38 vírgula 5 graus. Confirma? Diga sim.", null, null), ask.effects.one<Effect.Say>())
+        val question = "Diga sim para anotar a temperatura de 38 vírgula 5 graus."
+        val ask = m.answer(2_600, PageAnswer.Ask("u1", question, "plan-7"))
+        assertEquals(Effect.Say(question, null, null), ask.effects.one<Effect.Say>())
         assertTrue(Effect.BeginConfirm in m.speakingDone(5_000))
         assertEquals(Phase.CONFIRMING, m.phase)
         assertFalse("no write before the yes", m.claim(5_100, "u1").accepted)
@@ -187,6 +188,17 @@ class WakeMachineTest {
         assertTrue(m.claim(6_200, "u1").accepted)
         val logged = m.answer(6_300, PageAnswer.Logged("u1", "Temperatura anotada"))
         assertEquals(Effect.Say("Temperatura anotada", null, Tone.SUCCESS), logged.effects.one<Effect.Say>())
+    }
+
+    @Test
+    fun aQuestionEndingWithAConfirmWordIsRefused() {
+        val m = machine()
+        heardCommand(m)
+        // The design's first wording: its own last word would be what the yes/no stage hears.
+        assertFalse(m.answer(2_600, PageAnswer.Ask("u1", "Temperatura de 38 vírgula 5 graus. Confirma? Diga sim.", "t")).accepted)
+        assertFalse(m.answer(2_610, PageAnswer.Ask("u1", "Anoto? Sim ou não?", "t")).accepted)
+        assertEquals(Phase.WAITING_PAGE, m.phase)
+        assertTrue(m.answer(2_620, PageAnswer.Ask("u1", "Diga sim para anotar a febre.", "t")).accepted)
     }
 
     @Test
@@ -207,7 +219,8 @@ class WakeMachineTest {
         m.answer(2_600, PageAnswer.Ask("u1", "Confirma?", "t"))
         m.speakingDone(4_000)
         assertTrue(m.tick(4_000 + settings.confirmListenMs).isEmpty())
-        val late = m.tick(4_000 + settings.confirmListenMs + WakeMachine.CONFIRM_GRACE_MS + 1)
+        assertTrue(m.tick(4_000 + settings.confirmListenMs + EchoGuard.MAX_MS).isEmpty())
+        val late = m.tick(4_000 + settings.confirmListenMs + EchoGuard.MAX_MS + WakeMachine.CONFIRM_GRACE_MS + 1)
         assertEquals(ConfirmAnswer.NONE, late.one<Effect.SendConfirmation>().answer)
     }
 

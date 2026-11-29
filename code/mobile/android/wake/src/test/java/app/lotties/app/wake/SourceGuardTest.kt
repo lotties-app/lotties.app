@@ -71,7 +71,10 @@ class SourceGuardTest {
         assertEquals(emptySet<String>(), filesUsing(Regex("""START_STICKY\b|START_REDELIVER_INTENT|BOOT_COMPLETED|AlarmManager|WorkManager|JobScheduler""")))
         assertTrue(!manifest.contains("BOOT_COMPLETED") && !manifest.contains("RECEIVE_BOOT_COMPLETED"))
         assertTrue(Regex("""android:exported="false"\s*\n\s*android:foregroundServiceType="microphone"""").containsMatchIn(manifest))
-        assertEquals(setOf("LottiesWakeService.kt"), filesUsing(Regex("""startForegroundService\(""")))
+        // A plain start from the visible app (the service promotes itself), never startForegroundService: a refused
+        // promotion must not crash the app for "did not call startForeground".
+        assertEquals(emptySet<String>(), filesUsing(Regex("""startForegroundService\(""")))
+        assertEquals(setOf("LottiesWakeService.kt"), filesUsing(Regex("""\.startService\(""")))
         assertEquals(setOf("LottiesWakePlugin.kt"), filesUsing(Regex("""LottiesWakeService\.start\(""")))
         assertEquals(setOf("LottiesWakePlugin.kt"), filesUsing(Regex("""notifyListeners\(""")))
         assertTrue(code(sources.getValue("LottiesWakeService.kt")).contains("onTaskRemoved"))

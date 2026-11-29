@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import {
   classifyLicense,
   mergePackages,
+  nativeNoticesMd,
   nugetPackages,
   npmPackages,
   sha1,
@@ -25,6 +26,8 @@ const outDir = join(webDir, 'src', 'credits');
 const check = process.argv.includes('--check');
 
 const curated = JSON.parse(readFileSync(join(outDir, 'curated.json'), 'utf8'));
+// Native code outside npm and NuGet (the Android wake word builds' libraries), with its license texts.
+const nativeNotices = JSON.parse(readFileSync(join(outDir, 'native-notices.json'), 'utf8'));
 const enText = JSON.parse(
   readFileSync(join(webDir, 'src', 'i18n', 'locales', 'en', 'credits.json'), 'utf8'),
 ).credits;
@@ -198,7 +201,8 @@ ${[...byText.entries()]
       `### ${list.map((p) => `${p.name} ${p.version}`).join(', ')}\n\nLicense: ${[...new Set(list.map((p) => p.license))].join(', ')}\n\n\`\`\`text\n${texts[id]}\n\`\`\``,
   )
   .join('\n\n')}
-`;
+
+${nativeNoticesMd(nativeNotices)}`;
 files.set(join(root, 'CREDITS.md'), creditsMd);
 files.set(join(root, 'THIRD_PARTY_NOTICES.md'), noticesMd);
 

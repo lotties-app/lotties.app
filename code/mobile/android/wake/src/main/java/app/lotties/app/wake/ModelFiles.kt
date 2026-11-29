@@ -6,6 +6,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
+import org.json.JSONObject
 
 /*
  * The speech model on the phone (docs/design/51-wake-word.md section 2.5, owner answer Q10): downloaded on opt-in from
@@ -25,9 +26,11 @@ enum class ModelProblem(val wire: String) {
     LOAD("load"),
 }
 
-class ModelException(val problem: ModelProblem, message: String) : IOException(message)
+class ModelException(val problem: ModelProblem, message: String, cause: Throwable? = null) : IOException(message, cause)
 
 object ModelIntegrity {
+    fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
+
     fun sha256Hex(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         FileInputStream(file).use { input ->
@@ -38,7 +41,7 @@ object ModelIntegrity {
                 digest.update(buffer, 0, read)
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        return hex(digest.digest())
     }
 
     /** The problem with a downloaded file against the pin, or null when it is the pinned file. */
@@ -68,12 +71,19 @@ object DownloadPlan {
 object SafeUnzip {
     /**
      * Unpacks `zip` into `dest` (created; must not exist). Refuses absolute paths, `..`, more than `maxEntries` entries
-     * or more than `maxBytes` unpacked (ModelException UNZIP); `dest` is removed on any failure.
+     * or more than `maxBytes` unpacked (ModelException UNZIP); `dest` is removed on any failure. Returns every file
+     * written, by its path inside `dest`, with its size and SHA-256 (ModelInstall keeps them to re-check later).
      */
-    fun extract(zip: File, dest: File, maxEntries: Int = 4_000, maxBytes: Long = 400L * 1024 * 1024) {
+    fun extract(
+        zip: File,
+        dest: File,
+        maxEntries: Int = 4_000,
+        maxBytes: Long = 400L * 1024 * 1024,
+    ): Map<String, Pair<Long, String>> {
         if (dest.exists()) throw ModelException(ModelProblem.STORAGE, "destination exists")
         if (!dest.mkdirs()) throw ModelException(ModelProblem.STORAGE, "cannot create destination")
         val root = dest.canonicalFile
+        val written = linkedMapOf<String, Pair<Long, String>>()
         try {
             var entries = 0
             var total = 0L
@@ -96,18 +106,24 @@ object SafeUnzip {
                         continue
                     }
                     target.parentFile?.mkdirs()
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    var size = 0L
                     FileOutputStream(target).use { output ->
                         while (true) {
                             val read = input.read(buffer)
                             if (read < 0) break
                             total += read
+                            size += read
                             if (total > maxBytes) throw ModelException(ModelProblem.UNZIP, "too large")
+                            digest.update(buffer, 0, read)
                             output.write(buffer, 0, read)
                         }
                     }
+                    written[target.relativeTo(root).invariantSeparatorsPath] = size to ModelIntegrity.hex(digest.digest())
                 }
             }
             if (entries == 0) throw ModelException(ModelProblem.UNZIP, "empty archive")
+            return written
         } catch (error: ModelException) {
             dest.deleteRecursively()
             throw error
@@ -135,17 +151,44 @@ object ModelInstall {
         val folderName = pin.installFolder() ?: throw ModelException(ModelProblem.NOT_PINNED, "not pinned")
         if (!root.isDirectory && !root.mkdirs()) throw ModelException(ModelProblem.STORAGE, "no model folder")
         val staging = File(root, "staging-${System.nanoTime()}")
-        SafeUnzip.extract(zip, staging)
+        val files = SafeUnzip.extract(zip, staging)
         val target = File(root, folderName)
+        val manifest = File(root, "$folderName$MANIFEST_SUFFIX")
         if (target.exists()) target.deleteRecursively()
+        manifest.delete()
         if (!staging.renameTo(target)) {
             staging.deleteRecursively()
             throw ModelException(ModelProblem.STORAGE, "cannot move the model into place")
         }
+        val list = JSONObject()
+        files.forEach { (path, entry) -> list.put(path, JSONObject().put("bytes", entry.first).put("sha256", entry.second)) }
+        manifest.writeText(JSONObject().put("version", 1).put("files", list).toString())
         zip.delete()
-        root.listFiles()?.filter { it.name != folderName && (it.name.startsWith("model-") || it.name.startsWith("staging-")) }
+        root.listFiles()
+            ?.filter { it.name != folderName && it.name != manifest.name && (it.name.startsWith("model-") || it.name.startsWith("staging-")) }
             ?.forEach { it.deleteRecursively() }
         return contentRoot(target)
+    }
+
+    /**
+     * Whether the installed files are still the ones unpacked from the pinned archive (sizes and SHA-256 of the
+     * install manifest). False also when the manifest is missing or damaged: then the model cannot be trusted.
+     */
+    fun verify(root: File, pin: ModelPin): Boolean {
+        val folderName = pin.installFolder() ?: return false
+        val folder = File(root, folderName)
+        val manifest = File(root, "$folderName$MANIFEST_SUFFIX")
+        if (!folder.isDirectory || !manifest.isFile) return false
+        return runCatching {
+            val files = JSONObject(manifest.readText()).getJSONObject("files")
+            val names = files.keys().asSequence().toList()
+            names.isNotEmpty() && names.all { path ->
+                val entry = files.getJSONObject(path)
+                val file = File(folder, path)
+                file.isFile && file.length() == entry.getLong("bytes") &&
+                    ModelIntegrity.sha256Hex(file) == entry.getString("sha256")
+            }
+        }.getOrDefault(false)
     }
 
     /** Everything the model left on the phone: installed pins, a partial download, staging folders. */
@@ -161,4 +204,5 @@ object ModelInstall {
     }
 
     const val PART_FILE = "download.part"
+    const val MANIFEST_SUFFIX = ".files.json"
 }
