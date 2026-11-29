@@ -1,0 +1,402 @@
+import { isNativeApp, nativePlatform } from './nativeApp';
+import {
+  WakeError,
+  type WakeAnswer,
+  type WakeCommandEngine,
+  type WakeConfirmation,
+  type WakeErrorCode,
+  type WakeHandlers,
+  type WakeLastStop,
+  type WakeLastStopReason,
+  type WakeModelProblem,
+  type WakeModelState,
+  type WakeModelStatus,
+  type WakePermissionState,
+  type WakePermissions,
+  type WakePhase,
+  type WakeStartOptions,
+  type WakeStatus,
+  type WakeStopReason,
+  type WakeUtterance,
+  type WakeWordPlatform,
+} from './wakeWordTypes';
+
+export * from './wakeWordTypes';
+
+/*
+ * The wake word service of the Android app (docs/design/51-wake-word.md, "Contract (as built)"): local plugin
+ * `LottiesWake` (code/mobile/android/wake), compiled into the app only by a build with the Gradle flag
+ * LOTTIES_WAKE_WORD=true. Outside the Android app this returns no platform at all; in an app built without the flag the
+ * plugin is not registered and `status()` answers `available: false`. `@capacitor/core` loads on first use (dynamic
+ * import), so the PWA never carries it. Nothing calls this module yet (task T4 builds the web host). Everything the
+ * native side sends is checked here before the page sees it; recognised text is passed on and kept nowhere.
+ */
+
+/* ---- The native plugin, as Capacitor exposes it (loose shapes: checked below). ---- */
+
+interface ListenerHandle {
+  remove(): Promise<void>;
+}
+
+type Loose = Record<string, unknown>;
+
+export interface LottiesWakePlugin {
+  status(): Promise<Loose>;
+  checkPermissions(): Promise<Loose>;
+  requestPermissions(): Promise<Loose>;
+  prepareModel(options: { origin: string }): Promise<Loose>;
+  deleteModel(): Promise<void>;
+  start(options: WakeStartOptions): Promise<Loose>;
+  pause(): Promise<Loose>;
+  resume(): Promise<Loose>;
+  stop(options: { reason: WakeStopReason }): Promise<Loose>;
+  claim(options: { id: string }): Promise<Loose>;
+  answer(options: WakeAnswer): Promise<Loose>;
+  lastStop(): Promise<Loose>;
+  clearLastStop(): Promise<void>;
+  addListener(
+    eventName: 'wakeState' | 'wakeUtterance' | 'wakeConfirmation' | 'wakeModelProgress',
+    listener: (event: Loose) => void,
+  ): Promise<ListenerHandle>;
+}
+
+/** In an object: a promise resolving with Capacitor's proxy would read its `then` (androidVoiceBridge.ts). */
+interface Loaded {
+  native: LottiesWakePlugin;
+}
+
+let plugin: Promise<Loaded> | undefined;
+
+function loadPlugin(): Promise<Loaded> {
+  plugin ??= import('@capacitor/core').then(({ registerPlugin }) => ({
+    native: registerPlugin<LottiesWakePlugin>('LottiesWake'),
+  }));
+  return plugin;
+}
+
+/** Test seam: the next calls use `fake` (null goes back to the real plugin). */
+export function setWakePluginForTests(fake: LottiesWakePlugin | null): void {
+  plugin = fake ? Promise.resolve({ native: fake }) : undefined;
+}
+
+const CALL_TIMEOUT_MS = 8000;
+/** The model is 31 MB: the call stays open for the whole download. */
+const DOWNLOAD_TIMEOUT_MS = 30 * 60_000;
+
+const ERROR_CODES: ReadonlySet<string> = new Set<WakeErrorCode>([
+  'unavailable',
+  'busy',
+  'not_visible',
+  'microphone_denied',
+  'notifications_denied',
+  'model_absent',
+  'model_problem',
+  'command_engine_unavailable',
+  'battery',
+  'invalid',
+  'timeout',
+  'error',
+]);
+
+/** A plugin rejection as a wake error; Capacitor's UNIMPLEMENTED (plugin not in this build) is `unavailable`. */
+export function wakeErrorCode(error: unknown): WakeErrorCode {
+  if (error instanceof WakeError) return error.code;
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === 'UNIMPLEMENTED' || code === 'UNAVAILABLE') return 'unavailable';
+  return typeof code === 'string' && ERROR_CODES.has(code) ? (code as WakeErrorCode) : 'error';
+}
+
+async function call<T>(run: () => Promise<T>, timeoutMs = CALL_TIMEOUT_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new WakeError('timeout')), timeoutMs);
+  });
+  try {
+    return await Promise.race([run(), timeout]);
+  } catch (error) {
+    throw new WakeError(wakeErrorCode(error));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* ---- Checking what native sends. ---- */
+
+const oneOf =
+  <T extends string>(values: readonly T[]) =>
+  (value: unknown): T | null =>
+    typeof value === 'string' && (values as readonly string[]).includes(value)
+      ? (value as T)
+      : null;
+
+const PHASES = oneOf<WakePhase>([
+  'off',
+  'starting',
+  'listening',
+  'wake_heard',
+  'command',
+  'waiting_page',
+  'writing',
+  'answering',
+  'confirming',
+  'paused',
+  'stopped',
+]);
+const STOP_REASONS: readonly WakeStopReason[] = [
+  'user',
+  'voice',
+  'limit',
+  'battery',
+  'task_removed',
+  'signed_out',
+  'account_switch',
+  'consent_required',
+  'role_cannot_log',
+  'opted_out',
+  'model_problem',
+  'command_engine_unavailable',
+  'microphone_denied',
+  'notifications_denied',
+  'audio_error',
+  'error',
+];
+const STOP_REASON = oneOf<WakeStopReason>(STOP_REASONS);
+const LAST_STOP_REASON = oneOf<WakeLastStopReason>([...STOP_REASONS, 'reboot', 'killed']);
+const PAUSE_REASON = oneOf(['user', 'call', 'mic_taken'] as const);
+const MODEL_STATE = oneOf<WakeModelState>(['absent', 'downloading', 'ready', 'problem']);
+const MODEL_PROBLEM = oneOf<WakeModelProblem>([
+  'not_pinned',
+  'network',
+  'http',
+  'size',
+  'checksum',
+  'unzip',
+  'storage',
+  'load',
+]);
+const ENGINE = oneOf<WakeCommandEngine>(['system', 'vosk']);
+const PERMISSION = oneOf<WakePermissionState>(['granted', 'denied', 'prompt']);
+const SPEECH = oneOf(['offline_voice', 'tones_only', 'unknown'] as const);
+const AUDIO_PATH = oneOf(['ours', 'own_mic', 'unknown'] as const);
+const CONFIRM_ANSWER = oneOf(['yes', 'no', 'none'] as const);
+
+const time = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+const count = (value: unknown): number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0;
+const text = (value: unknown): string | null =>
+  typeof value === 'string' && value.length > 0 ? value : null;
+const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+const loose = (value: unknown): Loose =>
+  typeof value === 'object' && value !== null ? (value as Loose) : {};
+
+export function readModelStatus(raw: unknown): WakeModelStatus {
+  const m = loose(raw);
+  const state = MODEL_STATE(m.state) ?? 'absent';
+  return {
+    state,
+    problem: state === 'problem' ? (MODEL_PROBLEM(m.problem) ?? 'storage') : null,
+    receivedBytes: count(m.receivedBytes),
+    totalBytes: count(m.totalBytes),
+  };
+}
+
+const OFF: WakeStatus = {
+  available: false,
+  phase: 'off',
+  reason: null,
+  since: null,
+  sessionEndsAt: null,
+  pausedUntil: null,
+  listenOnly: false,
+  night: false,
+  commandEngine: null,
+  noisy: false,
+  missingWords: [],
+  model: { state: 'absent', problem: null, receivedBytes: 0, totalBytes: 0 },
+  speech: 'unknown',
+};
+
+export function readStatus(raw: unknown): WakeStatus {
+  const s = loose(raw);
+  if (s.available !== true) return OFF;
+  const phase = PHASES(s.phase) ?? 'off';
+  const reason =
+    phase === 'paused'
+      ? (PAUSE_REASON(s.reason) ?? 'user')
+      : phase === 'stopped'
+        ? (STOP_REASON(s.reason) ?? 'error')
+        : null;
+  return {
+    available: true,
+    phase,
+    reason,
+    since: time(s.since),
+    sessionEndsAt: time(s.sessionEndsAt),
+    pausedUntil: phase === 'paused' ? time(s.pausedUntil) : null,
+    listenOnly: s.listenOnly === true,
+    night: s.night === true,
+    commandEngine: ENGINE(s.commandEngine),
+    noisy: s.noisy === true,
+    missingWords: strings(s.missingWords),
+    model: readModelStatus(s.model),
+    speech: SPEECH(s.speech) ?? 'unknown',
+  };
+}
+
+/** A native utterance, or null when it is not one (then the page ignores it and native times out). */
+export function readUtterance(raw: unknown): WakeUtterance | null {
+  const u = loose(raw);
+  const id = text(u.id);
+  const spokenAt = time(u.spokenAt);
+  const answerBy = time(u.answerBy);
+  const engine = ENGINE(u.engine);
+  const wake = loose(u.wake);
+  const phrase = text(wake.phrase);
+  if (!id || spokenAt === null || answerBy === null || !engine || !phrase) return null;
+  const alternatives = strings(u.alternatives);
+  const confidences = Array.isArray(u.confidences) ? u.confidences : [];
+  return {
+    id,
+    spokenAt,
+    answerBy,
+    alternatives,
+    confidences: alternatives.map((_, i) => {
+      const value: unknown = confidences[i];
+      return typeof value === 'number' && value >= 0 && value <= 1 ? value : null;
+    }),
+    engine,
+    audioPath: AUDIO_PATH(u.audioPath) ?? 'unknown',
+    wake: {
+      phrase,
+      confidence: typeof wake.confidence === 'number' ? wake.confidence : 0,
+    },
+    paused: u.paused === true,
+    noisy: u.noisy === true,
+    listenOnly: u.listenOnly === true,
+  };
+}
+
+export function readConfirmation(raw: unknown): WakeConfirmation | null {
+  const c = loose(raw);
+  const id = text(c.id);
+  const token = typeof c.token === 'string' ? c.token : null;
+  const answer = CONFIRM_ANSWER(c.answer);
+  if (!id || token === null || !answer) return null;
+  return { id, token, answer, answerBy: answer === 'yes' ? time(c.answerBy) : null };
+}
+
+function readPermissions(raw: unknown): WakePermissions {
+  const p = loose(raw);
+  return {
+    microphone: PERMISSION(p.microphone) ?? 'prompt',
+    notifications: PERMISSION(p.notifications) ?? 'prompt',
+  };
+}
+
+function readLastStop(raw: unknown): WakeLastStop | null {
+  const l = loose(raw);
+  const stoppedAt = time(l.stoppedAt);
+  const reason = LAST_STOP_REASON(l.reason);
+  return stoppedAt !== null && reason ? { stoppedAt, reason } : null;
+}
+
+/* ---- The platform. ---- */
+
+function androidWakeWord(): WakeWordPlatform {
+  const native = async () => (await loadPlugin()).native;
+  return {
+    async status() {
+      try {
+        return readStatus(await call(async () => (await native()).status()));
+      } catch (error) {
+        if (wakeErrorCode(error) === 'unavailable') return OFF;
+        throw error;
+      }
+    },
+    async permissions() {
+      return readPermissions(await call(async () => (await native()).checkPermissions()));
+    },
+    async requestPermissions() {
+      // The system dialogs wait for the person: no short timeout.
+      return readPermissions(
+        await call(async () => (await native()).requestPermissions(), DOWNLOAD_TIMEOUT_MS),
+      );
+    },
+    async prepareModel(origin) {
+      return readModelStatus(
+        await call(async () => (await native()).prepareModel({ origin }), DOWNLOAD_TIMEOUT_MS),
+      );
+    },
+    async deleteModel() {
+      await call(async () => (await native()).deleteModel());
+    },
+    async start(options) {
+      return readStatus(await call(async () => (await native()).start(options)));
+    },
+    async pause() {
+      return readStatus(await call(async () => (await native()).pause()));
+    },
+    async resume() {
+      return readStatus(await call(async () => (await native()).resume()));
+    },
+    async stop(reason) {
+      return readStatus(await call(async () => (await native()).stop({ reason })));
+    },
+    async claim(id) {
+      const answer = await call(async () => (await native()).claim({ id }));
+      return answer.granted === true;
+    },
+    async answer(answer) {
+      const result = await call(async () => (await native()).answer(answer));
+      return result.accepted === true;
+    },
+    async lastStop() {
+      return readLastStop(await call(async () => (await native()).lastStop()));
+    },
+    async clearLastStop() {
+      await call(async () => (await native()).clearLastStop());
+    },
+    async subscribe(handlers: WakeHandlers) {
+      const n = await native();
+      const handles: ListenerHandle[] = [];
+      if (handlers.state) {
+        const onState = handlers.state;
+        handles.push(await n.addListener('wakeState', (event) => onState(readStatus(event))));
+      }
+      if (handlers.utterance) {
+        const onUtterance = handlers.utterance;
+        handles.push(
+          await n.addListener('wakeUtterance', (event) => {
+            const utterance = readUtterance(event);
+            if (utterance) onUtterance(utterance);
+          }),
+        );
+      }
+      if (handlers.confirmation) {
+        const onConfirmation = handlers.confirmation;
+        handles.push(
+          await n.addListener('wakeConfirmation', (event) => {
+            const confirmation = readConfirmation(event);
+            if (confirmation) onConfirmation(confirmation);
+          }),
+        );
+      }
+      if (handlers.modelProgress) {
+        const onProgress = handlers.modelProgress;
+        handles.push(
+          await n.addListener('wakeModelProgress', (event) => onProgress(readModelStatus(event))),
+        );
+      }
+      return async () => {
+        await Promise.all(handles.map((handle) => handle.remove().catch(() => undefined)));
+      };
+    },
+  };
+}
+
+/** The wake word service of this device: only inside the Android app (iOS is task T10); null everywhere else. */
+export function wakeWordPlatform(): WakeWordPlatform | null {
+  return isNativeApp() && nativePlatform() === 'android' ? androidWakeWord() : null;
+}

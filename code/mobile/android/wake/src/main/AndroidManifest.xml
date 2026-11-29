@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The wake word service (docs/design/51-wake-word.md "Android service (as built)"). This manifest reaches the app's
+     merged manifest only in a build with LOTTIES_WAKE_WORD=true (app/build.gradle); every other build, releases
+     included, has none of these entries. The service starts only from the LottiesWake plugin while the app is on
+     screen (a tap), or from its own notification's actions; never at boot, never by itself after being stopped. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Already declared by the app (voice test) and merged once. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The model download from the Lotties web origin. Already declared by the app. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- A microphone foreground service (Android 14+ requires the type permission; Play asks for a declaration). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- The permanent notification (Android 13+; Firebase's manifest declares it too). Asked at opt-in by the web host. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <!-- Not exported: only this app starts it. START_NOT_STICKY and no boot receiver: off after a reboot or a kill. -->
+        <service
+            android:name="app.lotties.app.wake.LottiesWakeService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+    </application>
+
+    <queries>
+        <!-- Spoken answers (offline voices only). -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- Stage 2 on the phone's on-device recogniser. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+</manifest>

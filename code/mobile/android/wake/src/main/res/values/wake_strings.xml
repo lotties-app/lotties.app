@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The wake word service (docs/design/51-wake-word.md sections 3.1, 3.4 and 4.2). Generic text only: never an entry,
+     an amount, a baby's or a person's name. The notification is public on the lock screen with this same text.
+     Copy to be confirmed by the orchestrator (the pt-BR sentences of 3.4 are the design's). -->
+<resources>
+    <string name="wake_channel_name">Hands-free listening</string>
+    <string name="wake_channel_description">Shown while Lotties listens for "lótis"</string>
+    <string name="wake_state_starting">Lotties is starting to listen</string>
+    <string name="wake_state_listening">Lotties is listening for "lótis"</string>
+    <string name="wake_state_paused_until">Listening paused until %1$s</string>
+    <string name="wake_state_paused_call">Listening paused during the call</string>
+    <string name="wake_state_paused_microphone">Listening paused: another app is using the microphone</string>
+    <string name="wake_action_pause">Pause %1$d min</string>
+    <string name="wake_action_resume">Resume</string>
+    <string name="wake_action_stop">Stop</string>
+    <!-- Spoken by the phone on its own (the page did not answer, or no clear "yes"). -->
+    <string name="wake_say_page_timeout">I could not log that now. Open Lotties.</string>
+    <string name="wake_say_not_confirmed">Not logged.</string>
+    <string name="wake_say_check_in_app">Open Lotties to check.</string>
+</resources>
