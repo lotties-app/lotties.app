@@ -14,8 +14,8 @@ import { tokenize, type Tokenized } from './tokens';
 /*
  * The strict parser (docs/design/51-wake-word.md section 5.1): the hands-free parser (commandParser.ts, unchanged) plus
  * the refusals a command said without a tap needs, because a false write is worse than a miss. The wake word mode
- * always uses it (handsFree/wakeParser.ts adds the wake form and session controls on top); tap and speak can adopt it
- * with one switch (`UnderstandContext.strict` in handsFree/handsFreeRules.ts, off). Pure, no I/O.
+ * always uses it (handsFree/wakeParser.ts adds the wake form and session controls on top), and so does tap and speak
+ * (voice/tapParser.ts, read by `understand` in handsFree/handsFreeRules.ts and by the guided test). Pure, no I/O.
  *
  * Every refusal of the tap parser stays and wins. Added:
  * - `medication`: the longer medicine and dose list of strictLexicon.ts, or a dose verb with a temperature;
@@ -33,6 +33,12 @@ import { tokenize, type Tokenized } from './tokens';
  * Over the n-best list (`decideAlternatives`): the best alternative decides, never a later one; a medicine or a
  * negation in any alternative refuses, and so does any alternative that is a different command or another reason.
  */
+
+/** A bottle above this is never written at once: the wake mode asks for a "sim", tap and speak refuses (design 51 4.3). */
+export const BOTTLE_ASK_ABOVE_ML = 300;
+
+/** A bottle of this or less is never written at once either: a count or a dose heard as millilitres (fix round 1). */
+export const BOTTLE_ASK_UP_TO_ML = 20;
 
 export type StrictReason =
   | 'unknown_word'
@@ -195,6 +201,16 @@ export function parseCommandStrict(
   return commandChecks(parsed, t, context.locale, strict, options);
 }
 
+/** Whether `text` holds a number or a dose verb ("dei", "tomou", "gave"): what a dose said in other words would hold. */
+export function holdsNumberOrDoseVerb(text: string, locale: SpeechLocale): boolean {
+  const strict = strictWords(locale);
+  const t = tokenized(text, locale);
+  return (
+    t.tokens.some((token) => token.value !== undefined) ||
+    t.words.some((word) => strict.doseVerbs.has(word))
+  );
+}
+
 /** The bottle amount the tap parser reads (a bottle or an amount out of range), else null. */
 export function tapAmountOf(result: ParseResult): number | null {
   if (result.outcome === 'out_of_range') return result.amountMl;
@@ -227,7 +243,21 @@ function sameApartFromAmount(a: HandsFreeCommand, b: HandsFreeCommand): boolean 
   return sameCommand(a, b);
 }
 
-function agrees<R extends Decidable>(best: R, other: Alternative<R>): boolean {
+export interface DecideOptions {
+  /**
+   * Whether an alternative with a word the vocabulary lacks agrees when tap reads the same command in it ("mamadeira de
+   * 120 com <a word>" under "mamadeira de 120"). The wake mode allows it (default true); tap and speak does not: the
+   * word nobody explained may be a medicine the lexicon does not list, so only an alternative with no command words at
+   * all may hold one.
+   */
+  unknownWithSameCommand?: boolean;
+}
+
+function agrees<R extends Decidable>(
+  best: R,
+  other: Alternative<R>,
+  options: DecideOptions,
+): boolean {
   const { result, tap } = other;
   const junk = (r: Decidable | ParseResult) =>
     r.outcome === 'not_understood' && (r.reason === 'empty' || r.reason === 'no_intent');
@@ -238,6 +268,7 @@ function agrees<R extends Decidable>(best: R, other: Alternative<R>): boolean {
   // A word the vocabulary lacks: harmless only when tap reads nothing else in it either.
   if (result.outcome !== 'not_understood' || result.reason !== 'unknown_word') return false;
   if (junk(tap)) return true;
+  if (options.unknownWithSameCommand === false) return false;
   return tap.outcome === 'command' && sameApartFromAmount(best.command, tap.command);
 }
 
@@ -255,6 +286,7 @@ const reasonOf = (result: Decidable) =>
  */
 export function decideAlternatives<R extends Decidable>(
   alternatives: readonly Alternative<R>[],
+  options: DecideOptions = {},
 ): Decided<R> {
   const amountsMl = [
     ...new Set(alternatives.map((a) => tapAmountOf(a.tap)).filter((n): n is number => n !== null)),
@@ -268,23 +300,24 @@ export function decideAlternatives<R extends Decidable>(
   if (best.result.outcome !== 'command' && best.result.outcome !== 'session') {
     return { result: best.result, index: 0, amountsMl };
   }
-  const disagreeing = others.findIndex((other) => !agrees(best.result, other));
+  const disagreeing = others.findIndex((other) => !agrees(best.result, other, options));
   if (disagreeing >= 0) {
     return { result: refuse('alternatives_disagree'), index: disagreeing + 1, amountsMl };
   }
   return { result: best.result, index: 0, amountsMl };
 }
 
-/** The n-best list read strictly (no wake form): what tap and speak would use with the switch on. */
+/** The n-best list read strictly (no wake form); tap and speak adds its own rules on top (voice/tapParser.ts). */
 export function parseAlternativesStrict(
   alternatives: readonly string[],
   context: ParseContext,
-  options: StrictOptions = {},
+  options: StrictOptions & DecideOptions = {},
 ): Decided<StrictParseResult> {
   return decideAlternatives(
     alternatives.map((text) => ({
       result: parseCommandStrict(text, context, options),
       tap: parseCommand(text, context),
     })),
+    options,
   );
 }

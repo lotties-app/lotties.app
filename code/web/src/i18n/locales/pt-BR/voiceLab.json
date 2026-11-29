@@ -30,7 +30,7 @@
       "turnOn": "Ligar"
     },
     "tryIt": {
-      "hint": "Toque no botão e fale o que aconteceu, como “mamadeira de 120 ml”, “dormiu” ou “fralda de xixi”. O Lotties registra na hora e mostra o que fez; fale “desfazer” ou toque em Desfazer para remover.",
+      "hint": "Toque no botão e fale o que aconteceu, como “mamadeira de 120 ml”, “dormiu” ou “fralda de xixi”. Fale só o comando: uma frase com outras palavras, ou sobre remédio, não registra nada. O Lotties registra na hora e mostra o que fez; fale “desfazer” ou toque em Desfazer para remover.",
       "speak": "Tocar para falar",
       "heard": "O celular ouviu",
       "quoted": "“{{text}}”",
@@ -206,7 +206,19 @@
       "medication": "remédios não são registrados por voz",
       "delete": "o Mãos livres não apaga; fale “desfazer” logo depois de um registro dele",
       "undo_alone": "fale só “desfazer”",
-      "pause_alone": "fale só “pausar” ou “retomar” e o quê, como “pausar a mamada”"
+      "pause_alone": "fale só “pausar” ou “retomar” e o quê, como “pausar a mamada”",
+      "unknown_word": "palavras que não fazem parte de um comando; fale só o comando, como “mamadeira de 120 ml” ou “fralda de xixi”",
+      "state": "uma descrição, não um comando; fale o que aconteceu, como “dormiu” ou “parou de mamar”",
+      "bottle_word": "uma quantidade sem a palavra “mamadeira” ou “leite”; fale com a mamadeira, como “mamadeira de 120”",
+      "fragment": "só um pedaço de frase; fale o comando inteiro, como “mamadeira de 120”",
+      "bare_stop": "não diz o que parou; fale “parou de mamar” ou “acordou”",
+      "count": "um número de mamadeiras; fale uma mamadeira com a quantidade, como “mamadeira de 120”",
+      "cut_number": "um número cortado; fale a quantidade inteira de novo",
+      "side_alone": "um lado sem a mamada; fale “peito direito” ou “peito esquerdo”",
+      "alternatives_disagree": "o celular ficou em dúvida entre coisas diferentes; fale de novo",
+      "small_bottle": "mamadeira de {{small}} ou menos não é registrada por voz; registre no app",
+      "large_bottle": "mamadeira de mais de {{large}} não é registrada por voz; registre no app",
+      "amounts_disagree": "o celular ouviu quantidades diferentes; fale de novo, como “mamadeira de 120”, ou registre no app"
     },
     "seconds": "{{value}} s",
     "summary": {

@@ -49,7 +49,8 @@
       "handsFreeScreen": "As respostas aparecem na tela, nunca são faladas, e nunca dizem o nome do bebê. O que o celular ouviu não é salvo nem enviado.",
       "handsFreeUndo": "O “desfazer” dele é o único comando de voz que remove um registro: só o último registro dele mesmo, feito neste celular nos últimos 60 minutos, e só se ninguém o mudou.",
       "handsFreeOffline": "Funciona sem internet: o que ele registra fica salvo no celular e é sincronizado depois, marcado como “Adicionado por Mãos livres”.",
-      "handsFreeExperimental": "Experimental e ainda não testado em celulares de verdade: confira o que ele mostra depois de cada comando."
+      "handsFreeExperimental": "Experimental e ainda não testado em celulares de verdade: confira o que ele mostra depois de cada comando.",
+      "handsFreeStrict": "Fale só o comando, como está escrito aqui. Uma frase com outras palavras (um nome, uma história, um remédio), uma descrição como “ela está dormindo”, ou só “parou” ou “acabou” não registra nada, e a tela diz o que falar no lugar."
     },
     "say": {
       "siriDiaper": "“Registrar fralda de xixi no Lotties” (xixi, cocô ou os dois). “Registrar fralda no Lotties” ou “Troca de fralda no Lotties” registra uma de xixi.",
@@ -120,7 +121,7 @@
       "androidUndo": "Desfazer último registro",
       "handsFreeBottle": "“Mamadeira de 120 ml”, “mamadeira de 60 ml de fórmula”",
       "handsFreeNursing": "“Peito esquerdo”, “começou no peito direito”",
-      "handsFreeNursingStop": "“Parou de mamar”, ou “parou” quando só uma mamada no peito está em andamento",
+      "handsFreeNursingStop": "“Parou de mamar”, “terminou a mamada”",
       "handsFreePause": "“Pausar a mamada”, “pausar a mamadeira”, “pausar o sono”, ou “pausa” quando só um cronômetro está em andamento",
       "handsFreeResume": "“Retomar a mamada”, “continuar a mamadeira”, “retomar o sono”, ou “retomar” quando só um cronômetro está em andamento",
       "handsFreeSleepStart": "“Dormiu”, “pegou no sono”",
@@ -341,7 +342,7 @@
         "answer": "Nada: não existe comando de remédios."
       },
       "handsFreeBottle": {
-        "does": "Registra uma mamadeira dada agora, toda tomada, ou começa a cronometrar a mamadeira quando “Cronometrar mamadeiras” está ligado. A quantidade precisa ser falada (de 1 a 500 ml, ou onças nas unidades dos EUA).",
+        "does": "Registra uma mamadeira dada agora, toda tomada, ou começa a cronometrar a mamadeira quando “Cronometrar mamadeiras” está ligado. Fale a palavra “mamadeira” e a quantidade (ml, ou onças nas unidades dos EUA): mais de 20 ml e até 300 ml. Uma mamadeira menor ou maior, ou uma frase com a quantidade e qualquer outra coisa, não registra nada: registre no app.",
         "answer": "Registrei uma mamadeira de 120 ml às 15:15."
       },
       "handsFreeNursing": {

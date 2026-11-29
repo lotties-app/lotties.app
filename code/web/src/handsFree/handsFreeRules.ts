@@ -36,15 +36,14 @@ import {
 import { pausedPayload, resumedPayload } from '../timers/pausePayload';
 import type { UnitSystem } from '../units/system';
 import { getOwn } from '../util/ownProperty';
-import {
-  parseAlternatives,
-  type BottleContent,
-  type DiaperKind,
-  type HandsFreeCommand,
-  type NotUnderstoodReason,
-  type PauseTarget,
+import type {
+  BottleContent,
+  DiaperKind,
+  HandsFreeCommand,
+  PauseTarget,
 } from '../voice/commandParser';
 import type { SpeechLocale } from '../voice/numberWords';
+import { parseTapAlternatives, type TapReason } from '../voice/tapParser';
 
 /*
  * The hands-free command layer (docs/design/49b-hands-free-logging.md): what one understood command
@@ -149,7 +148,7 @@ export type HandsFreeOutcome =
   | { code: 'out_of_range'; amountMl: number }
   | { code: 'ambiguous' }
   | { code: 'low_confidence' }
-  | { code: 'not_understood'; reason: NotUnderstoodReason }
+  | { code: 'not_understood'; reason: TapReason }
   // Nothing written: the rules
   | { code: 'not_allowed' }
   | { code: 'not_available' }
@@ -250,19 +249,26 @@ export interface UnderstandContext {
 }
 
 export type Understood =
-  | { ok: true; command: HandsFreeCommand; index: number | null }
+  | {
+      ok: true;
+      command: HandsFreeCommand;
+      index: number | null;
+      /** Every alternative named the same bottle amount (or none): the tier check of tapRules.ts reads it. */
+      amountsAgree: boolean;
+    }
   | { ok: false; outcome: HandsFreeOutcome; index: number | null };
 
 /**
- * The parser over the n-best list, with the running timers (a bare "parou" stops the one that runs)
- * and the recogniser's confidence: an alternative the engine was not sure of writes nothing.
+ * Tap and speak's reading of the n-best list (voice/tapParser.ts: the strict rules, and the bottles the wake mode would
+ * ask about refused), with the running timers and the recogniser's confidence: an alternative the engine was not sure
+ * of writes nothing.
  */
 export function understand(heard: Heard, context: UnderstandContext): Understood {
   const running = {
     nursing: runningNursing(context.events, context.types).length > 0,
     sleep: runningSleeps(context.events, context.types).length > 0,
   };
-  const { result, index } = parseAlternatives(heard.alternatives, {
+  const { result, index, amountsAgree } = parseTapAlternatives(heard.alternatives, {
     locale: context.locale,
     units: context.units,
     running,
@@ -273,7 +279,7 @@ export function understand(heard: Heard, context: UnderstandContext): Understood
       if (confidence !== null && confidence > 0 && confidence < LOW_CONFIDENCE) {
         return { ok: false, outcome: { code: 'low_confidence' }, index };
       }
-      return { ok: true, command: result.command, index };
+      return { ok: true, command: result.command, index, amountsAgree };
     }
     case 'needs_amount':
       return { ok: false, outcome: { code: 'needs_amount' }, index };

@@ -30,7 +30,7 @@
       "turnOn": "Turn on"
     },
     "tryIt": {
-      "hint": "Tap the button and say what happened, such as “bottle of 120 ml”, “fell asleep” or “wet diaper”. Lotties logs it at once and shows what it did; say “undo” or tap Undo to remove it.",
+      "hint": "Tap the button and say what happened, such as “bottle of 120 ml”, “fell asleep” or “wet diaper”. Say only the command: a sentence with other words, or about a medicine, logs nothing. Lotties logs it at once and shows what it did; say “undo” or tap Undo to remove it.",
       "speak": "Tap to speak",
       "heard": "The phone heard",
       "quoted": "“{{text}}”",
@@ -206,7 +206,19 @@
       "medication": "medicines are not logged by voice",
       "delete": "hands-free does not delete; say “undo” right after its own entry",
       "undo_alone": "say only “undo”",
-      "pause_alone": "say only “pause” or “resume” and what, such as “pause nursing”"
+      "pause_alone": "say only “pause” or “resume” and what, such as “pause nursing”",
+      "unknown_word": "words that are not part of a command; say only the command, such as “bottle of 120 ml” or “wet diaper”",
+      "state": "a description, not a command; say what happened, such as “fell asleep” or “stop nursing”",
+      "bottle_word": "an amount without the word “bottle” or “milk”; say it with the bottle, such as “bottle of 120 ml”",
+      "fragment": "only part of a sentence; say the whole command, such as “bottle of 120 ml”",
+      "bare_stop": "it does not say what stopped; say “stop nursing” or “woke up”",
+      "count": "a number of bottles; say one bottle with its amount, such as “bottle of 120 ml”",
+      "cut_number": "a number cut short; say the whole amount again",
+      "side_alone": "a side without a breastfeed; say “left breast” or “start nursing on the right”",
+      "alternatives_disagree": "the phone was not sure between different things; please say it again",
+      "small_bottle": "a bottle of {{small}} or less is not logged by voice; add it in the app",
+      "large_bottle": "a bottle of more than {{large}} is not logged by voice; add it in the app",
+      "amounts_disagree": "the phone heard different amounts; say it again, such as “bottle of 120 ml”, or add it in the app"
     },
     "seconds": "{{value}} s",
     "summary": {

@@ -6,8 +6,9 @@ import type { SpeechLocale } from './numberWords';
 import { parseAlternativesStrict, parseCommandStrict } from './strictParser';
 
 /*
- * The strict parser (design 51 section 5.1): the wake word mode's rules without the wake form, which tap and speak can
- * adopt with one switch. Tap and speak itself is unchanged (commandParser.test.ts keeps every vector).
+ * The strict parser (design 51 section 5.1): the wake word mode's rules without the wake form, which tap and speak reads
+ * through voice/tapParser.ts (its whole pipeline: handsFree/tapPipeline.test.ts). The parser v0 itself is unchanged
+ * (commandParser.test.ts keeps every vector).
  */
 
 const pt: ParseContext = { locale: 'pt-BR', units: 'metric' };

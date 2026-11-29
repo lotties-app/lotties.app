@@ -2,7 +2,9 @@ import { t } from '../i18n/i18n';
 import type { Locale } from '../i18n/config';
 import { formatNumber } from '../i18n/format';
 import { formatVolume } from '../units/format';
-import type { HandsFreeCommand, ParseResult } from '../voice/commandParser';
+import type { HandsFreeCommand } from '../voice/commandParser';
+import { BOTTLE_ASK_ABOVE_ML, BOTTLE_ASK_UP_TO_ML } from '../voice/strictParser';
+import type { TapParseResult } from '../voice/tapParser';
 import type { LabExpectation } from './labPhrases';
 
 /*
@@ -57,7 +59,7 @@ export function expectationText(expected: LabExpectation, locale: Locale): strin
     : t('voiceLab.outcome.nothing', { lng: locale });
 }
 
-export function resultText(result: ParseResult, locale: Locale): string {
+export function resultText(result: TapParseResult, locale: Locale): string {
   switch (result.outcome) {
     case 'command':
       return commandText(result.command, locale);
@@ -72,7 +74,11 @@ export function resultText(result: ParseResult, locale: Locale): string {
       return t('voiceLab.outcome.ambiguous', { lng: locale });
     case 'not_understood':
       return t('voiceLab.outcome.notUnderstood', {
-        reason: t(`voiceLab.reason.${result.reason}`, { lng: locale }),
+        reason: t(`voiceLab.reason.${result.reason}`, {
+          small: amount(BOTTLE_ASK_UP_TO_ML, locale),
+          large: amount(BOTTLE_ASK_ABOVE_ML, locale),
+          lng: locale,
+        }),
         lng: locale,
       });
   }

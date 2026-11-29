@@ -11,7 +11,7 @@ import { WAKE_CONFIG, type WakeConfig } from './wakeConfig';
  * (wakeConfig.json `recognized`), then a request verb ("marque", "anote", "para registrar") and "que". Only the
  * imperative and the infinitive are requests; every other form is a report (voice/strictLexicon.ts). The spellings are
  * never command words: "lotes" after the start makes the sentence TV talk. The rest of the rules (states, the closed
- * vocabulary, medicines, counts...) are the strict parser's, shared with tap and speak behind its switch.
+ * vocabulary, medicines, counts...) are the strict parser's, shared with tap and speak (voice/tapParser.ts).
  */
 
 type Seq = readonly string[];

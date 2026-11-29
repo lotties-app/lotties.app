@@ -26,11 +26,12 @@ import {
   type Heard,
 } from './handsFreeRules';
 import { readLastWrite, rememberLastWrite } from './lastWrite';
+import { tapGate } from './tapRules';
 
 /*
  * The only writer of hands-free (docs/design/49b-hands-free-logging.md section 4; the guard is
  * onlyWriter.test.ts): reads the baby's log from the local store, lets the pure command layer
- * (handsFreeRules.ts) decide, and applies its writes with the same local commands a tap uses
+ * (handsFreeRules.ts, then tapRules.ts `tapGate`) decide, and applies its writes with the same local commands a tap uses
  * (events + outbox, client GUIDs, idempotent upserts, soft delete; a pause or a resume is the app's
  * own Pause or Resume command and must write exactly the payload the rules checked), all in one
  * transaction, so it works offline and the sync sends it later. Nothing said is kept: the
@@ -187,8 +188,12 @@ export function runHeard(
       events: loaded.events,
       types: loaded.types,
     });
+    // No spoken "sim" in tap and speak: what the wake mode would ask about first is refused (tapRules.ts).
     return understood.ok
-      ? { plan: planHandsFree(understood.command, loaded), index: understood.index }
+      ? {
+          plan: tapGate(planHandsFree(understood.command, loaded), loaded, understood.amountsAgree),
+          index: understood.index,
+        }
       : {
           plan: { outcome: understood.outcome, writes: [], remember: null },
           index: understood.index,

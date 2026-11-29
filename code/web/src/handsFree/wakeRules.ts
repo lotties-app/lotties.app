@@ -3,6 +3,7 @@ import type { BabyEvent } from '../db/models';
 import { HANDS_FREE_VIA, VIA_KEY } from '../events/assistantOrigin';
 import { getOwn } from '../util/ownProperty';
 import type { HandsFreeCommand } from '../voice/commandParser';
+import { BOTTLE_ASK_ABOVE_ML, BOTTLE_ASK_UP_TO_ML } from '../voice/strictParser';
 import {
   LOW_CONFIDENCE,
   planHandsFree,
@@ -26,11 +27,11 @@ import { parseWakeAlternatives, type SessionControl, type WakeReason } from './w
  * Pure: no I/O, no clock of its own, nothing stored; the only writer stays handsFreeRunner.ts.
  */
 
-/** A bottle above this needs a spoken "sim" (design 51 section 4.3). */
-export const CONFIRM_BOTTLE_ABOVE_ML = 300;
+/** A bottle above this needs a spoken "sim" (design 51 section 4.3); tap and speak refuses it (voice/tapParser.ts). */
+export const CONFIRM_BOTTLE_ABOVE_ML = BOTTLE_ASK_ABOVE_ML;
 
 /** A bottle of this or less needs a spoken "sim" too: a count or a dose heard as millilitres (fix round 1). */
-export const CONFIRM_BOTTLE_UP_TO_ML = 20;
+export const CONFIRM_BOTTLE_UP_TO_ML = BOTTLE_ASK_UP_TO_ML;
 
 /** No wake command was spoken before this (epoch ms): an earlier time is a broken clock or a broken file. */
 export const EARLIEST_SPOKEN_AT = Date.UTC(2020, 0, 1);

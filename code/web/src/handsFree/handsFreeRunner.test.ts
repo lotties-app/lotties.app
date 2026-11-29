@@ -99,6 +99,42 @@ describe('runHeard', () => {
     expect(await db.outbox.count()).toBe(0);
   });
 
+  it('writes nothing for the sentences that wrote before the strict rules, with timers running', async () => {
+    for (const [typeId, payload, id] of [
+      [FEEDING_TYPE.id, { method: 'breast', side: 'left', side_since: at(-10).toISOString() }, 'n'],
+      [SLEEP_TYPE.id, { kind: 'nap' }, 's'],
+    ] as const) {
+      await createEvent(
+        db,
+        { babyId: BABY_ID, typeId, startedAt: at(-10).toISOString(), endedAt: null, payload },
+        { now: () => at(-10), newId: () => id },
+      );
+    }
+    const before = { events: await db.events.count(), outbox: await db.outbox.count() };
+    for (const text of [
+      '5 ml de novalgina',
+      'dei 120 ml de amoxicilina',
+      'dei 5 ml de novalgina',
+      'deu 2 puffs de aerolin',
+      'dei 10 ml de soro',
+      'deu 38 graus',
+      'o papai acordou',
+      'o cachorro fez xixi no tapete',
+      'pronto',
+      'mamadeira de 120 com zorvatex',
+      'dei 30 ml de zorvatex',
+      'mamadeira de 20',
+    ]) {
+      const run = await say(text, 0);
+      expect(run.createdId, text).toBeNull();
+      expect(run.outcome.code, text).toBe('not_understood');
+    }
+    expect(await db.events.count()).toBe(before.events);
+    expect(await db.outbox.count()).toBe(before.outbox);
+    expect((await db.events.get('n'))?.endedAt).toBeNull();
+    expect((await db.events.get('s'))?.endedAt).toBeNull();
+  });
+
   it('writes nothing for a Viewer, but answers her question', async () => {
     expect((await say('fralda de xixi', 0, 'Viewer')).outcome.code).toBe('not_allowed');
     expect((await say('quando foi a última mamada', 0, 'Viewer')).outcome.code).toBe('no_feeds');

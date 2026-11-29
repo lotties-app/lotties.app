@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { enCatalog } from '../i18n/catalogEn';
 import { ptBRCatalog } from '../i18n/catalogPtBR';
-import { parseCommand } from '../voice/commandParser';
+import { parseTapAlternatives } from '../voice/tapParser';
 import {
   VOICE_ASSISTANTS,
   VOICE_COMMANDS,
@@ -158,7 +158,7 @@ describe('voice commands catalog', () => {
     expect(defaultAssistant(null)).toBe('alexa');
   });
 
-  it('lists hands-free phrases the parser understands as the listed command, in both languages', () => {
+  it('lists hands-free phrases tap and speak understands as the listed command, in both languages', () => {
     const quoted = (text: string) => [...text.matchAll(/“([^”]+)”/g)].map((m) => m[1]);
     const kinds = new Set<HandsFreeKind>();
     for (const command of all('handsfree')) {
@@ -172,7 +172,9 @@ describe('voice commands catalog', () => {
         const phrases = quoted(String(at(catalog, `voiceCommands.say.${command.say}`)));
         expect(phrases.length, `${locale} ${command.say}`).toBeGreaterThan(0);
         for (const phrase of phrases) {
-          const result = parseCommand(phrase, {
+          // Read as tap and speak reads it (the strict rules, docs/design/49b section 3a); that each one also logs
+          // or answers through the whole pipeline is handsFree/tapPipeline.test.ts.
+          const { result } = parseTapAlternatives([phrase], {
             locale,
             units: 'metric',
             running: kind === 'nursing_stop' ? { nursing: true } : undefined,

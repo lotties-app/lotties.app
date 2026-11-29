@@ -49,7 +49,8 @@
       "handsFreeScreen": "Answers are shown on the screen, never spoken, and never say the baby's name. What the phone heard is not saved or sent.",
       "handsFreeUndo": "Its “undo” is the only voice command that removes an entry: only its own last entry, made on this phone in the last 60 minutes, and only if nobody changed it.",
       "handsFreeOffline": "It works offline: what it logs is saved on the phone and synced later, marked “Added by Hands-free”.",
-      "handsFreeExperimental": "Experimental and not yet tried on real phones: check what it shows after each command."
+      "handsFreeExperimental": "Experimental and not yet tried on real phones: check what it shows after each command.",
+      "handsFreeStrict": "Say only the command, as written here. A sentence with other words (a name, a story, a medicine), a description such as “she is sleeping”, or a bare “stop” or “done” logs nothing, and the screen says what to say instead."
     },
     "say": {
       "siriDiaper": "“Log a wet diaper in Lotties” (wet, dirty or both). “Log a diaper in Lotties” or “Diaper change in Lotties” logs a wet one.",
@@ -119,8 +120,8 @@
       "androidAsk": "Ask about the baby",
       "androidUndo": "Undo the last entry",
       "handsFreeBottle": "“Bottle of 120 ml”, “120 ml bottle of formula”",
-      "handsFreeNursing": "“Left side”, “start nursing on the right”",
-      "handsFreeNursingStop": "“Stop nursing”, or “done” while only a breastfeed runs",
+      "handsFreeNursing": "“Left breast”, “start nursing on the right”",
+      "handsFreeNursingStop": "“Stop nursing”, “done nursing”",
       "handsFreePause": "“Pause nursing”, “pause the bottle”, “pause sleep”, or “pause” while only one timer runs",
       "handsFreeResume": "“Resume nursing”, “resume the bottle”, “continue the bottle”, “resume sleep”, or “resume” while only one timer runs",
       "handsFreeSleepStart": "“Fell asleep”",
@@ -341,7 +342,7 @@
         "answer": "Nothing: no medicine command exists."
       },
       "handsFreeBottle": {
-        "does": "Logs a bottle given now, all of it drunk, or starts a bottle timer when “Time bottle feedings” is on. The amount must be said (1 to 500 ml, or fl oz in US units).",
+        "does": "Logs a bottle given now, all of it drunk, or starts a bottle timer when “Time bottle feedings” is on. Say the word “bottle” and the amount (ml, or fl oz in US units): more than 20 ml and up to 300 ml. A smaller or larger bottle, or a sentence with an amount and anything else, logs nothing: add it in the app.",
         "answer": "Logged a bottle of 120 ml at 3:15 PM."
       },
       "handsFreeNursing": {

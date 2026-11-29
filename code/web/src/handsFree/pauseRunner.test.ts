@@ -158,7 +158,7 @@ describe('pause and resume by voice write what the tap writes', () => {
     expect((await db.events.get('nursing'))?.payload).not.toHaveProperty('paused_at');
   });
 
-  it('never resumes a stopped entry, and "parou" still stops a paused breastfeed', async () => {
+  it('never resumes a stopped entry, and "parou de mamar" still stops a paused breastfeed', async () => {
     await timer(
       'nursing',
       FEEDING_TYPE.id,
@@ -170,7 +170,12 @@ describe('pause and resume by voice write what the tap writes', () => {
       'me',
     );
     await say('pausar a mamada', 0);
-    const stop = await say('parou', 5);
+    // A bare "parou" never stops (the strict rules of tap and speak, design 49b section 3a).
+    expect((await say('parou', 4)).outcome).toEqual({
+      code: 'not_understood',
+      reason: 'bare_stop',
+    });
+    const stop = await say('parou de mamar', 5);
     expect(stop.outcome.code).toBe('nursing_stopped');
     const stopped = await db.events.get('nursing');
     expect(stopped?.endedAt).toBe(at(5).toISOString());

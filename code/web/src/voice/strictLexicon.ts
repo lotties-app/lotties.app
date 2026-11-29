@@ -4,8 +4,8 @@ import { APPROX, BREAST_MILK, FORMULA } from './tokens';
 
 /*
  * The words of the strict parser (voice/strictParser.ts; docs/design/51-wake-word.md section 5.1): what a command said
- * without a tap may hold, after normalization (lower case, no accents). The wake word mode always parses strictly; tap
- * and speak does not (yet): it can adopt the same rules with one switch (`UnderstandContext.strict`).
+ * without a tap may hold, after normalization (lower case, no accents). The wake word mode and tap and speak
+ * (voice/tapParser.ts) both parse strictly.
  *
  * - `requestReports`: every form of the request verbs but the imperative and the infinitive ("o lótis marcou a fralda").
  * - `states`: copulas, gerunds and participles: a description ("ela está dormindo"), not a command.

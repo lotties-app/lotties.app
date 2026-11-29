@@ -3,6 +3,7 @@ import type { Locale } from '../i18n/config';
 import { formatDuration, formatRelative, formatTime } from '../i18n/format';
 import { formatVolume } from '../units/format';
 import type { UnitSystem } from '../units/system';
+import { BOTTLE_ASK_ABOVE_ML, BOTTLE_ASK_UP_TO_ML } from '../voice/strictParser';
 import type { HandsFreeOutcome } from './handsFreeRules';
 
 /*
@@ -118,7 +119,11 @@ export function outcomeText(
       });
     case 'not_understood':
       return t('voiceLab.handsFree.nothing.not_understood', {
-        reason: t(`voiceLab.reason.${outcome.reason}`, { lng }),
+        reason: t(`voiceLab.reason.${outcome.reason}`, {
+          small: amount(BOTTLE_ASK_UP_TO_ML),
+          large: amount(BOTTLE_ASK_ABOVE_ML),
+          lng,
+        }),
         lng,
       });
     case 'sleep_already_running':

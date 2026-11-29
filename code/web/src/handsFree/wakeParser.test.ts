@@ -274,7 +274,7 @@ describe('every logging vector, made a statement, a plan, a question or negated,
   });
 });
 
-describe('tap and speak is unchanged', () => {
+describe('the parser v0 is unchanged', () => {
   it('parses every existing vector exactly as before (the wake parser is a separate entry)', () => {
     for (const c of handsFreeVectors.cases as Case[]) {
       const tap = parseCommand(c.text, contextOf(c));

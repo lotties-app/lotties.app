@@ -545,9 +545,13 @@ describe('understanding pause and resume', () => {
     });
   });
 
-  it('keeps "parou" meaning a stop', () => {
+  it('never reads a bare "parou" as a pause or a stop; "parou de mamar" stops', () => {
     const running = { ...ctx, events: [nursing()] };
     expect(understand(heard('parou'), running)).toMatchObject({
+      ok: false,
+      outcome: { code: 'not_understood', reason: 'bare_stop' },
+    });
+    expect(understand(heard('parou de mamar'), running)).toMatchObject({
       ok: true,
       command: { kind: 'nursing_stop' },
     });

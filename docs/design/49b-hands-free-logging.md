@@ -9,6 +9,12 @@
 > **Owner decision of 2026-11-28 (later the same day, policy 20):** hands-free gets "pause" and "resume", and both work
 > on running timers made by anyone, not only on entries hands-free created. This replaces the note of section 4 rule 2
 > that a resume would be allowed only on entries with `via: handsfree`. Section 4a is the design of record for it.
+>
+> **Safety fix of 2026-11-29 (branch `feat/tap-strict`, section 3a):** tap and speak wrote from sentences that must never
+> log (129 of the 310 sentences of the adversarial corpus, among them "5 ml de novalgina" as a bottle, "o papai acordou"
+> ending the baby's sleep, "pronto" stopping a breastfeed). It now reads what the phone heard with the strict parser of
+> the wake word mode (design 51 section 5.1) and refuses what the wake mode would only write after a spoken "sim". The
+> phone builds keep hands-free switched off (`code/web/.env.native`) until the owner turns it on again.
 
 ## 1. What changed
 
@@ -30,9 +36,10 @@ All writes go through the local store and outbox (client GUIDs, idempotent upser
 | --- | --- | --- |
 | Bottle "mamadeira de 120 ml" / "bottle of 120 ml" | Instant bottle, all drunk; with "Time bottle feedings" a running bottle with `amount_ml`; formula names the current formula; several may run | Same, from the device's copy of the setting (`presets/timeBottlesStorage.ts`); payload checked with `validatePayload` like the Feed tray |
 | Bottle without an amount / outside 1-500 ml | Asks for the amount / `invalid_amount` | Nothing: "say the amount" / "outside the amounts accepted by voice" |
+| Bottle of 20 ml or less, above 300 ml, or alternatives naming two amounts (section 3a) | Logs it | Nothing: "not logged by voice; add it in the app" / "the phone heard different amounts" |
 | Start nursing "peito esquerdo" / "left side" | Timer on the side said, else opposite to the last finished feed; one running: `nursing_already_running` | Same (`suggestedStartSide`, 7 days); one running: nothing, says since when |
-| Stop nursing "parou de mamar", bare "parou" with only a feed running / "stop nursing", "done" | (no Alexa command: stopped in the app) | Stops the one running session as the app's tap does (`stoppedNursingPayload`); none: nothing; several: nothing; refused when the stop would change a value someone set (sides switched) or for a Caregiver on someone else's session (the app's lock) |
-| Bare "parou" with a feed and a sleep running | n/a | Nothing: ambiguous, says which words to use |
+| Stop nursing "parou de mamar", "terminou a mamada" / "stop nursing", "done nursing" (a bare "parou" / "done" stops nothing since section 3a: "say what stopped") | (no Alexa command: stopped in the app) | Stops the one running session as the app's tap does (`stoppedNursingPayload`); none: nothing; several: nothing; refused when the stop would change a value someone set (sides switched) or for a Caregiver on someone else's session (the app's lock) |
+| Bare "parou" (any timers running) | n/a | Nothing: says which words to use ("parou de mamar", "acordou"); with nothing running: "nothing running to stop" |
 | Fell asleep "dormiu" / "fell asleep" | Sleep timer, kind nap or night (bed time in the last 3 h or 19:00-04:59); no `fell_asleep` marker; one running: `sleep_already_running` | Same (`inferFellAsleepKind`); no marker; one running: nothing |
 | Woke up "acordou" / "woke up" | Stops the one running sleep and running night wakings (pause folded), logs `woke_up` at the stop time; none: `no_running_sleep`; several: `several_running_sleeps` | Same; each stop passes the stop rules (section 4) or nothing is written |
 | Diaper "fralda de xixi" / "wet diaper" | Instant diaper `WET`/`DIRTY`/`MIXED` | Same (the type's own options) |
@@ -75,16 +82,72 @@ never reach the parents' shell anyway (CLAUDE.md).
 - New reasons `medication` (medicine and dose words, checked first) and `delete` (`apagar`, `excluir`, `delete`,
   `remove`...). Vectors `hf-01` to `hf-16` in `handsFreeCommandVectors.json`; the existing 24 + 10 phrases are unchanged.
 
+## 3a. The strict reading of tap and speak (safety fix of 2026-11-29)
+
+**Why.** The parser v0 reads words by role, so any sentence that holds a command word wrote: "dei 120 ml de amoxicilina"
+was a 120 ml bottle, "o cachorro fez xixi no tapete" a wet diaper, "o papai acordou" a wake-up, "pronto" a stop. The
+adversarial corpus (`handsFree/adversarialCorpus.json`, 310 sentences that must never write) had 129 such writes.
+
+**What reads now.** `understand` (handsFree/handsFreeRules.ts) and the guided test (`voiceLab/labModel.ts` `evaluate`)
+both read the n-best list with `voice/tapParser.ts` `parseTapAlternatives`:
+
+1. Every alternative is read by the strict parser (`voice/strictParser.ts` `parseCommandStrict`, the wake word mode's
+   rules without the wake form, design 51 section 5.1): the parser v0 and every one of its refusals, plus a longer
+   medicine and dose list (`strictLexicon.ts`; a dose verb with a temperature is a medicine), a closed vocabulary (a word
+   no command has: `unknown_word`), states and copulas (`state`), other forms of the request verbs and past feed verbs
+   (`report`), a sentence starting with "de", "com"... (`fragment`), a bare stop (`bare_stop`), a number of bottles
+   (`count`), a number cut short (`cut_number`), an amount without "mamadeira" / "bottle" or a milk word
+   (`bottle_word`), a side without a breast or feed word (`side_alone`), "troquei" without a diaper and a stop word with
+   another command (`conflict`).
+2. Over the list (`decideAlternatives`): a medicine or a negation in any alternative refuses; the best alternative
+   decides and is never skipped for a later one; any other alternative that is a different command or a reason to do
+   nothing refuses (`alternatives_disagree`). Tap and speak is stricter than the wake mode in two places: an alternative
+   with a word nobody explained agrees only when it names no command at all (`unknownWithSameCommand: false`: "mamadeira
+   de 120 com <a name the lexicon lacks>" under "mamadeira de 120" refuses), and an alternative with no command words
+   still refuses when it holds a number or a dose verb (`holdsNumberOrDoseVerb`: "dei 5 de <name>" under "mamadeira de
+   120"). So a medicine the lexicon does not list never reaches a write as an unexplained word next to a command or as an
+   amount nobody explained; a bottle needs a bottle or milk word and nothing unexplained.
+3. The bottle rules (what the wake mode would only write after a "sim", design 51 section 4.3 tier B; tap and speak has
+   no spoken confirmation and does not get one): a bottle of 20 ml or less (`small_bottle`) or above 300 ml
+   (`large_bottle`), and a list naming more than one amount (`amounts_disagree`), write nothing and say "add it in the
+   app". The limits are `BOTTLE_ASK_UP_TO_ML` and `BOTTLE_ASK_ABOVE_ML` in strictParser.ts, shared with the wake mode.
+
+**The plan check.** `handsFree/tapRules.ts` `tapGate` runs on the plan before the runner writes: it asks `wakeTier` (the
+wake mode's tier, handsFree/wakeRules.ts) and refuses any tier B reason except the two tap and speak was approved to
+write at the tap: `undo` (rule 3, also a button) and `others_entry` (stopping, pausing or resuming a timer another origin
+or person started, rules 2 and 4a, policies 19 and 20). `TAP_TIER_B` decides every reason; a reason the wake mode adds
+later does not compile until it is decided there. `noisy` cannot happen (no wake threshold) and would be
+`low_confidence`.
+
+**What the person reads.** Every reason has a sentence in `voiceLab.reason.*` (en, pt-BR), shown as "Nothing logged
+(...)": what to say instead where it helps ("parou de mamar", "peito direito", "mamadeira de 120"), the bottle limits in
+the person's units, never a medicine name, never advice. `tapPipeline.test.ts` fails for a reason without a sentence.
+The screen's hint and the voice commands page say to say only the command.
+
+**What it costs.** 24 of the 152 command vectors of the parser now refuse in tap and speak (states such as "mamando",
+"ela está dormindo"; sides alone such as "esquerdo", "left side"; bare stops "parou", "terminou", "stop", "done"; "ela
+tomou 120 ml" and "she drank about 90 ml" without a bottle word; "terminou a mamadeira de 120"; the 16 ml and 500 ml
+bottles), pinned in `tapPipeline.test.ts` `TAP_REFUSES`; the parser vectors themselves are unchanged. Two of the 35
+guided test phrases (pt 9 "mamando no lado esquerdo", en 3 "left side") are now phrases that must log nothing. The voice
+commands guide lists "left breast", "done nursing" and "terminou a mamada" instead of "left side", "done" and "parou".
+
+**Tests.** `handsFree/tapPipeline.test.ts`: the whole corpus in every log of `test/handsFreeContexts.ts`, heard alone and
+as the best of a list, writes nothing (the allow list is empty, and no medicine sentence may join it); under a clean
+best, only corpus sentences with no command word, number or dose verb pass as noise; synthetic medicine-like names the
+lexicon cannot know, in every template, write nothing; the 152 vectors; normal commands in both languages still write;
+every phrase the voice commands page and the screen's hint advertise logs or answers; the tier B cases; every reason's
+sentence. `handsFreeRunner.test.ts` runs the sentences of the safety report against a real local store.
+
 ## 4. The command layer and the hard rules
 
 One pure module decides, one module writes:
 
-- `code/web/src/handsFree/handsFreeRules.ts` (pure, no I/O, no clock): `understand` (n-best list to one command, with the
-  running timers and the confidence) and `planHandsFree` (command + snapshot of the local log to an outcome and a list of
+- `code/web/src/handsFree/handsFreeRules.ts` (pure, no I/O, no clock): `understand` (n-best list to one command through
+  the strict reading of section 3a, with the running timers and the confidence) and `planHandsFree` (command + snapshot of the local log to an outcome and a list of
   writes: create, stop, pause, resume, delete). Every rule below is here and is unit-tested (`handsFreeRules.test.ts`,
   `pauseRules.test.ts`).
 - `code/web/src/handsFree/handsFreeRunner.ts`: the only writer. In one Dexie transaction it reads the snapshot, plans,
-  and applies the plan with `createEvent`, `editEvent` (the stop: end + payload), the app's own `pauseTimer` and
+  passes the plan through `tapGate` (section 3a), and applies the plan with `createEvent`, `editEvent` (the stop: end + payload), the app's own `pauseTimer` and
   `resumeTimer` (section 4a; the written payload must equal the planned one or the transaction rolls back) and
   `deleteEvent` only. Guard:
   `handsFree/onlyWriter.test.ts` fails if any other source of `handsFree/`, `voiceLab/` or `voice/` writes (app write
@@ -273,7 +336,7 @@ Screenshots (pt-BR, 360 px, generated from `/dev/voice-lab`): `docs/design/scree
 
 | What | How |
 | --- | --- |
-| Rules, runner, guard | `npx vitest run src/handsFree` |
+| Rules, runner, guard, the strict pipeline and the corpus | `npx vitest run src/handsFree` |
 | Parser vectors | `npx vitest run src/voice` |
 | Page, route, opt-in, Now button, build switch | `npx vitest run src/voiceLab` |
 | Origin line | `npx vitest run src/events/assistantOrigin.test.tsx` |
@@ -286,4 +349,7 @@ Everything on a real phone: the recogniser's confidences (the 0.4 threshold), it
 plugin (never compiled here, 49a section 9), the time from speech to the written entry, and how a synced edit from
 another phone arrives before an undo. Pause and resume: how the recognisers write "pausa" / "pause" and "retomar" /
 "resume" (never heard on a device), and a pause that crosses a sync with a stop or a pause from another phone (the
-last-write-wins rule of the sync contract applies; only tested on one local store). The phrases in the catalog ran only against the parser and a scripted recogniser.
+last-write-wins rule of the sync contract applies; only tested on one local store). The phrases in the catalog ran only against the parser, the pipeline tests and a scripted recogniser. The strict
+reading (section 3a): how often a real recogniser's n-best list holds an alternative that makes a clear command refuse (a
+homophone with an unknown word and the same command, a stray number) is unknown, so tap and speak may refuse more on a
+phone than the tests show.

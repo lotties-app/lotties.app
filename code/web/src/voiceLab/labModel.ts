@@ -1,10 +1,6 @@
-import {
-  isLoggingCommand,
-  parseAlternatives,
-  sameCommand,
-  type ParseResult,
-} from '../voice/commandParser';
+import { isLoggingCommand, sameCommand } from '../voice/commandParser';
 import type { SpeechLocale } from '../voice/numberWords';
+import { parseTapAlternatives, type TapParseResult } from '../voice/tapParser';
 import type {
   ListenResult,
   SpeechCapabilities,
@@ -36,7 +32,8 @@ export const countsAsAttempt = (code: SpeechErrorCode) => ATTEMPT_ERRORS.has(cod
 export interface Attempt {
   alternatives: string[];
   confidences: (number | null)[];
-  result: ParseResult;
+  /** How the real mode (tap and speak) reads it: the strict rules and its bottle rules (voice/tapParser.ts). */
+  result: TapParseResult;
   /** The alternative the result came from (null: none). */
   matchedIndex: number | null;
   pass: boolean;
@@ -74,7 +71,7 @@ export interface RunSelection {
 export const recordKey = (run: RunSelection, phraseId: string) =>
   `${run.engine}|${run.condition}|${run.locale}|${phraseId}`;
 
-function judge(expected: LabExpectation, result: ParseResult) {
+function judge(expected: LabExpectation, result: TapParseResult) {
   const logged =
     result.outcome === 'command' && isLoggingCommand(result.command) ? result.command : null;
   const expectedCommand = expected.type === 'command' ? expected.command : null;
@@ -98,7 +95,10 @@ export interface Heard {
   parseMs?: number;
 }
 
-/** Parses what the engine heard and judges it against `expected` (null: a free try). */
+/**
+ * Parses what the engine heard as the real mode would (nothing is running: the test reads no log) and judges it against
+ * `expected` (null: a free try).
+ */
 export function evaluate(
   phrase: Pick<LabPhrase, 'locale' | 'units'>,
   expected: LabExpectation | null,
@@ -106,7 +106,7 @@ export function evaluate(
   at: Date,
 ): Attempt {
   const alternatives = heard.listen?.alternatives ?? [];
-  const { result, index } = parseAlternatives(alternatives, {
+  const { result, index } = parseTapAlternatives(alternatives, {
     locale: phrase.locale,
     units: phrase.units,
   });
