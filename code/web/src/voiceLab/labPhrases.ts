@@ -16,7 +16,7 @@ export const LAB_LOCALES: readonly SpeechLocale[] = ['pt-BR', 'en'];
 /**
  * What a phrase must give in tap and speak (voice/tapParser.ts, the strict rules): a command, or nothing logged (22 needs
  * an amount; 23 and 24 are not commands; pt 9 and en 3 are not commands under the strict rules, docs/design/49b
- * section 3a).
+ * section 3a; pt 8 and 10 to 15 and en 6 and 7 are worded as statements that could be questions, section 3c).
  */
 export type LabExpectation =
   | { type: 'command'; command: HandsFreeCommand }
@@ -38,6 +38,9 @@ const bottle = (amountMl: number, content: 'formula' | 'breast_milk' | null = nu
 
 type Row = readonly [string, LabExpectation, UnitSystem?];
 
+/** A command worded as a statement that could be a question: tap and speak logs nothing (design 49b section 3c). */
+const QUESTION: LabExpectation = { type: 'none', outcome: 'not_understood' };
+
 const PT: readonly Row[] = [
   ['mamadeira de 120 ml', bottle(120)],
   ['mamadeira de 90', bottle(90)],
@@ -46,15 +49,16 @@ const PT: readonly Row[] = [
   ['mamadeira de 100 de leite materno', bottle(100, 'breast_milk')],
   ['mamadeira de 210', bottle(210)],
   ['peito esquerdo', cmd({ kind: 'nursing_start', side: 'left' })],
-  ['começou no peito direito', cmd({ kind: 'nursing_start', side: 'right' })],
+  // Worded as a statement that could be a question asked without its mark: tap and speak logs nothing (section 3c).
+  ['começou no peito direito', QUESTION],
   // A state ("mamando") is not a command in tap and speak (the strict rules): it must log nothing.
   ['mamando no lado esquerdo', { type: 'none', outcome: 'not_understood' }],
-  ['parou de mamar', cmd({ kind: 'nursing_stop' })],
-  ['terminou a mamada', cmd({ kind: 'nursing_stop' })],
-  ['dormiu', cmd({ kind: 'sleep_start' })],
-  ['o bebê pegou no sono', cmd({ kind: 'sleep_start' })],
-  ['acordou', cmd({ kind: 'sleep_end' })],
-  ['ela acordou agora', cmd({ kind: 'sleep_end' })],
+  ['parou de mamar', QUESTION],
+  ['terminou a mamada', QUESTION],
+  ['dormiu', QUESTION],
+  ['o bebê pegou no sono', QUESTION],
+  ['acordou', QUESTION],
+  ['ela acordou agora', QUESTION],
   ['fralda de xixi', cmd({ kind: 'diaper', diaper: 'wet' })],
   ['fralda molhada', cmd({ kind: 'diaper', diaper: 'wet' })],
   ['fralda de cocô', cmd({ kind: 'diaper', diaper: 'dirty' })],
@@ -73,8 +77,8 @@ const EN: readonly Row[] = [
   ['left side', { type: 'none', outcome: 'not_understood' }],
   ['start nursing on the right', cmd({ kind: 'nursing_start', side: 'right' })],
   ['stop nursing', cmd({ kind: 'nursing_stop' })],
-  ['she fell asleep', cmd({ kind: 'sleep_start' })],
-  ['she woke up', cmd({ kind: 'sleep_end' })],
+  ['she fell asleep', QUESTION],
+  ['she woke up', QUESTION],
   ['wet diaper', cmd({ kind: 'diaper', diaper: 'wet' })],
   ['dirty diaper', cmd({ kind: 'diaper', diaper: 'dirty' })],
   ['how much milk today', cmd({ kind: 'ask_milk_today' })],

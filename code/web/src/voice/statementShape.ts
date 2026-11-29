@@ -1,13 +1,16 @@
-import { LEXICONS } from '../voice/lexicon';
-import type { SpeechLocale } from '../voice/numberWords';
-import { tokenize } from '../voice/tokens';
+import { LEXICONS } from './lexicon';
+import type { SpeechLocale } from './numberWords';
+import { tokenize } from './tokens';
 
 /*
- * Whether a wake command is worded as a statement that could equally be a question (docs/design/51-wake-word.md
- * section 4.3, fix round 1 of T4). Speech recognisers return no punctuation (Vosk never writes "?", and the phones'
- * on-device recognisers often do not), so a question asked by intonation, "ela dormiu?", "fez cocô?", "she woke up?",
- * reaches the parser exactly as the statement "ela dormiu". The wake mode therefore never writes such a sentence at
- * once: it asks for a spoken "sim" / "yes" first (tier B, `may_be_question`).
+ * Whether a voice command is worded as a statement that could equally be a question (docs/design/51-wake-word.md
+ * section 4.3, fix round 1 of T4; docs/design/49b-hands-free-logging.md section 3c). Speech recognisers return no
+ * punctuation (Vosk never writes "?", and the phones' on-device recognisers often do not: an iPhone in pt-BR wrote no
+ * "?" for "quanto leite ela tomou hoje" or "que horas são"), so a question asked by intonation, "ela dormiu?", "fez
+ * cocô?", "she woke up?", reaches the parser exactly as the statement "ela dormiu". Neither mode writes such a sentence
+ * at once: the wake mode asks for a spoken "sim" / "yes" first (tier B, `may_be_question`), and tap and speak, which has
+ * no spoken confirmation, refuses it (voice/tapParser.ts `parseTapAlternatives`, handsFree/tapRules.ts `tapGate`). This
+ * is the one copy of the rule; both modes read it.
  *
  * The rule is built from the words' form, not from a list of commands, so it holds for every command and both
  * languages: a sentence is statement-shaped when, after the wake form, it holds a finite past verb (pt-BR preterite
@@ -91,10 +94,16 @@ const ALREADY: Readonly<Record<SpeechLocale, ReadonlySet<string>>> = {
   en: new Set(['already', 'just']),
 };
 
+/**
+ * English command words that end in -ed but are no past form: the noun and the imperative "feed" ("pause the feed",
+ * "end the feed") and "breastfeed" said alone (design 49b section 3c: tap and speak would refuse them otherwise).
+ */
+const EN_NOT_PAST: ReadonlySet<string> = new Set(['feed', 'breastfeed']);
+
 function finite(word: string, locale: SpeechLocale): boolean {
   if (locale === 'pt-BR')
     return (word.length > 3 && /(ou|eu|iu)$/.test(word)) || PT_FINITE.has(word);
-  return /^[a-z]{2,}ed$/.test(word) || EN_FINITE.has(word);
+  return (/^[a-z]{2,}ed$/.test(word) && !EN_NOT_PAST.has(word)) || EN_FINITE.has(word);
 }
 
 /** The words of `text` the rule reads (normalized, numbers left out). */
@@ -108,8 +117,9 @@ function wordsOf(text: string, locale: SpeechLocale): string[] {
 }
 
 /**
- * Whether what follows the wake form is worded as a statement that could be a question by intonation. `requested`: a
- * request verb was stripped before it ("marque", "log"): then never.
+ * Whether what follows the wake form (or, in tap and speak, the whole sentence) is worded as a statement that could be
+ * a question by intonation. `requested`: a request verb was stripped before it ("marque", "log"): then never. Tap and
+ * speak strips no request verb (it refuses one as an unknown word), so it always passes false.
  */
 export function statementShaped(rest: string, locale: SpeechLocale, requested: boolean): boolean {
   if (requested) return false;

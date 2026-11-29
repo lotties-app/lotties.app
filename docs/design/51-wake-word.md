@@ -702,7 +702,8 @@ or one that happened while the app was closed, the reason until dismissed (with 
   either (Android's often writes none; Apple's may add it, UNVERIFIED per phone and language), so the parser's
   question-mark check (`tokenized.questionMark`) almost never fires: "ela dormiu?", "fez cocô?", "já tomou mamadeira de
   120?", "ela acordou?" (asked by intonation) reached tier A as statements and wrote. Rule now
-  (`handsFree/wakePhrasing.ts` `statementShaped`, by the words' form, both languages): after the wake form, a sentence
+  (`voice/statementShape.ts` `statementShaped`, moved from `handsFree/wakePhrasing.ts` when tap and speak took the same
+  rule, by the words' form, both languages): after the wake form, a sentence
   holding a finite past verb (pt-BR -ou/-eu/-iu and the irregular forms; English -ed and the irregular past and
   auxiliaries; numbers are never read as words), a subject ("ela", "she", "baby"...) or "já" / "already" / "just" is
   statement-shaped and **never writes at tier A**: tier B reason `may_be_question` (any alternative of the n-best list
@@ -732,12 +733,13 @@ or one that happened while the app was closed, the reason until dismissed (with 
   (`liveSpokenMoment`, `LIVE_SPOKEN_MAX_AGE_MS`); the iOS queue keeps `spokenMoment` alone (it drains later by design).
 - *Replays*: the page handles an utterance id once (the last 200), and `writeWake` never writes an id that exists, also
   a deleted one, so a replay cannot revive an undone entry through the create's put.
-- *Tap and speak* (not changed, for the owner): it has the same intonation hole. Its strict reading writes "ela dormiu",
-  "fez cocô", "fez xixi", "ela acordou", "she pooped", "woke up" at once when the recogniser writes no "?" (it refuses
-  "já ..." and "already"); whether the phones' recognisers punctuate a question is not known per phone. `tapGate` passes
-  neither new signal, so its behaviour is unchanged (`TAP_TIER_B` refuses the two reasons if they ever reach it). The
-  iOS queue (`needsConfirmation`) does not see the wording either: the iOS core must apply `statementShaped` at speak
-  time when it is built (T10).
+- *Tap and speak* had the same intonation hole, and a real iPhone test (iOS 27, pt-BR, on-device) showed its recogniser
+  writes no "?" for questions. Since 2026-11-29 (docs/design/49b section 3c) it reads the same rule: a write worded as
+  a statement is refused there (`may_be_question`; tap and speak has no spoken "sim"), the parser refuses it and
+  `tapGate` passes the `statement` signal so the plan check refuses it too. `duplicate` is still never asked for at the
+  tap. The rule's one change in this round (`feed` and `breastfeed` are no past forms) also reaches the wake mode:
+  "Lotties, pause the feed" and "Lotties, breastfeed" are tier A again. The iOS queue (`needsConfirmation`) does not see
+  the wording: the iOS core must apply `statementShaped` at speak time when it is built (T10).
 - Left as they are (tester's list): a claim that hangs keeps the queue waiting (native's deadline then speaks the
   timeout sentence; nothing is written); the Lottie name case (owner); the Android foreground start error code.
 
@@ -912,7 +914,7 @@ Pure modules, nothing reachable yet (no host, no UI: T4). Tap and speak (`voice/
   | `B` `large_bottle` / `small_bottle` | a bottle above 300 ml / of 20 ml or less |
   | `B` `amounts_disagree` | a bottle when the n-best list names more than one amount |
   | `B` `noisy` | anything that writes after a wake in the adaptive state (`WakeUtterance.noisy`) |
-  | `B` `may_be_question` | (fix round 1 of T4) a write worded as a statement that could be a question by intonation, without a request verb (`wakePhrasing.ts`; recognisers write no "?") |
+  | `B` `may_be_question` | (fix round 1 of T4) a write worded as a statement that could be a question by intonation, without a request verb (`voice/statementShape.ts`; recognisers write no "?") |
   | `B` `duplicate` | (fix rounds 1 and 2 of T4) an entry of the same kind with no conflicting value, created for the baby by anyone within 2 minutes (`recentTwin`) |
   | `A` | every other write: a bottle of 21 to 300 ml with one clear amount, a diaper, sleep start, nursing start, a named stop, pause or resume of its own entry |
 

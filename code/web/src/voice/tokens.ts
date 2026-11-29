@@ -41,6 +41,11 @@ const PHRASES: Readonly<Record<SpeechLocale, readonly Phrase[]>> = {
       ['acabou', 'de', 'pegar', 'no', 'sono'],
       ['pegou', 'no', 'sono'],
     ],
+    // An iPhone hearing of "pegou no sono" (docs/design/49b section 3c): only this exact verb sequence.
+    [
+      ['pegou', 'um', 'sono'],
+      ['pegou', 'no', 'sono'],
+    ],
     [['acabou', 'de', 'dormir'], ['dormiu']],
     [['acabou', 'de', 'adormecer'], ['adormeceu']],
     [['acabou', 'de', 'acordar'], ['acordou']],
@@ -130,6 +135,45 @@ export function tokenize(
   const normalized = normalizeText(text, locale);
   const raw = normalized.match(/§[a-z]+|\d+(?:[.,]\d+)*|[a-z]+/g) ?? [];
   const joined = replacePhrases(raw, PHRASES[locale]);
-  const { tokens, invalid } = readNumbers(joined, locale, isUnit);
-  return { tokens, words: tokens.map((token) => token.text), questionMark, invalidNumber: invalid };
+  const read = readNumbers(joined, locale, isUnit);
+  const tokens = locale === 'pt-BR' ? bottleMishearings(read.tokens, isUnit) : read.tokens;
+  return {
+    tokens,
+    words: tokens.map((token) => token.text),
+    questionMark,
+    invalidNumber: read.invalid,
+  };
+}
+
+const isNumber = (token: Token | undefined) => token?.value !== undefined;
+
+/** The pt-BR bottle words a bottle amount follows ("mamadeira de 60"). */
+const PT_BOTTLE = new Set(['mamadeira', 'mamadeirinha']);
+
+/**
+ * Two pt-BR mishearings of a bottle by the iPhone's recogniser (docs/design/49b section 3c), read as what was said only
+ * in their one position, after the numbers are read, so every strict rule still applies to the result:
+ * - "madeira de" right before a number is "mamadeira de" ("madeira de 210", "a madeira de 100 de leite materno");
+ *   "madeira" anywhere else stays a word no command has;
+ * - "de forma" as the last two words, right after a bottle amount ("mamadeira de 60 ml de forma"), is "de fórmula";
+ *   "de forma" anywhere else ("de forma nenhuma", "de forma errada") stays as it is.
+ */
+function bottleMishearings(
+  tokens: readonly Token[],
+  isUnit: (word: string | undefined) => boolean,
+): Token[] {
+  const out = tokens.map((token, i) =>
+    token.text === 'madeira' && tokens[i + 1]?.text === 'de' && isNumber(tokens[i + 2])
+      ? { text: 'mamadeira' }
+      : token,
+  );
+  const last = out.length - 1;
+  if (out[last]?.text !== 'forma' || out[last - 1]?.text !== 'de') return out;
+  // Before "de forma": the amount, with or without its unit, right after "mamadeira de".
+  const amountAt = isUnit(out[last - 2]?.text) && !isNumber(out[last - 2]) ? last - 3 : last - 2;
+  const afterBottle =
+    out[amountAt - 1]?.text === 'de' && PT_BOTTLE.has(out[amountAt - 2]?.text ?? '');
+  if (!isNumber(out[amountAt]) || !afterBottle) return out;
+  out[last] = { text: FORMULA };
+  return out;
 }

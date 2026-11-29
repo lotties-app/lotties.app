@@ -158,7 +158,7 @@ describe('pause and resume by voice write what the tap writes', () => {
     expect((await db.events.get('nursing'))?.payload).not.toHaveProperty('paused_at');
   });
 
-  it('never resumes a stopped entry, and "parou de mamar" still stops a paused breastfeed', async () => {
+  it('never resumes a stopped entry, and "fim da mamada" still stops a paused breastfeed', async () => {
     await timer(
       'nursing',
       FEEDING_TYPE.id,
@@ -175,7 +175,7 @@ describe('pause and resume by voice write what the tap writes', () => {
       code: 'not_understood',
       reason: 'bare_stop',
     });
-    const stop = await say('parou de mamar', 5);
+    const stop = await say('fim da mamada', 5);
     expect(stop.outcome.code).toBe('nursing_stopped');
     const stopped = await db.events.get('nursing');
     expect(stopped?.endedAt).toBe(at(5).toISOString());

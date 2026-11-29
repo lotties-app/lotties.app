@@ -15,7 +15,7 @@ import {
 import { decideTapAlternatives, tapReadingOf, type TapWordReason } from '../voice/tapParser';
 import { tokenize } from '../voice/tokens';
 import { committedWakeWords, wakeKey, type WakeLexicon, type WakeWords } from './wakeLexicon';
-import { statementShaped } from './wakePhrasing';
+import { statementShaped } from '../voice/statementShape';
 
 /*
  * The parser of the wake word mode (docs/design/51-wake-word.md sections 4.1, 4.4, 5.1 and 16): what the command
@@ -144,7 +144,7 @@ interface Detailed {
   tap: ParseResult;
   /** What follows the wake form (the noise rule of the English n-best list reads it). */
   text: string;
-  /** Worded as a statement that could be a question without its mark (wakePhrasing.ts). */
+  /** Worded as a statement that could be a question without its mark (voice/statementShape.ts). */
   statement: boolean;
 }
 
@@ -191,7 +191,7 @@ export interface WakeAlternativesResult {
   amountsMl: number[];
   /**
    * Some alternative is worded as a statement that could be a question by intonation ("ela dormiu", "she woke up"):
-   * a write then needs a spoken "sim" (tier B `may_be_question`, wakePhrasing.ts).
+   * a write then needs a spoken "sim" (tier B `may_be_question`, voice/statementShape.ts).
    */
   statement: boolean;
 }

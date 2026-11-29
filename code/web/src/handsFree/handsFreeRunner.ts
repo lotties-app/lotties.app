@@ -203,7 +203,7 @@ export function runHeard(
     // No spoken "sim" in tap and speak: what the wake mode would ask about first is refused (tapRules.ts).
     return understood.ok
       ? {
-          plan: tapGate(planHandsFree(understood.command, loaded), loaded, understood.amountsAgree),
+          plan: tapGate(planHandsFree(understood.command, loaded), loaded, understood),
           index: understood.index,
         }
       : {
@@ -287,7 +287,7 @@ export async function planWakeHeard(
   const tier = wakeTier(plan, loaded, {
     noisy: context.noisy,
     amountsAgree: understood.amountsAgree,
-    // No punctuation can be relied on (wakePhrasing.ts), and a repeat asks first (wakeRules.ts `recentTwin`).
+    // No punctuation can be relied on (voice/statementShape.ts), and a repeat asks first (wakeRules.ts `recentTwin`).
     statement: understood.statement,
     checkTwins: true,
   });

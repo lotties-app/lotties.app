@@ -255,6 +255,11 @@ export type Understood =
       index: number | null;
       /** Every alternative named the same bottle amount (or none): the tier check of tapRules.ts reads it. */
       amountsAgree: boolean;
+      /**
+       * Some alternative is worded as a statement that could be a question (voice/statementShape.ts): the parser
+       * already refused a command that writes; the tier check of tapRules.ts reads it again.
+       */
+      statement: boolean;
     }
   | { ok: false; outcome: HandsFreeOutcome; index: number | null };
 
@@ -268,7 +273,7 @@ export function understand(heard: Heard, context: UnderstandContext): Understood
     nursing: runningNursing(context.events, context.types).length > 0,
     sleep: runningSleeps(context.events, context.types).length > 0,
   };
-  const { result, index, amountsAgree } = parseTapAlternatives(heard.alternatives, {
+  const { result, index, amountsAgree, statement } = parseTapAlternatives(heard.alternatives, {
     locale: context.locale,
     units: context.units,
     running,
@@ -279,7 +284,7 @@ export function understand(heard: Heard, context: UnderstandContext): Understood
       if (confidence !== null && confidence > 0 && confidence < LOW_CONFIDENCE) {
         return { ok: false, outcome: { code: 'low_confidence' }, index };
       }
-      return { ok: true, command: result.command, index, amountsAgree };
+      return { ok: true, command: result.command, index, amountsAgree, statement };
     }
     case 'needs_amount':
       return { ok: false, outcome: { code: 'needs_amount' }, index };

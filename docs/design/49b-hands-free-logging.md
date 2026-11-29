@@ -6,6 +6,12 @@
 > (section 3b) and is on again in the phone builds. It has not been verified on a real phone, and the known holes of
 > section 3a stand.
 
+> **Safety fix of 2026-11-29 (branch `feat/tap-questions`, section 3c):** the phone's recogniser writes no "?" for a
+> question, so a command worded as a statement that could be a question ("ela dormiu", "acordou", "fez xixi", "she woke
+> up", "she pooped") now writes nothing in tap and speak and says to say the command alone ("início do sono", "fim do
+> sono", "fralda de xixi"; "asleep", "end of sleep", "wet diaper"). Three iPhone mishearings of a bottle and a sleep are
+> read in their one position only.
+
 > **Owner decision of 2026-11-28:** "hands-free now really logs, in the same way as the voice assistants (Alexa) do".
 > Tap and speak inside the app: no wake word, no background listening. The commands are what the parser v0 already covers
 > (bottle and breast feeding, sleep, diaper, the two questions) plus "undo". Still opt-in, experimental, phone apps only
@@ -44,10 +50,10 @@ All writes go through the local store and outbox (client GUIDs, idempotent upser
 | Bottle without an amount / outside 1-500 ml | Asks for the amount / `invalid_amount` | Nothing: "say the amount" / "outside the amounts accepted by voice" |
 | Bottle of 20 ml or less, above 300 ml, or alternatives naming two amounts (section 3a) | Logs it | Nothing: "not logged by voice; add it in the app" / "the phone heard different amounts" |
 | Start nursing "peito esquerdo" / "left side" | Timer on the side said, else opposite to the last finished feed; one running: `nursing_already_running` | Same (`suggestedStartSide`, 7 days); one running: nothing, says since when |
-| Stop nursing "parou de mamar", "terminou a mamada" / "stop nursing", "done nursing" (a bare "parou" / "done" stops nothing since section 3a: "say what stopped") | (no Alexa command: stopped in the app) | Stops the one running session as the app's tap does (`stoppedNursingPayload`); none: nothing; several: nothing; refused when the stop would change a value someone set (sides switched) or for a Caregiver on someone else's session (the app's lock) |
+| Stop nursing "fim da mamada", "terminar a mamada" / "stop nursing", "end nursing" (a bare "parou" / "done" stops nothing since section 3a: "say what stopped"; "parou de mamar", "done nursing" could be questions and stop nothing since section 3c) | (no Alexa command: stopped in the app) | Stops the one running session as the app's tap does (`stoppedNursingPayload`); none: nothing; several: nothing; refused when the stop would change a value someone set (sides switched) or for a Caregiver on someone else's session (the app's lock) |
 | Bare "parou" (any timers running) | n/a | Nothing: says which words to use ("parou de mamar", "acordou"); with nothing running: "nothing running to stop" |
-| Fell asleep "dormiu" / "fell asleep" | Sleep timer, kind nap or night (bed time in the last 3 h or 19:00-04:59); no `fell_asleep` marker; one running: `sleep_already_running` | Same (`inferFellAsleepKind`); no marker; one running: nothing |
-| Woke up "acordou" / "woke up" | Stops the one running sleep and running night wakings (pause folded), logs `woke_up` at the stop time; none: `no_running_sleep`; several: `several_running_sleeps` | Same; each stop passes the stop rules (section 4) or nothing is written |
+| Fell asleep "início do sono" / "asleep" ("dormiu", "fell asleep": nothing since section 3c) | Sleep timer, kind nap or night (bed time in the last 3 h or 19:00-04:59); no `fell_asleep` marker; one running: `sleep_already_running` | Same (`inferFellAsleepKind`); no marker; one running: nothing |
+| Woke up "fim do sono" / "end of sleep" ("acordou", "woke up": nothing since section 3c) | Stops the one running sleep and running night wakings (pause folded), logs `woke_up` at the stop time; none: `no_running_sleep`; several: `several_running_sleeps` | Same; each stop passes the stop rules (section 4) or nothing is written |
 | Diaper "fralda de xixi" / "wet diaper" | Instant diaper `WET`/`DIRTY`/`MIXED` | Same (the type's own options) |
 | Diaper without a kind | Asks | Nothing: "no diaper kind" |
 | Last feed "quando foi a última mamada" | `last_feed` / `no_feeds` (30 days) | Same facts from the local log: bottle with what was drunk, breast with the side, running or not; none in 30 days: says so |
@@ -155,7 +161,8 @@ or the strict reading fails it (checked by mutation).
 
 **Known holes (accepted, fix round 2).** A lone word outside the vocabulary in a lower alternative is noise
 (`NOISE_MAX_UNKNOWN`), so ["mamadeira de 120", "<a name>"] writes the bottle; trailing fillers ("aí", "então", "so")
-and a leading "aí" ("aí acordou") read as fillers, so they do not refuse; pronouns ("ele acordou") are accepted; a
+and a leading "aí" ("aí acordou") read as fillers, so they do not refuse; pronouns ("ele acordou") were accepted (closed
+by section 3c: a subject makes the sentence a possible question); a
 recogniser that turns a medicine's name into a vocabulary word in the best alternative cannot be told apart.
 
 **The plan check.** `handsFree/tapRules.ts` `tapGate` runs on the plan before the runner writes: it asks `wakeTier` (the
@@ -242,6 +249,85 @@ The pure locale functions: `platform/speechLocale.test.ts`, `SpeechCodesTest.kt`
 twin compiles in "iOS compile check" (no Swift test target).
 
 **Not done.** "switched sides" (a new command), and the English recognisers' real n-best lists on a phone (unverified).
+
+## 3c. A command that could be a question, and three iPhone mishearings (safety fix of 2026-11-29, branch `feat/tap-questions`)
+
+**Why.** Tap and speak refused a yes/no question only by the recogniser's "?". A real iPhone test (iOS 27, pt-BR, the
+on-device recogniser with `addsPunctuation = true` in `LottiesSpeechPlugin.swift`) heard "quanto leite ela tomou hoje",
+"quando foi a última mamada" and "que horas são" with no "?" in any alternative (they were handled only because they start
+with a question word). So "ela dormiu?" asked as a question reached the parser as "ela dormiu" and started a sleep; on
+main, "ela dormiu" / "she fell asleep" started a nap, "fez xixi", "fez cocô", "she pooped", "she peed" logged a diaper and
+"ela acordou" / "woke up" stopped the running sleep.
+
+**The rule (owner approved: "dormiu" and "acordou" now ask).** The wake mode already had it (design 51 section 4.3, fix
+round 1 of T4): `statementShaped`, now in `code/web/src/voice/statementShape.ts` (moved from `handsFree/wakePhrasing.ts`;
+one copy, read by both modes). A sentence is statement-shaped when it holds a finite past verb (pt-BR -ou/-eu/-iu and the
+irregular forms such as "fez", "deu", "dei", "foi", "troquei"; English -ed forms and the irregular past and auxiliaries,
+"fell", "woke", "had", "done", "over"), a subject ("ela", "ele", "o bebê", "nenê", "she", "he", "baby", "it") or "já" /
+"already" / "just". Noun forms and imperatives are not ("fralda de xixi", "início do sono", "fim do sono", "fim da
+mamada", "peito esquerdo", "pausar a mamada", "asleep", "poop", "wet diaper", "stop nursing", "end of sleep", "undo").
+Tap and speak strips no request verb (it refuses "marque", "log" as unknown words), so it reads the whole sentence.
+
+**Where it acts.**
+- `voice/tapParser.ts` `parseTapAlternatives`: when any alternative of the n-best list is statement-shaped (the one used,
+  an agreeing one, or any other: the guard is never weakened by a clean alternative), a command that writes is refused
+  with the new reason `may_be_question`. Only the two questions (`ask_last_feed`, `ask_milk_today`), which write nothing,
+  still answer ("quanto leite ela tomou hoje"). The rule runs after the strict and tap rules and before the bottle limits,
+  so a medicine, a negation, a disagreeing alternative or "já" keep their own reasons. The guided test reads the same
+  parser, so it shows the same refusal.
+- `handsFree/tapRules.ts` `tapGate`: `understand` now returns `statement`, and the plan check passes it to `wakeTier`, so a
+  plan the parser let through is refused again by `TAP_TIER_B.may_be_question` (it was "never reached" before). Tap and
+  speak has no confirm-before-write path: every tier B reason it does not write at the tap (all but `undo` and
+  `others_entry`) is refused, and so is this one, for every write (create, stop, pause, resume and the undo's delete).
+- Undo: the spoken undo words are imperatives ("desfazer", "desfaz isso", "undo", "cancel that", "scratch that"), never
+  statement-shaped, so the undo is unchanged; "desfazer" with a subject was already `undo_alone`. A statement-shaped
+  delete plan would be refused by the plan check like any other write. The Undo button is no speech and is unchanged.
+- The rule's one change: "feed" and "breastfeed" end in -ed but are no past forms, so they no longer count ("pause the
+  feed", "resume the feed", "end the feed", "breastfeed" write in tap and speak; in the wake mode they are tier A again).
+  Adjectives such as "soiled", "soaked", "mixed" still count (conservative).
+
+**What the person reads.** "Nothing logged (it could be a question; to log it, say only the command, such as “asleep”,
+“end of sleep”, “wet diaper” or “stop nursing”)" / "Nada registrado (pode ser uma pergunta; para registrar, fale só o
+comando, como “início do sono”, “fim do sono”, “fralda de xixi” ou “fim da mamada”)" (`voiceLab.reason.may_be_question`;
+the wake mode gets a sentence for the reason too, `wakeWord.speech.refused.reason.may_be_question`, though it asks
+instead). The sentences that suggested a statement now suggest a noun or an order (`state`, `bare_stop`, `instruction`,
+`handsFree.nothing.ambiguous`, the screen's hint), and the voice commands guide (docs/VOICE-COMMANDS.md section 5a,
+`voiceCommands.say.*`) lists only phrases that write at once: "asleep", "start nap", "end of sleep", "end nap", "end
+nursing", "4 ounce bottle"; "início do sono", "começa a soneca", "fim do sono", "fim da soneca", "fim da mamada",
+"terminar a mamada", "começa no peito direito".
+
+**What it costs.** Normal commands said with a past verb or a subject now write nothing in tap and speak: "dormiu",
+"acordou", "parou de mamar", "terminou a mamada", "fez xixi", "she fell asleep", "woke up", "done nursing", "she
+pooped", "troquei a fralda de xixi", "changed a wet diaper", and every bottle said with a feed or dose verb ("she drank
+90 ml", "she had 4 ounces", "deu 120 de fórmula", "ela tomou 120 de leite"): the English reading of section 3b now
+writes only "four ounce" / "4 ounces" said alone, and fix round 2's formula bottles with "deu" / "dei" refuse. Pinned:
+37 more of the 156 command vectors (`TAP_ASKS_FIRST` in `tapPipeline.test.ts`), 51 of the tester's normal commands
+(`NORMAL_ASKS_FIRST`), 51 of the English audit's (`QUESTION_REFUSED` in `tapEnglish.test.ts`); nine guided test phrases
+(pt 8, 10 to 15; en 6 and 7) are now phrases that must log nothing. The known hole "pronouns are accepted" of section
+3a is closed: "ele acordou", "he woke up" write nothing now.
+
+**Three iPhone mishearings (owner approved), pt-BR only, in `voice/tokens.ts`** (after the numbers are read, so every
+strict check applies to the result, in both modes):
+- "madeira de" right before a number (digits or number words) is "mamadeira de" ("Madeira de 210", "A madeira de 100 de
+  leite materno"); "madeira" alone or before anything else stays a word no command has ("cadeira de 120", "comprei
+  madeira de 2 metros" and "a madeira de 100 reais" log nothing; "madeira de 120" alone is a bottle by this rule);
+- "pegou um sono" is "pegou no sono", only as that exact sequence (`PHRASES`); it is statement-shaped, so it refuses
+  like "pegou no sono" in tap and speak and asks in the wake mode;
+- "de forma" as the last two words right after a bottle amount ("mamadeira de 60 ml de forma", unit optional) is "de
+  fórmula"; "de forma" anywhere else ("de forma nenhuma", "de forma errada", "dei 60 ml de forma") stays as it is.
+
+"leite manteiga", "terminou a chamada" and "terminou a aula" still log nothing. No lower n-best alternative ever
+rescues a refused best one, and `alternatives_disagree` and the vetoes are unchanged. Vectors `hf-80` to `hf-86`.
+
+**Tests.** `handsFree/tapQuestions.test.ts`: every question-shaped command of both languages (subject, "já" / "already" /
+"just" variants) in every log, with and without running timers, alone and anywhere in the n-best list, writes nothing,
+while its noun or imperative form writes at once; the two questions answer; the undo words undo; `tapGate` refuses every
+kind of write with the signal; the three mishearings with their negative cases and every strict check. `tapRunner.test.ts`
+runs the same sentences through `runHeard` on a store, and makes the parser let one through to show the plan check.
+Removing the rule (parser and plan check) fails 77 of the two files' tests; removing only the parser rule fails 5,
+only the plan check 10 (checked by mutation).
+
+**Privacy.** No new data flow, store or recipient: the policy is unchanged.
 
 ## 4. The command layer and the hard rules
 
@@ -457,4 +543,5 @@ another phone arrives before an undo. Pause and resume: how the recognisers writ
 last-write-wins rule of the sync contract applies; only tested on one local store). The phrases in the catalog ran only against the parser, the pipeline tests and a scripted recogniser. The strict
 reading (section 3a): how often a real recogniser's n-best list holds an alternative that makes a clear command refuse (a
 homophone with an unknown word and the same command, a stray number) is unknown, so tap and speak may refuse more on a
-phone than the tests show.
+phone than the tests show. The question rule (section 3c): which questions each phone's recogniser writes without a
+"?" is known only for the three iPhone sentences of the report; the three mishearings were heard on one iPhone only.

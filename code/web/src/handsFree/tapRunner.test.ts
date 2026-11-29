@@ -132,21 +132,25 @@ describe('runHeard in English', () => {
     },
   );
 
-  it('logs the natural English bottles and refuses the dose-like ones', async () => {
-    for (const [text, ml] of [
-      ['she drank 90 ml', 90],
-      ['she had 4 ounces', 118],
-      ['she took 3 ounces', 89],
-      ['fed 100 ml', 100],
-      ['four ounce', 118],
-      ['she finished a 150 ml bottle', 150],
-    ] as const) {
-      expect((await hear('en', text)).outcome, text).toMatchObject({
-        code: 'bottle_logged',
-        amountMl: ml,
+  it('logs "four ounce", refuses the bottles worded as a statement and the dose-like ones', async () => {
+    expect((await hear('en', 'four ounce')).outcome).toMatchObject({
+      code: 'bottle_logged',
+      amountMl: 118,
+    });
+    const before = await snapshot();
+    // A feed verb makes the sentence a statement that could be a question (design 49b section 3c).
+    for (const text of [
+      'she drank 90 ml',
+      'she had 4 ounces',
+      'she took 3 ounces',
+      'fed 100 ml',
+      'she finished a 150 ml bottle',
+    ]) {
+      expect((await hear('en', text)).outcome, text).toEqual({
+        code: 'not_understood',
+        reason: 'may_be_question',
       });
     }
-    const before = await snapshot();
     for (const text of [
       'she had 5 ml',
       'she took 1 ounce',
@@ -156,6 +160,94 @@ describe('runHeard in English', () => {
       expect((await hear('en', text)).createdId, text).toBeNull();
     }
     expect(await snapshot()).toEqual(before);
+  });
+});
+
+/** Asked by intonation, written without the "?" the recogniser left out (design 49b section 3c). */
+const QUESTION_SHAPED: Readonly<Record<SpeechLocale, readonly string[]>> = {
+  'pt-BR': [
+    'ela dormiu',
+    'dormiu',
+    'ele dormiu',
+    'o bebê dormiu',
+    'já dormiu',
+    'ela já dormiu',
+    'pegou no sono',
+    'o bebê pegou um sono',
+    'adormeceu',
+    'ela acordou',
+    'acordou',
+    'já acordou',
+    'fez xixi',
+    'fez cocô',
+    'ela fez xixi',
+    'ela já fez cocô',
+    'parou de mamar',
+    'ela parou de mamar',
+    'terminou a mamada',
+    'acabou a mamada',
+    'começou no peito direito',
+    'ela começou no peito esquerdo',
+    'o sono acabou',
+    'troquei a fralda de xixi',
+    'tomou mamadeira de 120',
+    'ela tomou mamadeira de 120',
+    'já tomou mamadeira de 120',
+  ],
+  en: [
+    'she fell asleep',
+    'fell asleep',
+    'he fell asleep',
+    'baby fell asleep',
+    'she already fell asleep',
+    'she just fell asleep',
+    'she dozed off',
+    'woke up',
+    'she woke up',
+    'she just woke up',
+    'she pooped',
+    'she peed',
+    'he pooped',
+    'pooped',
+    'done nursing',
+    'she stopped nursing',
+    'sleep over',
+    'nap over',
+    'nursing over',
+    'changed a wet diaper',
+    'she drank 90 ml',
+    'she had 4 ounces',
+    'had a bottle of 120 ml',
+  ],
+};
+
+describe('runHeard writes nothing for a command that could be a question (design 49b section 3c)', () => {
+  it.each([false, true])('in both languages (timers running: %s)', async (running) => {
+    if (running) await othersTimers();
+    const before = await snapshot();
+    for (const locale of ['pt-BR', 'en'] as const) {
+      for (const text of QUESTION_SHAPED[locale]) {
+        const run = await hear(locale, text);
+        expect(run.createdId, text).toBeNull();
+        expect(run.outcome.code, text).not.toMatch(
+          /logged|started|stopped|ended|paused|resumed|undone/,
+        );
+        // Under a clean command too: a statement in any alternative refuses the list.
+        const clean = locale === 'en' ? 'wet diaper' : 'fralda de xixi';
+        expect((await hear(locale, clean, text)).createdId, `${clean} / ${text}`).toBeNull();
+      }
+    }
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('still writes the noun and imperative forms at once', async () => {
+    await othersTimers();
+    expect((await hear('pt-BR', 'pausar a mamada')).outcome.code).toBe('timer_paused');
+    expect((await hear('pt-BR', 'fim da mamada')).outcome.code).toBe('nursing_stopped');
+    expect((await hear('pt-BR', 'fim do sono')).outcome.code).toBe('sleep_ended');
+    expect((await hear('pt-BR', 'início do sono')).outcome.code).toBe('sleep_started');
+    expect((await hear('en', 'wet diaper')).outcome.code).toBe('diaper_logged');
+    expect((await hear('en', 'undo')).outcome.code).toBe('undone');
   });
 });
 
@@ -176,15 +268,25 @@ describe('runHeard refuses what the wake mode would ask a "sim" for', () => {
   });
 
   it('even when the parser lets one through: the runner checks the plan (tapGate)', async () => {
-    const reading = (amountMl: number, amountsAgree: boolean): TapReading => ({
+    const reading = (amountMl: number, amountsAgree: boolean, statement = false): TapReading => ({
       result: { outcome: 'command', command: { kind: 'bottle', amountMl, content: null } },
       index: 0,
       amountsAgree,
+      statement,
     });
+    // A diaper worded as a statement that could be a question ("fez xixi"), let through by the parser.
+    const diaper: TapReading = {
+      result: { outcome: 'command', command: { kind: 'diaper', diaper: 'wet' } },
+      index: 0,
+      amountsAgree: true,
+      statement: true,
+    };
     for (const [given, reason] of [
       [reading(15, true), 'small_bottle'],
       [reading(400, true), 'large_bottle'],
       [reading(120, false), 'amounts_disagree'],
+      [reading(120, true, true), 'may_be_question'],
+      [diaper, 'may_be_question'],
     ] as const) {
       vi.mocked(parseTapAlternatives).mockReturnValueOnce(given);
       const run = await hear('pt-BR', 'anything');
@@ -197,8 +299,8 @@ describe('runHeard refuses what the wake mode would ask a "sim" for', () => {
   it('still stops and pauses a timer someone else started, and undoes its own entry', async () => {
     await othersTimers();
     expect((await hear('pt-BR', 'pausar a mamada')).outcome.code).toBe('timer_paused');
-    expect((await hear('pt-BR', 'parou de mamar')).outcome.code).toBe('nursing_stopped');
-    expect((await hear('pt-BR', 'acordou')).outcome.code).toBe('sleep_ended');
+    expect((await hear('pt-BR', 'fim da mamada')).outcome.code).toBe('nursing_stopped');
+    expect((await hear('pt-BR', 'fim do sono')).outcome.code).toBe('sleep_ended');
     expect((await hear('pt-BR', 'fralda de xixi')).outcome.code).toBe('diaper_logged');
     expect((await hear('pt-BR', 'desfazer')).outcome.code).toBe('undone');
   });

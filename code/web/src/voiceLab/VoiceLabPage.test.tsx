@@ -278,7 +278,7 @@ describe('VoiceLabPage', () => {
   });
 
   it('exports the test phrases and the summary, never what was said in Speak', async () => {
-    const { save } = renderLab({ replies: [['dormiu agora'], ['mamadeira de 120 ml']] });
+    const { save } = renderLab({ replies: [['início do sono agora'], ['mamadeira de 120 ml']] });
     radio('Português');
     tapToSpeak();
     const free = within(screen.getByTestId('voice-lab-free'));
@@ -293,7 +293,7 @@ describe('VoiceLabPage', () => {
     const exported = JSON.parse(await file.text()) as LabExport;
     expect(exported.format).toBe('lotties-voice-lab');
     expect(exported.attempts.map((a) => a.phrase)).toEqual(['mamadeira de 120 ml']);
-    expect(JSON.stringify(exported)).not.toContain('dormiu agora');
+    expect(JSON.stringify(exported)).not.toContain('início do sono agora');
     // What the privacy policy says the file holds besides the test phrases: the app version and
     // what the phone reported (platform, system version, languages, permissions), nothing else.
     expect(Object.keys(exported).sort()).toEqual(

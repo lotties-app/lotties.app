@@ -287,6 +287,7 @@
           "no_intent": "I didn't log it: I did not understand.",
           "negation": "I didn't log it: that sounded like a no.",
           "question": "I didn't log it: that sounded like a question.",
+          "may_be_question": "I didn't log it: that may have been a question.",
           "report": "I didn't log it: say it as a command.",
           "time": "I didn't log it: I only log what happens now.",
           "conflict": "I didn't log it: that sounded like two things at once.",

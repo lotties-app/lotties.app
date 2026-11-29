@@ -5,7 +5,8 @@ import { wakeTier, type TierReason } from './wakeRules';
  * The last check of tap and speak before the runner writes (docs/design/49b-hands-free-logging.md section 3a): tap and
  * speak has no spoken "sim", so a plan the wake mode would only write after one (tier B, design 51 section 4.3,
  * `wakeTier`) is refused here, except for the two kinds tap and speak was approved to write at the tap itself. The
- * parser (voice/tapParser.ts) already refuses every bottle the wake mode asks about; this check reads the plan, so a
+ * parser (voice/tapParser.ts) already refuses every bottle the wake mode asks about and every write worded as a
+ * statement that could be a question (section 3c); this check reads the plan, so a
  * tier B reason the wake mode adds later is refused here too until someone decides otherwise (the record below does not
  * compile without it). Pure.
  */
@@ -25,19 +26,34 @@ export const TAP_TIER_B: Readonly<Record<TierReason, HandsFreeOutcome | null>> =
   amounts_disagree: { code: 'not_understood', reason: 'amounts_disagree' },
   // Never reached: tap and speak has no wake threshold. Refused as an unsure hearing if it ever is.
   noisy: { code: 'low_confidence' },
-  // Never reached: `tapGate` passes neither signal, so tap and speak behaves as before (design 51 section 3.8, fix
-  // round 1: the intonation question and the repeat exist at the tap too; the owner decides). Refused if ever reached.
-  may_be_question: { code: 'not_understood', reason: 'question' },
+  // A write worded as a statement that could be a question asked by intonation (design 49b section 3c): tap and speak
+  // has no spoken "sim" to ask with, so it refuses. The parser (voice/tapParser.ts) already refuses these; this is the
+  // second check on the plan.
+  may_be_question: { code: 'not_understood', reason: 'may_be_question' },
+  // Never reached: `tapGate` does not ask for the repeat check (design 51 section 3.8; the owner decides). Refused if
+  // ever reached.
   duplicate: { code: 'low_confidence' },
 };
+
+/** What `understand` read in the n-best list that the tier check needs. */
+export interface TapSignals {
+  /** Every alternative named the same bottle amount, or none. */
+  amountsAgree: boolean;
+  /** Some alternative is worded as a statement that could be a question (voice/statementShape.ts). */
+  statement: boolean;
+}
 
 /** `plan`, or nothing with the answer when the wake mode would ask before writing it and tap and speak may not. */
 export function tapGate(
   plan: HandsFreePlan,
   context: Pick<HandsFreeContext, 'baby' | 'events'>,
-  amountsAgree: boolean,
+  signals: TapSignals,
 ): HandsFreePlan {
-  const tier = wakeTier(plan, context, { noisy: false, amountsAgree });
+  const tier = wakeTier(plan, context, {
+    noisy: false,
+    amountsAgree: signals.amountsAgree,
+    statement: signals.statement,
+  });
   if (tier.tier !== 'B') return plan;
   const refusal = tier.reasons.map((reason) => TAP_TIER_B[reason]).find((r) => r !== null);
   return refusal ? { outcome: refusal, writes: [], remember: null } : plan;
