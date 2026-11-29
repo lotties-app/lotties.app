@@ -1,23 +1,41 @@
-import { WAKE_CONFIG, WAKE_MODEL, type WakeConfig } from './wakeConfig';
+import {
+  isWakeLanguage,
+  WAKE_CONFIG,
+  WAKE_CONFIGS,
+  WAKE_LANGUAGES,
+  WAKE_MODEL,
+  WAKE_MODELS,
+  wakePhrasePattern,
+  type WakeConfig,
+  type WakeLanguage,
+} from './wakeConfig';
 
 /*
- * The stage 2 grammar of the Vosk fallback (docs/design/51-wake-word.md sections 2.4, 2.5 and 5): the phrases the
+ * The stage 2 grammar of the Vosk fallback (docs/design/51-wake-word.md sections 2.4, 2.5, 5 and 15): the phrases the
  * command recogniser is biased towards when the phone's own recogniser cannot take our audio (Android 12 or older, no
  * on-device language) and on iOS while locked. Vosk compiles the phrases into a bigram language model, so they bias
  * rather than force; whatever it hears still goes through the parser (handsFree/wakeParser.ts), which decides.
  *
- * Contract (the Android service reads it as `WakeStartOptions.commandGrammar`, design 51 section 3.6): a JSON object
- * `{ version, model, language: "pt-BR", phrases }`; `model` is wakeModel.json `name`; every phrase is lower-case words
- * separated by single spaces, NFC (as the model's word list writes them, accents included), plus `[unk]` (required, the
- * last phrase); 1 to 20,000 phrases, no duplicate. `version` changes whenever the phrases change. Native checks every
- * word with `vosk_model_find_word` and refuses to listen on a miss; CI checks the same words against the real model
- * (code/web/scripts/wake-model-check.py reads commandGrammar.json, which commandGrammar.test.ts keeps equal to
- * `commandGrammar()`). Step 1 commands only (design 51 section 5); T8 adds steps 2 and 3. Every phrase parses to a
- * command, a session control or "say the amount" (the test), so the grammar never drifts from the lexicon. Version 2
- * (fix round 1): no bare stop ("parou") and no side alone ("lado esquerdo"): the strict parser refuses both.
+ * Contract (the Android service reads it as `WakeStartOptions.commandGrammar`, design 51 sections 3.6 and 15): a JSON
+ * object `{ version, model, language, phrases }`, one per language (pt-BR: commandGrammar.json, en:
+ * commandGrammar.en.json); `model` is the `name` of that language's pin; `language` is the wake language ("pt-BR",
+ * "en"); every phrase is lower-case words separated by single spaces, NFC (as the model's word list writes them:
+ * accents in pt-BR, an inner apostrophe in English), plus `[unk]` (required, the last phrase); 1 to 20,000 phrases, no
+ * duplicate. `version` changes whenever the phrases of that language change. Native checks every word with
+ * `vosk_model_find_word` and refuses to listen on a miss; CI checks the same words against the real model
+ * (code/web/scripts/wake-model-check.py reads the committed files, which the commandGrammar tests keep equal to
+ * `commandGrammar(language)`). Step 1 commands only (design 51 section 5); T8 adds steps 2 and 3. Every phrase parses
+ * to a command, a session control or "say the amount" (the tests), so the grammar never drifts from the lexicon.
+ * pt-BR version 2 (fix round 1): no bare stop ("parou") and no side alone ("lado esquerdo"): the strict parser refuses
+ * both. English version 1: the same commands in English, words the English model has (design 51 section 15).
  */
 
+/** The pt-BR grammar's version. */
 export const COMMAND_GRAMMAR_VERSION = 2;
+export const COMMAND_GRAMMAR_VERSIONS: Readonly<Record<WakeLanguage, number>> = {
+  'pt-BR': COMMAND_GRAMMAR_VERSION,
+  en: 1,
+};
 export const COMMAND_GRAMMAR_MAX_PHRASES = 20_000;
 export const UNK = '[unk]';
 
@@ -25,7 +43,7 @@ export const UNK = '[unk]';
 export interface WakeCommandGrammar {
   version: number;
   model: string;
-  language: 'pt-BR';
+  language: WakeLanguage;
   phrases: string[];
 }
 
@@ -168,11 +186,153 @@ const AFTER_ASK = [
   'pra marcar fralda de xixi',
 ];
 
-/** Every phrase of the grammar, deduplicated, `[unk]` last. */
-export function commandGrammarPhrases(config: Pick<WakeConfig, 'wake'> = WAKE_CONFIG): string[] {
-  const phrases = [
-    // A trace of the wake word heard again at the start is recognised as such (the parser strips it).
-    ...config.wake.phrases,
+/* ---- English (design 51 section 15) ---- */
+
+const EN_UNITS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const EN_TEENS = [
+  'ten',
+  'eleven',
+  'twelve',
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen',
+];
+const EN_TENS = [
+  '',
+  '',
+  'twenty',
+  'thirty',
+  'forty',
+  'fifty',
+  'sixty',
+  'seventy',
+  'eighty',
+  'ninety',
+];
+
+/** 1-999 in English words, US style without "and" ("one hundred twenty five"), as the parser reads them. */
+export function spellEnNumber(n: number): string {
+  if (!Number.isInteger(n) || n < 1 || n > 999) throw new RangeError(`not spelled: ${n}`);
+  const parts: string[] = [];
+  const hundreds = Math.floor(n / 100);
+  const rest = n % 100;
+  if (hundreds > 0) parts.push(EN_UNITS[hundreds], 'hundred');
+  if (rest >= 20) {
+    parts.push(EN_TENS[Math.floor(rest / 10)]);
+    if (rest % 10 > 0) parts.push(EN_UNITS[rest % 10]);
+  } else if (rest >= 10) parts.push(EN_TEENS[rest - 10]);
+  else if (rest > 0) parts.push(EN_UNITS[rest]);
+  return parts.join(' ');
+}
+
+const enOunces = (n: number) => `${spellEnNumber(n)} ${n === 1 ? 'ounce' : 'ounces'}`;
+
+function enBottlePhrases(): string[] {
+  const every = range(1, BOTTLE_MAX).map(spellEnNumber);
+  const round = range(10, 300, 10).map(spellEnNumber);
+  const ounces = range(1, 16);
+  return [
+    'a bottle',
+    'bottle of formula',
+    'bottle of breast milk',
+    ...every.map((n) => `bottle of ${n}`),
+    ...every.map((n) => `bottle of ${n} ml`),
+    ...every.map((n) => `bottle of ${n} milliliters`),
+    ...round.map((n) => `a ${n} milliliter bottle`),
+    ...round.map((n) => `bottle of ${n} milliliters of formula`),
+    ...round.map((n) => `bottle of ${n} milliliters of breast milk`),
+    ...ounces.map((n) => `bottle of ${enOunces(n)}`),
+    ...ounces.map((n) => `a ${spellEnNumber(n)} ounce bottle`),
+    // From two: "one and a half" is not read as a number ("one" is an article there).
+    ...range(2, 10).map((n) => `bottle of ${spellEnNumber(n)} and a half ounces`),
+    'bottle of one hundred and twenty',
+  ];
+}
+
+const EN_NURSING = [
+  'left breast',
+  'right breast',
+  'started nursing on the left',
+  'started nursing on the right',
+  'start nursing',
+  'started breastfeeding',
+  'stop nursing',
+  'stopped nursing',
+  'finished nursing',
+];
+
+const EN_SLEEP = [
+  'fell asleep',
+  'she fell asleep',
+  'he fell asleep',
+  'went to sleep',
+  'she went to sleep',
+  'dozed off',
+  'nodded off',
+  'woke up',
+  'she woke up',
+  'he woke up',
+];
+
+const EN_DIAPER = [
+  'wet diaper',
+  'dirty diaper',
+  'wet and dirty diaper',
+  'poopy diaper',
+  'mixed diaper',
+  'she peed',
+  'she pooped',
+  'he peed',
+  'he pooped',
+  'changed a wet diaper',
+  'changed a dirty diaper',
+  'wet nappy',
+  'dirty nappy',
+];
+
+const EN_QUESTIONS = [
+  'when was the last feed',
+  'how much milk today',
+  'how much did she drink today',
+];
+
+const EN_UNDO = ['undo', 'undo that', 'undo the last entry', 'cancel that', 'scratch that'];
+
+const EN_TIMERS = ['the nursing', 'the feed', 'the bottle', 'the sleep', 'the nap'];
+const EN_PAUSE_RESUME = ['pause', 'resume'].flatMap((verb) => [
+  verb,
+  ...EN_TIMERS.map((timer) => `${verb} ${timer}`),
+]);
+
+const EN_SESSION = ['stop listening', 'pause listening'];
+
+const EN_REQUESTS = [
+  ...['log', 'add', 'record', 'note', 'mark'].flatMap((verb) => [
+    `${verb} a bottle of one hundred twenty`,
+    `${verb} a wet diaper`,
+    `${verb} that she fell asleep`,
+    `${verb} that she woke up`,
+  ]),
+  'please log a wet diaper',
+  'can you log a dirty diaper',
+  'could you log a bottle of ninety',
+];
+
+/** What follows "ask lottie's" when stage 2 starts right after the wake phrase. */
+const EN_AFTER_ASK = [
+  'to log a bottle of ninety',
+  'to note that she fell asleep',
+  'to log a dirty diaper',
+  'to record a wet diaper',
+];
+
+/** The command phrases of a language, without the wake phrases and `[unk]`. */
+const COMMANDS: Readonly<Record<WakeLanguage, () => string[]>> = {
+  'pt-BR': () => [
     ...bottlePhrases(),
     ...NURSING,
     ...SLEEP,
@@ -183,26 +343,54 @@ export function commandGrammarPhrases(config: Pick<WakeConfig, 'wake'> = WAKE_CO
     ...SESSION,
     ...REQUESTS,
     ...AFTER_ASK,
+  ],
+  en: () => [
+    ...enBottlePhrases(),
+    ...EN_NURSING,
+    ...EN_SLEEP,
+    ...EN_DIAPER,
+    ...EN_QUESTIONS,
+    ...EN_UNDO,
+    ...EN_PAUSE_RESUME,
+    ...EN_SESSION,
+    ...EN_REQUESTS,
+    ...EN_AFTER_ASK,
+  ],
+};
+
+const languageOf = (config: Partial<Pick<WakeConfig, 'language'>>): WakeLanguage =>
+  isWakeLanguage(config.language) ? config.language : 'pt-BR';
+
+/** Every phrase of the grammar of `config`'s language (pt-BR by default), deduplicated, `[unk]` last. */
+export function commandGrammarPhrases(
+  config: Pick<WakeConfig, 'wake'> & Partial<Pick<WakeConfig, 'language'>> = WAKE_CONFIG,
+): string[] {
+  const phrases = [
+    // A trace of the wake word heard again at the start is recognised as such (the parser strips it).
+    ...config.wake.phrases,
+    ...COMMANDS[languageOf(config)](),
   ].map((phrase) => phrase.normalize('NFC'));
   return [...new Set(phrases), UNK];
 }
 
-/** The grammar the page hands native (`WakeStartOptions.commandGrammar`). */
-export function commandGrammar(): WakeCommandGrammar {
+/** The grammar the page hands native for a wake language (`WakeStartOptions.commandGrammar`); pt-BR by default. */
+export function commandGrammar(language: WakeLanguage = 'pt-BR'): WakeCommandGrammar {
   return {
-    version: COMMAND_GRAMMAR_VERSION,
-    model: WAKE_MODEL.name,
-    language: 'pt-BR',
-    phrases: commandGrammarPhrases(),
+    version: COMMAND_GRAMMAR_VERSIONS[language],
+    model: WAKE_MODELS[language].name,
+    language,
+    phrases: commandGrammarPhrases(WAKE_CONFIGS[language]),
   };
 }
 
-const PHRASE = /^[a-zà-ÿ]+( [a-zà-ÿ]+)*$/u;
+/** The pin a grammar must name: its language's (pt-BR's when the language is not one). */
+const modelNameOf = (grammar: WakeCommandGrammar) =>
+  isWakeLanguage(grammar.language) ? WAKE_MODELS[grammar.language].name : WAKE_MODEL.name;
 
 /** What is wrong with a grammar, as messages (the checks the Android service makes, WakeData.kt `CommandGrammar`). */
 export function commandGrammarProblems(
   grammar: WakeCommandGrammar,
-  modelName: string = WAKE_MODEL.name,
+  modelName: string = modelNameOf(grammar),
 ): string[] {
   const problems: string[] = [];
   if (!(Number.isInteger(grammar.version) && grammar.version > 0)) {
@@ -210,17 +398,20 @@ export function commandGrammarProblems(
   }
   if (grammar.model !== modelName)
     problems.push(`model "${grammar.model}" is not the pinned model`);
-  if (grammar.language !== 'pt-BR') problems.push('language must be pt-BR');
+  if (!isWakeLanguage(grammar.language)) {
+    problems.push(`language must be one of ${WAKE_LANGUAGES.join(', ')}`);
+  }
   const { phrases } = grammar;
   if (phrases.length === 0 || phrases.length > COMMAND_GRAMMAR_MAX_PHRASES) {
     problems.push(`phrases must hold 1 to ${COMMAND_GRAMMAR_MAX_PHRASES} phrases`);
   }
   if (!phrases.includes(UNK)) problems.push(`phrases must include ${UNK}`);
   if (new Set(phrases).size !== phrases.length) problems.push('phrases has a duplicate');
-  for (const phrase of phrases) {
-    if (phrase === UNK) continue;
-    if (phrase !== phrase.normalize('NFC') || !PHRASE.test(phrase)) {
-      problems.push(`"${phrase}" is not lower-case words separated by single spaces (NFC)`);
+  const phrase = wakePhrasePattern(grammar.language);
+  for (const item of phrases) {
+    if (item === UNK) continue;
+    if (item !== item.normalize('NFC') || !phrase.test(item)) {
+      problems.push(`"${item}" is not lower-case words separated by single spaces (NFC)`);
     }
   }
   return problems;

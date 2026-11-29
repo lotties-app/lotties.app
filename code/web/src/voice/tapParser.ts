@@ -13,6 +13,9 @@ import {
   holdsNumberOrDoseVerb,
   parseCommandStrict,
   tokenized,
+  type Alternative,
+  type Decidable,
+  type Decided,
   type StrictParseResult,
   type StrictReason,
 } from './strictParser';
@@ -304,13 +307,64 @@ export function englishReading(
   return verb || ouncesAlone ? tap : strict;
 }
 
-const noCommandWords = (result: TapParseResult) =>
+const noCommandWords = (result: Decidable) =>
   result.outcome === 'not_understood' &&
   (result.reason === 'no_intent' || result.reason === 'empty');
 
 /** An alternative without command words that is still a sentence: a number, a dose verb or unexplained words. */
 const notNoise = (text: string, locale: SpeechLocale) =>
   holdsNumberOrDoseVerb(text, locale) || unknownWords(text, locale) > NOISE_MAX_UNKNOWN;
+
+/**
+ * One alternative as tap and speak reads it, from its strict reading (`parseCommandStrict`): English's own reading
+ * (`englishReading`), then the rules of tap and speak (`tapRefusal`). The English wake word mode reads every
+ * alternative through this too (handsFree/wakeParser.ts, design 51 section 15), so both modes refuse the same words.
+ */
+export function tapReadingOf(
+  text: string,
+  strict: StrictParseResult,
+  context: ParseContext,
+): TapAlternativeResult {
+  const read = englishReading(text, strict, context);
+  const tapReason = tapRefusal(text, read, context.locale);
+  return tapReason ? { outcome: 'not_understood', reason: tapReason } : read;
+}
+
+/** One alternative read by `tapReadingOf`: never a bottle limit (those are decided over the whole list). */
+export type TapAlternativeResult =
+  | Exclude<StrictParseResult, { outcome: 'not_understood' }>
+  | {
+      outcome: 'not_understood';
+      reason: NotUnderstoodReason | StrictReason | TapWordReason;
+    };
+
+/** An alternative with the words it was read from (what follows the wake form, in the wake mode). */
+export type ReadAlternative<R extends Decidable> = Alternative<R> & { text: string };
+
+/**
+ * The n-best rules of tap and speak, before the bottle limits: the strict n-best rule without its leniency for a word
+ * nobody explained (`unknownWithSameCommand: false`), then the noise rule: a later alternative without command words
+ * that is still a sentence (a number, a dose verb, more than `NOISE_MAX_UNKNOWN` unexplained words) refuses a command.
+ * Shared with the English wake word mode, which asks for a spoken "yes" where tap and speak refuses a bottle.
+ */
+export function decideTapAlternatives<R extends Decidable>(
+  read: readonly ReadAlternative<R>[],
+  locale: SpeechLocale,
+): Decided<R> {
+  const decided = decideAlternatives(read, { unknownWithSameCommand: false });
+  if (decided.result.outcome !== 'command') return decided;
+  const sentence = read.findIndex(
+    (alt, i) => i > 0 && noCommandWords(alt.result) && notNoise(alt.text, locale),
+  );
+  if (sentence > 0) {
+    const disagree: StrictParseResult = {
+      outcome: 'not_understood',
+      reason: 'alternatives_disagree',
+    };
+    return { ...decided, result: disagree, index: sentence };
+  }
+  return decided;
+}
 
 /**
  * The n-best list, best first, to one result: the strict rules and the rules of tap and speak on every alternative
@@ -321,23 +375,17 @@ export function parseTapAlternatives(
   alternatives: readonly string[],
   context: ParseContext,
 ): TapReading {
-  const read = alternatives.map((text) => {
-    const strict = englishReading(text, parseCommandStrict(text, context), context);
-    const tapReason = tapRefusal(text, strict, context.locale);
-    const result: TapParseResult = tapReason ? refuse(tapReason) : strict;
-    return { text, result, tap: parseCommand(text, context) };
-  });
-  const decided = decideAlternatives(read, { unknownWithSameCommand: false });
-  const { result, index } = decided;
+  const read = alternatives.map((text) => ({
+    text,
+    result: tapReadingOf(text, parseCommandStrict(text, context), context),
+    tap: parseCommand(text, context),
+  }));
+  const decided = decideTapAlternatives(read, context.locale);
+  const { index } = decided;
+  const result: TapParseResult = decided.result;
   const amountsAgree = decided.amountsMl.length <= 1;
   const answer = (r: TapParseResult): TapReading => ({ result: r, index, amountsAgree });
   if (result.outcome !== 'command') return answer(result);
-  const sentence = read.findIndex(
-    (alt, i) => i > 0 && noCommandWords(alt.result) && notNoise(alt.text, context.locale),
-  );
-  if (sentence > 0) {
-    return { result: refuse('alternatives_disagree'), index: sentence, amountsAgree };
-  }
   if (result.command.kind !== 'bottle') return answer(result);
   if (!amountsAgree) return answer(refuse('amounts_disagree'));
   // In ounces (said, or a bare number in US units) the limits are compared as the screen says them in fluid ounces.

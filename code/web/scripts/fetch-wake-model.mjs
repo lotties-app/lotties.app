@@ -1,12 +1,17 @@
 #!/usr/bin/env node
-// Downloads the wake word mode's speech model (vosk-model-small-pt-0.3, Apache-2.0, docs/design/51-wake-word.md
-// sections 2.5 and 8 T2) into a folder and verifies it against src/handsFree/wakeModel.json: the size and MD5 its
-// author publishes and the SHA-256 Lotties pins. The web Dockerfile runs it in its own stage when WAKE_MODEL=true and
-// copies the result to /usr/share/nginx/html/models/wake/, outside the Vite output: the file is never committed,
-// never in the web dist the phone apps bundle, and never precached by the service worker.
+// Downloads the wake word mode's speech models (one per language of src/handsFree/wakeLanguages.json: pt-BR
+// vosk-model-small-pt-0.3, en vosk-model-small-en-us-0.15, both Apache-2.0; docs/design/51-wake-word.md sections 2.5,
+// 8 T2 and 15) into a folder and verifies each against its pin (src/handsFree/wakeModel.json,
+// src/handsFree/wakeModel.en.json): the size and MD5 its author publishes and the SHA-256 Lotties pins. The web
+// Dockerfile runs it in its own stage when WAKE_MODEL=true and copies the result to /usr/share/nginx/html/models/wake/,
+// outside the Vite output: the files are never committed, never in the web dist the phone apps bundle, and never
+// precached by the service worker.
 //
-//   node scripts/fetch-wake-model.mjs --out <dir>              download and verify; exit 1 on any failure
-//   node scripts/fetch-wake-model.mjs --out <dir> --url <url>  same, from a mirror (WAKE_MODEL_URL); same checks
+//   node scripts/fetch-wake-model.mjs --out <dir>                             every language; exit 1 on any failure
+//   node scripts/fetch-wake-model.mjs --out <dir> --language en               one language (repeat for more)
+//   node scripts/fetch-wake-model.mjs --out <dir> --language en --url <url>   one language from a mirror
+//                                                                            (WAKE_MODEL_URL, WAKE_MODEL_EN_URL); same
+//                                                                            checks; an empty --url is no mirror
 //
 // A model without a pinned SHA-256 is refused: the pin comes from the wake-model-check workflow, which prints the
 // computed hash after checking the published size and MD5 (docs/DEPLOY.md "Wake word model").
@@ -18,7 +23,19 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const MODEL_PIN_FILE = path.resolve(here, '..', 'src', 'handsFree', 'wakeModel.json');
+const HANDS_FREE = path.resolve(here, '..', 'src', 'handsFree');
+export const LANGUAGES_FILE = path.resolve(HANDS_FREE, 'wakeLanguages.json');
+/** The pt-BR pin (the first language). */
+export const MODEL_PIN_FILE = path.resolve(HANDS_FREE, 'wakeModel.json');
+
+/** The pin file of every language, in the order of wakeLanguages.json: `[[language, absolute path], ...]`. */
+export function modelPinFiles() {
+  const languages = JSON.parse(readFileSync(LANGUAGES_FILE, 'utf8'));
+  return Object.entries(languages).map(([language, files]) => [
+    language,
+    path.resolve(HANDS_FREE, files.model),
+  ]);
+}
 
 /** The served file name: the model name plus the first 12 hex digits of its SHA-256 (src/handsFree/wakeConfig.ts). */
 export function wakeModelFileName(pin) {
@@ -50,6 +67,23 @@ export function contentProblem(pin, bytes) {
   );
 }
 
+/**
+ * Which languages to fetch and from where: every language of the index, or those named with `--language`; `--url`
+ * (a mirror, empty = none) only with exactly one language. Returns `{ languages, url }` or `{ problem }`.
+ */
+export function selection(argv, known) {
+  const named = argv.flatMap((arg, i) => (arg === '--language' ? [argv[i + 1]] : []));
+  const unknown = named.filter((language) => !known.includes(language));
+  if (unknown.length > 0)
+    return { problem: `unknown language: ${unknown.join(', ')} (known: ${known.join(', ')})` };
+  const languages = named.length > 0 ? [...new Set(named)] : known;
+  const at = argv.indexOf('--url');
+  const url = at >= 0 ? (argv[at + 1] ?? '') : '';
+  if (at >= 0 && languages.length !== 1)
+    return { problem: '--url is the mirror of one model: name exactly one --language' };
+  return { languages, url };
+}
+
 /** The value after a flag, or undefined. */
 function option(argv, flag) {
   const at = argv.indexOf(flag);
@@ -59,30 +93,30 @@ function option(argv, flag) {
 function fail(message) {
   console.error(`fetch-wake-model: ${message}`);
   console.error(
-    'See docs/DEPLOY.md "Wake word model" (build with WAKE_MODEL empty to leave the model out).',
+    'See docs/DEPLOY.md "Wake word model" (build with WAKE_MODEL empty to leave the models out).',
   );
   process.exit(1);
 }
 
-async function main(argv) {
-  const out = option(argv, '--out');
-  if (!out) fail('usage: fetch-wake-model.mjs --out <dir> [--url <mirror>]');
-  const pin = JSON.parse(readFileSync(MODEL_PIN_FILE, 'utf8'));
+async function fetchOne(language, pinFile, out, mirror) {
+  const pin = JSON.parse(readFileSync(pinFile, 'utf8'));
   const problem = pinProblem(pin);
-  if (problem) fail(`${path.relative(process.cwd(), MODEL_PIN_FILE)}: ${problem}`);
-  const url = option(argv, '--url') || pin.url;
-  if (!/^https:\/\//.test(url)) fail(`refusing a non-https source: ${url}`);
+  if (problem) fail(`${language}: ${path.relative(process.cwd(), pinFile)}: ${problem}`);
+  const url = mirror || pin.url;
+  if (!/^https:\/\//.test(url)) fail(`${language}: refusing a non-https source: ${url}`);
 
   let bytes;
   try {
     const response = await fetch(url, { redirect: 'follow' });
-    if (!response.ok) fail(`download failed: HTTP ${response.status} from ${url}`);
+    if (!response.ok) fail(`${language}: download failed: HTTP ${response.status} from ${url}`);
     bytes = Buffer.from(await response.arrayBuffer());
   } catch (error) {
-    fail(`download failed (${error instanceof Error ? error.message : String(error)}) from ${url}`);
+    fail(
+      `${language}: download failed (${error instanceof Error ? error.message : String(error)}) from ${url}`,
+    );
   }
   const mismatch = contentProblem(pin, bytes);
-  if (mismatch) fail(mismatch);
+  if (mismatch) fail(`${language}: ${mismatch}`);
 
   const target = path.resolve(out, wakeModelFileName(pin));
   const partial = `${target}.partial`;
@@ -94,7 +128,20 @@ async function main(argv) {
     await rm(partial, { force: true });
     fail(`could not write ${target}: ${error instanceof Error ? error.message : String(error)}`);
   }
-  console.log(`fetch-wake-model: wrote ${target} (${bytes.length} bytes, md5 and sha256 verified)`);
+  console.log(
+    `fetch-wake-model: ${language}: wrote ${target} (${bytes.length} bytes, md5 and sha256 verified)`,
+  );
+}
+
+async function main(argv) {
+  const out = option(argv, '--out');
+  if (!out) fail('usage: fetch-wake-model.mjs --out <dir> [--language <lang>] [--url <mirror>]');
+  const pins = new Map(modelPinFiles());
+  const chosen = selection(argv, [...pins.keys()]);
+  if (chosen.problem) fail(chosen.problem);
+  for (const language of chosen.languages) {
+    await fetchOne(language, pins.get(language), out, chosen.url);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

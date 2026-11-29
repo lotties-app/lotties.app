@@ -46,6 +46,7 @@
       "tabler": "The line icons used across the app.",
       "yamnet": "Sound classification for the Cry monitor: YAMNet (Apache-2.0) via MediaPipe Tasks Audio (Apache-2.0). It runs on your device, loaded from our own server; no sound is sent anywhere.",
       "voskModel": "The speech model of the experimental \"lótis\" wake word mode of the phone apps, which is still being built: vosk-model-small-pt-0.3 (Apache-2.0). Our own server hosts the file unchanged, and the app is to download it only when someone turns that mode on.",
+      "voskModelEn": "The speech model of the experimental \"Lotties\" wake word mode of the phone apps in English, which is still being built: vosk-model-small-en-us-0.15 (Apache-2.0). Our own server hosts the file unchanged, and the app is to download it only when someone turns that mode on in English.",
       "audioset": "The audio class names inside the YAMNet model come from the AudioSet ontology (CC BY-SA 4.0); the Cry monitor reads its \"Baby cry, infant cry\" class.",
       "art": "The app icon and the illustrations are original work by the Lotties contributors, released with the project under the AGPL-3.0."
     },
