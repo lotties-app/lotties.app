@@ -29,9 +29,9 @@ import { readLastWrite, rememberLastWrite } from './lastWrite';
 import { tapGate } from './tapRules';
 import {
   atSpokenMoment,
+  liveSpokenMoment,
   planWake,
   samePlan,
-  spokenMoment,
   understandWake,
   wakeTier,
   type WakePlan,
@@ -244,9 +244,12 @@ export type WakeDecision =
   | { kind: 'refused'; outcome: WakeRefusal | { code: 'clock' } }
   | { kind: 'plan'; command: HandsFreeCommand; plan: WakePlan; tier: WakeTier };
 
-/** The spoken moment of a wake context, or null when native's clock cannot be right (nothing is planned). */
+/**
+ * The spoken moment of a wake context, or null when native's clock cannot be right or the utterance is older than a
+ * live one can be (`liveSpokenMoment`): nothing is planned.
+ */
 function momentOf(context: WakeRunContext): Date | null {
-  return spokenMoment(context.spokenAt, context.plannedAt?.() ?? Date.now());
+  return liveSpokenMoment(context.spokenAt, context.plannedAt?.() ?? Date.now());
 }
 
 /** The hands-free context at the spoken moment, read in one read-only transaction. */
@@ -284,6 +287,9 @@ export async function planWakeHeard(
   const tier = wakeTier(plan, loaded, {
     noisy: context.noisy,
     amountsAgree: understood.amountsAgree,
+    // No punctuation can be relied on (wakePhrasing.ts), and a repeat asks first (wakeRules.ts `recentTwin`).
+    statement: understood.statement,
+    checkTwins: true,
   });
   return { kind: 'plan', command: understood.command, plan, tier };
 }
@@ -295,7 +301,9 @@ export type WakeWrite =
   /** The plan made again is not the expected one (another phone changed the log): nothing written. */
   | { status: 'changed'; claimed: boolean }
   /** Native refused the claim (late, another session, listen-only, the call failed): nothing written. */
-  | { status: 'not_claimed' };
+  | { status: 'not_claimed' }
+  /** An entry with the utterance id exists already (a replayed utterance): nothing written, nothing claimed. */
+  | { status: 'replayed' };
 
 class PlanChanged extends Error {}
 
@@ -315,6 +323,9 @@ export async function writeWake(
 ): Promise<WakeWrite> {
   const moment = momentOf(context);
   if (!moment) return { status: 'changed', claimed: false };
+  // The utterance id is the entry's id: one that exists (even deleted by an undo) is never written again, so a
+  // replayed utterance cannot revive an undone entry through the create's put.
+  if (await db.events.get(context.eventId)) return { status: 'replayed' };
   const before = planWake(command, await readAt(db, context, moment));
   if (!samePlan(expected, before)) return { status: 'changed', claimed: false };
   if (before.writes.length === 0) return { status: 'changed', claimed: false };

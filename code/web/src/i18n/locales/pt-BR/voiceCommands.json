@@ -57,7 +57,7 @@
       "handsFreeStrict": "Fale só o comando, como está escrito aqui. Uma frase com outras palavras (um nome, uma história, um remédio), uma descrição como “ela está dormindo”, um comentário como “muito” ou “hoje”, um pedido como “troca a fralda”, ou só “parou” ou “acabou” não registra nada, e a tela diz o que falar no lugar.",
       "wakeAlways": "Enquanto estiver ligado, o microfone ouve o tempo todo, com a tela bloqueada também, e uma notificação mostra isso. Pare no app, na notificação ou por voz.",
       "wakeAnyone": "Qualquer pessoa perto do celular, e a TV, pode dar um comando: as anotações ficam marcadas “Feito pelo Mãos livres”.",
-      "wakeYes": "Desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum ou um comando ouvido em um lugar barulhento só são anotados depois que você diz “sim”.",
+      "wakeYes": "Desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum, a mesma anotação de novo em 2 minutos, uma frase que também pode ser pergunta (“ela acordou”: o reconhecimento de fala não escreve ponto de interrogação) ou um comando ouvido em um lugar barulhento só são anotados depois que você diz “sim”.",
       "wakeSpoken": "As respostas são faladas, curtas, no idioma que você escolheu para a escuta, e nunca dizem o nome do bebê. O que o celular ouviu não é guardado nem enviado.",
       "wakeExperimental": "Experimental e ainda não testado em celulares de verdade: confira o que ele anotou."
     },
@@ -141,12 +141,12 @@
       "handsFreeUndo": "“Desfazer”",
       "handsFreeNoMedication": "Nada: não existe comando de remédio",
       "wakeBottle": "“Lótis, mamadeira de 120 ml”, “lótis, marque uma mamadeira de 120 ml”",
-      "wakeNursing": "“Lótis, peito esquerdo”, “lótis, começou no peito direito”",
-      "wakeNursingStop": "“Lótis, parou de mamar”",
+      "wakeNursing": "“Lótis, peito esquerdo”, “lótis, começou no peito direito” (este pede um sim antes)",
+      "wakeNursingStop": "“Lótis, marque que parou de mamar”, “lótis, parou de mamar” (este pede um sim antes)",
       "wakePause": "“Lótis, pausa a mamada”, “lótis, pausa o sono”",
       "wakeResume": "“Lótis, retoma a mamada”, “lótis, retoma o sono”",
-      "wakeSleepStart": "“Lótis, dormiu”",
-      "wakeSleepEnd": "“Lótis, acordou”",
+      "wakeSleepStart": "“Lótis, marque que dormiu”, “lótis, dormiu” (este pede um sim antes)",
+      "wakeSleepEnd": "“Lótis, marque que acordou”, “lótis, acordou” (este pede um sim antes)",
       "wakeDiaper": "“Lótis, fralda de xixi”, “lótis, fralda de cocô”",
       "wakeLastFeed": "“Lótis, quando foi a última mamada”",
       "wakeMilkToday": "“Lótis, quanto leite hoje”",
@@ -413,15 +413,15 @@
         "answer": "Nada registrado (remédios não são registrados por voz)."
       },
       "wakeBottle": {
-        "does": "Anota uma mamadeira agora, como o comando do Mãos livres. Uma mamadeira de 20 ml ou menos, acima de 300 ml, ou com duas quantidades ouvidas, só é anotada depois que você diz “sim”.",
+        "does": "Anota uma mamadeira agora, como o comando do Mãos livres. Uma mamadeira de 20 ml ou menos, acima de 300 ml, com duas quantidades ouvidas, a mesma mamadeira de novo em 2 minutos, ou uma afirmação como “tomou mamadeira de 120” só é anotada depois que você diz “sim”.",
         "answer": "Mamadeira de 120 mililitros anotada."
       },
       "wakeNursing": {
-        "does": "Começa o cronômetro da mamada no lado dito, ou no lado oposto ao que a última mamada terminou.",
+        "does": "Começa o cronômetro da mamada no lado dito, ou no lado oposto ao que a última mamada terminou. “Começou no peito direito”, uma afirmação que também pode ser pergunta, pede um “sim” antes.",
         "answer": "Mamada no peito esquerdo iniciada."
       },
       "wakeNursingStop": {
-        "does": "Para a mamada em andamento; uma que outra pessoa começou pede um “sim” antes.",
+        "does": "Para a mamada em andamento. “Parou de mamar”, que também pode ser pergunta, ou uma mamada que outra pessoa começou, pede um “sim” antes.",
         "answer": "Mamada encerrada, depois de 15 minutos."
       },
       "wakePause": {
@@ -433,15 +433,15 @@
         "answer": "Mamada retomada."
       },
       "wakeSleepStart": {
-        "does": "Começa o cronômetro do sono (soneca ou noite, como o app decide).",
+        "does": "Começa o cronômetro do sono (soneca ou noite, como o app decide). Dito como afirmação, que também pode ser pergunta (“dormiu”, “ela dormiu”), pede um “sim” antes: o reconhecimento de fala não escreve ponto de interrogação.",
         "answer": "Soneca iniciada."
       },
       "wakeSleepEnd": {
-        "does": "Para o sono em andamento e anota o despertar; um que outra pessoa começou pede um “sim” antes.",
+        "does": "Para o sono em andamento e anota o despertar. Dito como afirmação (“acordou”, “ela acordou”), ou para um sono que outra pessoa começou, pede um “sim” antes.",
         "answer": "Acordou, depois de 1 hora e 15 minutos de sono."
       },
       "wakeDiaper": {
-        "does": "Anota uma troca de fralda agora: xixi, cocô ou os dois.",
+        "does": "Anota uma troca de fralda agora: xixi, cocô ou os dois. “Fez cocô” ou “fez xixi” (pode ser pergunta) e a mesma fralda de novo em 2 minutos pedem um “sim” antes.",
         "answer": "Fralda de xixi anotada."
       },
       "wakeLastFeed": {

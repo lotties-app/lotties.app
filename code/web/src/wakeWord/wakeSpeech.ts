@@ -209,6 +209,32 @@ export function askSpeech(outcome: PlannedOutcome, context: SpeechContext): stri
   }
 }
 
+/**
+ * The question when the same entry was just created by hands-free (a repeat, wakeRules.ts `recentTwin`): it says that
+ * one was just logged, then asks ("Acabei de anotar uma mamadeira de 120 mililitros. Diga sim para anotar de novo.").
+ */
+export function twinAskSpeech(outcome: PlannedOutcome, context: SpeechContext): string | null {
+  const lng = context.language;
+  const what = (() => {
+    switch (outcome.code) {
+      case 'bottle_logged':
+      case 'bottle_started':
+        return t('wakeWord.speech.twin.bottle', { amount: bottleAmount(outcome, context), lng });
+      case 'diaper_logged':
+        return t(`wakeWord.speech.twin.diaper.${outcome.diaper}`, { lng });
+      case 'nursing_started':
+        return t(`wakeWord.speech.twin.nursing.${outcome.side}`, { lng });
+      case 'sleep_started':
+        return t(`wakeWord.speech.twin.sleep.${outcome.sleepKind}`, { lng });
+      default:
+        return null;
+    }
+  })();
+  return what === null
+    ? askSpeech(outcome, context)
+    : t('wakeWord.speech.ask.duplicate', { what, lng });
+}
+
 /** The answer to one of the two questions. Null for any other code. */
 export function infoSpeech(outcome: PlannedOutcome, context: SpeechContext): string | null {
   const lng = context.language;

@@ -231,17 +231,24 @@ only in night mode). Undo, a stop, pause or resume of a timer someone else start
 300 ml, a bottle the recogniser heard two amounts for, or any command heard while the room is noisy is **asked first**
 ("Diga sim para anotar uma mamadeira de 350 mililitros." / "Say yes to log a bottle of 350 milliliters.") and logged
 only after "sim" / "yes" (also "pode", "confirmo"; "yeah", "confirm"), on a plan made again; "não" / "no", silence or
-anything else logs nothing. Listen only (test) logs and says nothing. **English: if someone at home is called Lottie (or
+anything else logs nothing. Listen only (test) logs and says nothing. **A sentence that could also be a question
+asks first**: speech recognition writes no question mark (Vosk never does), so "lótis, dormiu", "lótis, ela acordou",
+"lótis, fez cocô", "lótis, já tomou mamadeira de 120", "Lotties, she woke up", "Lotties, she pooped" or "Lotties, she
+drank 90 ml" may be a question asked by intonation: each is logged only after a "sim" / "yes". Say it as a command
+("lótis, fralda de cocô", "lótis, marque que dormiu", "Lotties, log that she woke up", "Lotties, wet diaper") to log it at
+once. A question opener without its mark ("será que...", "quando ela...", "did she...", "has he...", "is she...") logs
+nothing. **The same entry again within 2 minutes asks first** ("Acabei de anotar uma mamadeira de 120 mililitros. Diga
+sim para anotar de novo."), so a repeat after a missed answer never logs twice without a yes. **English: if someone at home is called Lottie (or
 the baby is), talk to or about them can be taken as a command; do not turn it on then** (design 51 section 16.4).
 
 | Command | English | Portuguese | What it does | Answer (example) |
 | --- | --- | --- | --- | --- |
 | Bottle | "Lotties, bottle of 120 ml", "Lotties, log a bottle of 120 ml" | "lótis, mamadeira de 120 ml", "lótis, marque uma mamadeira de 120 ml" | As hands-free; above 300 ml, 20 ml or less, or two amounts heard: asked first | "Bottle of 120 milliliters logged." / "Mamadeira de 120 mililitros anotada." |
-| Breastfeed | "Lotties, left breast", "Lotties, start nursing on the right" | "lótis, peito esquerdo", "lótis, começou no peito direito" | As hands-free | "Breastfeed on the left started." |
-| Stop breastfeed | "Lotties, stop nursing" | "lótis, parou de mamar" | As hands-free; someone else's: asked first | "Breastfeed stopped, after 15 minutes." |
+| Breastfeed | "Lotties, left breast", "Lotties, start nursing on the right" | "lótis, peito esquerdo", "lótis, começou no peito direito" (asked first: it could be a question) | As hands-free | "Breastfeed on the left started." |
+| Stop breastfeed | "Lotties, stop nursing" | "lótis, marque que parou de mamar", "lótis, parou de mamar" (asked first) | As hands-free; someone else's: asked first | "Breastfeed stopped, after 15 minutes." |
 | Pause / resume | "Lotties, pause nursing", "Lotties, resume sleep" | "lótis, pausa a mamada", "lótis, retoma o sono" | As hands-free; someone else's timer: asked first | "Breastfeed paused." |
-| Fell asleep / woke up | "Lotties, fell asleep", "Lotties, woke up" | "lótis, dormiu", "lótis, acordou" | As hands-free; stopping someone else's sleep: asked first | "Nap started." / "Woke up, after 1 hour and 15 minutes of sleep." |
-| Diaper | "Lotties, wet diaper", "Lotties, dirty diaper" | "lótis, fralda de xixi", "lótis, fralda de cocô" | A diaper change now | "Wet diaper logged." |
+| Fell asleep / woke up | "Lotties, log that she fell asleep", "Lotties, log that she woke up"; "Lotties, fell asleep", "Lotties, woke up" (asked first) | "lótis, marque que dormiu", "lótis, marque que acordou"; "lótis, dormiu", "lótis, acordou" (asked first) | As hands-free; a statement or stopping someone else's sleep: asked first | "Nap started." / "Woke up, after 1 hour and 15 minutes of sleep." |
+| Diaper | "Lotties, wet diaper", "Lotties, dirty diaper"; "Lotties, she pooped" (asked first) | "lótis, fralda de xixi", "lótis, fralda de cocô"; "lótis, fez cocô" (asked first) | A diaper change now; the same one again within 2 minutes: asked first | "Wet diaper logged." |
 | Last feed / milk today | "Lotties, when was the last feed", "Lotties, how much milk today" | "lótis, quando foi a última mamada", "lótis, quanto leite hoje" | Reads this phone's log | "The last feed was a bottle of 120 milliliters, at 15:15, 40 minutes ago." |
 | Undo | "Lotties, undo" | "lótis, desfazer" | Asked first, then hands-free's undo | "Say yes to remove the last diaper hands-free logged." |
 | Stop listening | "Lotties, stop listening" | "lótis, pare de ouvir" | Ends the session (start it again in the app) | "Listening stopped." / "Parei de ouvir." |

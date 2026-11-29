@@ -38,6 +38,7 @@ import {
   namesWakeWord,
   refusedSpeech,
   safeRefusal,
+  twinAskSpeech,
   type HostRefusal,
   type SpeechContext,
 } from './wakeSpeech';
@@ -94,6 +95,9 @@ export function wakeAccountKey(accountDatabaseName: string): string {
   return `a${sha256Hex(`lotties-wake:${accountDatabaseName}`).slice(0, 40)}`;
 }
 
+/** How many utterance ids the page remembers to refuse a replay (the runner also refuses an id that exists). */
+const SEEN_KEPT = 200;
+
 const ACTIVE_STATUS = (status: WakeStatus) =>
   status.sessionId !== null && phaseHoldsMicrophone(status.phase);
 
@@ -105,6 +109,7 @@ export class WakeHost {
   private readonly pending = new Map<string, Pending>();
   private queue: Promise<void> = Promise.resolve();
   private readonly statusWaiters = new Set<(status: WakeStatus) => void>();
+  private readonly seen = new Set<string>();
 
   constructor(options: WakeHostOptions) {
     this.o = options;
@@ -264,9 +269,27 @@ export class WakeHost {
     });
   }
 
-  private claimer(ref: WakeRef, answerBy: number, granted: { value: boolean }) {
+  /**
+   * The claim `writeWake` asks for, after its last read-only plan: the app is checked again right before it (a consent
+   * lost, a role changed or another baby selected since the plan writes nothing; `blocked` says why).
+   */
+  private claimer(
+    ref: WakeRef,
+    answerBy: number,
+    babyId: string,
+    granted: { value: boolean },
+    blocked: { value: ReturnType<WakeHost['notReady']> },
+  ) {
     return async () => {
       if (!this.alive || this.now() >= answerBy) return false;
+      const app = this.o.app();
+      const block =
+        this.notReady(app) ??
+        (app.baby?.id === babyId ? null : { refusal: 'changed' as const, stop: null });
+      if (block) {
+        blocked.value = block;
+        return false;
+      }
       const ok = await this.o.platform.claim({
         id: ref.id,
         sessionId: ref.sessionId,
@@ -307,6 +330,10 @@ export class WakeHost {
   /** Step 5. */
   private async onUtterance(u: WakeUtterance): Promise<void> {
     if (!this.ours(u) || this.now() >= u.answerBy) return;
+    // An utterance id is handled once on this page (a replay is never planned, claimed or written again).
+    if (this.seen.has(u.id)) return;
+    this.seen.add(u.id);
+    if (this.seen.size > SEEN_KEPT) this.seen.delete(this.seen.values().next().value as string);
     if (u.listenOnly || this.session?.listenOnly) {
       await answerListenOnly(this.o.platform, u);
       return;
@@ -394,7 +421,9 @@ export class WakeHost {
       return;
     }
     if (tier.tier === 'B') {
-      const question = askSpeech(plan.outcome, speech);
+      const question = tier.reasons.includes('duplicate')
+        ? twinAskSpeech(plan.outcome, speech)
+        : askSpeech(plan.outcome, speech);
       if (!question) {
         await this.answer(
           u,
@@ -446,6 +475,7 @@ export class WakeHost {
     speech: SpeechContext,
   ): Promise<void> {
     const granted = { value: false };
+    const blocked: { value: ReturnType<WakeHost['notReady']> } = { value: null };
     let result;
     try {
       result = await writeWake(
@@ -453,7 +483,7 @@ export class WakeHost {
         command,
         context,
         expected,
-        this.claimer(ref, answerBy, granted),
+        this.claimer(ref, answerBy, context.baby.id, granted, blocked),
       );
     } catch {
       // The transaction rolled back: nothing was written. Say so only if native waits for this claim.
@@ -471,7 +501,19 @@ export class WakeHost {
       }
       return;
     }
-    if (result.status === 'not_claimed') return;
+    if (result.status === 'replayed') return;
+    if (result.status === 'not_claimed') {
+      const block = blocked.value;
+      if (!block) return;
+      await this.answer(
+        ref,
+        answerBy,
+        { id: ref.id, kind: 'refused', speech: refusedSpeech({ code: block.refusal }, speech) },
+        speech.language,
+      );
+      if (block.stop) await this.stop(block.stop);
+      return;
+    }
     // After a granted claim native waits up to WRITE_MS for the answer, past `answerBy`.
     const deadline = granted.value ? Number.POSITIVE_INFINITY : answerBy;
     if (result.status === 'changed') {

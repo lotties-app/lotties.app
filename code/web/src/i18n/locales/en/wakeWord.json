@@ -237,7 +237,8 @@
           "sleep": "Say yes to resume the sleep.",
           "waking": "Say yes to resume the night waking."
         },
-        "temperature": "Say yes to log a temperature of {{value}} degrees."
+        "temperature": "Say yes to log a temperature of {{value}} degrees.",
+        "duplicate": "I just logged {{what}}. Say yes to log it again."
       },
       "control": {
         "pause": "Listening paused for {{minutes}} minutes.",
@@ -314,6 +315,22 @@
           "small_bottle": "I didn't log it: say the amount again.",
           "large_bottle": "I didn't log it: say the amount again.",
           "amounts_disagree": "I didn't log it: I was not sure of the amount."
+        }
+      },
+      "twin": {
+        "bottle": "a bottle of {{amount}}",
+        "diaper": {
+          "wet": "a wet diaper",
+          "dirty": "a dirty diaper",
+          "both": "a wet and dirty diaper"
+        },
+        "nursing": {
+          "left": "a breastfeed on the left",
+          "right": "a breastfeed on the right"
+        },
+        "sleep": {
+          "nap": "a nap",
+          "night": "the night sleep"
         }
       }
     }

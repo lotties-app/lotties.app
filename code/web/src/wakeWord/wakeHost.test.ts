@@ -362,6 +362,185 @@ describe('the wake host: sign-out and listen-only', () => {
   });
 });
 
+describe('the wake host: fix round 1', () => {
+  const lastAnswer = () => fake.answers.at(-1) as { kind: string; speech?: string; token?: string };
+
+  const confirmYes = (u: WakeUtterance, token: string) =>
+    fake.confirm({
+      id: u.id,
+      sessionId: u.sessionId,
+      accountKey: KEY,
+      language: u.language,
+      token,
+      answer: 'yes',
+      answerBy: clock + 3000,
+    });
+
+  it.each([
+    ['ela dormiu', 'Diga sim para começar uma soneca.'],
+    ['fez cocô', 'Diga sim para anotar uma fralda de cocô.'],
+    ['fez xixi', 'Diga sim para anotar uma fralda de xixi.'],
+    ['já tomou mamadeira de 120', 'Diga sim para anotar uma mamadeira de 120 mililitros.'],
+  ])(
+    'asks before writing "%s" (it could be a question asked by intonation)',
+    async (text, asked) => {
+      const session = fake.running(KEY, 'pt-BR');
+      const u = utterance(`lótis, ${text}`, session);
+      await say(u);
+      expect(fake.claims).toEqual([]);
+      expect(await live()).toEqual([]);
+      expect(lastAnswer()).toMatchObject({ kind: 'ask', speech: asked });
+      confirmYes(u, lastAnswer().token as string);
+      await host.idle();
+      expect(await live()).toHaveLength(1);
+    },
+  );
+
+  it('asks before stopping a running sleep on "ela acordou", and in English on "she woke up"', async () => {
+    await createEvent(
+      db,
+      {
+        babyId: BABY_ID,
+        typeId: SLEEP_TYPE.id,
+        startedAt: new Date(T0 - 60 * 60_000).toISOString(),
+        endedAt: null,
+        payload: { kind: 'nap', via: 'handsfree' },
+      },
+      { now: () => new Date(T0 - 60 * 60_000) },
+    );
+    let session = fake.running(KEY, 'pt-BR');
+    await say(utterance('lótis, ela acordou', session));
+    expect(lastAnswer()).toMatchObject({ kind: 'ask' });
+    session = fake.running(KEY, 'en');
+    await say(utterance('Lotties, she woke up', session, {}, 'en'));
+    expect(lastAnswer()).toMatchObject({
+      kind: 'ask',
+      speech: 'Say yes to log that the baby woke up.',
+    });
+    expect(fake.claims).toEqual([]);
+    expect((await live()).filter((e) => e.endedAt !== null)).toEqual([]);
+  });
+
+  it('keeps clear commands and request-verb sentences at tier A', async () => {
+    const session = fake.running(KEY, 'pt-BR');
+    await say(utterance('lótis, fralda de xixi', session));
+    await say(utterance('lótis, marque que ela dormiu', session));
+    expect(fake.answers.map((a) => a.kind)).toEqual(['logged', 'logged']);
+  });
+
+  it('never writes a question opener without its mark', async () => {
+    let session = fake.running(KEY, 'pt-BR');
+    for (const text of ['será que ela dormiu', 'quando ela dormiu', 'será que fez cocô']) {
+      await say(utterance(`lótis, ${text}`, session));
+    }
+    session = fake.running(KEY, 'en');
+    for (const text of ['did she poop', 'has he pooped', 'is she asleep', 'did she fall asleep']) {
+      await say(utterance(`Lotties, ${text}`, session, {}, 'en'));
+    }
+    expect(fake.answers.map((a) => a.kind).every((kind) => kind === 'refused')).toBe(true);
+    expect(fake.claims).toEqual([]);
+    expect(await live()).toEqual([]);
+  });
+
+  it('asks before a repeat of the same entry within 2 minutes, saying it was just logged; not after', async () => {
+    const session = fake.running(KEY, 'pt-BR');
+    await say(utterance('lótis, mamadeira de 120 ml', session));
+    clock += 20_000;
+    const again = utterance('lótis, mamadeira de 120 ml', session);
+    await say(again);
+    expect(lastAnswer()).toMatchObject({
+      kind: 'ask',
+      speech: 'Acabei de anotar uma mamadeira de 120 mililitros. Diga sim para anotar de novo.',
+    });
+    expect(await live()).toHaveLength(1);
+    confirmYes(again, lastAnswer().token as string);
+    await host.idle();
+    expect(await live()).toHaveLength(2);
+    // Another amount is not a repeat; the same one three minutes later is not either.
+    await say(utterance('lótis, mamadeira de 90 ml', session));
+    expect(lastAnswer()).toMatchObject({ kind: 'logged' });
+    clock += 3 * 60_000;
+    await say(utterance('lótis, mamadeira de 120 ml', session));
+    expect(lastAnswer()).toMatchObject({ kind: 'logged' });
+  });
+
+  it('does not stop an entry edited after the spoken moment, and says so', async () => {
+    const nursing = await createEvent(
+      db,
+      {
+        babyId: BABY_ID,
+        typeId: FEEDING_TYPE.id,
+        startedAt: new Date(T0 - 20 * 60_000).toISOString(),
+        endedAt: null,
+        payload: { method: 'breast', side: 'left', via: 'handsfree' },
+      },
+      { now: () => new Date(T0 - 20 * 60_000) },
+    );
+    const session = fake.running(KEY, 'pt-BR');
+    // Spoken 30 s ago; someone changed the entry 10 s ago.
+    const u = utterance('lótis, pausa a mamada', session, { spokenAt: clock - 30_000 });
+    await editEvent(db, nursing.id, { notes: 'x' }, { now: () => new Date(clock - 10_000) });
+    const before = await db.events.get(nursing.id);
+    await say(u);
+    expect(fake.claims).toEqual([]);
+    expect(lastAnswer()).toMatchObject({ kind: 'refused' });
+    expect(await db.events.get(nursing.id)).toEqual(before);
+  });
+
+  it('checks the consent again right before the claim', async () => {
+    const session = fake.running(KEY, 'pt-BR');
+    let reads = 0;
+    await host.dispose();
+    host = new WakeHost({
+      platform: fake,
+      db,
+      accountKey: KEY,
+      app: () => {
+        reads += 1;
+        return reads === 1 ? app : { ...app, consentOk: false };
+      },
+      now: () => clock,
+      timeBottles: false,
+    });
+    await host.mount();
+    await say(utterance('lótis, fralda de xixi', session));
+    expect(fake.claims).toEqual([]);
+    expect(lastAnswer()).toMatchObject({ kind: 'refused' });
+    expect(fake.stops).toContain('consent_required');
+    expect(await live()).toEqual([]);
+  });
+
+  it('writes nothing for an utterance spoken more than 2 minutes ago, even before its answerBy', async () => {
+    const session = fake.running(KEY, 'pt-BR');
+    await say(utterance('lótis, fralda de xixi', session, { spokenAt: clock - 3 * 60 * 60_000 }));
+    expect(fake.claims).toEqual([]);
+    expect(lastAnswer()).toMatchObject({ kind: 'refused' });
+    expect(await live()).toEqual([]);
+  });
+
+  it('never writes a replayed utterance id again, so an undone entry stays undone', async () => {
+    const session = fake.running(KEY, 'pt-BR');
+    const u = utterance('lótis, fralda de xixi', session);
+    await say(u);
+    await say(utterance('lótis, desfazer', session));
+    const undo = lastAnswer();
+    expect(undo).toMatchObject({ kind: 'ask' });
+    // (The undo is tier B; removing the entry is the runner's job: done here directly as the app's own delete would.)
+    await db.events.update(u.id, { deletedAt: new Date(clock).toISOString() });
+    // The same id again, on this page and on a fresh page (another host).
+    fake.utter({ ...u, answerBy: clock + 3000 });
+    await host.idle();
+    await host.dispose();
+    host = new WakeHost({ platform: fake, db, accountKey: KEY, app: () => app, now: () => clock });
+    await host.mount();
+    fake.running(KEY, 'pt-BR', { sessionId: session });
+    fake.utter({ ...u, answerBy: clock + 3000 });
+    await host.idle();
+    expect(fake.claims.map((c) => c.id)).toEqual([u.id]);
+    expect((await db.events.get(u.id))?.deletedAt).not.toBeNull();
+  });
+});
+
 describe('the wake host: the adversarial corpora on a real store', () => {
   type PtCase = { id: string; locale: string; text: string };
   const ptCases = (corpusPt as { cases: PtCase[] }).cases;

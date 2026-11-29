@@ -15,6 +15,7 @@ import {
 import { decideTapAlternatives, tapReadingOf, type TapWordReason } from '../voice/tapParser';
 import { tokenize } from '../voice/tokens';
 import { committedWakeWords, wakeKey, type WakeLexicon, type WakeWords } from './wakeLexicon';
+import { statementShaped } from './wakePhrasing';
 
 /*
  * The parser of the wake word mode (docs/design/51-wake-word.md sections 4.1, 4.4, 5.1 and 16): what the command
@@ -143,6 +144,8 @@ interface Detailed {
   tap: ParseResult;
   /** What follows the wake form (the noise rule of the English n-best list reads it). */
   text: string;
+  /** Worded as a statement that could be a question without its mark (wakePhrasing.ts). */
+  statement: boolean;
 }
 
 /** The command reading of what follows the wake form: strict; English also through tap and speak's English rules. */
@@ -155,15 +158,17 @@ function commandReading(rest: string, context: ParseContext, words: WakeWords): 
 
 function parseDetailed(text: string, context: ParseContext, words: WakeWords): Detailed {
   const lexicon = LEXICONS[context.locale];
-  const { rest } = stripWakeForm(text, context.locale, words.wake);
+  const { rest, verb } = stripWakeForm(text, context.locale, words.wake);
   const tap = parseCommand(rest, context);
+  const statement = statementShaped(rest, context.locale, verb);
   const isUnit = (word: string | undefined) =>
     word !== undefined && (Object.hasOwn(lexicon.volumeUnits, word) || lexicon.timeUnits.has(word));
   const tokenized = tokenize(rest, context.locale, isUnit);
-  if (tokenized.words.length === 0) return { result: refuse('empty'), tap, text: rest };
+  if (tokenized.words.length === 0) return { result: refuse('empty'), tap, text: rest, statement };
+  // Recognisers rarely write "?" (Vosk never): the mark refuses when present, `statement` covers its absence.
   const control = tokenized.questionMark ? null : sessionControl(tokenized.words, words.wake);
-  if (control) return { result: { outcome: 'session', control }, tap, text: rest };
-  return { result: commandReading(rest, context, words), tap, text: rest };
+  if (control) return { result: { outcome: 'session', control }, tap, text: rest, statement };
+  return { result: commandReading(rest, context, words), tap, text: rest, statement };
 }
 
 /** One recognised sentence after the wake word to a command, a session control, or why nothing is done. */
@@ -184,6 +189,11 @@ export interface WakeAlternativesResult {
    * n-best list disagrees on the amount (tier B, design 51 section 4.3).
    */
   amountsMl: number[];
+  /**
+   * Some alternative is worded as a statement that could be a question by intonation ("ela dormiu", "she woke up"):
+   * a write then needs a spoken "sim" (tier B `may_be_question`, wakePhrasing.ts).
+   */
+  statement: boolean;
 }
 
 /**
@@ -200,5 +210,9 @@ export function parseWakeAlternatives(
   const read = alternatives.map((text) => parseDetailed(text, context, words));
   const decided =
     context.locale === 'en' ? decideTapAlternatives(read, 'en') : decideAlternatives(read);
-  return { ...decided, result: decided.result as WakeParseResult };
+  return {
+    ...decided,
+    result: decided.result as WakeParseResult,
+    statement: read.some((reading) => reading.statement),
+  };
 }

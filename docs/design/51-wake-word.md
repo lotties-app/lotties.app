@@ -689,6 +689,43 @@ and the start refusals, and "Turn listening off on this phone". The state line u
 shell: every phase and pause reason, night, noisy, tones only, the session end; after a stop the person did not cause,
 or one that happened while the app was closed, the reason until dismissed (with `missingWords` for `model_problem`).
 
+**Fix round 1 (2026-11-29, independent test at c6e8cd4a).**
+- *No punctuation can be relied on.* Vosk never writes "?", and the phones' on-device recognisers do not reliably
+  either (Android's often writes none; Apple's may add it, UNVERIFIED per phone and language), so the parser's
+  question-mark check (`tokenized.questionMark`) almost never fires: "ela dormiu?", "fez cocô?", "já tomou mamadeira de
+  120?", "ela acordou?" (asked by intonation) reached tier A as statements and wrote. Rule now
+  (`handsFree/wakePhrasing.ts` `statementShaped`, by the words' form, both languages): after the wake form, a sentence
+  holding a finite past verb (pt-BR -ou/-eu/-iu and the irregular forms; English -ed and the irregular past and
+  auxiliaries; numbers are never read as words), a subject ("ela", "she", "baby"...) or "já" / "already" / "just" is
+  statement-shaped and **never writes at tier A**: tier B reason `may_be_question` (any alternative of the n-best list
+  counts). A request verb before it ("marque que ela dormiu", "log that she woke up") or a noun / imperative form
+  ("mamadeira de 120", "fralda de xixi", "peito esquerdo", "pausa a mamada", "wet diaper", "stop nursing", "undo")
+  stays tier A. Question openers without their mark ("será que", "quando ...", "did she", "has he", "is she") already
+  refused; English "already" is refused as tap and speak refuses it; tests pin all of them
+  (`wakePhrasing.test.ts`, the host tests). Every vector command worded as a statement is tier B on every fixture log.
+- *A repeat asks first* (`wakeRules.ts` `recentTwin`, `TWIN_WINDOW_MS`, 2 minutes per kind): a create whose type and
+  every value equal a live entry hands-free created for the baby within the window is tier B `duplicate`, and the
+  question says it: "Acabei de anotar uma mamadeira de 120 mililitros. Diga sim para anotar de novo." / "I just logged a
+  bottle of 120 milliliters. Say yes to log it again." Never dropped silently.
+- *An entry edited after the spoken moment is not stopped, paused, resumed or undone* (`planWake`): its update would
+  carry the spoken moment as its edit time, older than the stored `clientUpdatedAt`, and the server's last-write-wins
+  would drop it although the person heard it was done. Only the client clock of the last edit is compared (never the
+  server's `updatedAt`). The answer says nothing changed and to do it in the app.
+- *The app is checked again right before the claim* (consent, role, the same baby): a change since the plan writes
+  nothing, answers why and stops the session when the consent or the role calls for it.
+- *Age bound*: a live utterance (or its "sim") more than 2 minutes after its spoken moment writes nothing
+  (`liveSpokenMoment`, `LIVE_SPOKEN_MAX_AGE_MS`); the iOS queue keeps `spokenMoment` alone (it drains later by design).
+- *Replays*: the page handles an utterance id once (the last 200), and `writeWake` never writes an id that exists, also
+  a deleted one, so a replay cannot revive an undone entry through the create's put.
+- *Tap and speak* (not changed, for the owner): it has the same intonation hole. Its strict reading writes "ela dormiu",
+  "fez cocô", "fez xixi", "ela acordou", "she pooped", "woke up" at once when the recogniser writes no "?" (it refuses
+  "já ..." and "already"); whether the phones' recognisers punctuate a question is not known per phone. `tapGate` passes
+  neither new signal, so its behaviour is unchanged (`TAP_TIER_B` refuses the two reasons if they ever reach it). The
+  iOS queue (`needsConfirmation`) does not see the wording either: the iOS core must apply `statementShaped` at speak
+  time when it is built (T10).
+- Left as they are (tester's list): a claim that hangs keeps the queue waiting (native's deadline then speaks the
+  timeout sentence; nothing is written); the Lottie name case (owner); the Android foreground start error code.
+
 **Owner's open choice (English "Lottie")**: the warning is in the explainer and the settings; the wake phrases stay data
 (`wakeConfig.en.json`), so "hey Lotties only" or a person's choice can be added without code.
 
@@ -858,6 +895,8 @@ Pure modules, nothing reachable yet (no host, no UI: T4). Tap and speak (`voice/
   | `B` `large_bottle` / `small_bottle` | a bottle above 300 ml / of 20 ml or less |
   | `B` `amounts_disagree` | a bottle when the n-best list names more than one amount |
   | `B` `noisy` | anything that writes after a wake in the adaptive state (`WakeUtterance.noisy`) |
+  | `B` `may_be_question` | (fix round 1 of T4) a write worded as a statement that could be a question by intonation, without a request verb (`wakePhrasing.ts`; recognisers write no "?") |
+  | `B` `duplicate` | (fix round 1 of T4) the same entry, same values, created by hands-free for the baby within 2 minutes (`recentTwin`) |
   | `A` | every other write: a bottle of 21 to 300 ml with one clear amount, a diaper, sleep start, nursing start, a named stop, pause or resume of its own entry |
 
   `samePlan` is the check after a "sim". `parseConfirmation`: `yes` only when every alternative holds only the
