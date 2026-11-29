@@ -72,6 +72,11 @@ export interface WakeHostOptions {
   onModelProgress?: (progress: WakeModelProgress) => void;
   /** How listening ended while the app was closed (read once at start, then cleared on the phone). */
   onLastStop?: (lastStop: WakeLastStop) => void;
+  /**
+   * An utterance of a listen-only session, for the guided wake test and the soak counters (wakeMeasure.ts), called
+   * from the listen-only branch only, before its `ignored` answer: that branch can reach no writer, whatever this does.
+   */
+  onListenOnly?: (utterance: WakeUtterance) => void;
   /** Tests: the clock, the token source and "Time bottle feedings". */
   now?: () => number;
   newToken?: () => string;
@@ -308,6 +313,11 @@ export class WakeHost {
   private async onUtterance(u: WakeUtterance): Promise<void> {
     if (!this.ours(u) || this.now() >= u.answerBy) return;
     if (u.listenOnly || this.session?.listenOnly) {
+      try {
+        this.o.onListenOnly?.(u);
+      } catch {
+        // A measurement problem never delays or changes the answer.
+      }
       await answerListenOnly(this.o.platform, u);
       return;
     }

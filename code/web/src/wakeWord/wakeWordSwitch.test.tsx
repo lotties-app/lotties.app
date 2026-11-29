@@ -57,6 +57,7 @@ const GUARDED: readonly { file: string; target: string; kind: 'lazy' | 'import' 
   { file: 'session/endSession.ts', target: '../wakeWord/wakeSignOut', kind: 'import' },
   { file: 'session/deviceState.ts', target: '../wakeWord/wakeSettings', kind: 'import' },
   { file: 'voiceLab/useWakeMicHold.ts', target: '../wakeWord/wakeActivity', kind: 'import' },
+  { file: 'voiceLab/VoiceLabPage.tsx', target: '../wakeWord/WakeLab', kind: 'lazy' },
 ];
 
 describe('the wake word switch', () => {

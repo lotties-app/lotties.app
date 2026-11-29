@@ -9,6 +9,8 @@ import {
   type WakeLastStop,
   type WakeLanguage,
   type WakeLastStopReason,
+  type WakeMeters,
+  type WakeMoment,
   type WakeModelProblem,
   type WakeModelProgress,
   type WakeModelState,
@@ -245,7 +247,45 @@ const OFF: WakeStatus = {
   missingWords: [],
   models: { 'pt-BR': ABSENT, en: ABSENT },
   speech: 'unknown',
+  lastWake: null,
+  meters: null,
 };
+
+const unit = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
+const flag = (value: unknown): boolean | null => (typeof value === 'boolean' ? value : null);
+const amount = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+
+/** The last wake of a status, or null when it is not one (spelling, confidence and time are required). */
+export function readWakeMoment(raw: unknown): WakeMoment | null {
+  const w = loose(raw);
+  const phrase = text(w.phrase);
+  const confidence = unit(w.confidence);
+  const at = time(w.at);
+  if (!phrase || confidence === null || at === null) return null;
+  return {
+    phrase,
+    confidence,
+    partial: w.partial === true,
+    at,
+    screenLocked: flag(w.screenLocked),
+  };
+}
+
+/** The meters of a status, or null when native sent none. */
+export function readMeters(raw: unknown): WakeMeters | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const m = loose(raw);
+  const percent = amount(m.batteryPercent);
+  const rejected = amount(m.rejectedWakes);
+  return {
+    cpuMs: amount(m.cpuMs),
+    batteryPercent: percent !== null && percent <= 100 ? Math.round(percent) : null,
+    charging: flag(m.charging),
+    rejectedWakes: rejected === null ? null : Math.floor(rejected),
+  };
+}
 
 export function readStatus(raw: unknown): WakeStatus {
   const s = loose(raw);
@@ -274,6 +314,8 @@ export function readStatus(raw: unknown): WakeStatus {
     missingWords: strings(s.missingWords),
     models: readModels(s.models),
     speech: SPEECH(s.speech) ?? 'unknown',
+    lastWake: readWakeMoment(s.lastWake),
+    meters: readMeters(s.meters),
   };
 }
 
@@ -320,6 +362,7 @@ export function readUtterance(raw: unknown): WakeUtterance | null {
     wake: {
       phrase,
       confidence: typeof wake.confidence === 'number' ? wake.confidence : 0,
+      partial: flag(wake.partial),
     },
     paused: u.paused === true,
     noisy: u.noisy === true,

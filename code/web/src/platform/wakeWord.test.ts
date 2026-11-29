@@ -345,7 +345,14 @@ describe('wake word platform', () => {
 
 describe('reading native payloads', () => {
   it('keeps an utterance and drops a confidence outside 0-1', () => {
-    expect(readUtterance(UTTERANCE)).toEqual({ ...UTTERANCE, confidences: [0.9, null] });
+    expect(readUtterance(UTTERANCE)).toEqual({
+      ...UTTERANCE,
+      confidences: [0.9, null],
+      wake: { ...UTTERANCE.wake, partial: null },
+    });
+    expect(
+      readUtterance({ ...UTTERANCE, wake: { ...UTTERANCE.wake, partial: true } })?.wake.partial,
+    ).toBe(true);
     expect(readUtterance({ ...UTTERANCE, engine: 'cloud' })).toBeNull();
     expect(readUtterance({ ...UTTERANCE, accountKey: '' })).toBeNull();
     expect(readUtterance({ ...UTTERANCE, language: 'pt' })).toBeNull();
@@ -380,6 +387,50 @@ describe('reading native payloads', () => {
     expect(partial.language).toBeNull();
     expect(partial.models.en.state).toBe('absent');
     expect(readStatus(null).models['pt-BR'].state).toBe('absent');
+  });
+
+  it('reads the last wake and the meters, and drops what is not one (design 51 section 6.4)', () => {
+    const status = readStatus({
+      available: true,
+      phase: 'listening',
+      ...SESSION,
+      lastWake: {
+        phrase: 'lotes',
+        confidence: 0.91,
+        partial: true,
+        at: 1700000000000,
+        screenLocked: true,
+      },
+      meters: { cpuMs: 12345, batteryPercent: 81, charging: false, rejectedWakes: 3 },
+    });
+    expect(status.lastWake).toEqual({
+      phrase: 'lotes',
+      confidence: 0.91,
+      partial: true,
+      at: 1700000000000,
+      screenLocked: true,
+    });
+    expect(status.meters).toEqual({
+      cpuMs: 12345,
+      batteryPercent: 81,
+      charging: false,
+      rejectedWakes: 3,
+    });
+    const older = readStatus({ available: true, phase: 'listening', ...SESSION });
+    expect([older.lastWake, older.meters]).toEqual([null, null]);
+    const broken = readStatus({
+      available: true,
+      phase: 'listening',
+      lastWake: { phrase: '', confidence: 2, at: 0 },
+      meters: { cpuMs: -1, batteryPercent: 140, charging: 'yes', rejectedWakes: 'x' },
+    });
+    expect(broken.lastWake).toBeNull();
+    expect(broken.meters).toEqual({
+      cpuMs: null,
+      batteryPercent: null,
+      charging: null,
+      rejectedWakes: null,
+    });
   });
 
   it('reads a stopped status with its reason and a missing word list', () => {

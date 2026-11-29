@@ -42,6 +42,21 @@ data class ModelStatus(
     val totalBytes: Long,
 )
 
+/**
+ * The session's last wake for `WakeStatus.lastWake` (the guided test and the soak, design 51 sections 6.3 and 6.4): the
+ * engine spelling (configuration, never speech), its confidence, partial or final, the wall time of the end of the wake
+ * word, and whether the keyguard was showing then (null: unknown).
+ */
+data class WakeMoment(val hit: WakeHit, val at: Long, val screenLocked: Boolean?)
+
+/**
+ * `WakeStatus.meters` (design 51 section 6.5): the app process's CPU time since it started (ms,
+ * `Process.getElapsedCpuTime`, the whole process, not the audio thread alone), the battery level and charging state as
+ * the service reads them for its own low-battery stop, and the session's rejected wake candidates (null before the
+ * microphone opened).
+ */
+data class Meters(val cpuMs: Long, val batteryPercent: Int?, val charging: Boolean?, val rejectedWakes: Int?)
+
 object WakeWire {
     /**
      * Throws IllegalArgumentException("invalid") on anything outside the contract: a language this build has no data
@@ -113,7 +128,13 @@ object WakeWire {
             .put("confidences", JSONArray(utterance.heard.confidences.map { it ?: JSONObject.NULL }))
             .put("engine", utterance.heard.engine.wire)
             .put("audioPath", utterance.heard.audioPath.wire)
-            .put("wake", JSONObject().put("phrase", utterance.wake.phrase).put("confidence", utterance.wake.confidence))
+            .put(
+                "wake",
+                JSONObject()
+                    .put("phrase", utterance.wake.phrase)
+                    .put("confidence", utterance.wake.confidence)
+                    .put("partial", utterance.wake.partial),
+            )
             .put("paused", utterance.paused)
             .put("noisy", utterance.noisy)
             .put("listenOnly", utterance.listenOnly)
@@ -169,6 +190,8 @@ object WakeWire {
         models: Map<String, ModelStatus>,
         speech: String,
         session: SessionRef? = null,
+        lastWake: WakeMoment? = null,
+        meters: Meters? = null,
     ): JSONObject =
         JSONObject()
             .put("available", true)
@@ -187,6 +210,23 @@ object WakeWire {
             .put("missingWords", JSONArray(missingWords))
             .put("models", models(models))
             .put("speech", speech)
+            .put("lastWake", lastWake?.let { wakeMomentJson(it) } ?: JSONObject.NULL)
+            .put("meters", meters?.let { metersJson(it) } ?: JSONObject.NULL)
+
+    private fun wakeMomentJson(moment: WakeMoment): JSONObject =
+        JSONObject()
+            .put("phrase", moment.hit.phrase)
+            .put("confidence", moment.hit.confidence)
+            .put("partial", moment.hit.partial)
+            .put("at", moment.at)
+            .put("screenLocked", moment.screenLocked ?: JSONObject.NULL)
+
+    private fun metersJson(meters: Meters): JSONObject =
+        JSONObject()
+            .put("cpuMs", meters.cpuMs)
+            .put("batteryPercent", meters.batteryPercent ?: JSONObject.NULL)
+            .put("charging", meters.charging ?: JSONObject.NULL)
+            .put("rejectedWakes", meters.rejectedWakes ?: JSONObject.NULL)
 
     /** What an account key may look like: opaque to native, never an e-mail or a name (no '@', no spaces). */
     private val ACCOUNT_KEY = Regex("^[A-Za-z0-9._:-]{8,128}$")

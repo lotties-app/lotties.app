@@ -88,7 +88,7 @@ function utterance(
     confidences: alternatives.map(() => 0.9),
     engine: 'vosk',
     audioPath: 'ours',
-    wake: { phrase: 'lotes', confidence: 0.9 },
+    wake: { phrase: 'lotes', confidence: 0.9, partial: false },
     paused: false,
     noisy: false,
     listenOnly: false,

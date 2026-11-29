@@ -89,6 +89,14 @@ class AudioLoop(
     private var chunkStart = 0L
     private var lastFedEnd = 0L
 
+    /**
+     * Final spotter results that held a wake phrase below the threshold since this loop started (the soak's rejected
+     * candidates, design 51 section 6.4). Written on the audio thread only, read by the service for its status.
+     */
+    @Volatile
+    var rejectedCandidates: Int = 0
+        private set
+
     private var active: Mode = Mode.Muted
     private var applied = -1
     private var awaiting = false
@@ -427,9 +435,12 @@ class AudioLoop(
 
     private fun inspect(json: String, final: Boolean) {
         val threshold = settings.confidenceMin + if (noisy) settings.raiseBy else 0.0
-        val hit = matcher.find(VoskResults.words(json), threshold)
+        val words = VoskResults.words(json)
+        val hit = matcher.find(words, threshold)
+        // Counted on final results only: a partial repeats the same words many times.
+        if (final && hit == null && matcher.rejected(words, threshold)) rejectedCandidates++
         val confirmed = if (final) hit.also { debounce.reset() } else debounce.partial(hit)
-        if (confirmed != null) woke(confirmed)
+        if (confirmed != null) woke(confirmed.copy(partial = !final))
     }
 
     private fun woke(hit: WakeHit) {

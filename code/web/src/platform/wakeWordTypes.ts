@@ -119,6 +119,34 @@ export interface WakeModelProgress extends WakeModelStatus {
 /** Stage 2 engine: the phone's on-device recogniser fed our audio (Android 13+), or Vosk with the command grammar. */
 export type WakeCommandEngine = 'system' | 'vosk';
 
+/**
+ * The session's last wake (`WakeStatus.lastWake`), for the guided wake test and the listen-only soak (design 51
+ * sections 6.3 and 6.4): kept after the command ends, so a wake with no command is seen too. Engine spellings and
+ * numbers only, never speech.
+ */
+export interface WakeMoment {
+  /** The engine spelling that woke it (from the wake list), never shown as a word. */
+  phrase: string;
+  confidence: number;
+  /** Confirmed by two partial results in a row rather than a final one. */
+  partial: boolean;
+  /** Epoch ms of the end of the wake word (as `WakeUtterance.spokenAt`): a new value is a new wake. */
+  at: number;
+  /** The keyguard showed at the wake; null when native could not tell. */
+  screenLocked: boolean | null;
+}
+
+/** `WakeStatus.meters` (design 51 section 6.5): what native can measure for the soak; null fields are unknown. */
+export interface WakeMeters {
+  /** CPU time of the whole app process since it started (ms), not of the audio thread alone. */
+  cpuMs: number | null;
+  /** Battery level 0-100 as the service reads it for its low-battery stop. */
+  batteryPercent: number | null;
+  charging: boolean | null;
+  /** Final spotter results of this session that held a wake phrase below the threshold (no wake). */
+  rejectedWakes: number | null;
+}
+
 export interface WakeStatus {
   /** The service exists in this build (the `LOTTIES_WAKE_WORD` Gradle flag); false everywhere else. */
   available: boolean;
@@ -154,6 +182,10 @@ export interface WakeStatus {
    * another English region), or tones only (`tones_only`: then no tier B question can be asked, see `ask`).
    */
   speech: 'offline_voice' | 'tones_only' | 'unknown';
+  /** The running (or last) session's last wake; null before its first wake, with no session, or an older service. */
+  lastWake: WakeMoment | null;
+  /** Null with no running session, or from an older service that does not report them. */
+  meters: WakeMeters | null;
 }
 
 export type WakePermissionState = 'granted' | 'denied' | 'prompt';
@@ -236,7 +268,12 @@ export interface WakeUtterance extends WakeRef {
   /** `own_mic`: the system recogniser ignored our audio and opened the microphone itself (our capture went silent). */
   audioPath: 'ours' | 'own_mic' | 'unknown';
   /** The engine spelling that woke it and its confidence: diagnostics for the guided test, never shown as a word. */
-  wake: { phrase: string; confidence: number };
+  wake: {
+    phrase: string;
+    confidence: number;
+    /** Confirmed by two partial results rather than a final one; null when an older service did not say. */
+    partial: boolean | null;
+  };
   /** The person paused after the wake word (the wake tone played). */
   paused: boolean;
   /** Heard while the threshold was raised: tier B (design 51 section 4.3). */

@@ -1,11 +1,12 @@
 import { isWakeLanguage, WAKE_CONFIGS, type WakeLanguage } from '../handsFree/wakeConfig';
+import { clearWakeSoak } from './wakeSoak';
 
 /*
  * The person's wake word choices on this phone, for one account (docs/design/51-wake-word.md sections 7 and 9): the
  * opt-in (she read the explainer and ticked both boxes), the session language, the session limit, night tones and
  * listen-only. Kept in this device's storage with the account key it belongs to: another account reads the defaults
- * (opted out), and sign-out and an account switch remove it (session/deviceState.ts, behind VITE_WAKE_WORD). Never
- * anything heard. Storage may be unavailable: reads then say "off".
+ * (opted out), and sign-out and an account switch remove it and the soak counters (session/deviceState.ts, behind
+ * VITE_WAKE_WORD). Never anything heard. Storage may be unavailable: reads then say "off".
  */
 
 const KEY = 'lotties.wake-word.settings';
@@ -90,12 +91,14 @@ export function writeWakeSettings(owner: string, next: WakeSettings): void {
   for (const listener of listeners) listener();
 }
 
+/** Sign-out and account switch: the choices and the soak counters (wakeSoak.ts) of this phone go. */
 export function clearWakeSettings(): void {
   try {
     window.localStorage.removeItem(KEY);
   } catch {
     // Nothing was saved.
   }
+  clearWakeSoak();
   for (const listener of listeners) listener();
 }
 

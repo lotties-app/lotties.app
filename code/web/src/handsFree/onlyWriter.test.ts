@@ -11,7 +11,8 @@ import { describe, expect, it } from 'vitest';
  * preset, tray or nursing command, nor the store or the outbox directly. The payload functions the rules
  * share with the Pause and Resume taps (timers/pausePayload.ts) are pure. The guided test never reaches
  * the runner. The wake word host (wakeWord/, docs/design/51-wake-word.md section 3.5) is its second caller and
- * writes only through `writeWake`, which claims first; its listen-only answer reaches no writer at all.
+ * writes only through `writeWake`, which claims first; its listen-only answer reaches no writer at all, and neither does
+ * the measurement it feeds (wakeWord/wakeMeasure.ts, whose imports wakeMeasure.test.ts walks).
  */
 
 const SRC = path.resolve(__dirname, '..');
@@ -111,5 +112,12 @@ describe('the only writer of hands-free', () => {
     expect(body).toMatch(/if \(!samePlan\(expected, again\)\) throw new PlanChanged\(\)/);
     const listenOnly = readFileSync(path.join(SRC, 'wakeWord/listenOnly.ts'), 'utf8');
     expect(listenOnly).not.toMatch(/handsFreeRunner|\/db\/|eventCommands/);
+    // The listen-only branch hands the utterance to the measurement (guided wake test, soak; design 51 section 6),
+    // answers `ignored` and returns: no plan, no claim, no write after it.
+    const branch = host.slice(host.indexOf('if (u.listenOnly || this.session?.listenOnly) {'));
+    const listening = branch.slice(0, branch.indexOf('return;'));
+    expect(listening).toMatch(/this\.o\.onListenOnly\?\.\(u\)/);
+    expect(listening).toMatch(/await answerListenOnly\(this\.o\.platform, u\);\s*$/);
+    expect(listening).not.toMatch(/writeWake|planWakeHeard|claim/);
   });
 });

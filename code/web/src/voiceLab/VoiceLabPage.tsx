@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Accordion,
@@ -11,6 +11,7 @@ import {
 import { babyShownName } from '../baby/shownName';
 import type { Baby } from '../db/models';
 import { useLocale } from '../i18n/useLocale';
+import { isNativeApp, nativePlatform } from '../platform/nativeApp';
 import { speechPlatform } from '../platform/speech';
 import type { SpeechPlatform } from '../platform/speechTypes';
 import { SegmentedControl } from '../ui/form';
@@ -35,8 +36,17 @@ interface Props {
   save?: (file: Blob, name: string) => Promise<boolean>;
 }
 
-type Mode = 'try' | 'guided';
-const MODES: readonly Mode[] = ['try', 'guided'];
+type Mode = 'try' | 'guided' | 'wake';
+
+/**
+ * The guided wake test, the listen-only counters and their report (docs/design/51-wake-word.md section 6, task T5):
+ * its chunk only in builds with VITE_WAKE_WORD (none today), and its mode only inside the Android app.
+ */
+const WakeLab =
+  import.meta.env.VITE_WAKE_WORD === 'true' ? lazy(() => import('../wakeWord/WakeLab')) : null;
+const wakeHere = () => WakeLab !== null && isNativeApp() && nativePlatform() === 'android';
+
+const modes = (): readonly Mode[] => (wakeHere() ? ['try', 'guided', 'wake'] : ['try', 'guided']);
 
 /** The phone said it cannot recognise this language on the device: the test cannot run (no fallback). */
 function NoOnDevice({ capabilities }: { capabilities: Capabilities }) {
@@ -127,10 +137,14 @@ export default function VoiceLabPage({ baby, platform, save }: Props) {
         aria-label={t('voiceLab.modes.label')}
         value={mode}
         disabled={lab.speaking !== null}
-        options={MODES.map((value) => ({ value, label: t(`voiceLab.modes.${value}`) }))}
+        options={modes().map((value) => ({ value, label: t(`voiceLab.modes.${value}`) }))}
         onChange={(next) => next && setMode(next)}
       />
-      {mode === 'try' ? (
+      {mode === 'wake' && WakeLab ? (
+        <Suspense fallback={null}>
+          <WakeLab />
+        </Suspense>
+      ) : mode === 'try' ? (
         baby ? (
           <SpeakPanel lab={lab} handsFree={handsFree} />
         ) : (

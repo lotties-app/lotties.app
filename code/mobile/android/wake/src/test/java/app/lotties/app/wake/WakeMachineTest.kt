@@ -53,6 +53,17 @@ class WakeMachineTest {
     }
 
     @Test
+    fun theLastWakeOutlivesTheCommand() {
+        val m = machine(listenOnly = true)
+        assertNull(m.lastWake)
+        val partial = hit.copy(partial = true)
+        m.wake(1_000, partial, speechGoingOn = false, noisy = false)
+        m.tick(1_000 + settings.commandStartWindowMs + 1)
+        assertEquals(Phase.LISTENING, m.phase)
+        assertEquals(partial, m.lastWake)
+    }
+
+    @Test
     fun aCommandInOneBreathIsHandedOverClaimedWrittenAndAnnounced() {
         val m = machine()
         val wake = m.wake(1_000, hit, speechGoingOn = true, noisy = false)

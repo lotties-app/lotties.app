@@ -1,5 +1,6 @@
 package app.lotties.app.wake
 
+import android.app.KeyguardManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
 import androidx.core.app.ServiceCompat
 import org.json.JSONObject
@@ -64,6 +66,8 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
 
     private var startedAtWall = 0L
     private var wakeWall = 0L
+    /** Whether the keyguard showed at the last wake (null: unknown), for `WakeStatus.lastWake`. */
+    private var wakeLocked: Boolean? = null
     private var inCall = false
     private var silencedByOthers = false
     /** Our capture went silent during stage 2 on the system recogniser (AudioPathRule decides at its end). */
@@ -465,6 +469,7 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
         main.post {
             if (torn) return@post
             wakeWall = System.currentTimeMillis() - lagMs
+            wakeLocked = (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked
             machine?.let { perform(it.wake(now(), hit, speechGoingOn, noisy)) }
         }
     }
@@ -643,7 +648,16 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
             models = modelStatus,
             speech = speech,
             session = session,
+            lastWake = current.lastWake?.let { WakeMoment(it, wakeWall, wakeLocked) },
+            meters = meters(),
         )
+    }
+
+    /** CPU time, battery and rejected candidates for the soak (design 51 section 6.5); no speech, no audio. */
+    private fun meters(): Meters {
+        val battery = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        val percent = battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+        return Meters(Process.getElapsedCpuTime(), percent, battery?.isCharging, audio?.rejectedCandidates)
     }
 
     /** A start that never became a session: stopped, with the account and language it was for (no session id). */

@@ -358,6 +358,13 @@ options. Pure and tested: `StartGate` (`StartGateTest`).
 
 - `WakeStatus` adds `language` (the session's, or the cancelled start's; null with none) and `models` (`{ "pt-BR":
   WakeModelStatus, en: WakeModelStatus }`, every language's model; it replaces round 1's single `model`).
+- T5 (measurement, section 6.8) adds `lastWake` (`WakeMoment {phrase, confidence, partial, at, screenLocked}`: the
+  session's last wake, kept after its command, so a wake with no command is seen; `at` is the wall time of the end of the
+  wake word, a new value is a new wake; `screenLocked` is `KeyguardManager.isKeyguardLocked` at the wake, null when
+  unknown; null before the first wake or with no session) and `meters` (`WakeMeters {cpuMs, batteryPercent, charging,
+  rejectedWakes}`: `Process.getElapsedCpuTime` of the whole app process, the battery as the low-battery check reads it,
+  the session's final spotter results that held a wake phrase below the threshold; null with no session). Both are
+  engine spellings and numbers, never speech; the page reads them as null from an older service.
 - `wakeUtterance {id, sessionId, accountKey, language, spokenAt, answerBy, alternatives, confidences, engine,
   audioPath, wake: {phrase, confidence}, paused, noisy, listenOnly}`. `id` is a UUID made at the wake: the event id
   (idempotent). `language` is the session's: parse `alternatives` with it. `spokenAt` (epoch ms, the end of the wake
@@ -365,7 +372,8 @@ options. Pure and tested: `StartGate` (`StartGateTest`).
   (Vosk n-best scores are not probabilities: always null). `audioPath: own_mic` means the system recogniser ignored
   our pipe and opened the microphone itself (T6 measures it); when our capture is still silenced as stage 2 ends,
   another app holds the microphone and the result is dropped (`AudioPathRule`, then `paused mic_taken`).
-  `wake.phrase` is the engine spelling, for the guided test only, never shown as a word. `noisy`: heard while the
+  `wake.phrase` is the engine spelling, for the guided test only, never shown as a word; `wake.partial` (T5) is true
+  when the wake was confirmed by two partial results rather than a final one (null from an older service). `noisy`: heard while the
   threshold was raised: tier B (4.3).
 - `wakeConfirmation {id, sessionId, accountKey, language, token, answer: yes|no|none, answerBy}` after an `ask`:
   `token` is the page's own; `answerBy` only for `yes`.
@@ -697,7 +705,9 @@ or one that happened while the app was closed, the reason until dismissed (with 
   While a session holds the microphone, Speak is disabled with "say “lótis” and the command instead"
   (`voiceLab/useWakeMicHold.ts`). The guided test of `/lab/voice` is not gated (T5 owns it).
 - An app language change stops the session; the person starts it again (no automatic restart).
-- Listen-only plans nothing and counts nothing: the soak counters, the guided wake test and their export are T5.
+- Listen-only plans nothing and writes nothing. Since T5 its branch also hands the utterance to the measurement
+  (`onListenOnly`, before the `ignored` answer, in a try/catch): the guided wake test and the soak counters (section 6.8),
+  which reach no writer either.
 - Not run on a phone: every claim above is the web code with a fake plugin (`fakeWakePlatform.ts`) and a real local
   store; the native side is the JVM-tested contract of 3.7.
 
@@ -995,6 +1005,89 @@ and must never be committed (like `docs/samples/`).
 
 Tuning loop: thresholds, spellings and distractors live in `wakeConfig.json`; a change is made from exported guided-test
 and soak results, re-checked by 6.2 and released with the next build.
+
+### 6.8 As built (T5, 2026-11-29): guided wake test, listen-only soak, report
+
+Behind `VITE_WAKE_WORD` (off, not in `.env.native`; `wakeWordSwitch.test.tsx` lists the new lazy reach from
+`voiceLab/VoiceLabPage.tsx`), Android app only. Where: `/lab/voice` (section 9), a third mode **Wake word** ("Ativação")
+next to Speak and the guided test, shown only in the Android app of a build with the flag; it explains what to do when
+the service is absent or the mode is not turned on. Owner guide: `docs/ANDROID-WAKE-TEST.md` (Portuguese).
+
+**Never writes.** The guided test starts its own session with `listenOnly: true` whatever the person chose in Settings
+(`WakeController.start({listenOnly: true})`), and refuses to start while a session that logs runs ("stop it first").
+Native refuses every claim of a listen-only session and says nothing; the host answers `ignored` from its listen-only
+branch, which hands the utterance to the measurement first and returns (`onlyWriter.test.ts` pins the branch: no plan,
+no claim, no write). The measurement (`wakeWord/wakeMeasure.ts`) is fed with statuses and, from that branch only,
+utterances; it tracks only listen-only sessions, and its modules (`wakeMeasure`, `wakeGuided`, `wakeSoak`, `wakeReport`,
+`wakeReportShare`) reach neither the runner nor the store nor the host (`wakeMeasure.test.ts` walks their imports).
+"What it would have done" is the pure wake parser (`parseWakeAlternatives`, the person's units, no running timer):
+codes and numbers (`command bottle 120 ml`, `not_understood question`), never planned on the log. So a bare "parou" is
+read as if nothing ran, and the tier B checks that need the log (another origin's entry) are not shown; the bottle tier
+can be derived from the amount, `amountsAgree` and `noisy`.
+
+**Guided test** (`wakeGuided.ts`, a port of the iPhone prototype's `GuidedSession`, same prompt ids, kinds and words:
+w1-w6 the wake word alone, c1-c10 wake plus command including c3 "mamadeira de 120 ml" / "bottle of 120 milliliters"
+and c4 "4 onças" / "4 ounces", n1-n5 must not wake, s1 60 s of silence or TV). One prompt at a time; Next, Repeat (both
+attempts kept), Skip, End; the first prompt shows once the session listens, a stop pauses the running step and a new
+start shows the next prompt. Per step: expected, should wake, woke, the engine spelling, confidence, partial or final,
+latency from the step's start (the end of the wake word, `lastWake.at`, minus the moment the prompt showed: the tester's
+reaction included, as on iOS), extra wakes, stage 2's end (`final`: an utterance came; `timeout_empty`: stage 2 ran and
+heard nothing; `no_speech`: no command started), its duration, engine, audio path, noisy, the parse, the keyguard at the
+wake (native) and the page's visibility (`visible`/`hidden`). False wakes during must-not-wake steps and between steps
+are listed. Recognised text (best alternative and the n-best list) only while the tester's switch "Put what the phone
+understood in the report" is on, with the notice next to it; turning it off forgets every text the runs kept. The runs
+live in the controller's memory until cleared, opt-out, sign-out, an account switch or the app closing.
+
+**Wake detection** from native's `lastWake` (a new `at` is a new wake); an older service without it: a session leaving
+`listening` for a wake phase, with the spelling filled in from the utterance. The service may publish the `command`
+phase without a visible `wake_heard` (both effects run before the status is built), so nothing relies on seeing
+`wake_heard`.
+
+**Soak counters** (`wakeSoak.ts`): every listen-only session not started for, or running during, a guided test counts:
+listening time (phases listening to confirming), paused time per reason, wakes per spelling (count, lowest and mean
+confidence, partial), the would-be outcome per wake, rejected candidates (native), pause/stop/start-error/page-gap events
+with reason codes, errors (failure stops, `killed`, start errors), per session start and end, CPU (first and last
+`meters.cpuMs`) and battery (first and last). A minute timer adds up the listening time and saves; a session the page
+left open (the app was closed or killed) is closed at its last update when the page comes back and named by native's
+`lastStop` (`killed`, `reboot`); the same session seen again after the page was closed records a `page_gap` (its time
+is not counted). Stored per account (`lotties.wake-word.soak`, the account key as owner, no speech, newest 300 wakes,
+100 events, 30 sessions kept); cleared by Reset, opt-out (`forgetAll`), sign-out and an account switch
+(`clearWakeSettings`); a clear bumps a generation so a later status or the dispose never writes the old counters back.
+
+**Battery and CPU (6.5), honestly.** What is measured: the battery level (1 % steps) and charging state at each status
+(native `BatteryManager`, the same read as the low-battery stop), the app process's CPU time (`Process.getElapsedCpuTime`:
+the whole process, WebView included, not the audio thread alone), listening hours, hence points per listening hour over
+the sessions that ran unplugged from start to end. Not measured: `BATTERY_PROPERTY_CURRENT_NOW`, the audio thread's CPU
+or real-time factor, `dumpsys batterystats`, thermal state, energy per component, and any time the page was not running
+(statuses are events; the timer runs only while the page does).
+
+**Report** (`wakeReport.ts`): a readable summary, then the JSON, format `lotties-wake-guided` version 1, the iPhone
+prototype's format (same top-level keys `format`, `version`, `meta`, `codes`, `runs`; the same step, false-wake and
+summary fields; ISO times without milliseconds; sorted keys; absent values left out). Android adds `meta.platform`,
+`android`, `units`, the command's n-best list, confidences, engine, audio path, noisy, paused and `parse`, and a top-level
+`soak` object; an iPhone reader ignores them. It holds the app version and build, the phone model and Android version as
+the WebView's user agent gives them (possibly reduced), the language, the state codes, the runs and the counters; never
+audio, an account key, a session id, a member, a baby or the device name. The technical file is in English, as the
+iPhone prototype's; every string on the screens around it is translated (`locales/*/wakeLab.json`). The screen shows
+the preview first (with a warning when it holds recognised text); then **Share** (the app's own export path,
+`platform/nativeShell.ts` `shareFile`: a `lotties-wake-report-YYYYMMDD-HHMMSS.txt` in the app's cache, then the share
+sheet; no new dependency) or **Copy** (clipboard). The cache file is deleted when the preview closes and at the next
+start of the wake host (`deleteWakeReportFiles`, only files with that prefix), not when the sheet returns (on Android it
+returns once the other app opened, which may read the file later). Nothing is logged, stored (except the counters) or
+sent by the app; no audio is recorded.
+
+**Native additions (small, compiled and unit-tested by CI only):** `WakeHit.partial` (set by `AudioLoop.inspect`,
+`WakeWire` `wake.partial`), `WakeMatcher.rejected` and `AudioLoop.rejectedCandidates` (final results only; a partial
+repeats the same words), `WakeMachine.lastWake`, the service's `wakeLocked` and `meters()`, `WakeWire.status(...,
+lastWake, meters)` with `WakeMoment` and `Meters`; tests in `WakeWireTest`, `VoskResultsTest`, `WakeMachineTest`.
+
+**Only a device can verify:** that a wake with no command shows its spelling and confidence (the `lastWake` path); the
+keyguard flag; that the CPU and battery numbers are plausible; that the page keeps receiving statuses for hours with the
+screen off (else the soak's listening time is short and a `page_gap` or a `killed` shows); that the share sheet hands the
+text file to e-mail, WhatsApp and Drive and that the clipboard works in the WebView; the model string of the user agent;
+the acceptance targets of 6.7 themselves. The owner's test build needs both flags: the CI artifact
+`android-debug-apk-wake-word` has the native service but its web bundle is built without `VITE_WAKE_WORD`, so it shows
+no wake screens (open point for the orchestrator).
 
 ## 7. Privacy and consent (question F)
 

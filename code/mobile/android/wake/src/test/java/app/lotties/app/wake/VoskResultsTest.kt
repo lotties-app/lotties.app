@@ -1,7 +1,9 @@
 package app.lotties.app.wake
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Vosk's JSON (shapes of vosk-api recognizer.cc) to wakes, yes/no and n-best texts (design 51 sections 2.2, 4.1). */
@@ -34,6 +36,15 @@ class VoskResultsTest {
         val unsure = listOf(HeardWord("peça", 0.0, 0.3, 0.95), HeardWord("ao", 0.3, 0.4, 0.5), HeardWord("lotes", 0.4, 0.8, 0.95))
         // The long form fails on "ao"; the bare "lotes" still wakes.
         assertEquals(WakeHit("lotes", 0.95, 0.8), matcher.find(unsure, 0.8))
+    }
+
+    @Test
+    fun aWakePhraseBelowTheThresholdIsARejectedCandidate() {
+        val low = listOf(HeardWord("marque", 0.0, 0.3, 0.9), HeardWord("lotes", 0.3, 0.7, 0.62))
+        assertTrue(matcher.rejected(low, 0.8))
+        assertFalse(matcher.rejected(low, 0.6))
+        assertFalse(matcher.rejected(listOf(HeardWord("lote", 0.0, 0.4, 0.99)), 0.8))
+        assertFalse(matcher.rejected(emptyList(), 0.8))
     }
 
     @Test

@@ -184,6 +184,10 @@ class WakeMachine(
     var pausedUntil: Long? = null
         private set
 
+    /** The session's last wake (kept after the command, unlike `wakeHit`): the guided test and the soak read it. */
+    var lastWake: WakeHit? = null
+        private set
+
     private var wakeAt = 0L
     private var wakeHit: WakeHit? = null
     private var wakeNoisy = false
@@ -218,6 +222,7 @@ class WakeMachine(
         if (phase != Phase.LISTENING) return emptyList()
         wakeAt = now
         wakeHit = hit
+        lastWake = hit
         wakeNoisy = noisy
         toneAt = null
         val effects = listOf(Effect.Mute) + enter(Phase.WAKE_HEARD, now)

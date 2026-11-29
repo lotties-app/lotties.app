@@ -11,8 +11,11 @@ import org.json.JSONObject
 /** One recognised word with its MBR confidence and its times on the recogniser's clock (seconds of audio fed). */
 data class HeardWord(val word: String, val start: Double, val end: Double, val conf: Double)
 
-/** A wake: the engine spelling heard, its lowest word confidence, and where it ended on the recogniser's clock. */
-data class WakeHit(val phrase: String, val confidence: Double, val endSeconds: Double)
+/**
+ * A wake: the engine spelling heard, its lowest word confidence, and where it ended on the recogniser's clock.
+ * `partial`: it was confirmed by two partial results in a row, not by a final one (the guided test reports it).
+ */
+data class WakeHit(val phrase: String, val confidence: Double, val endSeconds: Double, val partial: Boolean = false)
 
 enum class ConfirmAnswer(val wire: String) { YES("yes"), NO("no"), NONE("none") }
 
@@ -83,6 +86,13 @@ class WakeMatcher(phrases: List<String>) {
         }
         return best
     }
+
+    /**
+     * A rejected candidate (the soak counts them, design 51 section 6.4): `words` hold a wake phrase, but no word of it
+     * reached `threshold`, so no wake. Engine spellings only, never anything else heard.
+     */
+    fun rejected(words: List<HeardWord>, threshold: Double): Boolean =
+        find(words, threshold) == null && find(words, 0.0) != null
 
     companion object {
         const val END_TOLERANCE_S = 0.1

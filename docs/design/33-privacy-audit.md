@@ -963,7 +963,19 @@ consent + per-device boxes). Nobody re-accepts; no build becomes stale. This is 
 review: no lawyer has approved it. LGPD points (art. 14, other people's voices, the household notice) are design 51
 section 7; the legal-basis bullet of section 21 is not changed here (open, as design 51 says).
 
-Open points: the iOS mode (queue and snapshot on the phone) is not built and not in the policy; the guided wake test,
-the listen-only soak counters and their export (design 51 sections 6.3 and 6.4, task T5) are not built: when they are,
-their stored data (soak counters, export) needs this section and the policy updated; Play foreground-service and Data
-safety texts (owner).
+- **Its tests (T5, same policy 21, design 51 section 6.8):** the guided wake test and the listen-only soak log nothing
+  and say nothing (a listen-only session: native refuses every claim; the host's listen-only branch answers `ignored`;
+  the measurement reaches no writer, `wakeMeasure.test.ts`). **New stored data on the phone:** the soak counters
+  (`lotties.wake-word.soak`, per account key: times, counts, engine spellings, confidences, would-be outcome codes,
+  pause/stop/error reason codes, battery level and charging, the app process's CPU time; never sound or words), until
+  Reset, opt-out, sign-out or an account switch (`clearWakeSettings`). **In memory only:** the guided runs, and the
+  recognised text of the test's steps (and of false wakes during them) only while the tester's switch is on (cleared when
+  turned off). **Leaves the phone only on her tap:** a report she previews, then shares through the app's share sheet
+  (a text file in the app's cache, deleted when the preview closes and at the next start) or copies; it holds the app
+  version, phone model and Android version from the WebView's user agent, language, units, state codes, the runs and the
+  counters, never an account, session id, member, baby or audio. No recipient of ours, no network call.
+  `dataFlows.ts` `wakeWord`: `derivedText: 'memoryUntilExported'`, `testCounters: 'deviceNoSpeech'`. Policy 21 was
+  extended in place (not yet published: main is at 20) with the digest of consent entry `2026-11-29.1` updated.
+
+Open points: the iOS mode (queue and snapshot on the phone) is not built and not in the policy; Play foreground-service
+and Data safety texts (owner).

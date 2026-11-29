@@ -66,9 +66,11 @@ export interface OnDeviceFlow {
   rawSignal: { stored: false; sent: false };
   /**
    * Text made from the signal. `none`: the cry monitor makes only a score. `memoryUntilExported`: the recognised text stays in
-   * memory on the screen until she leaves it; only the guided test's records (fixed test phrases) can leave the phone, in a
-   * results file she exports herself (what is said in Speak is never exported). `memoryOnly`: parsed in memory and dropped,
-   * never shown, kept or exported (the wake word mode).
+   * memory (hands-free: on the screen until she leaves it; the wake word mode: parsed and dropped, except in its guided test,
+   * where the text of the test's steps is kept in the app's memory only while she turns on its switch); only a guided test's
+   * records (fixed test phrases) can leave the phone, in a results file or report she looks at and exports herself (what is
+   * said in Speak, or to the wake word outside its guided test, is never exported). `memoryOnly`: parsed in memory and
+   * dropped, never shown, kept or exported.
    */
   derivedText: 'none' | 'memoryUntilExported' | 'memoryOnly';
   /**
@@ -92,6 +94,12 @@ export interface OnDeviceFlow {
    * screen locked included, with a notification the whole time (the wake word mode).
    */
   listening?: 'background';
+  /**
+   * Test counters kept on the device (the wake word mode's listen-only soak, docs/design/51-wake-word.md section 6.4):
+   * times, counts, codes, battery and processor readings, never sound or words, per account, until reset, opt-out or
+   * sign-out; they leave the phone only in the report she shares herself.
+   */
+  testCounters?: 'deviceNoSpeech';
   /** Companies that receive something because of it from Lotties (the cry monitor: the encrypted alert to opted-in family members). */
   recipients: readonly ThirdPartyId[];
   /** The platforms that offer it. */
@@ -135,6 +143,7 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
   {
     // Policy 21: listening for "lótis" / "Lotties" (docs/design/51-wake-word.md section 7), built behind VITE_WAKE_WORD and
     // the Android flag LOTTIES_WAKE_WORD, in no published app: the policy says it is not available to the public yet.
+    // Its guided test and listen-only counters (design 51 section 6, T5) are in the same version: not published either.
     id: 'wakeWord',
     status: 'notPublic',
     permissions: ['microphone', 'notifications'],
@@ -142,11 +151,12 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     defaultOn: false,
     consentBy: 'self',
     rawSignal: { stored: false, sent: false },
-    derivedText: 'memoryOnly',
+    derivedText: 'memoryUntilExported',
     savedEntries: 'spokenCommands',
     dataCategory: 'handsFree',
     modelFrom: ['ownServer', 'phoneSystem'],
     listening: 'background',
+    testCounters: 'deviceNoSpeech',
     recipients: [],
     platforms: ['android'],
   },

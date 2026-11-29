@@ -210,6 +210,15 @@ describe('the data flows behind the privacy policy', () => {
       anyone: /Anyone near the phone, and the TV, is heard and can give a command/,
       yes: /logged only after you say “yes”/,
       kept: /turning it off deletes the models and that record, and signing out deletes all of it/,
+      tests:
+        /a guided test, where you read fixed prompts aloud, and a listen-only mode; in both, nothing is logged and nothing is said/,
+      counters:
+        /keep counters on the phone: .* never any sound or words\. They stay until you reset them, turn it off or sign out/,
+      report:
+        /leave the phone only in a report you look at first and then share or copy yourself, to wherever you choose/,
+      reportHolds: /never your account or any baby data/,
+      textSwitch:
+        /only if you turn on a switch for that, and anyone speaking nearby may be in that text/,
     },
     'pt-BR': {
       name: /Ouvir “lótis” \(em inglês, “Lotties”\)/,
@@ -228,6 +237,15 @@ describe('the data flows behind the privacy policy', () => {
       anyone: /Qualquer pessoa perto do celular, e a TV, é ouvida e pode dar um comando/,
       yes: /só são registrados depois que você diz “sim”/,
       kept: /desligar apaga os modelos e esse registro, e sair da conta apaga tudo/,
+      tests:
+        /um teste guiado, em que você lê em voz alta frases fixas, e um modo só ouvir; nos dois, nada é registrado e nada é dito/,
+      counters:
+        /guardar contadores no celular: .* nunca nenhum som nem palavra\. Eles ficam até você zerá-los, desligar ou sair da conta/,
+      report:
+        /só saem do celular em um relatório que você vê antes e depois compartilha ou copia você mesmo, para onde escolher/,
+      reportHolds: /nunca sua conta nem dados de bebê/,
+      textSwitch:
+        /só entra nele se você ligar uma opção para isso, e qualquer pessoa falando por perto pode estar nesse texto/,
     },
   };
 
@@ -242,7 +260,9 @@ describe('the data flows behind the privacy policy', () => {
       expect(flow.permissions).toEqual(['microphone', 'notifications']);
       expect(flow.modelFrom).toEqual(['ownServer', 'phoneSystem']);
       expect(flow.listening).toBe('background');
-      expect(flow.derivedText).toBe('memoryOnly');
+      // Parsed and dropped, except the guided test's steps with its switch on, until exported (design 51 section 6.6).
+      expect(flow.derivedText).toBe('memoryUntilExported');
+      expect(flow.testCounters).toBe('deviceNoSpeech');
       expect(flow.recipients).toEqual([]);
       // "Not available to the public" stays true only while no published build turns the mode on.
       const native = readFileSync(resolve(__dirname, '..', '..', '.env.native'), 'utf8');
@@ -261,6 +281,16 @@ describe('the data flows behind the privacy policy', () => {
           locale === 'en'
             ? /Listening for “Lotties”: nothing heard is kept/
             : /Ouvir “lótis”: nada do que é ouvido é guardado/,
+        );
+        expect(JSON.stringify(sectionOf(locale, 'retention'))).toMatch(
+          locale === 'en'
+            ? /Its listen-only counters \(no sound, no words\) stay on the phone until you reset them/
+            : /Os contadores do modo só ouvir \(sem som, sem palavras\) ficam no celular até você zerá-los/,
+        );
+        expect(JSON.stringify(sectionOf(locale, 'device-storage'))).toMatch(
+          locale === 'en'
+            ? /the counters of its listen-only test \(times, counts, codes, battery and processor readings\)/
+            : /os contadores do seu teste só ouvir \(horários, contagens, códigos, leituras de bateria e de processador\)/,
         );
         expect(JSON.stringify(sectionOf(locale, 'device-storage'))).toMatch(
           locale === 'en'

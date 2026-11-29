@@ -124,7 +124,8 @@ class WakeWireTest {
         assertEquals("pt-BR", json.getString("language"))
         assertEquals("own_mic", json.getString("audioPath"))
         assertEquals(JSONObject.NULL, json.getJSONArray("confidences").get(1))
-        assertEquals(setOf("phrase", "confidence"), json.getJSONObject("wake").keyNames())
+        assertEquals(setOf("phrase", "confidence", "partial"), json.getJSONObject("wake").keyNames())
+        assertFalse(json.getJSONObject("wake").getBoolean("partial"))
     }
 
     @Test
@@ -148,9 +149,12 @@ class WakeWireTest {
             setOf(
                 "available", "sessionId", "accountKey", "language", "phase", "reason", "since", "sessionEndsAt",
                 "pausedUntil", "listenOnly", "night", "commandEngine", "noisy", "missingWords", "models", "speech",
+                "lastWake", "meters",
             ),
             json.keyNames(),
         )
+        assertEquals(JSONObject.NULL, json.get("lastWake"))
+        assertEquals(JSONObject.NULL, json.get("meters"))
         assertEquals("pt-BR", json.getString("language"))
         assertEquals(setOf("pt-BR", "en"), json.getJSONObject("models").keyNames())
         assertEquals(
@@ -172,6 +176,35 @@ class WakeWireTest {
         val off = WakeWire.status(Phase.OFF, null, null, null, null, false, false, null, false, emptyList(), emptyMap(), "unknown")
         assertEquals(JSONObject.NULL, off.get("accountKey"))
         assertEquals(JSONObject.NULL, off.get("language"))
+    }
+
+    @Test
+    fun aStatusCarriesTheLastWakeAndTheMetersWithoutSpeech() {
+        val json = WakeWire.status(
+            Phase.LISTENING, null, 1, null, null, true, false, CommandEngine.SYSTEM, false, emptyList(), emptyMap(),
+            "unknown", ref,
+            lastWake = WakeMoment(WakeHit("lotes", 0.88, 1.2, partial = true), 1_700_000_000_000, null),
+            meters = Meters(cpuMs = 12_345, batteryPercent = 81, charging = false, rejectedWakes = 3),
+        )
+        val wake = json.getJSONObject("lastWake")
+        assertEquals(setOf("phrase", "confidence", "partial", "at", "screenLocked"), wake.keyNames())
+        assertEquals("lotes", wake.getString("phrase"))
+        assertTrue(wake.getBoolean("partial"))
+        assertEquals(1_700_000_000_000, wake.getLong("at"))
+        assertEquals(JSONObject.NULL, wake.get("screenLocked"))
+        val meters = json.getJSONObject("meters")
+        assertEquals(setOf("cpuMs", "batteryPercent", "charging", "rejectedWakes"), meters.keyNames())
+        assertEquals(12_345, meters.getLong("cpuMs"))
+        assertEquals(81, meters.getInt("batteryPercent"))
+        assertFalse(meters.getBoolean("charging"))
+        assertEquals(3, meters.getInt("rejectedWakes"))
+        val unknown = WakeWire.status(
+            Phase.LISTENING, null, 1, null, null, true, false, null, false, emptyList(), emptyMap(), "unknown", ref,
+            meters = Meters(cpuMs = 1, batteryPercent = null, charging = null, rejectedWakes = null),
+        ).getJSONObject("meters")
+        assertEquals(JSONObject.NULL, unknown.get("batteryPercent"))
+        assertEquals(JSONObject.NULL, unknown.get("charging"))
+        assertEquals(JSONObject.NULL, unknown.get("rejectedWakes"))
     }
 
     @Test

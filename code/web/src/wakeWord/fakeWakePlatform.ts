@@ -66,6 +66,8 @@ export class FakeWakePlatform implements WakeWordPlatform {
     missingWords: [],
     models: { 'pt-BR': READY, en: READY },
     speech: 'offline_voice',
+    lastWake: null,
+    meters: null,
   };
 
   constructor(options: FakeWakeOptions = {}) {
@@ -90,6 +92,34 @@ export class FakeWakePlatform implements WakeWordPlatform {
     const sessionId = `session-${this.serial}`;
     this.emitState({ sessionId, accountKey, language, phase: 'listening', reason: null, ...patch });
     return sessionId;
+  }
+
+  /**
+   * A wake of the running session as native reports it: the status with a new `lastWake` (phase `command` when the
+   * person goes on talking, else `wake_heard`), as the service publishes it.
+   */
+  wake(
+    phrase: string,
+    confidence: number,
+    options: {
+      at?: number;
+      partial?: boolean;
+      phase?: 'wake_heard' | 'command';
+      screenLocked?: boolean | null;
+    } = {},
+  ): void {
+    const at = options.at ?? this.now();
+    this.emitState({
+      phase: options.phase ?? 'command',
+      since: at,
+      lastWake: {
+        phrase,
+        confidence,
+        partial: options.partial ?? false,
+        at,
+        screenLocked: options.screenLocked ?? null,
+      },
+    });
   }
 
   /** Sends an utterance (only to the account it names) and waits for it to be answered or to time out. */

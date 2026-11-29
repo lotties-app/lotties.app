@@ -13,6 +13,8 @@ import {
 import { wakeErrorCode } from '../platform/wakeWord';
 import { phaseHoldsMicrophone } from './wakeActivity';
 import { WakeHost, wakeAccountKey, type WakeAppState } from './wakeHost';
+import { WakeMeasure, type WakeMeasureOptions } from './wakeMeasure';
+import { deleteWakeReportFiles } from './wakeReportShare';
 import { readWakeSettings, writeWakeSettings, type WakeSettings } from './wakeSettings';
 
 /*
@@ -73,10 +75,14 @@ export interface WakeControllerOptions {
   appLanguage: () => WakeLanguage | null;
   /** Records the optional consent `wake_word` (design 51 section 7). */
   recordConsent: (granted: boolean) => void;
+  /** Tests: the measurement's clock and timers. */
+  measure?: Omit<WakeMeasureOptions, 'owner'>;
 }
 
 export class WakeController {
   readonly accountKey: string;
+  /** The guided wake test and the soak counters of this account (design 51 sections 6.3 to 6.5). */
+  readonly measure: WakeMeasure;
   private readonly o: WakeControllerOptions;
   private readonly host: WakeHost;
   private view: WakeView = EMPTY;
@@ -85,15 +91,23 @@ export class WakeController {
   constructor(options: WakeControllerOptions) {
     this.o = options;
     this.accountKey = wakeAccountKey(options.db.name);
+    this.measure = new WakeMeasure({ ...options.measure, owner: this.accountKey });
     this.host = new WakeHost({
       platform: options.platform,
       db: options.db,
       accountKey: this.accountKey,
       app: options.app,
-      onStatus: (status) => this.onStatus(status),
+      onStatus: (status) => {
+        this.measure.status(status);
+        this.onStatus(status);
+      },
       onModelProgress: (progress) =>
         this.set({ models: { ...this.view.models, [progress.language]: progress } }),
-      onLastStop: (lastStop) => this.set({ lastStop }),
+      onLastStop: (lastStop) => {
+        this.measure.lastStop(lastStop);
+        this.set({ lastStop });
+      },
+      onListenOnly: (utterance) => this.measure.utterance(utterance, options.app().units),
     });
   }
 
@@ -136,12 +150,15 @@ export class WakeController {
     const status = await this.o.platform.status();
     if (!status.available) return;
     this.set({ available: true, models: { ...status.models } });
+    // A report file a share left behind when the app ended (wakeReportShare.ts).
+    void deleteWakeReportFiles();
     await this.host.mount();
     await this.refreshPermissions();
   }
 
   async dispose(): Promise<void> {
     await this.host.dispose();
+    this.measure.dispose();
     this.listeners.clear();
   }
 
@@ -162,6 +179,8 @@ export class WakeController {
     const wasIn = this.settings().optedIn;
     this.saveSettings({ optedIn: false });
     if (wasIn) this.o.recordConsent(false);
+    // Leaving the mode forgets its measurements on this phone (the guided runs and the soak counters).
+    this.measure.forgetAll();
     await this.o.platform.deleteModel().catch(() => undefined);
   }
 
@@ -191,13 +210,17 @@ export class WakeController {
     if (status) this.set({ models: { ...this.view.models, ...status.models } });
   }
 
-  /** Step 3 of the contract, from a tap: the language's data, the person's choices, `commandEngine: auto`. */
-  async start(): Promise<void> {
+  /**
+   * Step 3 of the contract, from a tap: the language's data, the person's choices, `commandEngine: auto`. The guided
+   * wake test starts it with `listenOnly: true` whatever the choice is: it never logs and never speaks.
+   */
+  async start(override: { listenOnly?: true } = {}): Promise<boolean> {
     const language = this.sessionLanguage();
     const settings = this.settings();
+    const listenOnly = override.listenOnly ?? settings.listenOnly;
     if (!language || !settings.optedIn || wakeModelPathFor(language) === null) {
       this.set({ startProblem: 'invalid' });
-      return;
+      return false;
     }
     const data = wakeLanguageData(language);
     this.set({ starting: true, startProblem: null, stopNotice: null });
@@ -207,12 +230,16 @@ export class WakeController {
         locale: data.recognizerTag,
         limitHours: settings.limitHours,
         night: settings.night,
-        listenOnly: settings.listenOnly,
+        listenOnly,
         commandEngine: 'auto',
         commandGrammar: data.commandGrammar,
       });
+      return true;
     } catch (error) {
-      this.set({ startProblem: wakeErrorCode(error) });
+      const code = wakeErrorCode(error);
+      this.measure.startError(code, listenOnly);
+      this.set({ startProblem: code });
+      return false;
     } finally {
       this.set({ starting: false });
     }
