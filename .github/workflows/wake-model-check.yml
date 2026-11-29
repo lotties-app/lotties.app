@@ -1,20 +1,24 @@
 name: Wake model check
 
-# The wake word data against the real speech model (docs/design/51-wake-word.md section 6.2): downloads the pinned
-# vosk-model-small-pt-0.3 from its author, checks the published size and MD5 and the pinned SHA-256 (prints the
-# computed one, which is how the pin was obtained), and fails on any grammar word of
-# code/web/src/handsFree/wakeConfig.json (wake spellings, [unk] or distractors, yes/no words) or of the stage 2 command
-# grammar code/web/src/handsFree/commandGrammar.json that is not in the model's vocabulary, printing every miss. Then,
-# when pinned, runs the image build's own fetch script the same way. No secret; the model stays in the runner and is
-# never uploaded. Runs for pull requests that touch the wake data or this check,
-# or by hand.
+# The wake word data against the real speech models (docs/design/51-wake-word.md sections 6.2 and 15), one language
+# after the other (code/web/src/handsFree/wakeLanguages.json: pt-BR vosk-model-small-pt-0.3, en
+# vosk-model-small-en-us-0.15): downloads each pinned model from its author, checks the published size and MD5 and the
+# pinned SHA-256 (prints the computed one, which is how each pin was obtained), and fails on any grammar word of that
+# language's wake config (wake spellings, [unk] or distractors, yes/no words) or of its stage 2 command grammar that is
+# not in the model's vocabulary, printing every miss. Then, when every model is pinned, runs the image build's own
+# fetch script the same way. No secret; the models stay in the runner and are never uploaded. Runs for pull requests
+# that touch the wake data or this check, or by hand.
 on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'code/web/src/handsFree/wakeLanguages.json'
       - 'code/web/src/handsFree/wakeConfig.json'
+      - 'code/web/src/handsFree/wakeConfig.*.json'
       - 'code/web/src/handsFree/wakeModel.json'
+      - 'code/web/src/handsFree/wakeModel.*.json'
       - 'code/web/src/handsFree/commandGrammar.json'
+      - 'code/web/src/handsFree/commandGrammar.*.json'
       - 'code/web/scripts/wake-model-check.py'
       - 'code/web/scripts/wake-model-check.requirements.txt'
       - 'code/web/scripts/fetch-wake-model.mjs'
@@ -31,7 +35,7 @@ jobs:
   check:
     name: Check the wake words against the model's vocabulary
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -46,12 +50,17 @@ jobs:
             cffi==1.17.1 requests==2.32.3 tqdm==4.67.1 srt==3.5.3
           "$RUNNER_TEMP/venv/bin/pip" install --disable-pip-version-check --no-deps --require-hashes \
             -r code/web/scripts/wake-model-check.requirements.txt
-      - name: Download, verify and check the vocabulary
+      - name: Download, verify and check the vocabulary (every language)
         run: '"$RUNNER_TEMP/venv/bin/python" -I code/web/scripts/wake-model-check.py "$RUNNER_TEMP/wake-model"'
-      - name: The image build's fetch script accepts the pinned model
+      - name: The image build's fetch script accepts the pinned models
         run: |
-          if [ "$(node -p "require('./code/web/src/handsFree/wakeModel.json').sha256 === null")" = true ]; then
-            echo "Not pinned: the image build refuses to serve the model (the step above failed for the same reason)."
+          unpinned=$(node -e '
+            const dir = "./code/web/src/handsFree/";
+            const languages = require(dir + "wakeLanguages.json");
+            console.log(Object.entries(languages).filter(([, f]) => require(dir + f.model).sha256 === null).map(([l]) => l).join(" "));
+          ')
+          if [ -n "$unpinned" ]; then
+            echo "Not pinned: $unpinned. The image build refuses to serve an unpinned model (the step above failed for the same reason)."
             exit 1
           fi
           node code/web/scripts/fetch-wake-model.mjs --out "$RUNNER_TEMP/served"

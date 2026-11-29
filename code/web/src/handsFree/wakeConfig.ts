@@ -1,20 +1,34 @@
 /**
- * The wake word mode's data (docs/design/51-wake-word.md sections 2.3, 2.5, 4.1 and 6.7), kept as versioned JSON so
- * the web and both native hosts read the same values and tuning is a data change:
- *  - wakeConfig.json: the engine spellings of "lótis" (the person says "lótis", the Vosk model only knows stand-ins
- *    such as "lotes"), the garbage path for everything else, the yes/no words of the spoken confirmation, the starting
- *    threshold and the time and session limits, and how the command recogniser writes "lótis" (`recognized`, read by
- *    the parser only, never a grammar word);
- *  - wakeModel.json: the speech model pin (vosk-model-small-pt-0.3, Apache-2.0): its upstream URL, the size and MD5
- *    the publisher lists, and the SHA-256 Lotties pins (null until the first wake-model-check run printed it). The web
- *    image serves the file only when pinned (scripts/fetch-wake-model.mjs, WAKE_MODEL=true), at wakeModelPath().
+ * The wake word mode's data (docs/design/51-wake-word.md sections 2.3, 2.5, 4.1, 6.7 and 15), kept as versioned JSON
+ * per language so the web and both native hosts read the same values and tuning is a data change. wakeLanguages.json
+ * names the three files of each language (pt-BR: wakeConfig.json, wakeModel.json, commandGrammar.json, the first
+ * language, whose names stay as they were; en: the same names with `.en`):
+ *  - the wake config: the engine spellings of the wake word (pt-BR: the person says "lótis", the Vosk model only knows
+ *    stand-ins such as "lotes"; en: she says "Lotties", the model knows "lottie's"), the garbage path for everything
+ *    else, the yes/no words of the spoken confirmation, the starting threshold and the time and session limits, and how
+ *    the command recogniser writes the wake word (`recognized`, read by the parser only, never a grammar word);
+ *  - the model pin (vosk-model-small-pt-0.3, vosk-model-small-en-us-0.15, both Apache-2.0): its upstream URL, the size
+ *    and MD5 the publisher lists, and the SHA-256 Lotties pins (null until the first wake-model-check run printed it).
+ *    The web image serves a file only when pinned (scripts/fetch-wake-model.mjs, WAKE_MODEL=true), at wakeModelPath().
  *
  * Every grammar word must be in the model's vocabulary: Vosk silently drops a missing word from a grammar, so
  * .github/workflows/wake-model-check.yml fails on any miss (same word rule as wakeGrammarWords) and the native hosts
  * must refuse to listen when one is missing. Nothing here is user data. Keep this module free of DOM or Node APIs.
  */
+import configEn from './wakeConfig.en.json';
 import config from './wakeConfig.json';
+import languageFiles from './wakeLanguages.json';
+import modelEn from './wakeModel.en.json';
 import model from './wakeModel.json';
+
+/** The languages of the wake word mode: the parser's (voice/numberWords.ts `SpeechLocale`). */
+export type WakeLanguage = 'pt-BR' | 'en';
+
+export const WAKE_LANGUAGES: readonly WakeLanguage[] = ['pt-BR', 'en'];
+
+export function isWakeLanguage(value: unknown): value is WakeLanguage {
+  return WAKE_LANGUAGES.some((language) => language === value);
+}
 
 export interface WakeConfig {
   version: number;
@@ -45,7 +59,8 @@ export interface WakeConfig {
    */
   recognized: { spellings: string[]; askForms: string[] };
   /**
-   * Everything that is not the wake word: `word` ("[unk]") when the model has it; else the distractor phrases; with
+   * Everything that is not the wake word: `word` ("[unk]") when the model has it, and the distractor phrases: near
+   * misses that must win over the wake phrases (en: "lottie", a person's name, and "lots of"; pt-BR: none). With
    * neither, the hosts refuse to listen (state "model problem"), never a grammar of wake phrases alone.
    */
   garbage: { word: string; distractors: string[] };
@@ -80,8 +95,30 @@ export interface WakeModel {
   checksumSource: string;
 }
 
-export const WAKE_CONFIG: WakeConfig = config;
-export const WAKE_MODEL: WakeModel = model;
+/** The files of one language (wakeLanguages.json), relative to this folder: what CI, the image build and Gradle read. */
+export interface WakeLanguageFiles {
+  config: string;
+  model: string;
+  commandGrammar: string;
+}
+
+export const WAKE_LANGUAGE_FILES: Readonly<Record<WakeLanguage, WakeLanguageFiles>> = languageFiles;
+
+/** The wake config of each language. */
+export const WAKE_CONFIGS: Readonly<Record<WakeLanguage, WakeConfig>> = {
+  'pt-BR': config,
+  en: configEn,
+};
+
+/** The model pin of each language. */
+export const WAKE_MODELS: Readonly<Record<WakeLanguage, WakeModel>> = {
+  'pt-BR': model,
+  en: modelEn as WakeModel,
+};
+
+/** The pt-BR data (the first language; every caller before English read these). */
+export const WAKE_CONFIG: WakeConfig = WAKE_CONFIGS['pt-BR'];
+export const WAKE_MODEL: WakeModel = WAKE_MODELS['pt-BR'];
 
 /** Published folder of the model, relative to the app's base URL (served by nginx, never in the Vite output). */
 export const WAKE_MODEL_DIR = 'models/wake';
@@ -94,6 +131,11 @@ export const WAKE_MODEL_DIR = 'models/wake';
 export function wakeModelPath(pin: Pick<WakeModel, 'name' | 'sha256'> = WAKE_MODEL): string | null {
   if (!pin.sha256) return null;
   return `${WAKE_MODEL_DIR}/${pin.name}-${pin.sha256.slice(0, 12)}.zip`;
+}
+
+/** `wakeModelPath` of a language's pin: each language has its own file (null while it is not pinned). */
+export function wakeModelPathFor(language: WakeLanguage): string | null {
+  return wakeModelPath(WAKE_MODELS[language]);
 }
 
 const words = (phrase: string) => phrase.split(' ').filter(Boolean);
@@ -114,32 +156,49 @@ export function wakeGrammarWords(c: WakeConfig = WAKE_CONFIG): string[] {
   return [...new Set(all)];
 }
 
-/** A lower-case pt-BR phrase of single-space-separated words, in NFC (the form of the model's word list). */
-const PHRASE = /^[a-zà-ÿ]+( [a-zà-ÿ]+)*$/u;
+/**
+ * A lower-case phrase of single-space-separated words, in NFC (the form of the model's word list): pt-BR words with
+ * accents; English words of ASCII letters with at most one inner apostrophe ("lottie's", as the English model writes
+ * possessives and contractions).
+ */
+const PHRASES: Readonly<Record<WakeLanguage, RegExp>> = {
+  'pt-BR': /^[a-zà-ÿ]+( [a-zà-ÿ]+)*$/u,
+  en: /^[a-z]+(?:'[a-z]+)?( [a-z]+(?:'[a-z]+)?)*$/,
+};
+
+/** The phrase rule of `language` (pt-BR's for a language that is not one: the data is refused anyway). */
+export function wakePhrasePattern(language: string): RegExp {
+  return isWakeLanguage(language) ? PHRASES[language] : PHRASES['pt-BR'];
+}
+
 const HEX = (length: number) => new RegExp(`^[0-9a-f]{${length}}$`);
+
+/** The pin of the language a config names, or the pt-BR pin (the default of `wakeConfigProblems`). */
+const pinOf = (c: WakeConfig): WakeModel =>
+  isWakeLanguage(c.language) ? WAKE_MODELS[c.language] : WAKE_MODEL;
 
 const positiveInt = (value: number) => Number.isInteger(value) && value > 0;
 const share = (value: number) => Number.isFinite(value) && value > 0 && value < 1;
 
 /** What is wrong with the wake data, as messages; empty when it is usable. */
-export function wakeConfigProblems(
-  c: WakeConfig = WAKE_CONFIG,
-  m: WakeModel = WAKE_MODEL,
-): string[] {
+export function wakeConfigProblems(c: WakeConfig = WAKE_CONFIG, m: WakeModel = pinOf(c)): string[] {
   const problems: string[] = [];
   const fail = (message: string) => problems.push(message);
+  const phrase = wakePhrasePattern(c.language);
   const phraseList = (label: string, list: string[], required: boolean) => {
     if (required && list.length === 0) fail(`${label} is empty`);
     if (new Set(list).size !== list.length) fail(`${label} has a duplicate`);
-    for (const phrase of list) {
-      if (phrase !== phrase.normalize('NFC') || !PHRASE.test(phrase)) {
-        fail(`${label}: "${phrase}" is not lower-case words separated by single spaces (NFC)`);
+    for (const item of list) {
+      if (item !== item.normalize('NFC') || !phrase.test(item)) {
+        fail(`${label}: "${item}" is not lower-case words separated by single spaces (NFC)`);
       }
     }
   };
 
   if (!positiveInt(c.version)) fail('version must be a positive integer');
-  if (c.language !== 'pt-BR') fail('language must be pt-BR (design 51 Q17)');
+  if (!isWakeLanguage(c.language)) {
+    fail(`language must be one of ${WAKE_LANGUAGES.join(', ')} (design 51 section 15)`);
+  }
   if (c.model !== m.name) fail(`model "${c.model}" is not the pinned model "${m.name}"`);
 
   phraseList('wake.phrases', c.wake.phrases, true);
