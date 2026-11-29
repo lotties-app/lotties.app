@@ -263,6 +263,7 @@ describe('voice commands catalog', () => {
         'pause_listening',
       ]),
     );
-    expect(commandsOf('wake', 'medication').map((command) => command.wake)).toEqual([undefined]);
+    const wakeMedication: readonly VoiceCommandShape[] = commandsOf('wake', 'medication');
+    expect(wakeMedication.map((command) => command.wake)).toEqual([undefined]);
   });
 });
