@@ -874,9 +874,12 @@ What changed for privacy:
 - **Not stored, as before:** the audio, the recognised text, the n-best list.
 - **No new recipient, third party or server call:** the writes are the existing synced `PUT /babies/{id}/events/{eventId}`;
   the server accepts them with the existing rules (`RunningEventControl`, `AppOrigin.Sanitize`), unchanged.
-- **Who sees the change:** everyone who sees that baby sees the paused or resumed timer, as after a tap, and the line
-  "Changed by Hands-free" on an entry another origin made (it read "Finished by Hands-free" before, which would be false
-  on a timer that still runs).
+- **Who sees the change:** everyone who sees that baby sees the paused or resumed timer, as after a tap. On an entry
+  made in the app, the origin line reads "Changed by Hands-free" (it read "Finished by Hands-free" before, which would be
+  false on a timer that still runs); on an entry an assistant made, the created mark wins and the line still reads
+  "Added by Alexa" (Siri, Android), while the payload carries `updated_via: "handsfree"` (`events/AssistantOriginNote.tsx`).
+  The policy's sentence is about the mark ("such an entry is marked as changed by hands-free"), not the visible line, and
+  holds in both cases.
 - **The opt-in does not carry over:** the stored value is now `logs-pauses`; `on` (policy 18) and `logs` (policy 19) read
   as off with "Hands-free changed: it now logs entries and can pause and resume running timers, also ones someone else
   started", and the new explainer says it before she turns it on again. Nobody is opted in to more than she read.

@@ -71,9 +71,10 @@ export function outcomeText(
         lng,
       });
     case 'pause_nothing_running':
+      return t(`voiceLab.handsFree.nothing.${outcome.code}.${outcome.target ?? 'any'}`, { lng });
     case 'none_to_pause':
     case 'none_to_resume':
-      return t(`voiceLab.handsFree.nothing.${outcome.code}.${outcome.target ?? 'any'}`, { lng });
+      return t(`voiceLab.handsFree.nothing.${outcome.code}.${outcome.target}`, { lng });
     case 'several_timers':
       return t(
         `voiceLab.handsFree.nothing.several_timers.${outcome.command}.${outcome.target ?? 'any'}`,

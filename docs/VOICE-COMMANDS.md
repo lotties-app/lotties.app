@@ -185,8 +185,8 @@ and below 0.4) logs nothing and says why. The phrases are examples: the parser r
 | Bottle | "bottle of 120 ml", "120 ml bottle of formula" | "mamadeira de 120 ml", "mamadeira de 60 ml de fórmula" | A bottle now, all drunk; with "Time bottle feedings" on, a running bottle with the prepared amount (Alexa's rule). Amount required, 1-500 ml | "Logged a bottle of 120 ml at 3:15 PM." |
 | Breastfeed | "left side", "start nursing on the right" | "peito esquerdo", "começou no peito direito" | Nursing timer on the side said, else opposite to the last feed; one running already: nothing | "Started a breastfeed on the left at 3:15 PM." |
 | Stop breastfeed | "stop nursing", "done" (only a feed running) | "parou de mamar", "parou" | Stops the running session (none or several: nothing); refused when it switched sides or is someone else's a Caregiver may not stop | "Stopped the breastfeed at 3:30 PM, after 15 min." |
-| Pause | "pause nursing", "pause the bottle", "pause sleep", "pause" (only one timer running) | "pausar a mamada", "pausar a mamadeira", "pausar o sono", "pausa" | Pauses the running breastfeed, timed bottle or sleep, also one someone else started, exactly as the Pause button (a bottle closes its drinking stretch, its level asked in the app). Bare "pause": the only running timer (a night waking included); two or more, already paused, or none: nothing, and it says so. Same locks as the button (a Caregiver never pauses someone else's breastfeed) | "Paused the breastfeed at 3:20 PM." |
-| Resume | "resume nursing", "continue the bottle", "resume sleep", "resume" (only one paused) | "retomar a mamada", "continuar a mamadeira", "retomar o sono", "retomar" | Resumes the paused one, also someone else's, exactly as the Resume button; never reopens a stopped entry; two or more paused, not paused, or none: nothing | "Resumed the breastfeed at 3:25 PM." |
+| Pause | "pause nursing", "pause the bottle", "pause sleep", "pause" (only one timer running) | "pausar a mamada", "pausar a mamadeira", "pausar o sono", "pausa" | Pauses the running breastfeed, timed bottle or sleep, also one someone else started, exactly as the Pause button (a bottle closes its drinking stretch, its level asked in the app). Bare "pause": only when a single timer runs at all, paused or not (a night waking included); two or more running timers (whatever their state), already paused, or none: nothing, and it asks you to say which. Same locks as the button (a Caregiver never pauses someone else's breastfeed) | "Paused the breastfeed at 3:20 PM." |
+| Resume | "resume nursing", "continue the bottle", "resume sleep", "resume" (only one timer running) | "retomar a mamada", "continuar a mamadeira", "retomar o sono", "retomar" | Resumes the paused one, also someone else's, exactly as the Resume button; never reopens a stopped entry; bare "resume": only when a single timer runs at all; two or more running, not paused, or none: nothing | "Resumed the breastfeed at 3:25 PM." |
 | Fell asleep | "fell asleep" | "dormiu", "pegou no sono" | Sleep timer (nap or night); one running already: nothing | "Nap started at 1:05 PM." |
 | Woke up | "woke up" | "acordou" | Stops the one running sleep and night wakings, logs the wake-up (none or several: nothing) | "Woke up at 2:20 PM, after 1 h 15 min of sleep." |
 | Diaper | "wet diaper", "dirty diaper", "wet and dirty diaper" | "fralda de xixi", "fralda de cocô", "xixi e cocô" | A diaper change now | "Logged a wet diaper at 3:15 PM." |
@@ -197,9 +197,11 @@ and below 0.4) logs nothing and says why. The phrases are examples: the parser r
 
 Also logs nothing: "apagar" / "delete" (hands-free never deletes on request), a negation, a question other than the
 two, another time ("ontem", "yesterday"), a plan, a comment ("dormiu bem"), two commands at once, a pause or resume
-word said with anything but what to pause ("pausa pra trocar a fralda"), both words or two things named. "Sono" /
+word said with anything but what to pause ("pausa pra trocar a fralda", "ela fez uma pausa", "ela pausa a mamada"),
+both words or two things named, and a pause or resume said as something that happened or a state ("ela pausou", "a
+mamada está pausada", "it is paused", "she resumed"). "Sono" /
 "sleep" never means a night waking; other timers (pump, tummy time...) are never paused by voice. A pause or resume
-of an entry another origin made keeps its mark and adds "Changed by Hands-free" (`updated_via: handsfree`). A Viewer can only
+of an entry another origin made keeps its mark and adds `updated_via: handsfree`; the line shows "Added by ..." when the entry has a `via` (that mark wins), so "Changed by Hands-free" shows only on an entry made in the app; an entry Alexa, Siri or Android made still reads "Added by Alexa". A Viewer can only
 ask the two questions; a Doctor never reaches it. Unverified: every phrase above has run only against the parser and a
 scripted recogniser, never a real phone's recogniser.
 

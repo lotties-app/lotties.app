@@ -203,6 +203,30 @@ describe('which timer: one candidate or nothing', () => {
     nothingWritten(plan(resume(), [nursing(pausedAgo(2)), bottle(pausedAgo(3))]), 'several_timers');
   });
 
+  it('a bare command never picks by pause state: two running timers, whatever their state, write nothing', () => {
+    // A paused breastfeed and a running sleep: "pausa" does not pause the sleep, "retomar" does not resume the feed.
+    const feed = nursing(pausedAgo(2));
+    const nap = sleep({ kind: 'nap' });
+    expect(plan(pause(), [feed, nap]).outcome).toEqual({
+      code: 'several_timers',
+      command: 'pause',
+      target: null,
+      count: 2,
+    });
+    expect(plan(resume(), [feed, nap]).outcome).toEqual({
+      code: 'several_timers',
+      command: 'resume',
+      target: null,
+      count: 2,
+    });
+    expect(plan(pause(), [feed, nap]).writes).toEqual([]);
+    // Naming the kind still works.
+    expect(plan(pause('sleep'), [feed, nap]).writes).toMatchObject([{ op: 'pause', id: nap.id }]);
+    expect(plan(resume('nursing'), [feed, nap]).writes).toMatchObject([
+      { op: 'resume', id: feed.id },
+    ]);
+  });
+
   it('two of the kind named write nothing', () => {
     const result = plan(pause('bottle'), [bottle(), bottle()]);
     expect(result.outcome).toEqual({
@@ -225,17 +249,17 @@ describe('which timer: one candidate or nothing', () => {
     const up = waking();
     expect(plan(pause('sleep'), [night, up]).writes).toMatchObject([{ op: 'pause', id: night.id }]);
     nothingWritten(plan(pause(), [night, up]), 'several_timers');
-    // With the night sleep already paused, the only timer a bare "pause" can mean is the waking.
+    // "Pausa o sono" then "pausa": the second never reaches the night waking (two timers run).
     const pausedNight = sleep({ kind: 'night', ...pausedAgo(5) });
-    expect(plan(pause(), [pausedNight, up]).outcome).toMatchObject({
-      code: 'timer_paused',
-      timer: 'waking',
-    });
+    nothingWritten(plan(pause(), [pausedNight, up]), 'several_timers');
+    // A night waking alone is reached by a bare command.
+    expect(plan(pause(), [up]).outcome).toMatchObject({ code: 'timer_paused', timer: 'waking' });
   });
 
   it('a timer hands-free does not pause counts as a meaning but is never written', () => {
     const other = event({ typeId: DIAPER_TYPE.id, payload: {} });
     nothingWritten(plan(pause(), [other]), 'pause_unsupported');
+    nothingWritten(plan(resume(), [{ ...other, payload: pausedAgo(1) }]), 'pause_unsupported');
     nothingWritten(plan(pause(), [other, sleep()]), 'several_timers');
     expect(plan(pause('sleep'), [other, sleep()]).outcome.code).toBe('timer_paused');
   });
@@ -260,9 +284,14 @@ describe('which timer: one candidate or nothing', () => {
       code: 'none_to_pause',
       target: 'sleep',
     });
-    expect(plan(resume(), [sleep(), nursing()]).outcome).toEqual({
+    expect(plan(resume('sleep'), [sleep(), sleep()]).outcome).toEqual({
       code: 'none_to_resume',
-      target: null,
+      target: 'sleep',
+    });
+    expect(plan(pause(), [nursing(pausedAgo(4))]).outcome).toEqual({
+      code: 'already_paused',
+      timer: 'nursing',
+      at: ago(4),
     });
   });
 

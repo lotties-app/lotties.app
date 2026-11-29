@@ -88,14 +88,18 @@ export interface Lexicon {
   medication: ReadonlySet<string>;
   /**
    * "pausar" / "pause" and "retomar" / "resume": pause or resume a running timer (docs/design/49b-hands-free-logging.md
-   * section 3). Said only with what to pause (`pauseTargets`), fillers and `pauseFillers`; any other word makes it not a
-   * pause. Words that also mean "still" ("continua") are left out on purpose.
+   * section 3). Imperative and infinitive forms only: a past or a state ("pausou", "paused", "pausada") is a report
+   * (`pauseReport`). Said only with what to pause (`pauseTargets`) and `pauseFillers` (articles, "please"): never with a
+   * subject or the general fillers, so "ela pausa", "fez uma pausa", "it is paused" are not commands. Words that also
+   * mean "still" ("continua") are left out on purpose.
    */
   pause: ReadonlySet<string>;
   resume: ReadonlySet<string>;
+  /** A pause or resume said as something that happened or a state: a report, never a command. */
+  pauseReport: ReadonlySet<string>;
   /** What a pause or a resume may name: a breastfeed, a bottle, a sleep (never a night waking or another timer). */
   pauseTargets: Readonly<Record<'nursing' | 'bottle' | 'sleep', ReadonlySet<string>>>;
-  /** Words that may go with a pause or a resume besides the fillers ("pausa o timer", "pause that"). */
+  /** The only other words a pause or a resume may hold ("pausa o timer", "pause that, please"). */
   pauseFillers: ReadonlySet<string>;
 }
 
@@ -409,14 +413,53 @@ const PT: Lexicon = {
     'dipirona',
     'ibuprofeno',
   ),
-  pause: set('pausar', 'pausa', 'pause', 'pausou'),
-  resume: set('retomar', 'retoma', 'retome', 'retomou', 'despausar', 'despausa', 'continuar'),
+  pause: set('pausar', 'pausa', 'pause'),
+  resume: set('retomar', 'retoma', 'retome', 'despausar', 'despausa', 'continuar'),
+  pauseReport: set(
+    'pausou',
+    'pausaram',
+    'pausei',
+    'pausada',
+    'pausado',
+    'pausadas',
+    'pausados',
+    'pausando',
+    'pausas',
+    'retomou',
+    'retomaram',
+    'retomei',
+    'retomada',
+    'retomado',
+    'retomando',
+    'despausou',
+    'despausada',
+    'despausado',
+    'continuou',
+  ),
   pauseTargets: {
     nursing: set('mamada', 'amamentacao', 'peito', 'seio'),
     bottle: set('mamadeira'),
     sleep: set('sono', 'soneca', 'cochilo', 'soninho'),
   },
-  pauseFillers: set('isso', 'timer', 'cronometro', 'por', 'favor'),
+  pauseFillers: set(
+    'o',
+    'a',
+    'os',
+    'as',
+    'do',
+    'da',
+    'no',
+    'na',
+    'de',
+    'isso',
+    'timer',
+    'cronometro',
+    'por',
+    'favor',
+    'lotties',
+    'ok',
+    'okay',
+  ),
 };
 
 const EN: Lexicon = {
@@ -728,14 +771,26 @@ const EN: Lexicon = {
     'tylenol',
     'ibuprofen',
   ),
-  pause: set('pause', 'paused'),
-  resume: set('resume', 'resumed', 'unpause', 'continue'),
+  pause: set('pause'),
+  resume: set('resume', 'unpause', 'continue'),
+  pauseReport: set(
+    'paused',
+    'pauses',
+    'pausing',
+    'resumed',
+    'resumes',
+    'resuming',
+    'unpaused',
+    'continued',
+    'continues',
+    'continuing',
+  ),
   pauseTargets: {
     nursing: set('nursing', 'breastfeed', 'breastfeeding', 'breast', 'feed', 'feeding'),
     bottle: set('bottle'),
     sleep: set('sleep', 'nap'),
   },
-  pauseFillers: set('that', 'this', 'timer', 'please'),
+  pauseFillers: set('the', 'it', 'that', 'this', 'timer', 'please', 'lotties', 'ok', 'okay'),
 };
 
 export const LEXICONS: Readonly<Record<SpeechLocale, Lexicon>> = { 'pt-BR': PT, en: EN };

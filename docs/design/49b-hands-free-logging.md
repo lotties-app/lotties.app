@@ -56,16 +56,21 @@ never reach the parents' shell anyway (CLAUDE.md).
   `registro`, `that`, `last`, `entry`...). With any other word: `undo_alone` (nothing). As a question ("desfazer?"):
   `question`.
 - New commands `pause` and `resume` with an optional `target` (`nursing`, `bottle`, `sleep`; null when none is said).
-  Words: pt-BR pause `pausar`, `pausa`, `pause`, `pausou`; resume `retomar`, `retoma`, `retome`, `retomou`, `despausar`,
-  `despausa`, `continuar`; en pause `pause`, `paused`; resume `resume`, `resumed`, `unpause`, `continue`. Targets: pt-BR
+  Words, imperative and infinitive only: pt-BR pause `pausar`, `pausa`, `pause`; resume `retomar`, `retoma`, `retome`,
+  `despausar`, `despausa`, `continuar`; en pause `pause`; resume `resume`, `unpause`, `continue`. A past or a state
+  (`pausou`, `pausada`, `pausando`, `retomou`, `retomado`, `continuou`...; en `paused`, `pauses`, `pausing`, `resumed`,
+  `resuming`, `continued`...: `pauseReport`) is a `report`, never a command, and ends the n-best walk. Targets: pt-BR
   `mamada`, `amamentacao`, `peito`, `seio` / `mamadeira` / `sono`, `soneca`, `cochilo`, `soninho`; en `nursing`,
   `breastfeed(ing)`, `breast`, `feed(ing)` (as the stop already reads them: nursing) / `bottle` / `sleep`, `nap`. The
-  utterance may hold only the verb, at most one target, the fillers and `isso`, `timer`, `cronometro`, `por favor`
-  (en `that`, `this`, `timer`, `please`); any other word is `pause_alone` (nothing), both verbs or two targets are
+  utterance may hold only the verb, at most one target, articles and `isso`, `timer`, `cronometro`, `por favor`,
+  `lotties`, `ok` (en `the`, `it`, `that`, `this`, `timer`, `please`, `lotties`, `ok`), never the general fillers: a
+  subject or "is" / "fez" ("ela pausa a mamada", "ela fez uma pausa", "she pause nursing") makes it a statement, so it
+  is `pause_alone` like any other word (nothing); both verbs or two targets are
   `conflict`, a number is `stray_number`. Checked after negation, medicine, delete, undo, question, another time, plan
   and duration, so all those still win. `continua` ("still": "continua dormindo", "continua no peito") is left out on
   purpose, and so are `para`/`parar` and every stop word: a bare "parou" keeps its meaning (vector `hf-34`). Vectors
-  `hf-17` to `hf-52`, `nb-10`, `nb-11`; the earlier vectors are unchanged. `isLoggingCommand` counts a pause or resume
+  `hf-17` to `hf-79`, `nb-10` to `nb-13` (`hf-53` on: statements and reports, fix round 1); the earlier vectors are
+  unchanged. `isLoggingCommand` counts a pause or resume
   as a write (the guided test counts it as a wrong action where nothing should be logged).
 - New reasons `medication` (medicine and dose words, checked first) and `delete` (`apagar`, `excluir`, `delete`,
   `remove`...). Vectors `hf-01` to `hf-16` in `handsFreeCommandVectors.json`; the existing 24 + 10 phrases are unchanged.
@@ -95,7 +100,7 @@ pause or resume of an entry another origin made adds `updated_via: "handsfree"` 
 its own entry changes no marker (the assistants' `AssistantOrigin.Changed`). The web shows "Added by Hands-free" /
 "Adicionado por Mãos livres" and "Changed by Hands-free" / "Alterado por Mãos livres" (`assistants.origin.*`; it read
 "Finished by Hands-free" in policy 19, which would be false on a timer hands-free paused that still runs, or one a person
-stopped after it; Alexa's "Finished by Alexa" is unchanged, Alexa only stops) wherever the assistants'
+stopped after it; Alexa's "Finished by Alexa" is unchanged, Alexa only stops; the line shows "Added by ..." when the entry has a `via` (that mark wins), so "Changed by Hands-free" shows only on an entry made in the app; an entry Alexa, Siri or Android made still reads "Added by Alexa") wherever the assistants'
 origin shows (day row, event sheet, read-only sheet); the editor keeps the members through a normal edit, as for
 assistant entries. Sync and backup carry the payload as is (no change needed). **Server:** `PUT /events/{id}` now
 sanitizes the origin members (`Lotties.Domain/Assistants/AppOrigin.cs` `Sanitize`, called by
@@ -155,22 +160,27 @@ Resume (`useTimerCommands` -> `pauseTimer` / `resumeTimer`). Hands-free reaches 
 (feeding type, `method: breast`), a running (timed) **bottle** (feeding type, `method: bottle`), a **sleep** timer (nap, night or no kind) and a **night waking**. A night waking is a timer of
 its own while the night sleep keeps running (the app's Night waking action, `now/sleepToggle.ts`), so "sono" / "sleep"
 names the sleep only; a waking has no word and is reached only by a bare "pausar" / "retomar" when it is the only
-candidate. **Excluded:** every other running timer (pump, tummy time, a custom type): no word names them, so they are
+running timer. **Excluded:** every other running timer (pump, tummy time, a custom type): no word names them, so they are
 never written; they still count as possible meanings of a bare command (so they make it ambiguous instead of being
 silently skipped), and when one is the only candidate the answer is `pause_unsupported` ("use the app"). Nothing is
 invented: no kind gets a pause the app does not have. An ended or deleted entry is never a candidate, so a resume never
 reopens a stopped one.
 
-**Which one.** Candidates of a pause are the running timers that are not paused, of a resume the paused ones; of the
-kind named, or of every kind when none is named. Exactly one is written. Otherwise nothing, with the reason:
+**Which one.** With a kind named, candidates of a pause are the running timers of that kind that are not paused, of a
+resume the paused ones. Without a kind (bare "pausa" / "retomar"), it acts only when exactly one timer runs at all, paused
+or not and of any kind (other timers included): it never picks by pause state, so with a paused breastfeed and a running
+sleep a bare "pausa" writes nothing, and "pausa o sono" then "pausa" never reaches the night waking. Exactly one is
+written. Otherwise nothing, with the reason:
 
 | Situation | Outcome (nothing written) |
 | --- | --- |
 | No running timer of that kind (none at all for a bare command) | `pause_nothing_running` ("no breastfeed is running") |
 | The only one of that kind is already paused (pause) / not paused (resume) | `already_paused` with the pause start / `not_paused` with the start time |
-| Several of that kind, all in the other state | `none_to_pause` / `none_to_resume` |
-| Two or more candidates | `several_timers` with the count; bare: "say which, such as “pause nursing”" |
-| The only candidate is a timer hands-free does not pause | `pause_unsupported` |
+| Several of the kind named, all in the other state | `none_to_pause` / `none_to_resume` |
+| Two or more candidates of the kind named | `several_timers` with the count |
+| Bare: two or more running timers, whatever their state or kind | `several_timers` with the count: "say which, such as “pause nursing”" |
+| Bare: the only running timer is one hands-free does not pause | `pause_unsupported` |
+| Bare: the only running timer is already paused / not paused | `already_paused` / `not_paused`, with the time |
 | The app's lock (below) | `locked` |
 | The write would change a value someone set (below) | `pause_changes_entry` ("do it in the app") |
 
@@ -252,9 +262,11 @@ Screenshots (pt-BR, 360 px, generated from `/dev/voice-lab`): `docs/design/scree
 - "apagar"/"delete" and medicine words get their own reasons instead of "no command words".
 - The Hands-free tab of the voice commands page shows only in the phone apps of a build with it.
 - The Now button sits at the top of Now (both day and night layouts), above the cards.
-- Pause and resume (section 4a): night wakings are reached only by a bare command; other timers are never written and
-  make a bare command ambiguous; "feed" / "mamada" name the breastfeed (as the stop reads them); a pause or resume word
-  with any other word writes nothing; the origin line reads "Changed by Hands-free" in every state; the opt-in is asked
+- Pause and resume (section 4a): night wakings are reached only by a bare command when nothing else runs; a bare
+  command needs a single running timer in total (fix round 1: never picks by pause state); other timers are never
+  written and make a bare command ambiguous; past forms and statements are reports; "feed" / "mamada" name the breastfeed (as the stop reads them); a pause or resume word
+  with any other word writes nothing; the origin line reads "Changed by Hands-free" in every state (only where no
+  `via` wins); the opt-in is asked
   again; the bottle's level is never asked by voice (left unknown, as when the tap's question is dismissed).
 
 ## 8. Checking it

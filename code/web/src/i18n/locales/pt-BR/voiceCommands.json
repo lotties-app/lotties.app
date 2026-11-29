@@ -122,7 +122,7 @@
       "handsFreeNursing": "“Peito esquerdo”, “começou no peito direito”",
       "handsFreeNursingStop": "“Parou de mamar”, ou “parou” quando só uma mamada no peito está em andamento",
       "handsFreePause": "“Pausar a mamada”, “pausar a mamadeira”, “pausar o sono”, ou “pausa” quando só um cronômetro está em andamento",
-      "handsFreeResume": "“Retomar a mamada”, “continuar a mamadeira”, “retomar o sono”, ou “retomar” quando só um cronômetro está em pausa",
+      "handsFreeResume": "“Retomar a mamada”, “continuar a mamadeira”, “retomar o sono”, ou “retomar” quando só um cronômetro está em andamento",
       "handsFreeSleepStart": "“Dormiu”, “pegou no sono”",
       "handsFreeSleepEnd": "“Acordou”",
       "handsFreeDiaper": "“Fralda de xixi”, “fralda de cocô”, “xixi e cocô”",
@@ -353,11 +353,11 @@
         "answer": "Parei a mamada às 15:30, depois de 15 min."
       },
       "handsFreePause": {
-        "does": "Pausa a mamada no peito, a mamadeira cronometrada ou o sono em andamento, inclusive um que outra pessoa começou, igual ao botão Pausar (a mamadeira fica esperando quanto sobrou, que você diz no app). Sem dizer qual, pausa o único cronômetro em andamento; com mais de um, nada muda. Nunca muda mais nada do que alguém registrou; quem é Cuidador(a) não pausa a mamada de outra pessoa, como no app.",
+        "does": "Pausa a mamada no peito, a mamadeira cronometrada ou o sono em andamento, inclusive um que outra pessoa começou, igual ao botão Pausar (a mamadeira fica esperando quanto sobrou, que você diz no app). Sem dizer qual, só age quando um único cronômetro está em andamento (em pausa ou não); com mais de um, nada muda e ele pede para você dizer qual. Nunca muda mais nada do que alguém registrou; quem é Cuidador(a) não pausa a mamada de outra pessoa, como no app.",
         "answer": "Pausei a mamada às 15:20."
       },
       "handsFreeResume": {
-        "does": "Retoma a mamada no peito, a mamadeira ou o sono em pausa, inclusive um que outra pessoa pausou, igual ao botão Retomar. Nunca reabre uma mamada ou um sono que foi parado. Sem dizer qual, retoma o único cronômetro em pausa; com mais de um, nada muda.",
+        "does": "Retoma a mamada no peito, a mamadeira ou o sono em pausa, inclusive um que outra pessoa pausou, igual ao botão Retomar. Nunca reabre uma mamada ou um sono que foi parado. Sem dizer qual, só age quando um único cronômetro está em andamento (em pausa ou não); com mais de um, nada muda e ele pede para você dizer qual.",
         "answer": "Retomei a mamada às 15:25."
       },
       "handsFreeSleepStart": {

@@ -122,7 +122,7 @@
       "handsFreeNursing": "“Left side”, “start nursing on the right”",
       "handsFreeNursingStop": "“Stop nursing”, or “done” while only a breastfeed runs",
       "handsFreePause": "“Pause nursing”, “pause the bottle”, “pause sleep”, or “pause” while only one timer runs",
-      "handsFreeResume": "“Resume nursing”, “resume the bottle”, “continue the bottle”, “resume sleep”, or “resume” while only one timer is paused",
+      "handsFreeResume": "“Resume nursing”, “resume the bottle”, “continue the bottle”, “resume sleep”, or “resume” while only one timer runs",
       "handsFreeSleepStart": "“Fell asleep”",
       "handsFreeSleepEnd": "“Woke up”",
       "handsFreeDiaper": "“Wet diaper”, “dirty diaper”, “wet and dirty diaper”",
@@ -353,11 +353,11 @@
         "answer": "Stopped the breastfeed at 3:30 PM, after 15 min."
       },
       "handsFreePause": {
-        "does": "Pauses the running breastfeed, timed bottle or sleep, also one someone else started, exactly as the Pause button does (a bottle then waits for how much is left, which you say in the app). Without a name it pauses the only running timer; with more than one, nothing changes. It never changes anything else someone logged; a Caregiver cannot pause someone else's breastfeed, as in the app.",
+        "does": "Pauses the running breastfeed, timed bottle or sleep, also one someone else started, exactly as the Pause button does (a bottle then waits for how much is left, which you say in the app). Without a name it acts only when a single timer runs (paused or not); with more than one, nothing changes and it asks you to say which. It never changes anything else someone logged; a Caregiver cannot pause someone else's breastfeed, as in the app.",
         "answer": "Paused the breastfeed at 3:20 PM."
       },
       "handsFreeResume": {
-        "does": "Resumes the paused breastfeed, bottle or sleep, also one someone else paused, exactly as the Resume button does. It never reopens a feed or a sleep that was stopped. Without a name it resumes the only paused timer; with more than one, nothing changes.",
+        "does": "Resumes the paused breastfeed, bottle or sleep, also one someone else paused, exactly as the Resume button does. It never reopens a feed or a sleep that was stopped. Without a name it acts only when a single timer runs (paused or not); with more than one, nothing changes and it asks you to say which.",
         "answer": "Resumed the breastfeed at 3:25 PM."
       },
       "handsFreeSleepStart": {

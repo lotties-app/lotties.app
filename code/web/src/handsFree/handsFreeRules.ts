@@ -172,7 +172,8 @@ export type HandsFreeOutcome =
   // Nothing written: pause and resume
   | { code: 'pause_nothing_running'; target: PauseTarget | null }
   | { code: 'already_paused' | 'not_paused'; timer: PauseTimer | 'other'; at: string }
-  | { code: 'none_to_pause' | 'none_to_resume'; target: PauseTarget | null }
+  /** Several of the kind named run, none in the state the command needs. */
+  | { code: 'none_to_pause' | 'none_to_resume'; target: PauseTarget }
   | {
       code: 'several_timers';
       command: 'pause' | 'resume';
@@ -754,9 +755,10 @@ function pauseTimerOf(event: BabyEvent, types: readonly EventType[]): PauseTimer
 }
 
 /**
- * "Pausar" / "retomar" (design 49b section 4): pauses the one running timer that is not paused (resume: the one that
- * is), of the kind named or, when none is named, of any kind, writing exactly what the app's tap writes. Every running
- * timer counts when none is named, so two possible meanings write nothing; "sono" / "sleep" never means a night waking.
+ * "Pausar" / "retomar" (design 49b section 4a): pauses the one running timer of the kind named that is not paused
+ * (resume: the one that is), writing exactly what the app's tap writes. Without a kind it acts only when exactly one
+ * timer runs at all, paused or not and of any kind (other timers included), so it never picks by pause state; "sono" /
+ * "sleep" never means a night waking.
  * Nothing written when none runs, when the one named is already in that state (with its time), when several could be
  * meant, when the only one is a timer hands-free does not pause, for the app's lock, or when the write would change
  * anything but the running state. Another origin's entry keeps its `via` and gets `updated_via: handsfree`.
@@ -775,10 +777,17 @@ function planPauseResume(
   if (named.length === 0) {
     return nothing({ code: 'pause_nothing_running', target: command.target });
   }
+  // A bare command acts only when exactly one timer runs at all (paused or not, of any kind): never a guess.
+  if (command.target === null && named.length > 1) {
+    return nothing({ code: 'several_timers', command: op, target: null, count: named.length });
+  }
+  if (command.target === null && named[0].timer === 'other') {
+    return nothing({ code: 'pause_unsupported' });
+  }
   const wanted = op === 'resume';
   const candidates = named.filter((r) => isPaused(r.event) === wanted);
   if (candidates.length === 0) {
-    if (named.length > 1) {
+    if (named.length > 1 && command.target !== null) {
       return nothing({
         code: op === 'pause' ? 'none_to_pause' : 'none_to_resume',
         target: command.target,

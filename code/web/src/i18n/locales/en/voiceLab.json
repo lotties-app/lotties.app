@@ -351,24 +351,22 @@
         "none_to_pause": {
           "nursing": "Nothing changed: every running breastfeed is already paused.",
           "bottle": "Nothing changed: every running bottle is already paused.",
-          "sleep": "Nothing changed: every running sleep is already paused.",
-          "any": "Nothing changed: every running timer is already paused."
+          "sleep": "Nothing changed: every running sleep is already paused."
         },
         "none_to_resume": {
           "nursing": "Nothing changed: no running breastfeed is paused.",
           "bottle": "Nothing changed: no running bottle is paused.",
-          "sleep": "Nothing changed: no running sleep is paused.",
-          "any": "Nothing changed: no running timer is paused."
+          "sleep": "Nothing changed: no running sleep is paused."
         },
         "several_timers": {
           "pause": {
-            "any": "Nothing changed: {{count}} timers could be paused. Say which, such as “pause nursing”, “pause the bottle” or “pause sleep”.",
+            "any": "Nothing changed: {{count}} timers are running. Say which, such as “pause nursing”, “pause the bottle” or “pause sleep”.",
             "nursing": "Nothing changed: {{count}} breastfeeds are running. Pause the right one in the app.",
             "bottle": "Nothing changed: {{count}} bottles are running. Pause the right one in the app.",
             "sleep": "Nothing changed: {{count}} sleeps are running. Pause the right one in the app."
           },
           "resume": {
-            "any": "Nothing changed: {{count}} timers are paused. Say which, such as “resume nursing”, “resume the bottle” or “resume sleep”.",
+            "any": "Nothing changed: {{count}} timers are running. Say which, such as “resume nursing”, “resume the bottle” or “resume sleep”.",
             "nursing": "Nothing changed: {{count}} breastfeeds are paused. Resume the right one in the app.",
             "bottle": "Nothing changed: {{count}} bottles are paused. Resume the right one in the app.",
             "sleep": "Nothing changed: {{count}} sleeps are paused. Resume the right one in the app."

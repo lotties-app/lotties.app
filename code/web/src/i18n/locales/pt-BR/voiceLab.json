@@ -351,24 +351,22 @@
         "none_to_pause": {
           "nursing": "Nada mudou: todas as mamadas em andamento já estão em pausa.",
           "bottle": "Nada mudou: todas as mamadeiras em andamento já estão em pausa.",
-          "sleep": "Nada mudou: todos os sonos em andamento já estão em pausa.",
-          "any": "Nada mudou: todos os cronômetros em andamento já estão em pausa."
+          "sleep": "Nada mudou: todos os sonos em andamento já estão em pausa."
         },
         "none_to_resume": {
           "nursing": "Nada mudou: nenhuma mamada em andamento está em pausa.",
           "bottle": "Nada mudou: nenhuma mamadeira em andamento está em pausa.",
-          "sleep": "Nada mudou: nenhum sono em andamento está em pausa.",
-          "any": "Nada mudou: nenhum cronômetro em andamento está em pausa."
+          "sleep": "Nada mudou: nenhum sono em andamento está em pausa."
         },
         "several_timers": {
           "pause": {
-            "any": "Nada mudou: {{count}} cronômetros podem ser pausados. Fale qual, como “pausar a mamada”, “pausar a mamadeira” ou “pausar o sono”.",
+            "any": "Nada mudou: {{count}} cronômetros estão em andamento. Fale qual, como “pausar a mamada”, “pausar a mamadeira” ou “pausar o sono”.",
             "nursing": "Nada mudou: {{count}} mamadas estão em andamento. Pause a certa no app.",
             "bottle": "Nada mudou: {{count}} mamadeiras estão em andamento. Pause a certa no app.",
             "sleep": "Nada mudou: {{count}} sonos estão em andamento. Pause o certo no app."
           },
           "resume": {
-            "any": "Nada mudou: {{count}} cronômetros estão em pausa. Fale qual, como “retomar a mamada”, “retomar a mamadeira” ou “retomar o sono”.",
+            "any": "Nada mudou: {{count}} cronômetros estão em andamento. Fale qual, como “retomar a mamada”, “retomar a mamadeira” ou “retomar o sono”.",
             "nursing": "Nada mudou: {{count}} mamadas estão em pausa. Retome a certa no app.",
             "bottle": "Nada mudou: {{count}} mamadeiras estão em pausa. Retome a certa no app.",
             "sleep": "Nada mudou: {{count}} sonos estão em pausa. Retome o certo no app."

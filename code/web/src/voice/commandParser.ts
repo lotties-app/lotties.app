@@ -17,8 +17,10 @@ import { BREAST_MILK, FORMULA, tokenize } from './tokens';
  *   and fl oz in the US one, a said unit wins; storage is ml;
  * - a medicine or a dose, and a request to delete, never log (`medication`, `delete`); "desfazer" /
  *   "undo" said alone (with "isso", "that"...) is the undo command, with anything else it is not;
- * - "pausar" / "pause" and "retomar" / "resume" are said with at most what to pause ("pausar a mamada",
- *   "resume the bottle") and fillers; any other word, both verbs or two things named: nothing.
+ * - "pausar" / "pause" and "retomar" / "resume" are commands only as an order: the verb, at most what to pause
+ *   ("pausar a mamada", "resume the bottle"), articles and "please"; a subject or any other word ("ela pausa",
+ *   "fez uma pausa"), both verbs or two things named: nothing; a past or a state ("pausou", "it is paused"):
+ *   a report.
  */
 
 export const BOTTLE_MIN_ML = 1;
@@ -300,10 +302,10 @@ function pauseCommand(
   if (pause && anyIn(words, lexicon.resume)) return notUnderstood('conflict');
   const named = PAUSE_TARGETS.filter((target) => anyIn(words, lexicon.pauseTargets[target]));
   if (named.length > 1) return notUnderstood('conflict');
+  // Not the general fillers: a subject ("ela", "she", "the baby") or "is" / "fez" makes it a statement.
   const allowed = (word: string) =>
     lexicon.pause.has(word) ||
     lexicon.resume.has(word) ||
-    lexicon.fillers.has(word) ||
     lexicon.pauseFillers.has(word) ||
     PAUSE_TARGETS.some((target) => lexicon.pauseTargets[target].has(word));
   if (!words.every(allowed)) return notUnderstood('pause_alone');
@@ -332,7 +334,11 @@ export function parseCommand(text: string, context: ParseContext): ParseResult {
   const ask = askCommand(words, lexicon);
   if (isQuestion(words, questionMark, lexicon)) return ask ?? notUnderstood('question');
   if (ask) return ask;
-  if (anyIn(words, lexicon.report) || anySeq(words, lexicon.reportSeqs)) {
+  if (
+    anyIn(words, lexicon.report) ||
+    anySeq(words, lexicon.reportSeqs) ||
+    anyIn(words, lexicon.pauseReport)
+  ) {
     return notUnderstood('report');
   }
   const numbers = numbersOf(tokens, lexicon);
