@@ -1,0 +1,10 @@
+{
+  "name": "vosk-model-small-pt-0.3",
+  "url": "https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip",
+  "bytes": 32453112,
+  "md5": "458c69371c5a0b9ab6ee8fa417bf89da",
+  "sha256": null,
+  "license": "Apache-2.0",
+  "licenseSource": "https://alphacephei.com/vosk/models",
+  "checksumSource": "https://alphacephei.com/vosk/models/model-list.json"
+}

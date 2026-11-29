@@ -429,6 +429,18 @@ miss and prints it. Optional: decode synthetic pt-BR speech (an MIT or permissiv
 forms and a few commands, as a smoke test, never as a measure of real accuracy. The model and the audio stay in the CI
 runner.
 
+**As built (T2, 2026-11-29).** The job downloads from Alpha Cephei, not from Lotties' server (the server serves the file
+only from an image built with the pin, so the pin has to exist first; a CI run should not load the production server
+either). Alpha Cephei publishes a size and an **MD5** per model (`model-list.json`), no SHA-256: the job checks both and
+prints the SHA-256 it computed, which is the pin. The Python method is `Model.vosk_model_find_word` (vosk 0.3.45, the
+latest on PyPI, installed by hash). The command grammar does not exist yet (T1): T1/T8 add its words to the check. The
+"500 most frequent words" distractor fallback of 2.3 has no source (the model has no word frequencies): with no `[unk]`
+the hosts refuse to listen until a distractor list is curated. Licences read on their primary sources on 2026-11-28/29,
+for the notices T3 adds when the engine ships: Vosk API Apache-2.0 (`COPYING`), `vosk-android` 0.3.75 Apache-2.0
+(POM), the alphacep Kaldi fork Apache-2.0 (`COPYING`, which also covers its OpenFST-derived parts), OpenFST Apache-2.0
+(openfst.org), JNA Apache-2.0 OR LGPL-2.1-or-later (`LICENSE`; its `NOTICE` adds libffi, MIT), the model Apache 2.0
+(models page). Only the model is distributed today, so only the model is in the credits.
+
 ### 6.3 In-app guided wake test (no writes)
 
 An extension of the 49a guided test (`/lab/voice`): conditions C1 quiet 0.5 m, C2 night voice 1-2 m, C3 TV or white noise,

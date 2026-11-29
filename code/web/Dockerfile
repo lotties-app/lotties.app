@@ -1,3 +1,25 @@
+# The wake word mode's speech model (vosk-model-small-pt-0.3, Apache-2.0, 32,453,112 bytes; docs/design/51-wake-word.md
+# T2, docs/DEPLOY.md "Wake word model"). Off unless WAKE_MODEL=true: off, this stage downloads nothing and the image
+# serves no model. On, scripts/fetch-wake-model.mjs downloads it from its author (or the https mirror WAKE_MODEL_URL)
+# and checks the published size and MD5 and the SHA-256 pinned in src/handsFree/wakeModel.json; a missing pin, a
+# download failure or any mismatch stops the image build. Its own stage, copied into nginx below and never into the
+# Vite output: the phone apps' bundle and the service worker's precache never see it. Cached until the script, the pin
+# or the arguments change.
+FROM node:22-alpine AS wake-model
+WORKDIR /app
+ARG WAKE_MODEL=""
+ARG WAKE_MODEL_URL=""
+COPY scripts/fetch-wake-model.mjs scripts/fetch-wake-model.mjs
+COPY src/handsFree/wakeModel.json src/handsFree/wakeModel.json
+RUN mkdir -p /out \
+ && if [ "$WAKE_MODEL" = "true" ] && [ -n "$WAKE_MODEL_URL" ]; then \
+      node scripts/fetch-wake-model.mjs --out /out --url "$WAKE_MODEL_URL"; \
+    elif [ "$WAKE_MODEL" = "true" ]; then \
+      node scripts/fetch-wake-model.mjs --out /out; \
+    elif [ -n "$WAKE_MODEL" ]; then \
+      echo "WAKE_MODEL must be true or empty, got: $WAKE_MODEL" >&2; exit 1; \
+    fi
+
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -84,5 +106,8 @@ RUN origin="$(printf '%s' "$VITE_OIDC_AUTHORITY" | sed -E 's#^(https?://[^/]+).*
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
     NGINX_ENVSUBST_FILTER="^(OIDC_ORIGIN|API_UPSTREAM|NGINX_LOCAL_RESOLVERS)\$"
 COPY --from=build /app/dist /usr/share/nginx/html
+# Empty unless WAKE_MODEL=true: then the pinned model at models/wake/<name>-<first 12 hex of its SHA-256>.zip
+# (src/handsFree/wakeConfig.ts wakeModelPath), served immutable by nginx.conf.
+COPY --from=wake-model /out/ /usr/share/nginx/html/models/wake/
 USER 101
 EXPOSE 8080

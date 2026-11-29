@@ -1,0 +1,4 @@
+# The vosk Python package for .github/workflows/wake-model-check.yml only (never shipped). Installed with
+# --no-deps --require-hashes; its dependencies are pinned in the workflow. Hash from https://pypi.org/pypi/vosk/0.3.45/json
+# (the Linux x86_64 wheel, uploaded 2022-12-14; 0.3.45 is the latest release on PyPI on 2026-11-28).
+vosk==0.3.45 --hash=sha256:25e025093c4399d7278f543568ed8cc5460ac3a4bf48c23673ace1e25d26619f

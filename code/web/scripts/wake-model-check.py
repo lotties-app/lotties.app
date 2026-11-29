@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""Vocabulary check of the wake word data against the real speech model (docs/design/51-wake-word.md section 6.2).
+
+Run by .github/workflows/wake-model-check.yml on a CI runner, never on a developer machine:
+
+    python -I code/web/scripts/wake-model-check.py <work dir>
+
+1. Downloads the model named in src/handsFree/wakeModel.json and checks the size and MD5 its author publishes
+   (https://alphacephei.com/vosk/models/model-list.json). It prints the SHA-256: while the pin is null, that printed
+   value is what gets pinned (the MD5 and size match make it the author's file). A pinned SHA-256 that differs stops
+   the run before the model is opened.
+2. Unzips it with a path check and reports whether it is a lookahead model (graph/HCLr.fst and graph/Gr.fst), which
+   Vosk's grammar mode needs.
+3. Loads it with the vosk package and calls Model.vosk_model_find_word (the C vosk_model_find_word: the word's symbol,
+   or -1) for every grammar word of src/handsFree/wakeConfig.json (same rule as wakeGrammarWords in wakeConfig.ts):
+   wake phrases, the garbage word [unk] and its distractors, the yes and no words. Any miss fails the run, and every
+   miss is printed: Vosk silently drops a missing word from a grammar.
+4. Reports, for information only, whether "lótis" and nearby spellings are in the vocabulary.
+
+Fails (exit 1) on a download or checksum problem, a missing word, no garbage path, a model without grammar support,
+or a SHA-256 that is not pinned yet. The model stays in the work dir on the runner; nothing is uploaded.
+"""
+
+import hashlib
+import json
+import os
+import sys
+import urllib.request
+import zipfile
+from pathlib import Path
+
+WEB = Path(__file__).resolve().parent.parent
+CONFIG_FILE = WEB / "src" / "handsFree" / "wakeConfig.json"
+PIN_FILE = WEB / "src" / "handsFree" / "wakeModel.json"
+# Not grammar words: what the person says and how recognisers tend to write it (design 51 section 2.3).
+INFO_WORDS = ["lótis", "lotis", "lôtis", "lóttis", "lottis", "lotties", "lottie", "loti", "lote", "lotus", "loto"]
+
+
+def phrase_words(phrase):
+    return [word for word in phrase.split(" ") if word]
+
+
+def grammar_words(config):
+    """Every grammar word once, in first-seen order (wakeGrammarWords in wakeConfig.ts)."""
+    words = []
+    for phrase in config["wake"]["phrases"]:
+        words += phrase_words(phrase)
+    words.append(config["garbage"]["word"])
+    for phrase in config["garbage"]["distractors"]:
+        words += phrase_words(phrase)
+    for phrase in config["confirm"]["yes"] + config["confirm"]["no"]:
+        words += phrase_words(phrase)
+    return list(dict.fromkeys(words))
+
+
+def download(url, target):
+    md5 = hashlib.md5()
+    sha256 = hashlib.sha256()
+    size = 0
+    request = urllib.request.Request(url, headers={"User-Agent": "lotties-wake-model-check"})
+    with urllib.request.urlopen(request, timeout=120) as response, open(target, "wb") as out:
+        while True:
+            chunk = response.read(1 << 20)
+            if not chunk:
+                break
+            md5.update(chunk)
+            sha256.update(chunk)
+            size += len(chunk)
+            out.write(chunk)
+    return size, md5.hexdigest(), sha256.hexdigest()
+
+
+def safe_extract(archive, dest):
+    """Extracts a zip refusing absolute paths, '..' and links; returns the member names."""
+    root = dest.resolve()
+    with zipfile.ZipFile(archive) as zf:
+        names = zf.namelist()
+        for info in zf.infolist():
+            target = (dest / info.filename).resolve()
+            if not str(target).startswith(str(root) + os.sep) and target != root:
+                raise ValueError(f"unsafe path in the archive: {info.filename}")
+            if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                raise ValueError(f"symbolic link in the archive: {info.filename}")
+        zf.extractall(dest)
+    return names
+
+
+def main(argv):
+    if len(argv) != 2:
+        print("usage: wake-model-check.py <work dir>", file=sys.stderr)
+        return 2
+    work = Path(argv[1])
+    work.mkdir(parents=True, exist_ok=True)
+    config = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    pin = json.loads(PIN_FILE.read_text(encoding="utf-8"))
+    failures = []
+    summary = ["## Wake model check", ""]
+
+    if config["model"] != pin["name"]:
+        print(f"wakeConfig.json names model {config['model']}, wakeModel.json pins {pin['name']}")
+        return 1
+
+    archive = work / f"{pin['name']}.zip"
+    print(f"Downloading {pin['url']}")
+    try:
+        size, md5, sha256 = download(pin["url"], archive)
+    except Exception as error:  # noqa: BLE001 - any download failure stops the check
+        print(f"FAIL download: {error}")
+        return 1
+    print(f"size   {size} (published {pin['bytes']})")
+    print(f"md5    {md5} (published {pin['md5']})")
+    print(f"sha256 {sha256} (pinned {pin['sha256']})")
+    summary += [
+        "| | Downloaded | Expected |",
+        "| --- | --- | --- |",
+        f"| size | {size} | {pin['bytes']} (published) |",
+        f"| md5 | `{md5}` | `{pin['md5']}` (published) |",
+        f"| sha256 | `{sha256}` | `{pin['sha256']}` (pinned) |",
+        "",
+    ]
+    if size != pin["bytes"] or md5 != pin["md5"]:
+        print("FAIL the file is not the one the model's author publishes (size or MD5): not opened")
+        write_summary(summary + ["**FAIL**: size or MD5 differs from the published values; the model was not opened."])
+        return 1
+    if pin["sha256"] is None:
+        failures.append(f"sha256 not pinned: pin {sha256} in wakeModel.json (size and MD5 match the published file)")
+    elif sha256 != pin["sha256"]:
+        print("FAIL the SHA-256 differs from the pin: not opened")
+        write_summary(summary + ["**FAIL**: SHA-256 differs from the pin; the model was not opened."])
+        return 1
+
+    extracted = work / "model"
+    try:
+        names = safe_extract(archive, extracted)
+    except (ValueError, zipfile.BadZipFile) as error:
+        print(f"FAIL unzip: {error}")
+        return 1
+    print(f"Archive: {len(names)} entries")
+    for name in names:
+        print(f"  {name}")
+    model_dir = extracted / pin["name"]
+    if not model_dir.is_dir():
+        print(f"FAIL the archive has no top-level folder {pin['name']}")
+        return 1
+    notices = [n for n in names if Path(n).name.lower().split(".")[0] in ("license", "copying", "notice", "readme")]
+    print(f"Licence or notice files in the archive: {notices or 'none'}")
+    lookahead = all((model_dir / "graph" / f).is_file() for f in ("HCLr.fst", "Gr.fst"))
+    print(f"Lookahead model (graph/HCLr.fst and graph/Gr.fst, needed by grammar mode): {lookahead}")
+    if not lookahead:
+        failures.append("not a lookahead model: Vosk grammar mode would be ignored")
+
+    import vosk  # noqa: PLC0415 - installed by the workflow only
+
+    # 0 keeps Kaldi's LOG and WARNING lines (model loading, "Ignoring word missing in vocabulary") in the job log.
+    vosk.SetLogLevel(0)
+    model = vosk.Model(str(model_dir))
+    found = lambda word: model.vosk_model_find_word(word) >= 0  # noqa: E731
+
+    words = grammar_words(config)
+    missing = [word for word in words if not found(word)]
+    print("Grammar words:")
+    for word in words:
+        print(f"  {'ok     ' if word not in missing else 'MISSING'} {word}")
+    for word in missing:
+        failures.append(f"grammar word not in the vocabulary: {word}")
+
+    garbage = config["garbage"]
+    distractors = [w for phrase in garbage["distractors"] for w in phrase_words(phrase)]
+    unk = found(garbage["word"])
+    distractors_ok = bool(distractors) and all(found(word) for word in distractors)
+    print(f"Garbage path: {garbage['word']} in the vocabulary: {unk}; distractors usable: {distractors_ok}")
+    if not unk and not distractors_ok:
+        failures.append(f"no garbage path: {garbage['word']} is missing and there are no usable distractors")
+
+    if lookahead and not missing:
+        # Smoke test of grammar mode: build the wake grammar and feed one second of silence (expects no wake).
+        grammar = config["wake"]["phrases"] + [garbage["word"]] if unk else config["wake"]["phrases"] + garbage["distractors"]
+        recognizer = vosk.KaldiRecognizer(model, config["audio"]["sampleRateHz"], json.dumps(grammar, ensure_ascii=False))
+        recognizer.AcceptWaveform(b"\x00\x00" * config["audio"]["sampleRateHz"])
+        print(f"Grammar recognizer on 1 s of silence: {recognizer.FinalResult().strip()}")
+
+    info = {word: found(word) for word in INFO_WORDS}
+    print("For information (not grammar words):")
+    for word, present in info.items():
+        print(f"  {'present' if present else 'absent '} {word}")
+
+    summary += [
+        "| Grammar word | In the vocabulary |",
+        "| --- | --- |",
+        *[f"| `{word}` | {'yes' if word not in missing else '**no**'} |" for word in words],
+        "",
+        f"Lookahead model: {lookahead}. Garbage `{garbage['word']}`: {unk}. Licence or notice files in the archive: "
+        f"{', '.join(notices) or 'none'}.",
+        "",
+        "For information: " + ", ".join(f"`{w}` {'present' if p else 'absent'}" for w, p in info.items()),
+        "",
+    ]
+    if failures:
+        print("FAIL")
+        for failure in failures:
+            print(f"  - {failure}")
+        summary += ["**FAIL**", "", *[f"- {failure}" for failure in failures]]
+    else:
+        print("OK: every grammar word is in the vocabulary and the model is the pinned file")
+        summary.append("**OK**")
+    write_summary(summary)
+    return 1 if failures else 0
+
+
+def write_summary(lines):
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as out:
+            out.write("\n".join(lines) + "\n")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
