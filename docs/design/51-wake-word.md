@@ -753,6 +753,7 @@ every rate, accents).
 - Design 49 sources [S1]-[S34] (Android and iOS recognisers, Play Data safety, App Review, Vosk, whisper.cpp, Picovoice) as listed there.
 - [W35] Vosk model list (machine-readable, read 2026-11-29: `vosk-model-small-en-us-0.15`, `lang` en-us, size 41205931, md5 09ab50ccd62b674cbaa231b825f9c1cb, type small, not obsolete): https://alphacephei.com/vosk/models/model-list.json
 - [W36] The run of the `Wake model check` workflow on branch `feat/wake-en` that printed the English SHA-256 and the vocabulary facts of section 15.3 (run 46279324814, 2026-11-29): https://github.com/lotties-app/lotties.app/actions/runs/46279324814
+- [W37] The run on pull request #138 that passed with the pin and the final English data (run 46282984206, 2026-11-29): https://github.com/lotties-app/lotties.app/actions/runs/46282984206
 
 ## 15. English: the wake word "Lotties" (below the UI, 2026-11-29)
 
@@ -803,6 +804,10 @@ Lookahead model (HCLr.fst and Gr.fst, needed by grammar mode): True (in vosk-mod
   absent  unlatched
 Garbage path: [unk] in the vocabulary: True; distractors usable: True
 ```
+
+With the pin and the final phrases, the check passed on the pull request (run 46282984206 [W37]): "OK pt-BR" and "OK en:
+every grammar word (wake, yes/no, command grammar) is in the vocabulary and the model is the pinned file", and the image
+build's fetch script wrote `vosk-model-small-en-us-0.15-30f26242c4eb.zip (41205931 bytes, md5 and sha256 verified)`.
 
 ### 15.3 Vocabulary facts (English model, CI)
 
