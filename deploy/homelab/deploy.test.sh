@@ -103,6 +103,9 @@ VITE_SUPPORT_URL=https://example.test/support; salt_d=$(web_build_salt); VITE_SU
 check "tag: a different support link is a different tag" bash -c "[ '$(source_tag "$salt_b" code/web)' != '$(source_tag "$salt_d" code/web)' ]"
 VITE_TESTFLIGHT_URL=https://testflight.example.test/join/x; salt_e=$(web_build_salt); VITE_TESTFLIGHT_URL=""
 check "tag: a different TestFlight link is a different tag" bash -c "[ '$(source_tag "$salt_b" code/web)' != '$(source_tag "$salt_e" code/web)' ]"
+check "tag: the wake model off is the same tag as before it existed" equals "$(WAKE_MODEL="" web_build_salt)" "$salt_b"
+salt_w=$(WAKE_MODEL=true web_build_salt)
+check "tag: serving the wake model is a different tag" bash -c "[ '$(source_tag "$salt_b" code/web)' != '$(source_tag "$salt_w" code/web)' ]"
 check "tag: TAG overrides the source tag" equals "$(TAG=fixed image_tag "" code/web)" fixed
 salt_v1=$(VERSION=0.1.38 APP_VERSION=0.1.38 web_build_salt); salt_v2=$(VERSION=0.1.39 APP_VERSION=0.1.39 web_build_salt)
 check "tag: the release number is not part of the web tag" equals "$(source_tag "$salt_v2" code/web)" "$(source_tag "$salt_v1" code/web)"
@@ -213,6 +216,7 @@ run "real run" STUB_NS_EXISTS=no && {
   check "real: the API image is built from code/api" log_has '^podman build --network host -q -t reg\.test/lotties/lotties-api:src-[0-9a-f]{12} -f .*/code/api/Dockerfile .*/code/api$'
   check "real: the web image gets the client id" log_has '^podman build .*lotties-web:src-[0-9a-f]{12} .*--build-arg VITE_OIDC_CLIENT_ID=lotties-web'
   check "real: the authority defaults to the realm" log_has '--build-arg VITE_OIDC_AUTHORITY=https://auth\.lotties\.app/realms/lotties\.app'
+  check "real: the wake model is off by default" log_has '^podman build .*lotties-web:.*--build-arg WAKE_MODEL= --build-arg WAKE_MODEL_URL= [^ ]*/code/web$'
   check "real: images are pushed" log_has '^podman push -q reg\.test/lotties/lotties-web:src-'
   check "real: a build is a release (vX.Y.Z and latest)" log_has '^podman push -q reg\.test/lotties/lotties-api:v[0-9]+\.[0-9]+\.[0-9]+$'
   check "real: the Secret is made from files" log_has '^kubectl --context mine -n lotties-app-production create secret generic lotties-secrets --from-file='
@@ -402,6 +406,17 @@ run "admin client on" AUTH_ADMIN_CLIENT_ID=lotties-account-deletion AUTH_ADMIN_C
 
 EXPECT_FAIL=1 run "admin client placeholder" AUTH_ADMIN_CLIENT_ID=lotties-account-deletion AUTH_ADMIN_CLIENT_SECRET='<admin-client-secret>' SKIP_BUILD=1
 check "admin client: the .env.example placeholder is refused" out_has 'AUTH_ADMIN_CLIENT_SECRET is still the .env.example placeholder'
+
+run "wake model" WAKE_MODEL=TRUE WAKE_MODEL_URL=https://mirror.example.test/m.zip && {
+  check "wake model: true reaches the web build" log_has '^podman build .*lotties-web:src-[0-9a-f]{12} .*--build-arg WAKE_MODEL=true --build-arg WAKE_MODEL_URL=https://mirror\.example\.test/m\.zip '
+  check "wake model: not passed to the API build" log_lacks '^podman build .*lotties-api:.*WAKE_MODEL'
+}
+
+EXPECT_FAIL=1 run "wake model value" WAKE_MODEL=yes SKIP_BUILD=1
+check "wake model: a value other than true or false is refused" out_has 'WAKE_MODEL must be true or false'
+
+EXPECT_FAIL=1 run "wake model mirror" WAKE_MODEL=true WAKE_MODEL_URL=http://mirror.example.test/m.zip SKIP_BUILD=1
+check "wake model: a mirror that is not https is refused" out_has 'WAKE_MODEL_URL must be an https URL'
 
 EXPECT_FAIL=1 run "placeholder" VITE_OIDC_CLIENT_ID='<spa-client-id>' SKIP_BUILD=1
 check "placeholder: refused" out_has 'VITE_OIDC_CLIENT_ID is still the .env.example placeholder'

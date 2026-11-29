@@ -306,6 +306,8 @@ export const CURATED_CREDIT_PRIVACY: Readonly<Record<CuratedId, CreditPrivacy>> 
   tabler: { kind: 'noPersonalData' },
   // The Cry monitor's model runs on the device, served by our own server: nothing goes to its authors.
   yamnet: { kind: 'noPersonalData' },
+  // The wake word model is a file our own server hosts; the phone downloads it from us, never from its authors.
+  voskModel: { kind: 'noPersonalData' },
   audioset: { kind: 'noPersonalData' },
   art: { kind: 'noPersonalData' },
 };
