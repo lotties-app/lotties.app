@@ -5,6 +5,8 @@ read on a primary source, or not run, is marked UNVERIFIED. UI and visual design
 screens and states only. Builds on docs/design/49b-hands-free-logging.md (tap and speak, writes real entries, policy 19),
 docs/design/49a-voice-lab.md (the guided test) and the product design 49 (branch `feat/hands-free-design`, sections 3.1 to
 3.5, 6, 8, 11). Assumes the pause and resume commands of branch `feat/handsfree-pause` (nursing, bottle and sleep timers).
+**Update 2026-11-29**: the owner decided English ships too, wake word "Lotties" (overrides Q17); its model, data,
+parser, rules, vectors, corpus and the Android contract are in **section 15**.
 
 **Owner decisions (2026-11-28, final).** (1) The person can opt in to listening all the time for a wake word, **including
 with the screen locked**. (2) Wake phrase **"lótis"** ("lótis, marque uma mamadeira de 120 ml") and the form **"peça ao
@@ -109,7 +111,8 @@ word list, not the model) and looked up words:
 | `mamando`, `golfou`, `engatinhou`, `engatinha`, `coriza`, `assaduras`, `hidratei` | **no** |
 | `[unk]` | **not in this list** (the list holds the words on G's arcs; whether the symbol table has `[unk]` is UNVERIFIED) |
 
-For English, the small en-us 0.15 list has `lottie`, `lotty`, `lotus`, `[unk]`, not `lotties`.
+For English, the small en-us 0.15 list has `lottie`, `lotty`, `lotus`, `[unk]`, not `lotties` (confirmed on the real
+model by CI on 2026-11-29; English wake word: section 15).
 
 Caveat: this list is a third party's extraction, not the official file; it is strong evidence, and CI confirms it on the
 real model with `find_word` (section 6.2).
@@ -541,6 +544,10 @@ for the notices T3 adds when the engine ships: Vosk API Apache-2.0 (`COPYING`), 
 (openfst.org), JNA Apache-2.0 OR LGPL-2.1-or-later (`LICENSE`; its `NOTICE` adds libffi, MIT), the model Apache 2.0
 (models page). Only the model is distributed today, so only the model is in the credits.
 
+**Every language (2026-11-29).** The check now runs once per language of `handsFree/wakeLanguages.json` (pt-BR, then
+English, each with its own wake config, pin and command grammar; a miss or a checksum problem in either fails the run);
+the pt-BR checks and values are unchanged. English: section 15.1 to 15.3.
+
 ### 6.3 In-app guided wake test (no writes)
 
 An extension of the 49a guided test (`/lab/voice`): conditions C1 quiet 0.5 m, C2 night voice 1-2 m, C3 TV or white noise,
@@ -667,7 +674,7 @@ battery, signed out, consent required, role cannot log); listen-only running.
 | Q14 | Custom event types by voice | Not in this design |
 | Q15 | Viewer: wake mode for the two questions? | No (continuous listening for two questions is not proportionate) |
 | Q16 | More questions (last diaper, sleeping since when) | After step 3, cheap |
-| Q17 | English | pt-BR only first; English needs its own wake form (`lottie` is in the English model) |
+| Q17 | English | pt-BR only first; English needs its own wake form (`lottie` is in the English model). **Overridden 2026-11-29**: English ships too, wake word "Lotties" (section 15) |
 | Q18 | Twins | The selected baby only, never a name spoken |
 
 ## 11. Risks
@@ -704,7 +711,8 @@ iOS Vosk build; whether Google's on-device recogniser accepts `EXTRA_AUDIO_SOURC
 WebView's JavaScript after hours locked; Apple's recogniser and `SpeechTranscriber` in the background and pt-BR support of
 the latter; `AVSpeechSynthesizer` buffer rendering while locked; resuming after interruptions; App Review's answer;
 OEM killers; per-ABI sizes; that a consent kind needs no migration; Play's reading of the system recogniser as another
-app; livekit-wakeword's model licence and Portuguese quality.
+app; livekit-wakeword's model licence and Portuguese quality. English: section 15.10 (pronunciations of the stand-ins,
+every rate, accents).
 
 ## 14. Sources (read 2026-11-28 unless marked)
 
@@ -743,3 +751,214 @@ app; livekit-wakeword's model licence and Portuguese quality.
 - [W33] WKWebView JavaScript and microphone in the background (search result summaries, pages not opened): https://bugs.webkit.org/show_bug.cgi?id=233419, https://developer.apple.com/forums/thread/111247, https://issues.apache.org/jira/browse/CB-10657
 - [W34] Third-party notes on `SpeechAnalyzer` with a live microphone: https://dev.to/simple_memo/ios-26s-speechanalyzer-on-a-live-mic-the-5-things-the-docs-dont-tell-you-2ng5
 - Design 49 sources [S1]-[S34] (Android and iOS recognisers, Play Data safety, App Review, Vosk, whisper.cpp, Picovoice) as listed there.
+- [W35] Vosk model list (machine-readable, read 2026-11-29: `vosk-model-small-en-us-0.15`, `lang` en-us, size 41205931, md5 09ab50ccd62b674cbaa231b825f9c1cb, type small, not obsolete): https://alphacephei.com/vosk/models/model-list.json
+- [W36] The run of the `Wake model check` workflow on branch `feat/wake-en` that printed the English SHA-256 and the vocabulary facts of section 15.3 (run 46279324814, 2026-11-29): https://github.com/lotties-app/lotties.app/actions/runs/46279324814
+
+## 15. English: the wake word "Lotties" (below the UI, 2026-11-29)
+
+Status: **data, parser, rules, vectors, corpus, model hosting and CI check built; nothing reachable** (no host, no UI:
+T4; no Android or iOS change: section 15.9 is the contract the Android developer implements from). pt-BR wake behaviour
+and tap and speak in both languages are unchanged (their tests pass unmodified).
+
+**Owner decision (2026-11-29, overrides Q17).** The wake word mode ships in English too, not pt-BR only. The English
+wake word is simply **"Lotties"**, said as "lótis" is said in Portuguese.
+
+### 15.1 Model
+
+| | |
+| --- | --- |
+| Model | `vosk-model-small-en-us-0.15` (Alpha Cephei), the only small US English model the list does not mark obsolete [W35] |
+| Licence | Apache 2.0 (models page row: "40M, 9.85 (librispeech test-clean) 10.38 (tedlium), Lightweight wideband model for Android and RPi, Apache 2.0" [W1]); the archive holds a `README`, no licence or notice file |
+| Size and checksum | 41,205,931 bytes, MD5 `09ab50ccd62b674cbaa231b825f9c1cb` as published in `model-list.json` [W35] (no SHA-256 published); SHA-256 `30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498` pinned from the CI run that matched the published size and MD5 [W36] |
+| Grammar mode | lookahead model: `HCLr.fst` and `Gr.fst` in `graph/` (the newer layout; CI: "Lookahead model (HCLr.fst and Gr.fst, needed by grammar mode): True (in vosk-model-small-en-us-0.15/graph)") |
+| Not chosen | `vosk-model-en-us-0.22-lgraph` (128 MB, Apache 2.0: too large to download on opt-in), `vosk-model-small-en-us-zamia-0.5` (**LGPL-3.0: never**), `vosk-model-small-en-in-0.4` (Indian English, WER 49.05 on its test set) [W1] |
+| Hosting | as the pt model (section 6.2 and docs/DEPLOY.md "Wake word model"): pin `handsFree/wakeModel.en.json`, the same `scripts/fetch-wake-model.mjs` (now per language), the Dockerfile `wake-model` stage behind `WAKE_MODEL=true` (still off; it now fetches both models), mirror `WAKE_MODEL_EN_URL` (compose, `.env.example`, `deploy/homelab/deploy.sh`), served at `models/wake/vosk-model-small-en-us-0.15-30f26242c4eb.zip`, credit `voskModelEn`; never downloaded on a developer machine |
+
+**Per-language data.** `handsFree/wakeLanguages.json` names the three files of each language; pt-BR keeps its names
+(`wakeConfig.json`, `wakeModel.json`, `commandGrammar.json`, values unchanged, so the Android branch's Gradle step still
+reads them), English adds `wakeConfig.en.json`, `wakeModel.en.json`, `commandGrammar.en.json`. `wakeConfig.ts` exports
+`WAKE_CONFIGS`, `WAKE_MODELS`, `WAKE_LANGUAGE_FILES`, `wakeModelPathFor`; `WAKE_CONFIG` and `WAKE_MODEL` stay the pt-BR
+data. The phrase rule is per language: English words are ASCII letters with at most one inner apostrophe (the English
+model writes possessives so: `charlotte's`, `t's` are words of it); pt-BR's rule is unchanged. The CI check
+(`wake-model-check.py`) and the workflow run every language of the index; a language fails alone and the run fails.
+
+### 15.2 What was checked, and how
+
+The first run ([W36]) downloaded the English model, matched the published size and MD5, printed the SHA-256 (then
+pinned) and looked up the first draft's grammar words and about 190 candidate words with `vosk_model_find_word`. The
+decisive log lines (quoted from the job log):
+
+```
+size   41205931 (published 41205931)
+md5    09ab50ccd62b674cbaa231b825f9c1cb (published 09ab50ccd62b674cbaa231b825f9c1cb)
+sha256 30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498 (pinned None)
+Lookahead model (HCLr.fst and Gr.fst, needed by grammar mode): True (in vosk-model-small-en-us-0.15/graph)
+  MISSING lottie's
+  ok      [unk]
+  ok      lottie
+  absent  lotties
+  absent  lottie's
+  present lot
+  present ease
+  absent  unlatched
+Garbage path: [unk] in the vocabulary: True; distractors usable: True
+```
+
+### 15.3 Vocabulary facts (English model, CI)
+
+| Words | In the vocabulary |
+| --- | --- |
+| `lotties`, `lottie's`, `lottys`, `lotty's`, `lotti`, `lottis`, `lotte's`, `latte's`, `lattie`, `unlatched` | **no** |
+| `lottie`, `lotty`, `lotte`, `lottes`, `lotus`, `lot`, `lots`, `lot's`, `latte`, `lattes`, `ease`, `tees`, `teas`, `tease`, `t's`, `lott`, `lotts`, `charlotte`, `charlotte's` | yes |
+| near misses: `lotion`, `lottery`, `lotto`, `lattice`, `naughty`, `potty`, `dotty`, `hottie`, `body`, `lady`, `ladies`, `lazy`, `motto`, `totally`, `notice` | yes |
+| forms and answers: `hey`, `hi`, `ok`, `okay`, `ask`, `tell`, `please`, `can`, `could`, `would`, `you`, `yes`, `yeah`, `yep`, `yup`, `confirm`, `correct`, `sure`, `no`, `nope`, `cancel` | yes |
+| units and command words: `ml`, `mls`, `milliliter(s)`, `millilitre(s)`, `oz`, `ounce(s)`, `formula`, `breast`, `milk`, `bottle`, `diaper`, `nappy`, `wet`, `dirty`, `poopy`, `pooped`, `peed`, `nursing`, `left`, `right`, `asleep`, `woke`, `undo`, `pause`, `resume`, `listening`, `log`, `record`, `note`, `mark`, numbers (`hundred`, `and`) ... | yes |
+| `[unk]` | yes |
+
+So, as in pt-BR, **the word the person says is not in the model**: "Lotties" needs stand-ins. The design's earlier
+note (section 2.3, from the third party's list) is confirmed on the real file. The pronunciations the model's lexicon
+gives these words are not published (UNVERIFIED): for example whether `lottes` is said "lots" or "lotties".
+
+### 15.4 Wake phrases, distractors and false-wake risks
+
+`wakeConfig.en.json` (engine spellings are data, never shown; the person says "Lotties"):
+
+- **Wake phrases** `lottie`, `lot ease`, `hey lottie`, `ask lottie`. `lottie` is the closest single word ("Lotties"
+  without its final s); `lot ease` has the sounds of "Lotties" (stress aside); `hey lottie` and `ask lottie` are the
+  optional forms (analogous to "peça ao lótis"): the person may say "hey Lotties" or "ask Lotties to ...", and the guided
+  test can show whether keeping only them cuts false wakes. As in pt-BR, a spelling that adds false wakes without hits is
+  dropped by data (section 6.7 tuning loop).
+- **Garbage** `[unk]` plus distractors that must win over the wake phrases: `lots of`, `a lot of`, `a lot`, `lots`,
+  `lot is`, `a lot easier`, `lotte`, `latte`, `lattes`, `lotion`, `lottery`, `lotto`, `potty`, `naughty`, `body`,
+  `dotty`, `charlotte`. (The hosts already build the wake grammar as phrases + `[unk]` + distractors, and the yes/no
+  grammar as yes + no + `[unk]` + distractors.) `lottie` cannot be a distractor: it is a wake phrase.
+- **Recognised spellings** (stage 2 writes "Lotties" its own way; parser only): `lotties`, `lottie's`, `lottie`,
+  `lotty`, `lotty's`, `lottys`, `lotti`, `lottis`, `lottes`, `lotus`; ask forms `ask`, `tell`. "Lottie's" is read as
+  "lottie is" by the English normalizer and matches its own key, so it is stripped too.
+- **Yes and no** `yes`, `yeah`, `confirm` / `no`, `nope` (section 15.6).
+
+**False-wake risks, honestly.** Nothing has been measured: no false-wake or false-write rate is claimed.
+- **"Lottie" as a person's name** (a popular girl's name in the UK; also short for Charlotte): `lottie` is a wake phrase,
+  so "Lottie, come here" wakes the phone. What follows still has to be a full valid command: "come here", "did you
+  poop", "go to sleep", "wake up" write nothing (the corpus pins them). But **"Lottie, she pooped" or "Lottie's pooped"
+  said about the baby to a person named Lottie is a valid command and would be logged** (tier A), and a household whose
+  baby is called Lottie will wake the phone often. No parser rule can tell these apart; the explainer has to say it (T4/
+  T7), and such a household should not use the mode (or keep only `hey lottie` / `ask lottie`, a data change).
+- **"lots of", "a lot", "lot is", "lattes", "Lotte", "a lot easier"**: common sounds close to "lot ease" and "lottie";
+  they are distractors, which should lower false wakes but may also take some real "Lotties" (a miss); the parking lot
+  ("the lot is full") sits between `lot is` and `lot ease`. The guided test (C1-C3 misses) and the listen-only soak decide.
+- **TV and ads**: after any false wake a valid English command has to follow at once (section 4.1); "Lottie Dottie
+  Chicken", "lots of fun", "potty training made easy" write nothing (corpus).
+
+### 15.5 How a host selects the language (contract for the web host and the native hosts)
+
+`handsFree/wakeLanguage.ts`:
+- `wakeLanguageFor(appLocale)`: the app's language (`i18n/config.ts` `Locale`, or a tag) to the wake language:
+  `pt-BR` -> `pt-BR` (never another Portuguese), any English tag -> `en`, anything else -> `null` (no wake mode).
+- `wakeLanguageData(language, deviceLanguages?)` -> `{ language, spokenWakeWord, config, model, modelPath,
+  commandGrammar, recognizerTag }`: the wake config, the pin and its served path (`null` while unpinned: no wake mode in
+  that language), `commandGrammar(language)` for `WakeStartOptions.commandGrammar`, and the tag of the phone's own
+  recogniser and voice (`platform/speechLocale.ts` `recognizerTag`: `pt-BR`, or the person's English region such as
+  `en-GB`, else `en-US`).
+- **One language per session.** The page starts a session with one language's data; a change of the app's language
+  stops the session and starts it again with the other data (and the other model, downloaded on opt-in as the first).
+  The page parses with `locale = language` (`understandWake`), answers in that language, and checks the "yes" with that
+  language's `config.confirm` (`parseConfirmation(heard, WAKE_CONFIGS[language])`).
+
+### 15.6 Parser and rules (English)
+
+- **Wake form** (stripped at the start only, `handsFree/wakeLexicon.ts`, `wakeParser.ts`): opener (`ok`, `okay`, `hey`,
+  `hi`) before a spelling; ask form (`ask`, `tell`) before a spelling; spellings; a wake phrase of several words that no
+  opener or ask form explains (`lot ease`, new field `sequences`; pt-BR has none); then, **English only**, a polite form
+  only right before a request verb (`can you`, `could you`, `would you`, `will you`, `please`); then `to` + an
+  infinitive or a request verb (`log`, `add`, `record`, `note`, `mark`); then `that`. "Lotties, can you please log a wet
+  diaper" is a wet diaper; "Lotties, can you believe she pooped" stays a question (refused); "log in to your account"
+  is a fragment (refused). A trailing "please" is already a word of the closed vocabulary. pt-BR's strip is unchanged
+  (a test pins one of its edges).
+- **Session controls**: `stop listening`, `pause listening` alone (fillers `please`, `now`), never asked or negated;
+  "stop listening to music" is refused.
+- **Same strict rules as English tap and speak, reused, not forked.** `voice/tapParser.ts` now exports `tapReadingOf`
+  (one alternative: the strict reading, `englishReading`, then `tapRefusal`) and `decideTapAlternatives` (the n-best
+  rule without leniency for an unexplained word, then the noise rule), and `parseTapAlternatives` is built from them
+  (behaviour unchanged: every tap test passes unmodified). The English wake parser reads each alternative with
+  `tapReadingOf` (after the wake form, with the wake spellings out of the vocabulary) and decides the list with
+  `decideTapAlternatives`. So English wake refuses what English tap refuses (reports with "a lot" or "today", cut
+  sentences, a dose of formula, "yet" and question tags, orders to someone else, unitless decimals, every medicine) and
+  accepts what it accepts ("she drank 90 ml", "she had 4 ounces", "cancel that", "scratch that"). A test runs every
+  English vector and the whole English corpus through both and requires the same result. pt-BR wake keeps its strict
+  reading and n-best rule (tap's English rules are English only).
+- **Tiers on top** (`wakeTier`, unchanged, language-neutral): where English tap and speak refuses a bottle of 20 ml or
+  less, above 300 ml, or one the n-best list disagrees on, the wake mode plans it and asks (tier B); undo, others'
+  entries and a noisy wake are tier B as in pt-BR. The limits compare millilitres; tap and speak also compares the
+  rounded fluid ounces in US units (`bottleAmountRefusal`), so a bottle said as 0.7 fl oz (20.7 ml) is tier A here and
+  refused by tap (noted, not changed: `wakeTier` is shared with `tapGate`).
+- **The spoken "yes"** (`parseConfirmation` with `WAKE_CONFIGS.en`): `yes`, `yeah`, `confirm`, each alone, best
+  confidence reported and at least 0.6; `no` / `nope` anywhere is no; "yes please", "yes?", "sure", "okay", "yep" and
+  "sim" are not a yes (nothing written). The question must not end with a confirm word (the Android echo guard): "Say
+  yes to log a bottle of 350 millilitres." (T4 owns the copy).
+- **No medicine logging, ever**: every English medicine sentence of the corpus (US and UK brands: Tylenol, Motrin,
+  Calpol, Nurofen, Piriton, Infacol, Gaviscon, Dentinox, Bonjela, Pedialyte, Dioralyte...) after every wake form, also
+  next to a valid alternative, writes nothing (`medication`, the closed vocabulary or `formula_dose`).
+
+### 15.7 English command grammar (Vosk stage 2, `commandGrammar.en.json` version 1)
+
+1,721 phrases, 106 words, `[unk]` last, model `vosk-model-small-en-us-0.15`, language `en`: the wake phrases (a trace),
+"bottle of N" for N = 1 to 500 in words (US style, "one hundred twenty five") with nothing, `ml` and `milliliters`,
+round amounts with `formula` and `breast milk`, ounces 1 to 16 and 2 to 9 and a half, "a N ounce bottle", one UK
+"one hundred and twenty", the step-1 commands (nursing, sleep, diaper, the two questions, undo, pause and resume),
+session controls, request verbs with their objects, polite forms and the phrases after "ask lottie". Every phrase
+parses to a command, a session control or "say the amount" (test); `unlatched` was dropped (not in the model; the parser
+still reads it). The CI check looks up every word.
+
+### 15.8 Vectors and corpus
+
+- `handsFree/wakeEnglishVectors.json`: 41 prefixes (every recognised spelling, `lot ease`, openers, ask forms, polite
+  forms, request verbs) x 45 commands (bottles metric and US, nursing, sleep, diaper, questions, undo and "cancel that",
+  pause and resume, session controls), 34 single cases (states, reasons, polite edges, a spelling said later), 10 n-best
+  lists (amounts that disagree, a medicine or a negation in a later one, an unknown word, the noise rule).
+- `handsFree/adversarialCorpus.en.json`: **469 sentences** in 14 groups (TV and ads 50, talk about the app 37, someone
+  called Lottie 35, medicines and doses 75, adults and pets 35, questions 42, future and plans 35, negations 35, reports
+  and other times 35, orders 20, two commands 15, cut short and noise 20, session words 15, UK words 20). Each, as it is
+  and after each of the 41 wake forms, in metric and US units and with every running state, never gives a command
+  that writes or a session control; on the seven fixture logs it plans no write; and English tap and speak writes none
+  of them. Every English logging vector, made one of 20 twists (negated, moved in time, asked, reported, about an adult
+  or a dog, with a second command, with a medicine, with a spelling at the end), after every wake form, writes nothing.
+- Tests: `wakeEnglish.test.ts`, `wakeLanguages.test.ts` (index, English config and pin, host selection, fetch
+  selection, image wiring), `commandGrammar.en.test.ts`. Result: all pass; nothing measured on audio.
+
+### 15.9 What the Android service (branch `feat/wake-android-2`, PR #137) needs for English
+
+Read with `git show`, not edited. Every place that is pt-BR only today:
+
+| Where | pt-BR only today | For English |
+| --- | --- | --- |
+| `wake/build.gradle` | compiles `wakeConfig.json` and `wakeModel.json` into `BuildConfig.WAKE_CONFIG_JSON` / `WAKE_MODEL_JSON` | compile every language of `wakeLanguages.json` (also `wakeConfig.en.json`, `wakeModel.en.json`), for example `WAKE_DATA_JSON` keyed by language |
+| `WakeData.kt` `PHRASE` | `^[a-zà-ÿ]+( [a-zà-ÿ]+)*$`, no apostrophe | per language as `wakePhrasePattern` in `wakeConfig.ts` (English: `^[a-z]+(?:'[a-z]+)?( [a-z]+(?:'[a-z]+)?)*$`); today's English grammar words have no apostrophe, so this is for future data |
+| `WakeSettings.problems` | `language != "pt-BR"` is a problem | the language must be the one the file is for (`pt-BR`, `en`) |
+| `CommandGrammar.problems` | `language != "pt-BR"` | the grammar's language must be the session's; `model` must be that language's pin |
+| `WakeWire.startOptions` | `locale` must equal `settings.language` (one settings object) | select settings and pin by the session's wake language (`pt-BR` or `en`); keep the recogniser tag separate (`en-US`, `en-GB`) |
+| `platform/wakeWordTypes.ts` | `WakeStartOptions.locale: 'pt-BR'`, `WakeCommandGrammar.language: 'pt-BR'`, comments "pt-BR only (design 51 Q17)" | `language: WakeLanguage` (selects the data) plus `locale: string` (the recogniser and voice tag from `wakeLanguageData().recognizerTag`), `WakeCommandGrammar.language: WakeLanguage` |
+| `LottiesWakeService` / `LottiesWakePlugin` | parse one `WakeSettings` and one `ModelPin` from `BuildConfig` at create; the comment "speaks and shows the session's language (pt-BR)" | the settings and pin of the session's language; `prepareModel(origin)` and `status().model` per language (which pin to download and report), `deleteModel()` deletes every language's model |
+| `ModelStore.shared(context, pin)` | one process-wide instance bound to the first pin | one store per pin (the install folder `model-<12 hex>` is already distinct per pin) |
+| `Speaker` + `VoiceChoice.pick` | `Locale.forLanguageTag(start.locale)`; an offline voice of exactly that language and country, else tones only | `en-GB` without an `en-GB` voice should fall back to another installed offline English voice before tones only (as the recogniser fallback `SpeechCodes.resolveLanguage`), never another language |
+| `SystemCommand` (`EXTRA_LANGUAGE`, `probe`, `installed`) | the tag is `start.locale` (`pt-BR`), matched exactly against the on-device languages | the recogniser tag (`en-US`, `en-GB`...), with an English-variant fallback (bare `en` is refused by Android 13+ matching: `platform/speechLocale.ts`) |
+| `res/values/wake_strings.xml` (English) | `wake_channel_description` "Shown while Lotties listens for \"lótis\"", `wake_state_listening` "Lotties is listening for \"lótis\"" | say "Lotties" in English (a string per language or a `%1$s` filled with the config's spoken word, written for display: "Lotties"); the other English strings (pause, call, microphone, stop, the three spoken sentences) are already English. `values-pt-rBR` stays |
+| Echo guard (`EchoGuard.endsWithConfirmWord`), `ConfirmRules`, `WakeMatcher` | read `settings.yes` / `no` / `wakePhrases` (pt-BR values) | language-neutral already: with English settings they use `yes`, `yeah`, `confirm`, `no`, `nope` and the phrases `lottie`, `lot ease`, `hey lottie`, `ask lottie` (`WakeMatcher` already handles phrases of several words, longest wins). The English `ask` sentence must not end with `yes`/`no` ("Say yes to log ...") |
+| Garbage | `wakeGrammar()` = phrases + `[unk]` + distractors; `confirmGrammar()` = yes + no + `[unk]` + distractors | unchanged; English has 17 distractors (pt-BR none), so the yes/no grammar also carries them (harmless) |
+| Tests and docs | `WakeDataTest` and fixtures parse the pt-BR files; sections 3.6 and 3.7 say pt-BR | add the English files to the tests; the contract sections name the language |
+
+Nothing else in the service depends on the language (audio, gate, ring buffer, timings, session limits, tones, the
+notification's layout, the last-state file).
+
+### 15.10 Not done here, open, risks
+
+- Not done (by plan): the host and UI (T4: the language choice above, the English sentences of every outcome and
+  reason, the explainer naming the Lottie risk), the guided wake test and soak in English (T5), `VOICE-COMMANDS.md` and
+  the catalog (the mode is not reachable yet), the privacy policy text (T7; the English model is the same kind of file
+  from our own server, no new recipient), Android and iOS changes (15.9). `WAKE_MODEL` stays off.
+- UNVERIFIED: how the English model pronounces `lottie`, `lot ease`, `lottes`; whether "Lotties" said by a person is
+  heard as `lottie` or `lot ease` above the threshold, and how often `lot is`, `lots` or `lottie` take it (misses); every
+  false-wake and false-write rate; accent coverage of a US English model for UK, Australian or Brazilian-accented
+  English (the owner's household); the recogniser tag fallback on phones without the person's English region.
+- Open (owner, no decision taken here): whether households with a Lottie (person or baby) should be warned off or
+  offered `hey lottie` only; whether to keep `lot ease` after the first guided test.

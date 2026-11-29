@@ -39,10 +39,12 @@ describe('commandGrammar.en.json', () => {
 
   it('is refused under the Portuguese pin or a language that is not one', () => {
     const grammar = commandGrammar('en');
-    expect(commandGrammarProblems({ ...grammar, model: WAKE_MODELS['pt-BR'].name })).toHaveLength(1);
-    expect(
-      commandGrammarProblems({ ...grammar, language: 'es' as 'en' }).join('\n'),
-    ).toContain('language must be one of pt-BR, en');
+    expect(commandGrammarProblems({ ...grammar, model: WAKE_MODELS['pt-BR'].name })).toHaveLength(
+      1,
+    );
+    expect(commandGrammarProblems({ ...grammar, language: 'es' as 'en' }).join('\n')).toContain(
+      'language must be one of pt-BR, en',
+    );
     expect(commandGrammarProblems({ ...grammar, phrases: ["it''s", UNK] })).toHaveLength(1);
     expect(commandGrammarProblems({ ...grammar, phrases: ['bottle', UNK] })).toEqual([]);
   });

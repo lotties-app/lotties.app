@@ -240,13 +240,15 @@ function enBottlePhrases(): string[] {
     'bottle of formula',
     'bottle of breast milk',
     ...every.map((n) => `bottle of ${n}`),
+    ...every.map((n) => `bottle of ${n} ml`),
     ...every.map((n) => `bottle of ${n} milliliters`),
     ...round.map((n) => `a ${n} milliliter bottle`),
     ...round.map((n) => `bottle of ${n} milliliters of formula`),
     ...round.map((n) => `bottle of ${n} milliliters of breast milk`),
     ...ounces.map((n) => `bottle of ${enOunces(n)}`),
     ...ounces.map((n) => `a ${spellEnNumber(n)} ounce bottle`),
-    ...range(1, 10).map((n) => `bottle of ${spellEnNumber(n)} and a half ounces`),
+    // From two: "one and a half" is not read as a number ("one" is an article there).
+    ...range(2, 10).map((n) => `bottle of ${spellEnNumber(n)} and a half ounces`),
     'bottle of one hundred and twenty',
   ];
 }
@@ -261,7 +263,6 @@ const EN_NURSING = [
   'stop nursing',
   'stopped nursing',
   'finished nursing',
-  'unlatched',
 ];
 
 const EN_SLEEP = [
@@ -293,7 +294,11 @@ const EN_DIAPER = [
   'dirty nappy',
 ];
 
-const EN_QUESTIONS = ['when was the last feed', 'how much milk today', 'how much did she drink today'];
+const EN_QUESTIONS = [
+  'when was the last feed',
+  'how much milk today',
+  'how much did she drink today',
+];
 
 const EN_UNDO = ['undo', 'undo that', 'undo the last entry', 'cancel that', 'scratch that'];
 
