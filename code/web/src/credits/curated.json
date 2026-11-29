@@ -147,6 +147,14 @@
       "licenseUrl": null
     },
     {
+      "id": "voskEngine",
+      "kind": "platform",
+      "name": "Vosk speech recognition (Alpha Cephei), with Kaldi, OpenFST and JNA",
+      "url": "https://alphacephei.com/vosk/",
+      "license": "Apache-2.0 (Vosk, Kaldi, OpenFST; JNA used under Apache-2.0); libffi in JNA: MIT",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    {
       "id": "fraunces",
       "kind": "asset",
       "name": "Fraunces (font)",

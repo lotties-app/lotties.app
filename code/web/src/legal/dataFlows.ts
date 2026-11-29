@@ -302,6 +302,8 @@ export const CURATED_CREDIT_PRIVACY: Readonly<Record<CuratedId, CreditPrivacy>> 
   dotnet: { kind: 'selfHosted' },
   buildtools: { kind: 'noPersonalData' },
   webpush: { kind: 'recipient', thirdParty: 'pushServices' },
+  // The wake word engine runs inside the Android app (builds with LOTTIES_WAKE_WORD only); nothing goes to its authors.
+  voskEngine: { kind: 'noPersonalData' },
   fraunces: { kind: 'noPersonalData' },
   tabler: { kind: 'noPersonalData' },
   // The Cry monitor's model runs on the device, served by our own server: nothing goes to its authors.

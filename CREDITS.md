@@ -43,6 +43,7 @@ The same list is in the app: <https://lotties.app/credits> (before sign-in) and 
 | [.NET and ASP.NET Core](https://dotnet.microsoft.com/) | The runtime and web framework of the Lotties server. | [MIT](https://github.com/dotnet/aspnetcore/blob/main/LICENSE.txt) |
 | [Vite, Vitest, TypeScript, ESLint and Prettier](https://vite.dev/) | The tools that build and test the app. They are used while building and are not part of what runs on your phone. | MIT, Apache-2.0 (TypeScript) |
 | [Web Push and VAPID (IETF RFC 8030, 8291 and 8292)](https://datatracker.ietf.org/doc/html/rfc8292) | Reminders reach your phone through the open Web Push standard with VAPID keys, sent by our own server (no third-party push service SDK). | Open standards |
+| [Vosk speech recognition (Alpha Cephei), with Kaldi, OpenFST and JNA](https://alphacephei.com/vosk/) | The speech recognition library of the experimental "lótis" wake word mode, only in Android app builds made with it (none is published yet): vosk-android 0.3.75 (Apache-2.0), built from Vosk, Kaldi and OpenFST (Apache-2.0), with JNA 5.18.1 (Apache-2.0 OR LGPL-2.1-or-later, used under Apache-2.0), whose native part includes libffi (MIT, Copyright (c) 1996-2022 Anthony Green, Red Hat, Inc and others). It runs on the phone; nothing goes to its authors. | [Apache-2.0 (Vosk, Kaldi, OpenFST; JNA used under Apache-2.0); libffi in JNA: MIT](https://www.apache.org/licenses/LICENSE-2.0) |
 
 ### Fonts, icons and artwork
 

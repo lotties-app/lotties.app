@@ -14,6 +14,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LottiesVoicePlugin.class);
         // The experimental voice test's recogniser (docs/design/49a-voice-lab.md).
         registerPlugin(LottiesSpeechPlugin.class);
+        // The wake word service's plugin, only in a build with LOTTIES_WAKE_WORD=true (app/build.gradle); empty otherwise.
+        registerPlugins(WakeWordPlugins.all());
         super.onCreate(savedInstanceState);
     }
 }
