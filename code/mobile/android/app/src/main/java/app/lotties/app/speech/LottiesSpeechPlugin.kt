@@ -23,12 +23,15 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import org.json.JSONObject
+import java.util.Locale
 
 /**
  * Capacitor plugin `LottiesSpeech` v0 (code/web/src/platform/speech.ts; docs/design/49a-voice-lab.md, the experimental
  * voice test, opt-in in Settings). One recognition at a time, on the device only: the recogniser is always
  * `createOnDeviceSpeechRecognizer` (Android 12+) with `EXTRA_PREFER_OFFLINE`; on Android 13+ the language must first be
- * reported installed on the phone. When it is not available the call is rejected (`on_device_unavailable`,
+ * reported installed on the phone; an English tag it lacks is served by an English variant it has (exact tag first, then
+ * the device's region, en-US, en-GB, any English: `SpeechCodes.resolveLanguage`), used for the check, the download and
+ * the recognition, and never another language (pt-PT never replaces pt-BR). When it is not available the call is rejected (`on_device_unavailable`,
  * `language_unavailable`). The default recogniser ("likely to stream audio to remote servers", Android docs) is never
  * created, and `onDevice: false` is refused (`not_supported`). Hints go in `EXTRA_BIASING_STRINGS` (Android 13+). The
  * recogniser is destroyed (the microphone released) on every way out: result, error, Cancel, timeout, the app leaving
@@ -77,11 +80,12 @@ class LottiesSpeechPlugin : Plugin() {
         main.post {
             val answer = baseCapabilities()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && onDeviceAvailable()) {
-                checkLanguage(locale) { support ->
-                    if (support != null) {
-                        answer.put("languageInstalled", support.installed)
-                        answer.put("languagePending", support.pending)
-                        answer.put("languageDownloadable", support.downloadable)
+                checkLanguage(locale) { resolved ->
+                    if (resolved != null) {
+                        answer.put("resolvedLocale", resolved.tag)
+                        answer.put("languageInstalled", resolved.support.installed)
+                        answer.put("languagePending", resolved.support.pending)
+                        answer.put("languageDownloadable", resolved.support.downloadable)
                     }
                     call.resolve(answer)
                 }
@@ -138,7 +142,10 @@ class LottiesSpeechPlugin : Plugin() {
             return
         }
         main.post {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) download(call, locale)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // The model of the tag that serves `locale` (an English variant the phone offers), never another language.
+                checkLanguage(locale) { resolved -> download(call, resolved?.tag ?: locale) }
+            }
         }
     }
 
@@ -223,19 +230,25 @@ class LottiesSpeechPlugin : Plugin() {
         }
     }
 
-    /** Android 13+: the language must be installed on the phone, else nothing starts (no server fallback). */
+    /**
+     * Android 13+: the language must be installed on the phone, else nothing starts (no server fallback). An English
+     * tag the phone lacks is served by an installed English variant (`SpeechCodes.resolveLanguage`), which is then the
+     * tag recognised; another language never replaces the one asked for.
+     */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun beginAfterLanguageCheck(call: PluginCall, request: Request) {
         starting = call
         val ticket = generation
-        checkLanguage(request.locale) { support ->
+        checkLanguage(request.locale) { resolved ->
             if (ticket != generation || starting !== call) return@checkLanguage
             starting = null
+            val support = resolved?.support
             if (support != null && !support.installed) {
                 val data = JSObject().put("downloadable", support.downloadable).put("pending", support.pending)
                 call.reject("The language is not installed on the device", "language_unavailable", data)
             } else {
-                begin(call, request)
+                val tag = resolved?.tag ?: request.locale
+                begin(call, Request(tag, request.maxResults, request.timeoutMs, request.hints))
             }
         }
     }
@@ -359,9 +372,12 @@ class LottiesSpeechPlugin : Plugin() {
         }
     }
 
-    /** Asks the on-device recogniser whether `locale` is installed; null when it cannot tell (4 s at most). */
+    /**
+     * Asks the on-device recogniser which tag serves `locale` and whether it is installed (`SpeechCodes.resolveLanguage`:
+     * exact, then for English the device's region, en-US, en-GB, any English); null when it cannot tell (4 s at most).
+     */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun checkLanguage(locale: String, done: (LanguageSupport?) -> Unit) {
+    private fun checkLanguage(locale: String, done: (ResolvedLanguage?) -> Unit) {
         val recognizer =
             try {
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
@@ -371,7 +387,7 @@ class LottiesSpeechPlugin : Plugin() {
             }
         var answered = false
         lateinit var timeout: Runnable
-        fun answer(value: LanguageSupport?) {
+        fun answer(value: ResolvedLanguage?) {
             if (answered) return
             answered = true
             main.removeCallbacks(timeout)
@@ -387,8 +403,9 @@ class LottiesSpeechPlugin : Plugin() {
                 object : RecognitionSupportCallback {
                     override fun onSupportResult(recognitionSupport: RecognitionSupport) {
                         answer(
-                            SpeechCodes.languageSupport(
+                            SpeechCodes.resolveLanguage(
                                 locale,
+                                Locale.getDefault().country,
                                 recognitionSupport.installedOnDeviceLanguages,
                                 recognitionSupport.pendingOnDeviceLanguages,
                                 recognitionSupport.supportedOnDeviceLanguages,

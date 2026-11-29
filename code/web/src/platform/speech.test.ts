@@ -78,6 +78,26 @@ describe('speech platform in the app', () => {
     });
   });
 
+  it('asks the recogniser for English with a region from the device languages, else en-US', async () => {
+    inApp('android');
+    const { plugin } = fakePlugin();
+    setSpeechPluginForTests(plugin);
+    vi.stubGlobal('navigator', { ...navigator, languages: ['pt-BR', 'en-GB', 'en'] });
+    await speechPlatform().capabilities('en');
+    expect(plugin.capabilities).toHaveBeenCalledWith({ locale: 'en-GB' });
+    await speechPlatform().downloadModel('en');
+    expect(plugin.downloadModel).toHaveBeenCalledWith({ locale: 'en-GB' });
+    await speechPlatform()
+      .engine()
+      ?.listen({ ...REQUEST, locale: 'en' }, () => undefined);
+    expect(plugin.listenOnce).toHaveBeenCalledWith(expect.objectContaining({ locale: 'en-GB' }));
+    vi.stubGlobal('navigator', { ...navigator, languages: ['pt-BR'] });
+    await speechPlatform().capabilities('en');
+    expect(plugin.capabilities).toHaveBeenLastCalledWith({ locale: 'en-US' });
+    await speechPlatform().capabilities('pt-BR');
+    expect(plugin.capabilities).toHaveBeenLastCalledWith({ locale: 'pt-BR' });
+  });
+
   it('asks the plugin for on-device recognition only, with the hints, and forwards states', async () => {
     inApp('ios');
     const { plugin, removed } = fakePlugin();

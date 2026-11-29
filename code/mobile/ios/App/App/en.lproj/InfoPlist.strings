@@ -1,4 +1,4 @@
-/* Permission purpose strings (en): the experimental voice test (docs/design/49a-voice-lab.md). Info.plist holds the same English text as the default. */
+/* Permission purpose strings (en): hands-free, which logs entries from what you say (docs/design/49b-hands-free-logging.md), and its guided voice test (docs/design/49a-voice-lab.md). Info.plist holds the same English text as the default. */
 
-"NSMicrophoneUsageDescription" = "Lotties uses the microphone only in the experimental voice test, after you tap to speak, to check how well the app understands spoken commands. Nothing is recorded.";
-"NSSpeechRecognitionUsageDescription" = "The experimental voice test turns what you say into text on this iPhone to check the spoken commands. Speech is recognised on the iPhone only: Lotties does not record or send the audio.";
+"NSMicrophoneUsageDescription" = "Lotties uses the microphone only in the experimental hands-free mode, after you tap to speak: what you say is logged for your baby, such as a bottle or a diaper. The audio is not recorded.";
+"NSSpeechRecognitionUsageDescription" = "Hands-free turns what you say into text on this iPhone and logs the entry it understands. Speech is recognised on the iPhone only: Lotties does not record or send the audio, and does not save what you said.";

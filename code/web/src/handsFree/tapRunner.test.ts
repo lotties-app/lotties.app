@@ -9,6 +9,7 @@ import { parseTapAlternatives, type TapReading } from '../voice/tapParser';
 import corpus from './adversarialCorpus.json';
 import { runHeard, type HandsFreeRunContext } from './handsFreeRunner';
 import { rememberLastWrite } from './lastWrite';
+import english from './tapEnglishVectors.json';
 import review from './tapReviewVectors.json';
 
 /*
@@ -115,6 +116,47 @@ describe('runHeard writes nothing for what must never log', () => {
       expect(await snapshot()).toEqual(before);
     },
   );
+});
+
+describe('runHeard in English', () => {
+  it.each([false, true])(
+    "writes nothing for the English audit's must-not-write sentences (timers running: %s)",
+    async (running) => {
+      if (running) await othersTimers();
+      const before = await snapshot();
+      for (const c of english.mustNotWrite) {
+        const run = await hear('en', c.text);
+        expect(run.createdId, c.text).toBeNull();
+      }
+      expect(await snapshot()).toEqual(before);
+    },
+  );
+
+  it('logs the natural English bottles and refuses the dose-like ones', async () => {
+    for (const [text, ml] of [
+      ['she drank 90 ml', 90],
+      ['she had 4 ounces', 118],
+      ['she took 3 ounces', 89],
+      ['fed 100 ml', 100],
+      ['four ounce', 118],
+      ['she finished a 150 ml bottle', 150],
+    ] as const) {
+      expect((await hear('en', text)).outcome, text).toMatchObject({
+        code: 'bottle_logged',
+        amountMl: ml,
+      });
+    }
+    const before = await snapshot();
+    for (const text of [
+      'she had 5 ml',
+      'she took 1 ounce',
+      'gave 90 ml',
+      'feed her on the right',
+    ]) {
+      expect((await hear('en', text)).createdId, text).toBeNull();
+    }
+    expect(await snapshot()).toEqual(before);
+  });
 });
 
 describe('runHeard refuses what the wake mode would ask a "sim" for', () => {

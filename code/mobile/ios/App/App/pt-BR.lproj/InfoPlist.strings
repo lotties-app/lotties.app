@@ -1,4 +1,4 @@
-/* Textos das permissões (pt-BR): o teste de voz experimental (docs/design/49a-voice-lab.md). */
+/* Textos das permissões (pt-BR): o Mãos livres, que registra o que você fala (docs/design/49b-hands-free-logging.md), e o teste de voz guiado (docs/design/49a-voice-lab.md). */
 
-"NSMicrophoneUsageDescription" = "O Lotties usa o microfone só no teste de voz experimental, depois que você toca para falar, para conferir o quanto o app entende comandos falados. Nada é gravado.";
-"NSSpeechRecognitionUsageDescription" = "O teste de voz experimental transforma o que você fala em texto neste iPhone para conferir os comandos falados. A fala é reconhecida só no iPhone: o Lotties não grava nem envia o áudio.";
+"NSMicrophoneUsageDescription" = "O Lotties usa o microfone só no modo Mãos livres experimental, depois que você toca para falar: o que você fala é registrado para o seu bebê, como uma mamadeira ou uma fralda. O áudio não é gravado.";
+"NSSpeechRecognitionUsageDescription" = "O Mãos livres transforma o que você fala em texto neste iPhone e registra o que ele entende. A fala é reconhecida só no iPhone: o Lotties não grava nem envia o áudio, e não salva o que você falou.";

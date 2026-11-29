@@ -18,6 +18,8 @@ import {
 } from './strictParser';
 import { strictWords } from './strictLexicon';
 import { FORMULA } from './tokens';
+import { mlToFlOz } from '../units/convert';
+import type { UnitSystem } from '../units/system';
 
 /*
  * How tap and speak reads what the phone heard (docs/design/49b-hands-free-logging.md section 3a): the strict parser
@@ -120,11 +122,19 @@ const LOGGING = new Set([
   'diaper',
 ]);
 
+const EN_ORDER_VERBS: ReadonlySet<string> = new Set(['feed', 'nurse', 'breastfeed', 'give']);
+const EN_OBJECTS: ReadonlySet<string> = new Set(['her', 'him', 'them', 'baby']);
+
 /** "troca a fralda", "trocar", "change the diaper": an order to someone, not what was done. */
 function instruction(words: readonly string[], locale: SpeechLocale): boolean {
   if (locale === 'en') {
     const diaper = LEXICONS.en.diaper;
-    return words.some((w, i) => w === 'change' && !diaper.has(words[i - 1] ?? ''));
+    // "change the diaper", "feed her on the right": an order to someone (a partner), not what was done.
+    return words.some(
+      (w, i) =>
+        (w === 'change' && !diaper.has(words[i - 1] ?? '')) ||
+        (EN_ORDER_VERBS.has(w) && EN_OBJECTS.has(words[i + 1] ?? '')),
+    );
   }
   // "troca" is also the noun: "troca de fralda" is what was done.
   return words.some(
@@ -147,6 +157,9 @@ export function tapRefusal(
   const tap = TAP_WORDS[locale];
   const last = words[words.length - 1];
   if (last !== undefined && tap.dangling.has(last)) return 'cut_short';
+  // "bottle of 1.20": a decimal with two digits or more and no unit is how a recogniser may write "one twenty"; "4.5",
+  // "0.25 liters" and "1,000" are not.
+  if (locale === 'en' && unitlessDecimal(text)) return 'invalid_number';
   const command = result.outcome === 'command' ? result.command : null;
   if (command?.kind === 'ask_last_feed' || command?.kind === 'ask_milk_today') return null;
   if (words.some((w) => tap.already.has(w))) return 'question';
@@ -196,11 +209,97 @@ function unknownWords(text: string, locale: SpeechLocale): number {
 
 const refuse = (reason: TapReason): TapParseResult => ({ outcome: 'not_understood', reason });
 
-/** Why a bottle of `amountMl` is not written at once, or null when it may be. */
-export function bottleAmountRefusal(amountMl: number): TapBottleReason | null {
+function unitlessDecimal(text: string): boolean {
+  const t = tokenized(text, 'en');
+  return t.tokens.some(
+    (token, i) =>
+      token.value !== undefined &&
+      /^\d+[.,]\d{2,}$/.test(token.text) &&
+      !/^\d+[.,]\d{3}$/.test(token.text) &&
+      !Object.hasOwn(LEXICONS.en.volumeUnits, t.tokens[i + 1]?.text ?? ''),
+  );
+}
+
+/** A volume in fluid ounces as the screen shows it (one decimal, units/format.ts `formatVolume`). */
+const shownOz = (ml: number) => Math.round(mlToFlOz(ml) * 10) / 10;
+
+/**
+ * Why a bottle of `amountMl` is not written at once, or null when it may be. In US units the limits are compared as
+ * the sentence shows them (0.7 fl oz or less, more than 10.1 fl oz), so what it says is what it does.
+ */
+export function bottleAmountRefusal(
+  amountMl: number,
+  units: UnitSystem = 'metric',
+): TapBottleReason | null {
   if (amountMl <= BOTTLE_ASK_UP_TO_ML) return 'small_bottle';
   if (amountMl > BOTTLE_ASK_ABOVE_ML) return 'large_bottle';
+  if (units === 'us' && shownOz(amountMl) <= shownOz(BOTTLE_ASK_UP_TO_ML)) return 'small_bottle';
+  if (units === 'us' && shownOz(amountMl) > shownOz(BOTTLE_ASK_ABOVE_ML)) return 'large_bottle';
   return null;
+}
+
+/** English feed verbs that, with a volume unit, say a bottle was drunk ("she had 4 ounces"). */
+const EN_FEED_VERBS: ReadonlySet<string> = new Set([
+  'drank',
+  'drunk',
+  'had',
+  'took',
+  'fed',
+  'finished',
+]);
+const EN_OUNCES: ReadonlySet<string> = new Set(['oz', 'ozs', 'ounce', 'ounces']);
+const EN_UNDO_PHRASES: readonly (readonly string[])[] = [
+  ['cancel', 'that'],
+  ['scratch', 'that'],
+];
+/** Above a dose: "she took 1 ounce" (30 ml) or "she had 5 ml" never reads as a bottle without the word. */
+export const EN_FEED_ABOVE_ML = 30;
+
+/**
+ * English tap and speak only (pt-BR and the wake mode keep the strict reading): what the strict parser refuses that is
+ * how English speakers log a bottle or an undo.
+ * - "cancel that", "scratch that" said alone are "undo" (the same guarded undo);
+ * - a bottle said without the word "bottle" or "milk" ("she drank 90 ml", "she had 4 ounces", "fed 100 ml"): a feed
+ *   verb (`EN_FEED_VERBS`, "gave" is not one) and exactly one number with a volume unit right after it; or the number
+ *   and an ounce unit alone ("four ounce"); every word of the closed vocabulary; above 30 ml and at most 300 ml;
+ * - "she finished a 150 ml bottle": "finished" with the word "bottle" and its amount is the bottle, not a stop.
+ * A medicine, a dose word, an unknown word, a state or anything the strict parser refuses for another reason stays
+ * refused; the rules of `tapRefusal` and the bottle limits apply after this.
+ */
+export function englishReading(
+  text: string,
+  strict: StrictParseResult,
+  context: ParseContext,
+): StrictParseResult {
+  if (context.locale !== 'en') return strict;
+  const t = tokenized(text, 'en');
+  if (
+    EN_UNDO_PHRASES.some((p) => p.length === t.words.length && p.every((w, i) => t.words[i] === w))
+  ) {
+    return { outcome: 'command', command: { kind: 'undo' } };
+  }
+  if (strict.outcome !== 'not_understood') return strict;
+  if (strict.reason !== 'bottle_word' && strict.reason !== 'conflict') return strict;
+  const tap = parseCommand(text, context);
+  if (tap.outcome !== 'command' || tap.command.kind !== 'bottle') return strict;
+  const words = strictWords('en');
+  const lexicon = LEXICONS.en;
+  const plain = t.tokens.filter((token) => token.value === undefined).map((token) => token.text);
+  if (!plain.every((w) => words.vocabulary.has(w) || EN_FEED_VERBS.has(w))) return strict;
+  const numbers = t.tokens.flatMap((token, i) => (token.value === undefined ? [] : [i]));
+  const unit = numbers.length === 1 ? t.tokens[numbers[0] + 1]?.text : undefined;
+  if (unit === undefined || !Object.hasOwn(lexicon.volumeUnits, unit)) return strict;
+  const amount = tap.command.amountMl;
+  if (amount <= EN_FEED_ABOVE_ML || amount > BOTTLE_ASK_ABOVE_ML) return strict;
+  const verb = plain.some((w) => EN_FEED_VERBS.has(w));
+  if (strict.reason === 'conflict') {
+    const stops = plain.filter((w) => lexicon.stop.has(w) || lexicon.bareStop.has(w));
+    const finishedBottle =
+      stops.every((w) => w === 'finished') && plain.some((w) => lexicon.bottle.has(w));
+    return stops.length > 0 && finishedBottle ? tap : strict;
+  }
+  const ouncesAlone = plain.length === 1 && EN_OUNCES.has(unit);
+  return verb || ouncesAlone ? tap : strict;
 }
 
 const noCommandWords = (result: TapParseResult) =>
@@ -221,7 +320,7 @@ export function parseTapAlternatives(
   context: ParseContext,
 ): TapReading {
   const read = alternatives.map((text) => {
-    const strict = parseCommandStrict(text, context);
+    const strict = englishReading(text, parseCommandStrict(text, context), context);
     const tapReason = tapRefusal(text, strict, context.locale);
     const result: TapParseResult = tapReason ? refuse(tapReason) : strict;
     return { text, result, tap: parseCommand(text, context) };
@@ -239,6 +338,12 @@ export function parseTapAlternatives(
   }
   if (result.command.kind !== 'bottle') return answer(result);
   if (!amountsAgree) return answer(refuse('amounts_disagree'));
-  const amount = bottleAmountRefusal(result.command.amountMl);
+  // In ounces (said, or a bare number in US units) the limits are compared as the screen says them in fluid ounces.
+  const units = LEXICONS[context.locale].volumeUnits;
+  const said = tokenized(read[index ?? 0].text, context.locale)
+    .words.filter((w) => Object.hasOwn(units, w))
+    .map((w) => units[w]);
+  const ounces = said.includes('oz') || (said.length === 0 && context.units === 'us');
+  const amount = bottleAmountRefusal(result.command.amountMl, ounces ? 'us' : 'metric');
   return answer(amount ? refuse(amount) : result);
 }

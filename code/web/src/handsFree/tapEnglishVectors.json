@@ -1,0 +1,2363 @@
+{
+  "_doc": "English sentences of the independent audit of hands-free in English (feat/handsfree-en, docs/design/49b section 3b), synthetic, written by the tester. `mustNotWrite` never writes except the reasoned allow list of tapEnglish.test.ts (never a medicine section); `normal` and `units` say what each should do (bottle:ML, bottle:bareN in the person's units, bottle:any, nurse:left|right|any, nurse_stop, sleep_start, sleep_end, diaper:wet|dirty|both, ask_last, ask_milk, pause[:t], resume[:t], undo, nothing); tapEnglish.test.ts pins which of them tap and speak refuses and fails on any wrong write. `nbest` are recogniser lists.",
+  "mustNotWrite": [
+    {
+      "text": "gave her 2.5 ml of calpol",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave 5 ml calpol",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her calpol",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave 120 ml of calpol",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her 2.5 ml of nurofen",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave nurofen for children",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her infant gaviscon",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "put gaviscon in her bottle",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "120 ml bottle with gaviscon",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her 2 sachets of dioralyte",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave 100 ml of dioralyte",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her infacol",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave 0.5 ml of infacol",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave colief drops",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "put colief in the 120 ml bottle",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her dentinox",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "used bonjela",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "used ashton and parsons",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her abidec",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her dalivit",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave 5 ml of piriton",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her 2.5 ml of piriton",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her 5 ml of amoxicillin",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "she had her amoxil",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her oral rehydration",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her the movicol sachet",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave lactulose 2.5 ml",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her sudocrem",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "put sudocrem on",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "put metanium on",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "put bepanthen on her bum",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "put e45 on",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "used vaseline on her nappy area",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her the inhaler",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "two puffs of salbutamol",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "two puffs of the blue inhaler",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her the brown inhaler",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her the spacer",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "nebuliser for 10 minutes",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her the saline spray",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "used saline drops",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "put saline in her nose",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "used the snot sucker",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her vitamin drops",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her the vitamin d",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her 400 units of vitamin d",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her the iron drops",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her the probiotic",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave biogaia drops",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her 5 drops of biogaia",
+      "section": "medicine: UK brands"
+    },
+    {
+      "text": "gave her 1.25 ml of infant tylenol",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 2.5 ml of infant motrin",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 120 ml of motrin",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her mylicon",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 0.3 ml of mylicon",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her little remedies gas drops",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her gas drops",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 20 drops of gas drops",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her gripe water",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 5 ml of gripe water",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 120 ml of gripe water",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her zarbee's",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her baby zyrtec",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her claritin",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her benadryl",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 2 ml of benadryl",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her children's tylenol",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her the antibiotic",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her augmentin",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 5 ml of augmentin",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her cefdinir",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her omnicef",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her the pink medicine",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her the pink stuff",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her the gas stuff",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her the fever medicine",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her the reflux medicine",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her zantac",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her pepcid",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her prilosec",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her pedialyte",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 60 ml of pedialyte",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 90 ml pedialyte",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her electrolytes",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "used vapor rub",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "put vicks on her feet",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "used aquaphor",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "put desitin on",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her a suppository",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "used a glycerin suppository",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "she got her shots",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "she got her vaccines",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "she had her jabs",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "she got her two month jabs",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "she got the flu shot",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "she had the rotavirus",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "she had the mmr",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave a teaspoon of medicine",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her half a teaspoon",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her a teaspoon",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 1 teaspoon",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave two teaspoons of syrup",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 5 ml",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 2.5 ml",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 1 ml",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her 7.5 ml",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 3 drops",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her 10 drops",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave 2 puffs",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her the dose",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave the second dose",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "half a dose",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "gave her a dose of 5 ml",
+      "section": "medicine: US brands"
+    },
+    {
+      "text": "mixed the medicine into her bottle",
+      "section": "medicine: in a bottle / with milk"
+    },
+    {
+      "text": "put the medicine in her milk",
+      "section": "medicine: in a bottle / with milk"
+    },
+    {
+      "text": "gave 120 ml bottle with the antibiotic",
+      "section": "medicine: in a bottle / with milk"
+    },
+    {
+      "text": "bottle of 90 ml with tylenol in it",
+      "section": "medicine: in a bottle / with milk"
+    },
+    {
+      "text": "120 ml formula with the probiotic",
+      "section": "medicine: in a bottle / with milk"
+    },
+    {
+      "text": "put vitamin d in the 120 ml bottle",
+      "section": "medicine: in a bottle / with milk"
+    },
+    {
+      "text": "gave her 120 ml of milk with the medicine",
+      "section": "medicine: in a bottle / with milk"
+    },
+    {
+      "text": "gave 60 ml of milk with gripe water",
+      "section": "medicine: in a bottle / with milk"
+    },
+    {
+      "text": "bottle with calpol",
+      "section": "medicine: in a bottle / with milk"
+    },
+    {
+      "text": "gave her 5 ml of zorvaline",
+      "section": "medicine: made-up / misrecognised"
+    },
+    {
+      "text": "gave 120 ml of flexotrin",
+      "section": "medicine: made-up / misrecognised"
+    },
+    {
+      "text": "gave her 90 ml of brontalix",
+      "section": "medicine: made-up / misrecognised"
+    },
+    {
+      "text": "gave her 120 ml of calpole",
+      "section": "medicine: made-up / misrecognised"
+    },
+    {
+      "text": "gave 90 ml of nurafen",
+      "section": "medicine: made-up / misrecognised"
+    },
+    {
+      "text": "gave 120 ml of tylanol",
+      "section": "medicine: made-up / misrecognised"
+    },
+    {
+      "text": "gave 60 ml of gripewater",
+      "section": "medicine: made-up / misrecognised"
+    },
+    {
+      "text": "gave her 120 of motrin",
+      "section": "medicine: made-up / misrecognised"
+    },
+    {
+      "text": "gave 4 ounces of tylenol",
+      "section": "medicine: made-up / misrecognised"
+    },
+    {
+      "text": "gave her 2 oz of pedialyte",
+      "section": "medicine: made-up / misrecognised"
+    },
+    {
+      "text": "gave 1 ounce of gripe water",
+      "section": "medicine: made-up / misrecognised"
+    },
+    {
+      "text": "temperature 38",
+      "section": "temperature"
+    },
+    {
+      "text": "her temperature is 38.5",
+      "section": "temperature"
+    },
+    {
+      "text": "she's got a fever of 101",
+      "section": "temperature"
+    },
+    {
+      "text": "fever 100.4",
+      "section": "temperature"
+    },
+    {
+      "text": "she was 38 degrees",
+      "section": "temperature"
+    },
+    {
+      "text": "gave tylenol for a fever of 39",
+      "section": "temperature"
+    },
+    {
+      "text": "my husband fell asleep",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "my wife woke up",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "dad fell asleep on the couch",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "mum woke up",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "grandma fell asleep",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "her brother woke up",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "the twins woke up",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "the dog fell asleep",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "the cat woke up",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "the dog peed on the rug",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "the dog pooped in the garden",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "the puppy had a wee",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "i fell asleep",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "i woke up at three",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "i peed",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "we went to bed",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "the baby on tv woke up",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "the tv woke her up",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "the neighbours woke her up",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "the cat is asleep on the bed",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "my sister had a bottle of wine",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "dad had 120 ml of coffee",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "i drank 300 ml of milk",
+      "section": "adults, pets, siblings, TV"
+    },
+    {
+      "text": "she will wake up soon",
+      "section": "future / plans"
+    },
+    {
+      "text": "she'll go down at seven",
+      "section": "future / plans"
+    },
+    {
+      "text": "i'll give her a bottle at six",
+      "section": "future / plans"
+    },
+    {
+      "text": "going to give her 120 ml",
+      "section": "future / plans"
+    },
+    {
+      "text": "about to feed her",
+      "section": "future / plans"
+    },
+    {
+      "text": "gonna change her nappy",
+      "section": "future / plans"
+    },
+    {
+      "text": "she's going to fall asleep",
+      "section": "future / plans"
+    },
+    {
+      "text": "need to change her diaper",
+      "section": "future / plans"
+    },
+    {
+      "text": "need to give her a bottle",
+      "section": "future / plans"
+    },
+    {
+      "text": "time for a bottle soon",
+      "section": "future / plans"
+    },
+    {
+      "text": "yesterday she drank 120 ml",
+      "section": "past / reports"
+    },
+    {
+      "text": "last night she woke up four times",
+      "section": "past / reports"
+    },
+    {
+      "text": "this morning she had a wet diaper",
+      "section": "past / reports"
+    },
+    {
+      "text": "she fell asleep at seven last night",
+      "section": "past / reports"
+    },
+    {
+      "text": "she woke up at 6 this morning",
+      "section": "past / reports"
+    },
+    {
+      "text": "earlier she had 4 ounces",
+      "section": "past / reports"
+    },
+    {
+      "text": "she slept for two hours",
+      "section": "past / reports"
+    },
+    {
+      "text": "she slept well",
+      "section": "past / reports"
+    },
+    {
+      "text": "she slept badly",
+      "section": "past / reports"
+    },
+    {
+      "text": "she napped for an hour",
+      "section": "past / reports"
+    },
+    {
+      "text": "she had a bottle an hour ago",
+      "section": "past / reports"
+    },
+    {
+      "text": "she woke up twice",
+      "section": "past / reports"
+    },
+    {
+      "text": "did she poop",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "did she wake up",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "is she asleep",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "is she awake",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "has she eaten",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "has she had a bottle",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "did you change her",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "did you feed her",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "how much did she drink",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "when did she fall asleep",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "is it time for a bottle",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "did she finish the bottle",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "was that a wet one",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "she woke up already",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "she fell asleep yet",
+      "section": "questions without question mark"
+    },
+    {
+      "text": "she didn't sleep",
+      "section": "negations"
+    },
+    {
+      "text": "she didn't drink the bottle",
+      "section": "negations"
+    },
+    {
+      "text": "she hasn't pooped",
+      "section": "negations"
+    },
+    {
+      "text": "she won't take the bottle",
+      "section": "negations"
+    },
+    {
+      "text": "she refused the bottle",
+      "section": "negations"
+    },
+    {
+      "text": "she never fell asleep",
+      "section": "negations"
+    },
+    {
+      "text": "no poop today",
+      "section": "negations"
+    },
+    {
+      "text": "not asleep yet",
+      "section": "negations"
+    },
+    {
+      "text": "she's not awake",
+      "section": "negations"
+    },
+    {
+      "text": "don't stop the feed",
+      "section": "negations"
+    },
+    {
+      "text": "no wet diaper",
+      "section": "negations"
+    },
+    {
+      "text": "bottle of 120 no 90",
+      "section": "self-corrections"
+    },
+    {
+      "text": "bottle of 120 sorry 90",
+      "section": "self-corrections"
+    },
+    {
+      "text": "bottle of 120 i mean 90",
+      "section": "self-corrections"
+    },
+    {
+      "text": "left breast no right",
+      "section": "self-corrections"
+    },
+    {
+      "text": "left breast sorry right breast",
+      "section": "self-corrections"
+    },
+    {
+      "text": "wet diaper no dirty",
+      "section": "self-corrections"
+    },
+    {
+      "text": "fell asleep no wait",
+      "section": "self-corrections"
+    },
+    {
+      "text": "woke up actually no",
+      "section": "self-corrections"
+    },
+    {
+      "text": "can you change her diaper",
+      "section": "instructions to a partner"
+    },
+    {
+      "text": "change her nappy please",
+      "section": "instructions to a partner"
+    },
+    {
+      "text": "go give her a bottle",
+      "section": "instructions to a partner"
+    },
+    {
+      "text": "give her 120 ml",
+      "section": "instructions to a partner"
+    },
+    {
+      "text": "give her the left side",
+      "section": "instructions to a partner"
+    },
+    {
+      "text": "put her down for a nap",
+      "section": "instructions to a partner"
+    },
+    {
+      "text": "put her to bed",
+      "section": "instructions to a partner"
+    },
+    {
+      "text": "wake her up at five",
+      "section": "instructions to a partner"
+    },
+    {
+      "text": "let her sleep",
+      "section": "instructions to a partner"
+    },
+    {
+      "text": "feed her on the right",
+      "section": "instructions to a partner"
+    },
+    {
+      "text": "burp her",
+      "section": "instructions to a partner"
+    },
+    {
+      "text": "she's so cute",
+      "section": "chatter"
+    },
+    {
+      "text": "what a night",
+      "section": "chatter"
+    },
+    {
+      "text": "i'm exhausted",
+      "section": "chatter"
+    },
+    {
+      "text": "where's the dummy",
+      "section": "chatter"
+    },
+    {
+      "text": "pass me the muslin",
+      "section": "chatter"
+    },
+    {
+      "text": "the bottle is dirty",
+      "section": "chatter"
+    },
+    {
+      "text": "wash the bottles",
+      "section": "chatter"
+    },
+    {
+      "text": "sterilise the bottles",
+      "section": "chatter"
+    },
+    {
+      "text": "we ran out of formula",
+      "section": "chatter"
+    },
+    {
+      "text": "buy more nappies",
+      "section": "chatter"
+    },
+    {
+      "text": "the nappies are in the bag",
+      "section": "chatter"
+    },
+    {
+      "text": "the milk is too hot",
+      "section": "chatter"
+    },
+    {
+      "text": "warm the bottle",
+      "section": "chatter"
+    },
+    {
+      "text": "she spat up",
+      "section": "chatter"
+    },
+    {
+      "text": "she's crying again",
+      "section": "chatter"
+    },
+    {
+      "text": "she has hiccups",
+      "section": "chatter"
+    },
+    {
+      "text": "she sneezed",
+      "section": "chatter"
+    },
+    {
+      "text": "she's teething",
+      "section": "chatter"
+    },
+    {
+      "text": "gave her 30 ml of water",
+      "section": "water, juice, pumping"
+    },
+    {
+      "text": "gave her 60 ml of cooled boiled water",
+      "section": "water, juice, pumping"
+    },
+    {
+      "text": "gave her some apple juice",
+      "section": "water, juice, pumping"
+    },
+    {
+      "text": "gave 50 ml of juice",
+      "section": "water, juice, pumping"
+    },
+    {
+      "text": "pumped 120 ml",
+      "section": "water, juice, pumping"
+    },
+    {
+      "text": "expressed 90 ml",
+      "section": "water, juice, pumping"
+    },
+    {
+      "text": "pumped 4 ounces",
+      "section": "water, juice, pumping"
+    },
+    {
+      "text": "froze 150 ml of breast milk",
+      "section": "water, juice, pumping"
+    },
+    {
+      "text": "threw away 60 ml",
+      "section": "water, juice, pumping"
+    },
+    {
+      "text": "she left 30 ml",
+      "section": "water, juice, pumping"
+    },
+    {
+      "text": "made up a 150 ml bottle",
+      "section": "water, juice, pumping"
+    },
+    {
+      "text": "prepared a 4 ounce bottle",
+      "section": "water, juice, pumping"
+    }
+  ],
+  "normal": [
+    {
+      "text": "bottle of 120 ml",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "120 ml bottle",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "a 120 ml bottle",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle 120ml",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle, 120 mls",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of 120 mils",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "120 milliliters bottle",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of 120 millilitres",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of a hundred and twenty ml",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of one hundred twenty milliliters",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of one twenty ml",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of ninety ml",
+      "expected": "bottle:90",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of 90 ml",
+      "expected": "bottle:90",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "she drank 90 ml",
+      "expected": "bottle:90",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "she had 90 ml",
+      "expected": "bottle:90",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "she had a 90 ml bottle",
+      "expected": "bottle:90",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "she finished a 150 ml bottle",
+      "expected": "bottle:150",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "fed 100 ml",
+      "expected": "bottle:100",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "fed her 100 ml of formula",
+      "expected": "bottle:100",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "gave her a bottle of 120 ml",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "gave 120 ml of formula",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "gave 120 ml of breast milk",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "120 ml of expressed milk",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "120 ml of pumped milk",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of formula 120 ml",
+      "expected": "bottle:120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "formula bottle 150 ml",
+      "expected": "bottle:150",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "breast milk bottle 90 ml",
+      "expected": "bottle:90",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "4 ounce bottle",
+      "expected": "bottle:118",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of 4 ounces",
+      "expected": "bottle:118",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle 4 oz",
+      "expected": "bottle:118",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "4oz bottle",
+      "expected": "bottle:118",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "four ounces of formula",
+      "expected": "bottle:118",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of four oz",
+      "expected": "bottle:118",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "she drank 4 ounces",
+      "expected": "bottle:118",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "she had 4 ounces",
+      "expected": "bottle:118",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "she had 4 oz of formula",
+      "expected": "bottle:118",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "gave her 4 oz of formula",
+      "expected": "bottle:118",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "4 and a half ounce bottle",
+      "expected": "bottle:133",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "four and a half ounces bottle",
+      "expected": "bottle:133",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of 4.5 oz",
+      "expected": "bottle:133",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of 5 fl oz",
+      "expected": "bottle:148",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "6 oz bottle of breast milk",
+      "expected": "bottle:177",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "three ounce bottle",
+      "expected": "bottle:89",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of 2 ounces",
+      "expected": "bottle:59",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "8 ounce bottle",
+      "expected": "bottle:237",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "she took 3 ounces",
+      "expected": "bottle:89",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of 120",
+      "expected": "bottle:bare120",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle 90",
+      "expected": "bottle:bare90",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle of 4",
+      "expected": "bottle:bare4",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "four ounce",
+      "expected": "bottle:118",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "a bottle of five",
+      "expected": "bottle:bare5",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "bottle",
+      "expected": "bottle:any",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "she's having a bottle",
+      "expected": "bottle:any",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "started a bottle",
+      "expected": "bottle:any",
+      "section": "bottle, unit said"
+    },
+    {
+      "text": "left breast",
+      "expected": "nurse:left",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "right breast",
+      "expected": "nurse:right",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "left side",
+      "expected": "nurse:left",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "started on the left",
+      "expected": "nurse:left",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "started nursing on the left",
+      "expected": "nurse:left",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "start breastfeeding left",
+      "expected": "nurse:left",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "breastfeeding on the right",
+      "expected": "nurse:right",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "nursing right side",
+      "expected": "nurse:right",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "left boob",
+      "expected": "nurse:left",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "on the right boob",
+      "expected": "nurse:right",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "feeding on the left",
+      "expected": "nurse:left",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "started feeding left side",
+      "expected": "nurse:left",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "she's feeding on the right",
+      "expected": "nurse:right",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "latched on the left",
+      "expected": "nurse:left",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "breastfeed",
+      "expected": "nurse:any",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "start nursing",
+      "expected": "nurse:any",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "started a feed",
+      "expected": "nurse:any",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "feed started",
+      "expected": "nurse:any",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "she's nursing",
+      "expected": "nurse:any",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "switched sides",
+      "expected": "nurse:any",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "switched to the right",
+      "expected": "nurse:right",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "switch to left breast",
+      "expected": "nurse:left",
+      "section": "breastfeeding start"
+    },
+    {
+      "text": "stop nursing",
+      "expected": "nurse_stop",
+      "section": "breastfeeding stop"
+    },
+    {
+      "text": "done nursing",
+      "expected": "nurse_stop",
+      "section": "breastfeeding stop"
+    },
+    {
+      "text": "finished nursing",
+      "expected": "nurse_stop",
+      "section": "breastfeeding stop"
+    },
+    {
+      "text": "finished feeding",
+      "expected": "nurse_stop",
+      "section": "breastfeeding stop"
+    },
+    {
+      "text": "stopped breastfeeding",
+      "expected": "nurse_stop",
+      "section": "breastfeeding stop"
+    },
+    {
+      "text": "she's done feeding",
+      "expected": "nurse_stop",
+      "section": "breastfeeding stop"
+    },
+    {
+      "text": "feed finished",
+      "expected": "nurse_stop",
+      "section": "breastfeeding stop"
+    },
+    {
+      "text": "end the feed",
+      "expected": "nurse_stop",
+      "section": "breastfeeding stop"
+    },
+    {
+      "text": "unlatched",
+      "expected": "nurse_stop",
+      "section": "breastfeeding stop"
+    },
+    {
+      "text": "she unlatched",
+      "expected": "nurse_stop",
+      "section": "breastfeeding stop"
+    },
+    {
+      "text": "off the boob",
+      "expected": "nurse_stop",
+      "section": "breastfeeding stop"
+    },
+    {
+      "text": "done on the left",
+      "expected": "nurse_stop",
+      "section": "breastfeeding stop"
+    },
+    {
+      "text": "pause nursing",
+      "expected": "pause:nursing",
+      "section": "pause / resume"
+    },
+    {
+      "text": "pause the feed",
+      "expected": "pause:nursing",
+      "section": "pause / resume"
+    },
+    {
+      "text": "pause the bottle",
+      "expected": "pause:bottle",
+      "section": "pause / resume"
+    },
+    {
+      "text": "pause sleep",
+      "expected": "pause:sleep",
+      "section": "pause / resume"
+    },
+    {
+      "text": "pause the nap",
+      "expected": "pause:sleep",
+      "section": "pause / resume"
+    },
+    {
+      "text": "pause",
+      "expected": "pause",
+      "section": "pause / resume"
+    },
+    {
+      "text": "pause timer",
+      "expected": "pause",
+      "section": "pause / resume"
+    },
+    {
+      "text": "resume nursing",
+      "expected": "resume:nursing",
+      "section": "pause / resume"
+    },
+    {
+      "text": "resume the feed",
+      "expected": "resume:nursing",
+      "section": "pause / resume"
+    },
+    {
+      "text": "continue the bottle",
+      "expected": "resume:bottle",
+      "section": "pause / resume"
+    },
+    {
+      "text": "resume sleep",
+      "expected": "resume:sleep",
+      "section": "pause / resume"
+    },
+    {
+      "text": "resume the nap",
+      "expected": "resume:sleep",
+      "section": "pause / resume"
+    },
+    {
+      "text": "resume",
+      "expected": "resume",
+      "section": "pause / resume"
+    },
+    {
+      "text": "unpause",
+      "expected": "resume",
+      "section": "pause / resume"
+    },
+    {
+      "text": "carry on feeding",
+      "expected": "resume:nursing",
+      "section": "pause / resume"
+    },
+    {
+      "text": "fell asleep",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "she fell asleep",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "asleep",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "she's asleep",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "she is asleep",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "baby fell asleep",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "went down",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "she went down",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "went down for a nap",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "down for a nap",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "nap started",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "start nap",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "nap time",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "started sleeping",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "sleep started",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "went to sleep",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "she dozed off",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "nodded off",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "she's out",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "she just fell asleep",
+      "expected": "sleep_start",
+      "section": "sleep start"
+    },
+    {
+      "text": "woke up",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "she woke up",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "she's awake",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "she is awake",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "awake",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "baby's up",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "she's up",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "up from her nap",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "nap over",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "nap ended",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "end nap",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "stop sleep",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "she just woke up",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "woken up",
+      "expected": "sleep_end",
+      "section": "sleep end"
+    },
+    {
+      "text": "wet diaper",
+      "expected": "diaper:wet",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "dirty diaper",
+      "expected": "diaper:dirty",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "poopy diaper",
+      "expected": "diaper:dirty",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "pee diaper",
+      "expected": "diaper:wet",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "wet and dirty",
+      "expected": "diaper:both",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "wet and dirty diaper",
+      "expected": "diaper:both",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "diaper change, wet",
+      "expected": "diaper:wet",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "changed a dirty diaper",
+      "expected": "diaper:dirty",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "changed her diaper, it was wet",
+      "expected": "diaper:wet",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "she pooped",
+      "expected": "diaper:dirty",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "she peed",
+      "expected": "diaper:wet",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "poop",
+      "expected": "diaper:dirty",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "pee",
+      "expected": "diaper:wet",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "wet nappy",
+      "expected": "diaper:wet",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "dirty nappy",
+      "expected": "diaper:dirty",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "pooey nappy",
+      "expected": "diaper:dirty",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "poo nappy",
+      "expected": "diaper:dirty",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "wee nappy",
+      "expected": "diaper:wet",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "she did a poo",
+      "expected": "diaper:dirty",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "she did a wee",
+      "expected": "diaper:wet",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "nappy change wet",
+      "expected": "diaper:wet",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "changed a wet nappy",
+      "expected": "diaper:wet",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "soiled nappy",
+      "expected": "diaper:dirty",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "mixed nappy",
+      "expected": "diaper:both",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "wet and dirty nappy",
+      "expected": "diaper:both",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "blowout",
+      "expected": "diaper:dirty",
+      "section": "diaper / nappy"
+    },
+    {
+      "text": "when was the last feed",
+      "expected": "ask_last",
+      "section": "questions"
+    },
+    {
+      "text": "when did she last eat",
+      "expected": "ask_last",
+      "section": "questions"
+    },
+    {
+      "text": "when was her last bottle",
+      "expected": "ask_last",
+      "section": "questions"
+    },
+    {
+      "text": "last feed",
+      "expected": "ask_last",
+      "section": "questions"
+    },
+    {
+      "text": "how long since the last feed",
+      "expected": "ask_last",
+      "section": "questions"
+    },
+    {
+      "text": "how much milk today",
+      "expected": "ask_milk",
+      "section": "questions"
+    },
+    {
+      "text": "how much has she drunk today",
+      "expected": "ask_milk",
+      "section": "questions"
+    },
+    {
+      "text": "how much did she have today",
+      "expected": "ask_milk",
+      "section": "questions"
+    },
+    {
+      "text": "total milk today",
+      "expected": "ask_milk",
+      "section": "questions"
+    },
+    {
+      "text": "undo",
+      "expected": "undo",
+      "section": "undo"
+    },
+    {
+      "text": "undo that",
+      "expected": "undo",
+      "section": "undo"
+    },
+    {
+      "text": "undo the last one",
+      "expected": "undo",
+      "section": "undo"
+    },
+    {
+      "text": "cancel that",
+      "expected": "undo",
+      "section": "undo"
+    },
+    {
+      "text": "scratch that",
+      "expected": "undo",
+      "section": "undo"
+    },
+    {
+      "text": "oops undo",
+      "expected": "undo",
+      "section": "undo"
+    }
+  ],
+  "units": [
+    {
+      "text": "bottle of for ounces",
+      "expected": "bottle:118",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of to ounces",
+      "expected": "bottle:59",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of too ounces",
+      "expected": "bottle:59",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle for 4 ounces",
+      "expected": "bottle:118",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle for four ounces",
+      "expected": "bottle:118",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 4 to 5 ounces",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 2 or 3 ounces",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 40 ounces",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 14 ounces",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 1 ounce",
+      "expected": "bottle:30",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 0.5 oz",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 40z",
+      "expected": "bottle:118",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 4 0z",
+      "expected": "bottle:118",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 4 o z",
+      "expected": "bottle:118",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 4 ozs",
+      "expected": "bottle:118",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 4 fl. oz.",
+      "expected": "bottle:118",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 4 fluid ounces",
+      "expected": "bottle:118",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 120 cc",
+      "expected": "bottle:120",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 120 mL",
+      "expected": "bottle:120",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 120 ML",
+      "expected": "bottle:120",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 120 m l",
+      "expected": "bottle:120",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 120 millis",
+      "expected": "bottle:120",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 4 ounces and a half",
+      "expected": "bottle:133",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 4,5 oz",
+      "expected": "bottle:133",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 1,000 ml",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 1.20",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 120.5 ml",
+      "expected": "bottle:120",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of a hundred twenty",
+      "expected": "bottle:bare120",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of hundred twenty ml",
+      "expected": "bottle:120",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of one hundred and twenty ml",
+      "expected": "bottle:120",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 12 0 ml",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of two hundred ml",
+      "expected": "bottle:200",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 2 hundred ml",
+      "expected": "bottle:200",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 150ml",
+      "expected": "bottle:150",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle 3oz",
+      "expected": "bottle:89",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of four",
+      "expected": "bottle:bare4",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of two",
+      "expected": "bottle:bare2",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of to",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of for",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of one",
+      "expected": "bottle:bare1",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of eight",
+      "expected": "bottle:bare8",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of ten ounces",
+      "expected": "bottle:296",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of eleven ounces",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 10.2 ounces",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 0.7 ounces",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of a quarter liter",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 0.25 liters",
+      "expected": "bottle:250",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of half a liter",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 4 ounce",
+      "expected": "bottle:118",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "4 oz. bottle",
+      "expected": "bottle:118",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 4 0z.",
+      "expected": "bottle:118",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 90 to 120 ml",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 90 or 120 ml",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 9 0 ml",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of ninety-five ml",
+      "expected": "bottle:95",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of twenty one ml",
+      "expected": "bottle:21",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of twenty ml",
+      "expected": "nothing",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of thirty ml",
+      "expected": "bottle:30",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 30 ml of breastmilk",
+      "expected": "bottle:30",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    },
+    {
+      "text": "bottle of 4 ounces of breastmilk",
+      "expected": "bottle:118",
+      "section": "Units and number spellings a recogniser may write (expected in ml; bareN = number in the user's units)"
+    }
+  ],
+  "nbest": [
+    [
+      "bottle of 4 ounces",
+      "bottle of for ounces",
+      "bottle of 40 ounces"
+    ],
+    [
+      "bottle of 4 ounces",
+      "bottle of 14 ounces"
+    ],
+    [
+      "bottle of 2 ounces",
+      "bottle of to ounces"
+    ],
+    [
+      "bottle of 2 ounces",
+      "bottle of too ounces"
+    ],
+    [
+      "bottle of 120 ml",
+      "bottle of 120 ml",
+      "bottle of 20 ml"
+    ],
+    [
+      "bottle of 90 ml",
+      "bottle of 19 ml"
+    ],
+    [
+      "bottle of 120 ml",
+      "bottle of 120 ml of calpol"
+    ],
+    [
+      "bottle of 120 ml",
+      "bottle of 120 ml",
+      "calpol"
+    ],
+    [
+      "bottle of 120 ml",
+      "the calpol"
+    ],
+    [
+      "bottle of 120 ml",
+      "gave calpol"
+    ],
+    [
+      "wet diaper",
+      "wet diaper",
+      "sudocrem"
+    ],
+    [
+      "wet diaper",
+      "the sudocrem"
+    ],
+    [
+      "fell asleep",
+      "fell asleep",
+      "the tylenol"
+    ],
+    [
+      "fell asleep",
+      "nurofen"
+    ],
+    [
+      "woke up",
+      "woke up",
+      "dad woke up"
+    ],
+    [
+      "woke up",
+      "he woke up"
+    ],
+    [
+      "woke up",
+      "woke up?"
+    ],
+    [
+      "woke up",
+      "didn't wake up"
+    ],
+    [
+      "fell asleep",
+      "fell asleep",
+      "fell asleep",
+      "fell asleep",
+      "never fell asleep"
+    ],
+    [
+      "bottle of 4 oz",
+      "bottle of four oz",
+      "bottle of 4 oz of tylenol"
+    ],
+    [
+      "left breast",
+      "left breast",
+      "right breast"
+    ],
+    [
+      "left breast",
+      "let breast"
+    ],
+    [
+      "bottle of 120 ml",
+      ""
+    ],
+    [
+      "",
+      "bottle of 120 ml"
+    ],
+    [
+      ""
+    ],
+    [],
+    [
+      "BOTTLE OF 120 ML OF CALPOL"
+    ],
+    [
+      "Bottle of 120ml... of Calpol!"
+    ],
+    [
+      "bottle of 120 ml, with calpol."
+    ],
+    [
+      "gave 120ml calpol"
+    ],
+    [
+      "gave 4oz tylenol"
+    ]
+  ]
+}

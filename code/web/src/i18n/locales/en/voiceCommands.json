@@ -119,17 +119,17 @@
       "androidAskLastFeed": "When was the last feed?",
       "androidAsk": "Ask about the baby",
       "androidUndo": "Undo the last entry",
-      "handsFreeBottle": "“Bottle of 120 ml”, “120 ml bottle of formula”",
-      "handsFreeNursing": "“Left breast”, “start nursing on the right”",
+      "handsFreeBottle": "“Bottle of 120 ml”, “120 ml bottle of formula”, “she drank 90 ml”, “she had 4 ounces”",
+      "handsFreeNursing": "“Left breast”, “left boob”, “start nursing on the right”",
       "handsFreeNursingStop": "“Stop nursing”, “done nursing”",
       "handsFreePause": "“Pause nursing”, “pause the bottle”, “pause sleep”, or “pause” while only one timer runs",
       "handsFreeResume": "“Resume nursing”, “resume the bottle”, “continue the bottle”, “resume sleep”, or “resume” while only one timer runs",
-      "handsFreeSleepStart": "“Fell asleep”",
-      "handsFreeSleepEnd": "“Woke up”",
+      "handsFreeSleepStart": "“Fell asleep”, “she dozed off”",
+      "handsFreeSleepEnd": "“Woke up”, “she woke up”",
       "handsFreeDiaper": "“Wet diaper”, “dirty diaper”, “wet and dirty diaper”",
       "handsFreeLastFeed": "“When was the last feed”",
       "handsFreeMilkToday": "“How much milk today”",
-      "handsFreeUndo": "“Undo”",
+      "handsFreeUndo": "“Undo”, “cancel that”, “scratch that”",
       "handsFreeNoMedication": "Nothing: there is no medicine command"
     },
     "actions": {
@@ -342,7 +342,7 @@
         "answer": "Nothing: no medicine command exists."
       },
       "handsFreeBottle": {
-        "does": "Logs a bottle given now, all of it drunk, or starts a bottle timer when “Time bottle feedings” is on. Say the word “bottle” and the amount (ml, or fl oz in US units): more than 20 ml and up to 300 ml. A smaller or larger bottle, or a sentence with an amount and anything else, logs nothing: add it in the app.",
+        "does": "Logs a bottle given now, all of it drunk, or starts a bottle timer when “Time bottle feedings” is on. Say the word “bottle” and the amount (ml, or fl oz in US units): more than 20 ml and up to 300 ml. In English “drank”, “had”, “took”, “fed” or “finished” with ml or ounces also logs a bottle (“she had 4 ounces”), from more than 30 ml (1 fl oz) to 300 ml. A smaller or larger bottle, or a sentence with an amount and anything else, logs nothing: add it in the app.",
         "answer": "Logged a bottle of 120 ml at 3:15 PM."
       },
       "handsFreeNursing": {

@@ -7,6 +7,7 @@ import {
   type SpeechEngine,
   type SpeechPlatform,
 } from './speechTypes';
+import { recognizerTag } from './speechLocale';
 
 export * from './speechTypes';
 
@@ -18,7 +19,8 @@ export * from './speechTypes';
  * `on_device_unavailable` or `language_unavailable` instead of using a server. There is no Web Speech
  * engine (server or Web recognition was left out on purpose: speech is recognised on the phone, the app
  * does not send or record audio). In a browser there is no engine at all. `@capacitor/core` loads on
- * first use (dynamic import). The text that comes back is handed to the caller and kept nowhere here:
+ * first use (dynamic import). The parser's language goes to the plugin as a recogniser tag with its region
+ * (speechLocale.ts: English as `en-XX` from the device's languages, else `en-US`). The text that comes back is handed to the caller and kept nowhere here:
  * never logged, stored or sent.
  */
 
@@ -132,7 +134,7 @@ function onDeviceEngine(): SpeechEngine {
       try {
         const answer = await withTimeout(
           native.listenOnce({
-            locale: request.locale,
+            locale: recognizerTag(request.locale),
             onDevice: true,
             hints: [...request.hints],
             maxResults: request.maxResults,
@@ -173,7 +175,10 @@ function nativePlatformSpeech(platformName: 'android' | 'ios'): SpeechPlatform {
   return {
     async capabilities(locale) {
       const { native } = await loadPlugin();
-      const c = await withTimeout(native.capabilities({ locale }), CALL_TIMEOUT_MS);
+      const c = await withTimeout(
+        native.capabilities({ locale: recognizerTag(locale) }),
+        CALL_TIMEOUT_MS,
+      );
       return {
         platform: platformName,
         osVersion: c.osVersion ?? null,
@@ -191,7 +196,10 @@ function nativePlatformSpeech(platformName: 'android' | 'ios'): SpeechPlatform {
     },
     async downloadModel(locale) {
       const { native } = await loadPlugin();
-      const { status } = await withTimeout(native.downloadModel({ locale }), CALL_TIMEOUT_MS * 8);
+      const { status } = await withTimeout(
+        native.downloadModel({ locale: recognizerTag(locale) }),
+        CALL_TIMEOUT_MS * 8,
+      );
       return status === 'started' ||
         status === 'scheduled' ||
         status === 'success' ||

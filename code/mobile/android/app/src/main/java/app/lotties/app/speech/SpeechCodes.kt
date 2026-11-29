@@ -5,6 +5,9 @@ import java.util.Locale
 /** Whether this phone can recognise one language on the device (Android 13+ `RecognitionSupport`). */
 data class LanguageSupport(val installed: Boolean, val pending: Boolean, val downloadable: Boolean)
 
+/** The tag the plugin uses for a request (`tag`), and what the phone says about it. */
+data class ResolvedLanguage(val tag: String, val support: LanguageSupport)
+
 /**
  * Pure helpers of `LottiesSpeechPlugin` (plain JVM, unit-tested): language tags and the error codes the
  * web app reads (code/web/src/platform/speechTypes.ts `SpeechErrorCode`). The SpeechRecognizer error
@@ -32,6 +35,51 @@ object SpeechCodes {
     private fun normalize(tag: String) = tag.trim().replace('_', '-').lowercase(Locale.ROOT)
 
     private fun List<String>.has(locale: String) = any { sameLanguage(it, locale) }
+
+    /**
+     * Languages whose regional variants stand in for each other when the one asked for is missing: English only
+     * (the web sends `en-XX` from the device's languages, docs/design/49b). Never Portuguese: pt-PT never
+     * replaces pt-BR.
+     */
+    private val VARIANTS_INTERCHANGEABLE = setOf("en")
+
+    /** English variants tried after the exact tag and the device's region. */
+    private val PREFERRED_VARIANTS = listOf("en-us", "en-gb")
+
+    private fun primary(tag: String) = normalize(tag).substringBefore('-')
+
+    /**
+     * The tags of `available` that may serve `requested`, best first: the exact tag; then, for English only, the
+     * device's region, en-US, en-GB and any other English in the phone's order. Never another primary language.
+     */
+    fun candidates(requested: String, deviceRegion: String?, available: List<String>): List<String> {
+        val wanted = normalize(requested)
+        val exact = available.filter { sameLanguage(it, wanted) }
+        val language = primary(wanted)
+        if (language !in VARIANTS_INTERCHANGEABLE) return exact.distinctBy(::normalize)
+        val variants = available.filter { primary(it) == language }
+        val region = deviceRegion?.takeIf { it.isNotBlank() }?.let { "$language-${it.lowercase(Locale.ROOT)}" }
+        val preferred = (listOfNotNull(region) + PREFERRED_VARIANTS).flatMap { tag -> variants.filter { sameLanguage(it, tag) } }
+        return (exact + preferred + variants).distinctBy(::normalize)
+    }
+
+    /**
+     * The tag to use for `requested` on this phone: the best candidate that is installed, else the best scheduled for
+     * download, else the best downloadable; with none, `requested` itself, reported missing.
+     */
+    fun resolveLanguage(
+        requested: String,
+        deviceRegion: String?,
+        installed: List<String>,
+        pending: List<String>,
+        supported: List<String>,
+    ): ResolvedLanguage {
+        for (list in listOf(installed, pending, supported)) {
+            val tag = candidates(requested, deviceRegion, list).firstOrNull() ?: continue
+            return ResolvedLanguage(tag, languageSupport(tag, installed, pending, supported))
+        }
+        return ResolvedLanguage(requested, languageSupport(requested, installed, pending, supported))
+    }
 
     /** What `RecognitionSupport` says about `locale`: installed, scheduled for download, or downloadable. */
     fun languageSupport(

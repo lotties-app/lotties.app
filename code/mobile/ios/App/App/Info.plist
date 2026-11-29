@@ -41,9 +41,9 @@
 	<!-- The experimental voice test, off until the person turns it on in Settings (docs/design/49a-voice-lab.md).
 	     English default; translations in en.lproj and pt-BR.lproj InfoPlist.strings. -->
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Lotties uses the microphone only in the experimental voice test, after you tap to speak, to check how well the app understands spoken commands. Nothing is recorded.</string>
+	<string>Lotties uses the microphone only in the experimental hands-free mode, after you tap to speak: what you say is logged for your baby, such as a bottle or a diaper. The audio is not recorded.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>The experimental voice test turns what you say into text on this iPhone to check the spoken commands. Speech is recognised on the iPhone only: Lotties does not record or send the audio.</string>
+	<string>Hands-free turns what you say into text on this iPhone and logs the entry it understands. Speech is recognised on the iPhone only: Lotties does not record or send the audio, and does not save what you said.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
