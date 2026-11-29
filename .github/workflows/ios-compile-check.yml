@@ -75,3 +75,10 @@ jobs:
           app="$(find ~/Library/Developer/Xcode/DerivedData -path '*Release-iphoneos/App.app' -type d | head -1)"
           test -d "$app/PlugIns/LottiesWidgets.appex" || { echo "::error::LottiesWidgets.appex is not embedded in $app"; ls "$app"; exit 1; }
           echo "Embedded: $(ls "$app/PlugIns")"
+      # The wake word prototype (code/mobile/ios/WakeSpike) is never part of a normal build: no audio background mode,
+      # no Vosk, no model, no prototype code (docs/design/51-wake-word.md section 15).
+      - name: The normal build has no trace of the wake word prototype
+        run: |
+          set -euo pipefail
+          app="$(find ~/Library/Developer/Xcode/DerivedData -path '*Release-iphoneos/App.app' -type d | head -1)"
+          bash code/mobile/ios/WakeSpike/scripts/check-app.sh "$app" default

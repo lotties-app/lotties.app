@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "language": "en",
+  "model": "vosk-model-small-en-us-0.15",
+  "spokenWakeWord": "lotties",
+  "wake": {
+    "phrases": ["lottie's", "hey lottie's", "ask lottie's"],
+    "confidenceMin": 0.8,
+    "adaptive": { "raiseBy": 0.1, "gateOpenShare": 0.8, "windowMs": 60000 },
+    "commandStartWindowMs": 1500,
+    "toneAfterSilenceMs": 1000,
+    "afterToneWindowMs": 5000
+  },
+  "recognized": {
+    "spellings": [
+      "lotties",
+      "lottie's",
+      "lottie",
+      "lotty",
+      "lotty's",
+      "lottys",
+      "lotti",
+      "lottis",
+      "lotus"
+    ],
+    "askForms": ["ask", "tell"]
+  },
+  "garbage": {
+    "word": "[unk]",
+    "distractors": ["lottie", "lots of", "a lot of", "lot is", "lattes", "lotte", "lotion", "lottery"]
+  },
+  "confirm": { "yes": ["yes", "yeah", "confirm"], "no": ["no", "nope"], "listenMs": 4000 },
+  "audio": {
+    "sampleRateHz": 16000,
+    "ringBufferMs": 3000,
+    "gate": { "openAboveNoiseDb": 6, "openForMs": 150, "preRollMs": 500 }
+  },
+  "command": { "maxMs": 8000, "pageAnswerTimeoutMs": 3000 },
+  "session": {
+    "defaultLimitHours": 12,
+    "limitChoicesHours": [2, 4, 8, 12],
+    "allowUntilStopped": true,
+    "pauseMinutes": 30,
+    "stopBelowBatteryPercent": 15
+  }
+}
