@@ -167,6 +167,8 @@ export function tapRefusal(
   if (last !== undefined && tap.tags.has(last) && command?.kind !== 'nursing_start')
     return 'question';
   if (instruction(words, locale)) return 'instruction';
+  // "120 ml of formula left" says what remains, not a feed ("left" is in the vocabulary as a side).
+  if (locale === 'en' && command?.kind === 'bottle' && words.includes('left')) return 'report';
   const lexicon = LEXICONS[locale];
   const logging = command === null || LOGGING.has(command.kind);
   // "direito" is a side; "bem" right before "molhada" / "suja" says how the diaper is ("fralda bem molhada").

@@ -323,6 +323,9 @@ describe('a bottle said without the word "bottle"', () => {
     'she drank 90 ml of water',
     'he took 3 ounces and a dose',
     'she finished 150 ml',
+    'she had 120 ml of formula left',
+    'she finished her prescription',
+    'she finished the antibiotics',
   ])('"%s" logs nothing', (text) => {
     expect(WRITTEN.has(writes(text).code), text).toBe(false);
   });
