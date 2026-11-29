@@ -1,5 +1,12 @@
 import type { BabyRoutineDb } from '../db/database';
-import { createEvent, deleteEvent, editEvent, type CommandOptions } from '../db/eventCommands';
+import {
+  createEvent,
+  deleteEvent,
+  editEvent,
+  pauseTimer,
+  resumeTimer,
+  type CommandOptions,
+} from '../db/eventCommands';
 import type { Baby, BabyEvent } from '../db/models';
 import { eventsStartedSince, eventTypesFor, formulasFor, runningEvents } from '../db/queries';
 import { DAY_MS } from '../now/eventFacts';
@@ -10,6 +17,7 @@ import type { SpeechLocale } from '../voice/numberWords';
 import {
   LOOKBACK_DAYS,
   planHandsFree,
+  sameJson,
   understand,
   type EntryKind,
   type HandsFreeContext,
@@ -23,9 +31,10 @@ import { readLastWrite, rememberLastWrite } from './lastWrite';
  * The only writer of hands-free (docs/design/49b-hands-free-logging.md section 4; the guard is
  * onlyWriter.test.ts): reads the baby's log from the local store, lets the pure command layer
  * (handsFreeRules.ts) decide, and applies its writes with the same local commands a tap uses
- * (events + outbox, client GUIDs, idempotent upserts, soft delete), all in one transaction, so it
- * works offline and the sync sends it later. Nothing said is kept: the alternatives are parsed here
- * and dropped; nothing is logged.
+ * (events + outbox, client GUIDs, idempotent upserts, soft delete; a pause or a resume is the app's
+ * own Pause or Resume command and must write exactly the payload the rules checked), all in one
+ * transaction, so it works offline and the sync sends it later. Nothing said is kept: the
+ * alternatives are parsed here and dropped; nothing is logged.
  */
 
 export interface HandsFreeRunContext {
@@ -112,6 +121,13 @@ async function apply(
       }
     } else if (write.op === 'stop') {
       await editEvent(db, write.id, { endedAt: write.endedAt, payload: write.payload }, options);
+    } else if (write.op === 'pause' || write.op === 'resume') {
+      const command = write.op === 'pause' ? pauseTimer : resumeTimer;
+      const written = await command(db, write.id, options, write.updatedVia ?? undefined);
+      // The tap's write is the one the rules checked, or nothing is written (the transaction rolls back).
+      if (written.endedAt !== null || !sameJson(written.payload, write.payload)) {
+        throw new Error('hands-free: the pause or resume differs from its plan');
+      }
     } else {
       await deleteEvent(db, write.id, options);
     }
@@ -146,8 +162,12 @@ async function run(
       entry: applied.entry,
       stamp: applied.stamp,
     });
-  } else if (plan.remember === 'stopped') {
-    rememberLastWrite({ kind: 'stopped', ...base });
+  } else if (
+    plan.remember === 'stopped' ||
+    plan.remember === 'paused' ||
+    plan.remember === 'resumed'
+  ) {
+    rememberLastWrite({ kind: plan.remember, ...base });
   } else if (plan.remember === 'undone') {
     rememberLastWrite(null);
   }

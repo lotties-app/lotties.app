@@ -5,6 +5,10 @@
 > (bottle and breast feeding, sleep, diaper, the two questions) plus "undo". Still opt-in, experimental, phone apps only
 > (`VITE_VOICE_LAB`), off by default. Design 49 (branch `feat/hands-free-design`) is the product design; 49a is the voice
 > test this builds on (the guided test stays as it was and never writes).
+>
+> **Owner decision of 2026-11-28 (later the same day, policy 20):** hands-free gets "pause" and "resume", and both work
+> on running timers made by anyone, not only on entries hands-free created. This replaces the note of section 4 rule 2
+> that a resume would be allowed only on entries with `via: handsfree`. Section 4a is the design of record for it.
 
 ## 1. What changed
 
@@ -35,6 +39,8 @@ All writes go through the local store and outbox (client GUIDs, idempotent upser
 | Diaper without a kind | Asks | Nothing: "no diaper kind" |
 | Last feed "quando foi a última mamada" | `last_feed` / `no_feeds` (30 days) | Same facts from the local log: bottle with what was drunk, breast with the side, running or not; none in 30 days: says so |
 | Milk today "quanto leite hoje" | `bottle_today` | The Now card's rule (`milkFromBottles`): drunk and prepared of today's finished bottles; none: says so |
+| Pause "pausar a mamada", "pausa" / "pause nursing", "pause" | (no assistant command) | Pauses the one running timer named, or the only one, exactly as the Pause tap (section 4a); none, already paused, several, or a timer it does not pause: nothing, and says why (with the time) |
+| Resume "retomar a mamada", "continuar a mamadeira" / "resume sleep", "resume" | (no assistant command) | Resumes the one paused timer named, or the only one, exactly as the Resume tap (section 4a); never reopens an ended entry; none, not paused, several: nothing |
 | Undo "desfazer" / "undo" | Asks to delete (`delete_requested_via`), never deletes | **Deletes** (soft) its own last entry under rule 3; else says why (section 4) |
 | Medicine, dose ("dei o remédio", "5 ml of tylenol") | Logs a registered dose (Alexa only) | Nothing, by design: "medicines are not logged by voice" |
 | "apagar", "delete" | Asks to delete | Nothing: "hands-free does not delete; say undo right after its own entry" |
@@ -49,6 +55,18 @@ never reach the parents' shell anyway (CLAUDE.md).
 - New command `undo`: an undo word (`desfazer`, `desfaz`, `desfaça`, `undo`) with only fillers (`isso`, `último`,
   `registro`, `that`, `last`, `entry`...). With any other word: `undo_alone` (nothing). As a question ("desfazer?"):
   `question`.
+- New commands `pause` and `resume` with an optional `target` (`nursing`, `bottle`, `sleep`; null when none is said).
+  Words: pt-BR pause `pausar`, `pausa`, `pause`, `pausou`; resume `retomar`, `retoma`, `retome`, `retomou`, `despausar`,
+  `despausa`, `continuar`; en pause `pause`, `paused`; resume `resume`, `resumed`, `unpause`, `continue`. Targets: pt-BR
+  `mamada`, `amamentacao`, `peito`, `seio` / `mamadeira` / `sono`, `soneca`, `cochilo`, `soninho`; en `nursing`,
+  `breastfeed(ing)`, `breast`, `feed(ing)` (as the stop already reads them: nursing) / `bottle` / `sleep`, `nap`. The
+  utterance may hold only the verb, at most one target, the fillers and `isso`, `timer`, `cronometro`, `por favor`
+  (en `that`, `this`, `timer`, `please`); any other word is `pause_alone` (nothing), both verbs or two targets are
+  `conflict`, a number is `stray_number`. Checked after negation, medicine, delete, undo, question, another time, plan
+  and duration, so all those still win. `continua` ("still": "continua dormindo", "continua no peito") is left out on
+  purpose, and so are `para`/`parar` and every stop word: a bare "parou" keeps its meaning (vector `hf-34`). Vectors
+  `hf-17` to `hf-52`, `nb-10`, `nb-11`; the earlier vectors are unchanged. `isLoggingCommand` counts a pause or resume
+  as a write (the guided test counts it as a wrong action where nothing should be logged).
 - New reasons `medication` (medicine and dose words, checked first) and `delete` (`apagar`, `excluir`, `delete`,
   `remove`...). Vectors `hf-01` to `hf-16` in `handsFreeCommandVectors.json`; the existing 24 + 10 phrases are unchanged.
 
@@ -58,9 +76,12 @@ One pure module decides, one module writes:
 
 - `code/web/src/handsFree/handsFreeRules.ts` (pure, no I/O, no clock): `understand` (n-best list to one command, with the
   running timers and the confidence) and `planHandsFree` (command + snapshot of the local log to an outcome and a list of
-  writes: create, stop, delete). Every rule below is here and is unit-tested (`handsFreeRules.test.ts`).
+  writes: create, stop, pause, resume, delete). Every rule below is here and is unit-tested (`handsFreeRules.test.ts`,
+  `pauseRules.test.ts`).
 - `code/web/src/handsFree/handsFreeRunner.ts`: the only writer. In one Dexie transaction it reads the snapshot, plans,
-  and applies the plan with `createEvent`, `editEvent` (the stop: end + payload) and `deleteEvent` only. Guard:
+  and applies the plan with `createEvent`, `editEvent` (the stop: end + payload), the app's own `pauseTimer` and
+  `resumeTimer` (section 4a; the written payload must equal the planned one or the transaction rolls back) and
+  `deleteEvent` only. Guard:
   `handsFree/onlyWriter.test.ts` fails if any other source of `handsFree/`, `voiceLab/` or `voice/` writes (app write
   commands, the store's write calls, the outbox), if the runner uses another command, or if anything but
   `voiceLab/useHandsFree.ts` calls the runner (the guided test never does).
@@ -69,10 +90,12 @@ One pure module decides, one module writes:
   kind, when, edit stamp; never anything said), validated on read (corrupt or foreign data is "nothing to undo"),
   cleared at sign-out and on an account switch (`session/deviceState.ts`) and when hands-free is switched off.
 
-**Rule 1, the origin marker.** Every entry it creates carries `via: "handsfree"` (including the `woke_up` marker). A stop
-of an entry another origin made adds `updated_via: "handsfree"` and keeps that entry's `via`; stopping its own entry
-changes no marker (the assistants' `AssistantOrigin.Changed`). The web shows "Added by Hands-free" / "Adicionado por Mãos
-livres" and "Finished by Hands-free" / "Finalizado por Mãos livres" (`assistants.origin.*`) wherever the assistants'
+**Rule 1, the origin marker.** Every entry it creates carries `via: "handsfree"` (including the `woke_up` marker). A stop,
+pause or resume of an entry another origin made adds `updated_via: "handsfree"` and keeps that entry's `via`; changing
+its own entry changes no marker (the assistants' `AssistantOrigin.Changed`). The web shows "Added by Hands-free" /
+"Adicionado por Mãos livres" and "Changed by Hands-free" / "Alterado por Mãos livres" (`assistants.origin.*`; it read
+"Finished by Hands-free" in policy 19, which would be false on a timer hands-free paused that still runs, or one a person
+stopped after it; Alexa's "Finished by Alexa" is unchanged, Alexa only stops) wherever the assistants'
 origin shows (day row, event sheet, read-only sheet); the editor keeps the members through a normal edit, as for
 assistant entries. Sync and backup carry the payload as is (no change needed). **Server:** `PUT /events/{id}` now
 sanitizes the origin members (`Lotties.Domain/Assistants/AppOrigin.cs` `Sanitize`, called by
@@ -90,9 +113,10 @@ request removed, and a newer edit carrying it is applied without it (`AppOriginT
 accepted any client value. The assistant adapters (command layer), the demo and a backup restore write through
 `UpsertAsync` and are not sanitized. Alexa and MCP behaviour is unchanged.
 
-**Rule 2, only stops on others' entries.** On an entry it did not create, the only change is stopping it while it runs
-(there is no pause or resume command in this version; when one is added, a pause follows the stop rule and a resume is
-allowed only on entries with `via: handsfree`). Every stop must pass `stopsOnly`: same type, start and note; the end at
+**Rule 2, only stops, pauses and resumes on others' entries.** On an entry it did not create, the only changes are
+stopping it while it runs, and pausing or resuming it while it runs (section 4a; owner decision of 2026-11-28, which
+replaced the earlier note that a resume would be allowed only on entries with `via: handsfree`). Every stop must pass
+`stopsOnly`: same type, start and note; the end at
 or after the start and at most 5 minutes ahead; a bottle's history only grows; every stored value that is not empty stays
 equal, except the timer's own running state: `paused_at`, `paused_seconds`, `pause_count` (the folded pause, as Alexa's
 stop), `segments` (a bottle's stretches, as Alexa's stop) and `side_since` (the open nursing segment, removed when it
@@ -113,7 +137,8 @@ change), exactly as the Now screen locks it. The server enforces the same rule o
 
 **Rule 3, the only delete.** "Undo" (spoken, or the Undo button: the same plan) soft-deletes the last entry hands-free
 created, only when all hold: the last thing hands-free did on this device was that creation (a stop, and the wake-up
-marker it logs, is never reverted: `undo_stop`); same account (the device database name) and same baby; at most 60
+marker it logs, is never reverted: `undo_stop`; nor a pause or a resume, `undo_pause`, also when it paused or resumed an
+entry it had just created: the last thing was then not a creation, and the slot keeps kind `paused` / `resumed`); same account (the device database name) and same baby; at most 60
 minutes since hands-free created it (`undo_expired` after); still marked `via: handsfree` and with the edit time
 hands-free wrote, so any edit by a person, here or synced from another phone, refuses it (`undo_edited`); the person's
 own entry and one she may change (`undo_not_own`); a role that logs (`not_allowed`). One level: after an undo the slot is
@@ -122,9 +147,81 @@ empty, so a second undo says "nothing to undo" and never walks back to older ent
 forgotten at sign-out, on an account switch and when hands-free is switched off. This is a deliberate
 exception for hands-free; the remote assistants still never delete (design 32 section 5.3, CLAUDE.md).
 
+## 4a. Pause and resume (owner decision of 2026-11-28, policy 20)
+
+**What the app itself pauses.** Every running timer card on Now (`RunningNow` `RunningCard`: sleep, night waking, a
+running bottle and any other timer), the nursing card (`NursingCard`), the mini bar and the timer sheet have Pause and
+Resume (`useTimerCommands` -> `pauseTimer` / `resumeTimer`). Hands-free reaches four of them: a running **breastfeed**
+(feeding type, `method: breast`), a running (timed) **bottle** (feeding type, `method: bottle`), a **sleep** timer (nap, night or no kind) and a **night waking**. A night waking is a timer of
+its own while the night sleep keeps running (the app's Night waking action, `now/sleepToggle.ts`), so "sono" / "sleep"
+names the sleep only; a waking has no word and is reached only by a bare "pausar" / "retomar" when it is the only
+candidate. **Excluded:** every other running timer (pump, tummy time, a custom type): no word names them, so they are
+never written; they still count as possible meanings of a bare command (so they make it ambiguous instead of being
+silently skipped), and when one is the only candidate the answer is `pause_unsupported` ("use the app"). Nothing is
+invented: no kind gets a pause the app does not have. An ended or deleted entry is never a candidate, so a resume never
+reopens a stopped one.
+
+**Which one.** Candidates of a pause are the running timers that are not paused, of a resume the paused ones; of the
+kind named, or of every kind when none is named. Exactly one is written. Otherwise nothing, with the reason:
+
+| Situation | Outcome (nothing written) |
+| --- | --- |
+| No running timer of that kind (none at all for a bare command) | `pause_nothing_running` ("no breastfeed is running") |
+| The only one of that kind is already paused (pause) / not paused (resume) | `already_paused` with the pause start / `not_paused` with the start time |
+| Several of that kind, all in the other state | `none_to_pause` / `none_to_resume` |
+| Two or more candidates | `several_timers` with the count; bare: "say which, such as “pause nursing”" |
+| The only candidate is a timer hands-free does not pause | `pause_unsupported` |
+| The app's lock (below) | `locked` |
+| The write would change a value someone set (below) | `pause_changes_entry` ("do it in the app") |
+
+**What is written: exactly the tap.** The payload comes from the pure functions the taps use,
+`code/web/src/timers/pausePayload.ts` (`pausedPayload`, `resumedPayload`, now also called by `pauseTimer` /
+`resumeTimer`), over `timers/pauseMath.ts` and `events/bottleSegments.ts`; the runner applies it with the app's own
+`pauseTimer` / `resumeTimer` (given the origin mark as `updatedVia`), inside the transaction that planned it, and throws
+(rolling back) if the stored result is not the planned payload. Members written per kind (besides the local edit stamp,
+`updatedAt` / `clientUpdatedAt`, as every edit):
+
+| Kind | Pause writes | Resume writes |
+| --- | --- | --- |
+| Breastfeed | `paused_at` (the moment of the command) | `paused_at` removed; `paused_seconds` + the pause (at most 86 400); `pause_count` + 1 (at most 100); `side_since` moved forward by the pause (the open side's clock never counts paused time) |
+| Bottle (built-in feeding type) | `paused_at`; `segments`: the open drinking stretch closed with its level unknown (appended, or the last extended at the cap of stretches), as the tap; the level is asked in the app, never by voice | `paused_at` removed; `paused_seconds`; `pause_count` |
+| Bottle of a baby's own feeding type | `paused_at` (the tap writes no stretches there) | as above |
+| Sleep (nap, night) and night waking | `paused_at` | `paused_at` removed; `paused_seconds`; `pause_count` |
+| Every kind, on another origin's entry | + `updated_via: "handsfree"` (only where it was empty) | + `updated_via: "handsfree"` (only where it was empty) |
+
+**The guard (`pausesOnly`, pure).** Same type, start and note; still running (no end); a pause: not paused before,
+`paused_at` after, at or after the start and at most 5 minutes past now; a resume: paused before, no `paused_at` after.
+`paused_seconds` and `pause_count` never decrease (read and raw values). A bottle's `segments` stay present and only grow
+(`historyOnlyExtends`: no stretch but the last changes its time or begin), and only a bottle may change them. On a
+resume, `side_since` stays present and only moves forward. Every other member stays exactly as stored, present or
+absent, empty values included (nothing is filled); `updated_via` may only appear as `handsfree` where it was empty. So a
+pause or resume that would change a value someone set is refused (`pause_changes_entry`): a stored `updated_via` of
+another origin, or a stored `paused_seconds` above the bound (the tap's fold would lower it). Tests in
+`pauseRules.test.ts` (every member, every direction) and `pauseRunner.test.ts` (the same payload as a tap on a twin
+store, for a bottle and a breastfeed).
+
+**Roles.** The app's lock for the Pause and Resume buttons (`canControlTimer`, the `EventAccess.controlLockedBy` of
+Now), then the API's rule for this very write (`canChangeEvent` or `isRunningControlChange`, the API's
+`RunningEventControl`). A Caregiver pauses and resumes someone else's sleep, night waking and bottle, never someone else's
+breastfeed (its resume moves `side_since`, so the app locks both buttons), and her own anything; Viewer and Doctor write
+nothing (`not_allowed`). The server accepts these writes unchanged: `RunningEventControl` allows the pause keys and the
+stretches and the filling of `updated_via`, and `AppOrigin.Sanitize` lets `updated_via` become `handsfree` on a stored
+event (`Lotties.Domain/Assistants/AppOrigin.cs`; no server code changed, only its comment).
+
+**Undo and stop.** A pause or resume is never reverted by "undo" (`undo_pause`, rule 3). "Stop nursing", a bare "parou"
+and "woke up" on a paused timer work as before: the stop folds the open pause (`stopsOnly` allows the pause keys).
+
+**Opt-in.** The stored opt-in value is now `logs-pauses`; `on` (policy 18) and `logs` (policy 19) read as off with
+"Hands-free changed: it now logs entries and can pause and resume running timers, also ones someone else started. Turn
+it on again if you want to use it." A person who agreed to "it only stops others' timers" is not silently widened to
+pausing them; she reads the new explainer and turns it on again.
+
 ## 5. Privacy
 
 Policy 19 (minor, consent `2026-11-28.2`), audit section 22, `legal/dataFlows.ts` (`savedEntries: 'spokenCommands'`).
+Pause and resume: policy 20 (minor, consent `2026-11-28.3`), audit section 23: the policy now says it can stop a running
+breastfeed or sleep and pause or resume a running breastfeed, bottle, sleep or night waking, including one another person
+started, without changing anything else someone logged, and marks such an entry "changed by hands-free".
 The audio is never kept, the recognised text stays in page memory, the entries are ordinary events with the marker. No
 legal approval is claimed.
 
@@ -155,6 +252,10 @@ Screenshots (pt-BR, 360 px, generated from `/dev/voice-lab`): `docs/design/scree
 - "apagar"/"delete" and medicine words get their own reasons instead of "no command words".
 - The Hands-free tab of the voice commands page shows only in the phone apps of a build with it.
 - The Now button sits at the top of Now (both day and night layouts), above the cards.
+- Pause and resume (section 4a): night wakings are reached only by a bare command; other timers are never written and
+  make a bare command ambiguous; "feed" / "mamada" name the breastfeed (as the stop reads them); a pause or resume word
+  with any other word writes nothing; the origin line reads "Changed by Hands-free" in every state; the opt-in is asked
+  again; the bottle's level is never asked by voice (left unknown, as when the tap's question is dismissed).
 
 ## 8. Checking it
 
@@ -171,4 +272,6 @@ Screenshots (pt-BR, 360 px, generated from `/dev/voice-lab`): `docs/design/scree
 
 Everything on a real phone: the recogniser's confidences (the 0.4 threshold), its n-best lists in noise, the native
 plugin (never compiled here, 49a section 9), the time from speech to the written entry, and how a synced edit from
-another phone arrives before an undo. The phrases in the catalog ran only against the parser and a scripted recogniser.
+another phone arrives before an undo. Pause and resume: how the recognisers write "pausa" / "pause" and "retomar" /
+"resume" (never heard on a device), and a pause that crosses a sync with a stop or a pause from another phone (the
+last-write-wins rule of the sync contract applies; only tested on one local store). The phrases in the catalog ran only against the parser and a scripted recogniser.

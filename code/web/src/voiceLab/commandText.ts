@@ -12,6 +12,8 @@ import type { LabExpectation } from './labPhrases';
 
 const amount = (ml: number, locale: Locale) => formatVolume(ml, 'metric', locale);
 
+const PAUSE_TARGET = { nursing: 'Nursing', bottle: 'Bottle', sleep: 'Sleep', none: '' } as const;
+
 export function commandText(command: HandsFreeCommand, locale: Locale): string {
   switch (command.kind) {
     case 'bottle': {
@@ -40,6 +42,11 @@ export function commandText(command: HandsFreeCommand, locale: Locale): string {
       return t('voiceLab.command.askLastFeed', { lng: locale });
     case 'undo':
       return t('voiceLab.command.undo', { lng: locale });
+    case 'pause':
+    case 'resume':
+      return t(`voiceLab.command.${command.kind}${PAUSE_TARGET[command.target ?? 'none']}`, {
+        lng: locale,
+      });
   }
 }
 

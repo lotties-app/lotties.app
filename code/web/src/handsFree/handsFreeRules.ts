@@ -1,4 +1,10 @@
-import { canChangeEvent, canLog, isOwnEvent, isRunningControlChange } from '../baby/permissions';
+import {
+  canChangeEvent,
+  canControlTimer,
+  canLog,
+  isOwnEvent,
+  isRunningControlChange,
+} from '../baby/permissions';
 import type { Baby, BabyEvent, EventPayload, EventType, Formula } from '../db/models';
 import { HANDS_FREE_VIA, UPDATED_VIA_KEY, VIA_KEY } from '../events/assistantOrigin';
 import { drunkMl } from '../events/bottleAmounts';
@@ -17,7 +23,17 @@ import {
 } from '../now/nursing';
 import { milkFromBottles } from '../now/todayStats';
 import { inferFellAsleepKind } from '../presets/status';
-import { effectiveDurationSeconds, normalizePause, PAUSE_KEYS } from '../timers/pauseMath';
+import {
+  effectiveDurationSeconds,
+  isPaused,
+  normalizePause,
+  PAUSE_COUNT_KEY,
+  PAUSE_KEYS,
+  PAUSED_AT_KEY,
+  PAUSED_SECONDS_KEY,
+  readPause,
+} from '../timers/pauseMath';
+import { pausedPayload, resumedPayload } from '../timers/pausePayload';
 import type { UnitSystem } from '../units/system';
 import { getOwn } from '../util/ownProperty';
 import {
@@ -26,6 +42,7 @@ import {
   type DiaperKind,
   type HandsFreeCommand,
   type NotUnderstoodReason,
+  type PauseTarget,
 } from '../voice/commandParser';
 import type { SpeechLocale } from '../voice/numberWords';
 
@@ -37,13 +54,17 @@ import type { SpeechLocale } from '../voice/numberWords';
  * hands-free. It mirrors the assistants' command layer (Application/Assistants, design 32 section 5):
  * - every entry it creates carries `via: handsfree`; a stop of an entry another origin made adds
  *   `updated_via: handsfree` (an entry it made itself keeps only `via`);
- * - on an entry it did not create it only stops a running timer, and a stop changes nothing a person
- *   set: the end, the folded pause, the timer's own running state (a bottle's open stretch, a nursing
- *   side clock) and values that were empty, nothing else (`stopsOnly`); a Caregiver keeps the app's
- *   lock on someone else's timer (`isRunningControlChange`, the API's RunningEventControl);
+ * - on an entry it did not create it only stops, pauses or resumes a running timer (made by anyone),
+ *   and none of these changes anything a person set: a stop writes the end, the folded pause, the
+ *   timer's own running state (a bottle's open stretch, a nursing side clock) and values that were
+ *   empty, nothing else (`stopsOnly`); a pause or a resume writes only what the app's Pause or Resume
+ *   tap writes (`pausedPayload`, `resumedPayload`), checked by `pausesOnly`; a Caregiver keeps the
+ *   app's lock on someone else's timer (`canControlTimer`, `isRunningControlChange`, the API's
+ *   RunningEventControl);
  * - Viewers and Doctors write nothing (questions still answer);
  * - the only removal is "undo": the last entry hands-free created on this device for this account,
- *   at most 60 minutes old, never edited since, one level (`planUndo`); it never reverts a stop.
+ *   at most 60 minutes old, never edited since, one level (`planUndo`); it never reverts a stop, a
+ *   pause or a resume.
  */
 
 /** "Undo" reaches back at most this far (from the moment hands-free created the entry). */
@@ -75,7 +96,11 @@ export type LastWrite =
       /** The entry's edit time as hands-free wrote it: any later edit changes it. */
       stamp: string;
     }
-  | { kind: 'stopped'; account: string; babyId: string; at: string };
+  /** The last thing was a stop, a pause or a resume: never reverted, so nothing to undo. */
+  | { kind: 'stopped' | 'paused' | 'resumed'; account: string; babyId: string; at: string };
+
+/** The running timers a pause or a resume reaches: a breastfeed, a bottle, a sleep (nap or night), a night waking. */
+export type PauseTimer = 'nursing' | 'bottle' | 'sleep' | 'waking';
 
 export interface HandsFreeContext {
   baby: Pick<Baby, 'id' | 'role' | 'userId'>;
@@ -106,6 +131,7 @@ export type HandsFreeOutcome =
   | { code: 'sleep_ended'; at: string; minutes: number }
   | { code: 'diaper_logged'; at: string; diaper: DiaperKind }
   | { code: 'undone'; entry: EntryKind; at: string }
+  | { code: 'timer_paused' | 'timer_resumed'; at: string; timer: PauseTimer }
   // Read
   | {
       code: 'last_feed';
@@ -141,7 +167,20 @@ export type HandsFreeOutcome =
   | { code: 'undo_stop' }
   | { code: 'undo_expired' }
   | { code: 'undo_edited' }
-  | { code: 'undo_not_own' };
+  | { code: 'undo_not_own' }
+  | { code: 'undo_pause' }
+  // Nothing written: pause and resume
+  | { code: 'pause_nothing_running'; target: PauseTarget | null }
+  | { code: 'already_paused' | 'not_paused'; timer: PauseTimer | 'other'; at: string }
+  | { code: 'none_to_pause' | 'none_to_resume'; target: PauseTarget | null }
+  | {
+      code: 'several_timers';
+      command: 'pause' | 'resume';
+      target: PauseTarget | null;
+      count: number;
+    }
+  | { code: 'pause_unsupported' }
+  | { code: 'pause_changes_entry' };
 
 export type HandsFreeCode = HandsFreeOutcome['code'];
 
@@ -157,13 +196,21 @@ export type HandsFreeWrite =
       undoable?: EntryKind;
     }
   | { op: 'stop'; id: string; endedAt: string; payload: EventPayload }
+  /**
+   * The app's own Pause or Resume command (db/eventCommands.ts) on a running timer; `payload` is what it must
+   * write (the runner refuses anything else), `updatedVia` the origin mark it adds on another origin's entry.
+   */
+  | { op: 'pause' | 'resume'; id: string; payload: EventPayload; updatedVia: string | null }
   | { op: 'delete'; id: string };
 
 export interface HandsFreePlan {
   outcome: HandsFreeOutcome;
   writes: HandsFreeWrite[];
-  /** What the next undo remembers: a new entry, a stop (nothing to undo), the undo itself (cleared), or unchanged. */
-  remember: 'created' | 'stopped' | 'undone' | null;
+  /**
+   * What the next undo remembers: a new entry, a stop, a pause or a resume (nothing to undo), the undo itself
+   * (cleared), or unchanged.
+   */
+  remember: 'created' | 'stopped' | 'paused' | 'resumed' | 'undone' | null;
 }
 
 /** The codes that wrote something. */
@@ -176,6 +223,8 @@ export const WRITTEN: ReadonlySet<HandsFreeCode> = new Set<HandsFreeCode>([
   'sleep_ended',
   'diaper_logged',
   'undone',
+  'timer_paused',
+  'timer_resumed',
 ]);
 
 const nothing = (outcome: HandsFreeOutcome): HandsFreePlan => ({
@@ -261,7 +310,8 @@ const laterIso = (a: string, b: string) => (Date.parse(a) >= Date.parse(b) ? a :
 
 const isEmptyValue = (value: unknown) => value === undefined || value === null || value === '';
 
-function sameJson(left: unknown, right: unknown): boolean {
+/** Same JSON value (own members, any order). */
+export function sameJson(left: unknown, right: unknown): boolean {
   if (left === right) return true;
   if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) {
     return false;
@@ -346,6 +396,104 @@ function stopRefusal(
   const type = context.types.find((t) => t.id === stored.typeId);
   if (!type || validatePayload(type, next.payload, true).length > 0)
     return { code: 'needs_details' };
+  return null;
+}
+
+/** What a pause may change: the open pause, and a bottle's stretches (the tap closes the open one). */
+const PAUSE_CHANGES: ReadonlySet<string> = new Set([PAUSED_AT_KEY, SEGMENTS_KEY]);
+/** What a resume may change: the pause folded into its totals, and the nursing side clock moved past it. */
+const RESUME_CHANGES: ReadonlySet<string> = new Set([
+  PAUSED_AT_KEY,
+  PAUSED_SECONDS_KEY,
+  PAUSE_COUNT_KEY,
+  SIDE_SINCE_KEY,
+]);
+
+const rawNumber = (payload: EventPayload, key: string) => {
+  const value = getOwn(payload, key);
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+};
+
+/**
+ * Whether `next` only pauses (or only resumes) the running `stored` timer (hard rule 2 of design 49b section 4):
+ * same type, start and note, still running; a pause sets `paused_at` (not already paused, at or after the start and
+ * not past `now` + 5 min) and, on a bottle, may only add to its history; a resume removes `paused_at` (it was paused),
+ * folds the pause into `paused_seconds` and `pause_count` and may move the nursing side clock forward. Recorded paused
+ * time and the pause count never decrease, a bottle's history only grows, and every other member stays exactly as
+ * stored (empty ones too: nothing is filled), except `updated_via`, which may only appear as `handsfree`.
+ */
+export function pausesOnly(
+  op: 'pause' | 'resume',
+  stored: BabyEvent,
+  next: Pick<BabyEvent, 'typeId' | 'startedAt' | 'endedAt' | 'payload' | 'notes'>,
+  now: Date,
+): boolean {
+  if (!isRunning(stored) || next.endedAt !== null) return false;
+  if (next.typeId !== stored.typeId) return false;
+  if (Date.parse(next.startedAt) !== Date.parse(stored.startedAt)) return false;
+  if ((next.notes?.trim() || null) !== (stored.notes?.trim() || null)) return false;
+  const before = readPause(stored.payload);
+  const after = readPause(next.payload);
+  if (op === 'pause') {
+    if (before.pausedAt !== null || after.pausedAt === null) return false;
+    const pausedAt = Date.parse(after.pausedAt);
+    if (pausedAt < Date.parse(stored.startedAt) || pausedAt > now.getTime() + MAX_FUTURE_END_MS) {
+      return false;
+    }
+  } else if (before.pausedAt === null || Object.hasOwn(next.payload, PAUSED_AT_KEY)) {
+    return false;
+  }
+  if (after.pausedSeconds < before.pausedSeconds || after.count < before.count) return false;
+  for (const key of [PAUSED_SECONDS_KEY, PAUSE_COUNT_KEY]) {
+    const old = rawNumber(stored.payload, key);
+    const later = rawNumber(next.payload, key);
+    if (old !== null && (later === null || later < old)) return false;
+  }
+  if (Object.hasOwn(stored.payload, SEGMENTS_KEY) && !Object.hasOwn(next.payload, SEGMENTS_KEY)) {
+    return false;
+  }
+  if (
+    !historyOnlyExtends(getOwn(stored.payload, SEGMENTS_KEY), getOwn(next.payload, SEGMENTS_KEY))
+  ) {
+    return false;
+  }
+  const since = getOwn(stored.payload, SIDE_SINCE_KEY);
+  if (op === 'resume' && since !== undefined) {
+    const moved = getOwn(next.payload, SIDE_SINCE_KEY);
+    if (typeof since !== 'string' || typeof moved !== 'string') return false;
+    if (!(Date.parse(moved) >= Date.parse(since))) return false;
+  }
+  const changeable = op === 'pause' ? PAUSE_CHANGES : RESUME_CHANGES;
+  const isBottle = getOwn(stored.payload, 'method') === 'bottle';
+  const keys = new Set([...Object.keys(stored.payload), ...Object.keys(next.payload)]);
+  return [...keys].every((key) => {
+    if (changeable.has(key) && (key !== SEGMENTS_KEY || isBottle)) return true;
+    const old = getOwn(stored.payload, key);
+    const value = getOwn(next.payload, key);
+    if (key === UPDATED_VIA_KEY && isEmptyValue(old) && value === HANDS_FREE_VIA) return true;
+    return (
+      Object.hasOwn(stored.payload, key) === Object.hasOwn(next.payload, key) &&
+      sameJson(old, value)
+    );
+  });
+}
+
+/** Why hands-free may not pause or resume `stored` with `next`, or null when it may. */
+function controlRefusal(
+  op: 'pause' | 'resume',
+  context: HandsFreeContext,
+  stored: BabyEvent,
+  next: Pick<BabyEvent, 'typeId' | 'startedAt' | 'endedAt' | 'payload' | 'notes'>,
+): HandsFreeOutcome | null {
+  const now = context.now.getTime();
+  // The app's lock (the Pause and Resume buttons), then the API's rule for this very write.
+  if (
+    !canControlTimer(context.baby, stored, now) ||
+    (!canChangeEvent(context.baby, stored) && !isRunningControlChange(stored, next, now))
+  ) {
+    return { code: 'locked' };
+  }
+  if (!pausesOnly(op, stored, next, context.now)) return { code: 'pause_changes_entry' };
   return null;
 }
 
@@ -520,7 +668,7 @@ function planDiaper(
 
 /**
  * "Undo": the last entry hands-free created on this device for this account and baby, when the last thing it
- * did was that creation (a stop is never reverted), at most `UNDO_WINDOW_MS` after it, still marked as
+ * did was that creation (a stop, a pause or a resume is never reverted, even of its own entry), at most `UNDO_WINDOW_MS` after it, still marked as
  * hands-free's, the person's own, and unchanged since (its edit time is the one hands-free wrote). One level:
  * after it the slot is empty, so a second undo finds nothing.
  */
@@ -530,7 +678,9 @@ function planUndo(context: HandsFreeContext): HandsFreePlan {
   if (!last || last.account !== context.account || last.babyId !== context.baby.id) {
     return nothing({ code: 'nothing_to_undo' });
   }
-  if (last.kind === 'stopped') return nothing({ code: 'undo_stop' });
+  if (last.kind !== 'created') {
+    return nothing({ code: last.kind === 'stopped' ? 'undo_stop' : 'undo_pause' });
+  }
   const stored = context.lastStored;
   if (!stored || stored.id !== last.eventId || stored.deletedAt !== null) {
     return nothing({ code: 'nothing_to_undo' });
@@ -588,6 +738,92 @@ function planMilkToday(context: HandsFreeContext): HandsFreePlan {
   );
 }
 
+/** Which running timer `event` is, for a pause or a resume (`other`: a timer hands-free does not pause). */
+function pauseTimerOf(event: BabyEvent, types: readonly EventType[]): PauseTimer | 'other' {
+  const feedingTypeId = typeForKey(types, 'feeding')?.id;
+  const sleepTypeId = typeForKey(types, 'sleep')?.id;
+  if (isNursingEvent(event, feedingTypeId)) return 'nursing';
+  if (event.typeId === feedingTypeId && getOwn(event.payload, 'method') === 'bottle') {
+    return 'bottle';
+  }
+  if (isSleepTimer(event, sleepTypeId)) return 'sleep';
+  if (event.typeId === sleepTypeId && getOwn(event.payload, 'kind') === 'night_waking') {
+    return 'waking';
+  }
+  return 'other';
+}
+
+/**
+ * "Pausar" / "retomar" (design 49b section 4): pauses the one running timer that is not paused (resume: the one that
+ * is), of the kind named or, when none is named, of any kind, writing exactly what the app's tap writes. Every running
+ * timer counts when none is named, so two possible meanings write nothing; "sono" / "sleep" never means a night waking.
+ * Nothing written when none runs, when the one named is already in that state (with its time), when several could be
+ * meant, when the only one is a timer hands-free does not pause, for the app's lock, or when the write would change
+ * anything but the running state. Another origin's entry keeps its `via` and gets `updated_via: handsfree`.
+ */
+function planPauseResume(
+  command: Extract<HandsFreeCommand, { kind: 'pause' | 'resume' }>,
+  context: HandsFreeContext,
+): HandsFreePlan {
+  const op = command.kind;
+  const running = context.events
+    .filter(isRunning)
+    .map((event) => ({ event, timer: pauseTimerOf(event, context.types) }))
+    .sort((a, b) => a.event.startedAt.localeCompare(b.event.startedAt));
+  const named =
+    command.target === null ? running : running.filter((r) => r.timer === command.target);
+  if (named.length === 0) {
+    return nothing({ code: 'pause_nothing_running', target: command.target });
+  }
+  const wanted = op === 'resume';
+  const candidates = named.filter((r) => isPaused(r.event) === wanted);
+  if (candidates.length === 0) {
+    if (named.length > 1) {
+      return nothing({
+        code: op === 'pause' ? 'none_to_pause' : 'none_to_resume',
+        target: command.target,
+      });
+    }
+    const [only] = named;
+    const at =
+      op === 'pause'
+        ? (readPause(only.event.payload).pausedAt ?? only.event.startedAt)
+        : only.event.startedAt;
+    return nothing({
+      code: op === 'pause' ? 'already_paused' : 'not_paused',
+      timer: only.timer,
+      at,
+    });
+  }
+  if (candidates.length > 1) {
+    return nothing({
+      code: 'several_timers',
+      command: op,
+      target: command.target,
+      count: candidates.length,
+    });
+  }
+  const [{ event: stored, timer }] = candidates;
+  if (timer === 'other') return nothing({ code: 'pause_unsupported' });
+  const at = context.now.getTime();
+  const type = context.types.find((t) => t.id === stored.typeId);
+  const tapped = op === 'pause' ? pausedPayload(stored, type, at) : resumedPayload(stored, at);
+  const payload = markedChanged(tapped);
+  const refusal = controlRefusal(op, context, stored, { ...stored, payload });
+  if (refusal) return nothing(refusal);
+  return {
+    outcome: {
+      code: op === 'pause' ? 'timer_paused' : 'timer_resumed',
+      at: context.now.toISOString(),
+      timer,
+    },
+    writes: [
+      { op, id: stored.id, payload, updatedVia: payload === tapped ? null : HANDS_FREE_VIA },
+    ],
+    remember: op === 'pause' ? 'paused' : 'resumed',
+  };
+}
+
 /** What `command` does to the log, or why it does nothing. */
 export function planHandsFree(command: HandsFreeCommand, context: HandsFreeContext): HandsFreePlan {
   switch (command.kind) {
@@ -614,5 +850,8 @@ export function planHandsFree(command: HandsFreeCommand, context: HandsFreeConte
       return planSleepEnd(context);
     case 'diaper':
       return planDiaper(command, context);
+    case 'pause':
+    case 'resume':
+      return planPauseResume(command, context);
   }
 }

@@ -121,6 +121,8 @@
       "handsFreeBottle": "“Mamadeira de 120 ml”, “mamadeira de 60 ml de fórmula”",
       "handsFreeNursing": "“Peito esquerdo”, “começou no peito direito”",
       "handsFreeNursingStop": "“Parou de mamar”, ou “parou” quando só uma mamada no peito está em andamento",
+      "handsFreePause": "“Pausar a mamada”, “pausar a mamadeira”, “pausar o sono”, ou “pausa” quando só um cronômetro está em andamento",
+      "handsFreeResume": "“Retomar a mamada”, “continuar a mamadeira”, “retomar o sono”, ou “retomar” quando só um cronômetro está em pausa",
       "handsFreeSleepStart": "“Dormiu”, “pegou no sono”",
       "handsFreeSleepEnd": "“Acordou”",
       "handsFreeDiaper": "“Fralda de xixi”, “fralda de cocô”, “xixi e cocô”",
@@ -350,6 +352,14 @@
         "does": "Para a mamada no peito em andamento. Nunca muda detalhes que alguém definiu: uma mamada que trocou de lado, ou de outra pessoa que você não pode parar, é parada no app.",
         "answer": "Parei a mamada às 15:30, depois de 15 min."
       },
+      "handsFreePause": {
+        "does": "Pausa a mamada no peito, a mamadeira cronometrada ou o sono em andamento, inclusive um que outra pessoa começou, igual ao botão Pausar (a mamadeira fica esperando quanto sobrou, que você diz no app). Sem dizer qual, pausa o único cronômetro em andamento; com mais de um, nada muda. Nunca muda mais nada do que alguém registrou; quem é Cuidador(a) não pausa a mamada de outra pessoa, como no app.",
+        "answer": "Pausei a mamada às 15:20."
+      },
+      "handsFreeResume": {
+        "does": "Retoma a mamada no peito, a mamadeira ou o sono em pausa, inclusive um que outra pessoa pausou, igual ao botão Retomar. Nunca reabre uma mamada ou um sono que foi parado. Sem dizer qual, retoma o único cronômetro em pausa; com mais de um, nada muda.",
+        "answer": "Retomei a mamada às 15:25."
+      },
       "handsFreeSleepStart": {
         "does": "Começa a cronometrar o sono (soneca ou noite, como o app decide). Se um sono já está em andamento, nada muda.",
         "answer": "Soneca começou às 13:05."
@@ -371,7 +381,7 @@
         "answer": "Leite hoje: 340 ml tomados, de 360 ml preparados."
       },
       "handsFreeUndo": {
-        "does": "Remove o último registro que o Mãos livres fez neste celular, se foi feito nos últimos 60 minutos e ninguém o mudou depois. Só um: falar de novo não encontra nada. Nunca volta uma parada e nunca mexe no que outra pessoa registrou.",
+        "does": "Remove o último registro que o Mãos livres fez neste celular, se foi feito nos últimos 60 minutos e ninguém o mudou depois. Só um: falar de novo não encontra nada. Nunca volta uma parada, uma pausa ou uma retomada, e nunca remove o que outra pessoa registrou.",
         "answer": "Removi a fralda das 15:15 que o Mãos livres registrou."
       },
       "handsFreeNoMedication": {

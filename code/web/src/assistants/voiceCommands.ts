@@ -43,7 +43,9 @@ export type HandsFreeKind =
   | 'diaper'
   | 'ask_milk_today'
   | 'ask_last_feed'
-  | 'undo';
+  | 'undo'
+  | 'pause'
+  | 'resume';
 
 /** The activities of the generic Siri and Android "activity" entry (SiriActivity, VoiceCatalog.ACTIVITIES). */
 const ACTIVITY_TOOLS = [
@@ -390,6 +392,8 @@ export const VOICE_COMMANDS = {
       topic: 'log',
       handsFree: 'nursing_stop',
     },
+    { say: 'handsFreePause', action: 'handsFreePause', topic: 'log', handsFree: 'pause' },
+    { say: 'handsFreeResume', action: 'handsFreeResume', topic: 'log', handsFree: 'resume' },
     {
       say: 'handsFreeSleepStart',
       action: 'handsFreeSleepStart',

@@ -59,6 +59,26 @@ export function outcomeText(
       return t(`voiceLab.handsFree.done.diaper.${outcome.diaper}`, { time: time(outcome.at), lng });
     case 'undone':
       return t(`voiceLab.handsFree.done.undone.${outcome.entry}`, { time: time(outcome.at), lng });
+    case 'timer_paused':
+    case 'timer_resumed': {
+      const done = outcome.code === 'timer_paused' ? 'paused' : 'resumed';
+      return t(`voiceLab.handsFree.done.${done}.${outcome.timer}`, { time: time(outcome.at), lng });
+    }
+    case 'already_paused':
+    case 'not_paused':
+      return t(`voiceLab.handsFree.nothing.${outcome.code}.${outcome.timer}`, {
+        time: time(outcome.at),
+        lng,
+      });
+    case 'pause_nothing_running':
+    case 'none_to_pause':
+    case 'none_to_resume':
+      return t(`voiceLab.handsFree.nothing.${outcome.code}.${outcome.target ?? 'any'}`, { lng });
+    case 'several_timers':
+      return t(
+        `voiceLab.handsFree.nothing.several_timers.${outcome.command}.${outcome.target ?? 'any'}`,
+        { count: outcome.count, lng },
+      );
     case 'last_feed': {
       const values = {
         time: time(outcome.at),

@@ -196,6 +196,8 @@ describe('voice commands catalog', () => {
         'ask_milk_today',
         'ask_last_feed',
         'undo',
+        'pause',
+        'resume',
       ]),
     );
     const medication: readonly VoiceCommandShape[] = commandsOf('handsfree', 'medication');

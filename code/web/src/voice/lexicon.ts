@@ -86,6 +86,17 @@ export interface Lexicon {
   delete: ReadonlySet<string>;
   /** Medicines and doses: hands-free never logs them (no medication by voice in the app). */
   medication: ReadonlySet<string>;
+  /**
+   * "pausar" / "pause" and "retomar" / "resume": pause or resume a running timer (docs/design/49b-hands-free-logging.md
+   * section 3). Said only with what to pause (`pauseTargets`), fillers and `pauseFillers`; any other word makes it not a
+   * pause. Words that also mean "still" ("continua") are left out on purpose.
+   */
+  pause: ReadonlySet<string>;
+  resume: ReadonlySet<string>;
+  /** What a pause or a resume may name: a breastfeed, a bottle, a sleep (never a night waking or another timer). */
+  pauseTargets: Readonly<Record<'nursing' | 'bottle' | 'sleep', ReadonlySet<string>>>;
+  /** Words that may go with a pause or a resume besides the fillers ("pausa o timer", "pause that"). */
+  pauseFillers: ReadonlySet<string>;
 }
 
 const set = (...words: string[]): ReadonlySet<string> => new Set(words);
@@ -398,6 +409,14 @@ const PT: Lexicon = {
     'dipirona',
     'ibuprofeno',
   ),
+  pause: set('pausar', 'pausa', 'pause', 'pausou'),
+  resume: set('retomar', 'retoma', 'retome', 'retomou', 'despausar', 'despausa', 'continuar'),
+  pauseTargets: {
+    nursing: set('mamada', 'amamentacao', 'peito', 'seio'),
+    bottle: set('mamadeira'),
+    sleep: set('sono', 'soneca', 'cochilo', 'soninho'),
+  },
+  pauseFillers: set('isso', 'timer', 'cronometro', 'por', 'favor'),
 };
 
 const EN: Lexicon = {
@@ -709,6 +728,14 @@ const EN: Lexicon = {
     'tylenol',
     'ibuprofen',
   ),
+  pause: set('pause', 'paused'),
+  resume: set('resume', 'resumed', 'unpause', 'continue'),
+  pauseTargets: {
+    nursing: set('nursing', 'breastfeed', 'breastfeeding', 'breast', 'feed', 'feeding'),
+    bottle: set('bottle'),
+    sleep: set('sleep', 'nap'),
+  },
+  pauseFillers: set('that', 'this', 'timer', 'please'),
 };
 
 export const LEXICONS: Readonly<Record<SpeechLocale, Lexicon>> = { 'pt-BR': PT, en: EN };

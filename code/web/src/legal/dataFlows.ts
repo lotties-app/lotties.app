@@ -68,7 +68,8 @@ export interface OnDeviceFlow {
   /**
    * What it saves in the baby's log, synced like any entry. `cryingSpells`: a crying spell marked as detected automatically.
    * `spokenCommands`: the entry a spoken command describes (a bottle, a breastfeed, a sleep, a wake-up, a diaper change), marked
-   * `via: handsfree` (or `updated_via` on a timer it stopped), and the soft delete of its own last entry ("undo").
+   * `via: handsfree`; the stop, pause or resume of a running timer, someone else's too, that changes only its running state
+   * (`updated_via: handsfree` on another origin's entry); and the soft delete of its own last entry ("undo").
    */
   savedEntries: 'cryingSpells' | 'spokenCommands';
   /** The row of "What we collect" that describes it. */
@@ -103,6 +104,7 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
   {
     // Policy 18: the experimental hands-free voice test of the phone apps (docs/design/49a-voice-lab.md), off by default.
     // Policy 19: it logs the entries it understands, marked handsfree (docs/design/49b-hands-free-logging.md).
+    // Policy 20: it also pauses and resumes running timers, someone else's too, changing only their running state.
     id: 'handsFree',
     status: 'experimental',
     permissions: ['microphone', 'speechRecognition'],

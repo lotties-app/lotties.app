@@ -16,13 +16,13 @@
       "switch": "Hands-free (experimental)",
       "description": "Log bottles, breastfeeds, sleep and diapers by speaking. Off until you turn it on.",
       "open": "Open hands-free",
-      "changed": "Hands-free changed: it now logs entries. Turn it on again if you want to use it."
+      "changed": "Hands-free changed: it now logs entries and can pause and resume running timers, also ones someone else started. Turn it on again if you want to use it."
     },
     "optIn": {
       "title": "Turn on hands-free?",
       "points": {
         "experimental": "This is an experimental feature: Lotties can mishear you. Check what it shows after each command.",
-        "records": "When it understands a bottle, a breastfeed, a sleep or a diaper, it logs it at once for the baby on screen, marked “Added by Hands-free”. It can stop a feed or a sleep that is running, but never edits or deletes what someone logged; “undo” removes only its own last entry, within 60 minutes. The guided test logs nothing.",
+        "records": "When it understands a bottle, a breastfeed, a sleep or a diaper, it logs it at once for the baby on screen, marked “Added by Hands-free”. It can stop a running breastfeed or sleep, and pause or resume a running breastfeed, bottle or sleep, also one someone else started, but never changes anything else someone logged; “undo” removes only its own last entry, within 60 minutes, and never reverts a stop, a pause or a resume. The guided test logs nothing.",
         "microphone": "The microphone is used only after you tap to speak. The phone asks for permission the first time.",
         "onPhone": "Speech is recognised on this phone. Lotties does not record or send the audio, and does not keep what you said.",
         "turnOff": "You can turn it off at any time, here in Settings."
@@ -172,7 +172,15 @@
       "diaperBoth": "Diaper, wet and dirty",
       "askMilkToday": "Question: milk today",
       "askLastFeed": "Question: last feed",
-      "undo": "Undo"
+      "undo": "Undo",
+      "pause": "Pause",
+      "pauseNursing": "Pause nursing",
+      "pauseBottle": "Pause the bottle",
+      "pauseSleep": "Pause sleep",
+      "resume": "Resume",
+      "resumeNursing": "Resume nursing",
+      "resumeBottle": "Resume the bottle",
+      "resumeSleep": "Resume sleep"
     },
     "outcome": {
       "needsAmount": "Needs an amount (would log nothing)",
@@ -197,7 +205,8 @@
       "no_running": "nothing running to stop",
       "medication": "medicines are not logged by voice",
       "delete": "hands-free does not delete; say “undo” right after its own entry",
-      "undo_alone": "say only “undo”"
+      "undo_alone": "say only “undo”",
+      "pause_alone": "say only “pause” or “resume” and what, such as “pause nursing”"
     },
     "seconds": "{{value}} s",
     "summary": {
@@ -261,6 +270,18 @@
           "nursing": "Removed the breastfeed of {{time}} that hands-free logged.",
           "sleep": "Removed the sleep of {{time}} that hands-free logged.",
           "diaper": "Removed the diaper of {{time}} that hands-free logged."
+        },
+        "paused": {
+          "nursing": "Paused the breastfeed at {{time}}.",
+          "bottle": "Paused the bottle at {{time}}. To say how much is left, open it in the app.",
+          "sleep": "Paused the sleep at {{time}}.",
+          "waking": "Paused the night waking at {{time}}."
+        },
+        "resumed": {
+          "nursing": "Resumed the breastfeed at {{time}}.",
+          "bottle": "Resumed the bottle at {{time}}.",
+          "sleep": "Resumed the sleep at {{time}}.",
+          "waking": "Resumed the night waking at {{time}}."
         }
       },
       "answer": {
@@ -296,14 +317,63 @@
         "several_running_sleeps": "Nothing changed: {{count}} sleeps are running. Stop the right one in the app.",
         "no_running_nursing": "Nothing changed: no breastfeed is running.",
         "several_running_nursing": "Nothing changed: {{count}} breastfeeds are running. Stop the right one in the app.",
-        "locked": "Nothing changed: someone else started this timer, and your role cannot stop it.",
+        "locked": "Nothing changed: someone else started this timer, and your role cannot change it.",
         "stop_changes_entry": "Nothing changed: stopping it here would change details someone set (such as the sides). Stop it in the app.",
         "needs_details": "Nothing changed: this entry needs more details to stop. Finish it in the app.",
         "nothing_to_undo": "Nothing to undo.",
         "undo_stop": "Nothing removed: the last thing hands-free did was a stop, and undo never reverts a stop. Correct it in the app.",
         "undo_expired": "Nothing removed: that entry was logged more than 60 minutes ago. Change it in the app if it is wrong.",
         "undo_edited": "Nothing removed: someone changed that entry after hands-free logged it. Change it in the app.",
-        "undo_not_own": "Nothing removed: that entry was not made by you on this phone."
+        "undo_not_own": "Nothing removed: that entry was not made by you on this phone.",
+        "undo_pause": "Nothing removed: the last thing hands-free did was a pause or a resume, and undo never reverts one. Correct it in the app.",
+        "pause_changes_entry": "Nothing changed: doing it here would change details someone set. Pause or resume it in the app.",
+        "pause_unsupported": "Nothing changed: hands-free cannot pause or resume this timer. Use the app.",
+        "pause_nothing_running": {
+          "nursing": "Nothing changed: no breastfeed is running.",
+          "bottle": "Nothing changed: no bottle is being timed.",
+          "sleep": "Nothing changed: no sleep is running.",
+          "any": "Nothing changed: no timer is running."
+        },
+        "already_paused": {
+          "nursing": "Nothing changed: the breastfeed is already paused, since {{time}}.",
+          "bottle": "Nothing changed: the bottle is already paused, since {{time}}.",
+          "sleep": "Nothing changed: the sleep is already paused, since {{time}}.",
+          "waking": "Nothing changed: the night waking is already paused, since {{time}}.",
+          "other": "Nothing changed: the timer is already paused, since {{time}}."
+        },
+        "not_paused": {
+          "nursing": "Nothing changed: the breastfeed is not paused; it is running since {{time}}.",
+          "bottle": "Nothing changed: the bottle is not paused; it is running since {{time}}.",
+          "sleep": "Nothing changed: the sleep is not paused; it is running since {{time}}.",
+          "waking": "Nothing changed: the night waking is not paused; it is running since {{time}}.",
+          "other": "Nothing changed: the timer is not paused; it is running since {{time}}."
+        },
+        "none_to_pause": {
+          "nursing": "Nothing changed: every running breastfeed is already paused.",
+          "bottle": "Nothing changed: every running bottle is already paused.",
+          "sleep": "Nothing changed: every running sleep is already paused.",
+          "any": "Nothing changed: every running timer is already paused."
+        },
+        "none_to_resume": {
+          "nursing": "Nothing changed: no running breastfeed is paused.",
+          "bottle": "Nothing changed: no running bottle is paused.",
+          "sleep": "Nothing changed: no running sleep is paused.",
+          "any": "Nothing changed: no running timer is paused."
+        },
+        "several_timers": {
+          "pause": {
+            "any": "Nothing changed: {{count}} timers could be paused. Say which, such as “pause nursing”, “pause the bottle” or “pause sleep”.",
+            "nursing": "Nothing changed: {{count}} breastfeeds are running. Pause the right one in the app.",
+            "bottle": "Nothing changed: {{count}} bottles are running. Pause the right one in the app.",
+            "sleep": "Nothing changed: {{count}} sleeps are running. Pause the right one in the app."
+          },
+          "resume": {
+            "any": "Nothing changed: {{count}} timers are paused. Say which, such as “resume nursing”, “resume the bottle” or “resume sleep”.",
+            "nursing": "Nothing changed: {{count}} breastfeeds are paused. Resume the right one in the app.",
+            "bottle": "Nothing changed: {{count}} bottles are paused. Resume the right one in the app.",
+            "sleep": "Nothing changed: {{count}} sleeps are paused. Resume the right one in the app."
+          }
+        }
       }
     }
   }

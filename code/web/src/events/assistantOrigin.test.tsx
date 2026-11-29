@@ -94,16 +94,30 @@ describe.each([
 });
 
 describe.each([
-  ['en', 'Added by Hands-free', 'Finished by Hands-free'],
-  ['pt-BR', 'Adicionado por Mãos livres', 'Finalizado por Mãos livres'],
-] as const)('the hands-free origin in %s', (locale, added, finished) => {
+  ['en', 'Added by Hands-free', 'Changed by Hands-free'],
+  ['pt-BR', 'Adicionado por Mãos livres', 'Alterado por Mãos livres'],
+] as const)('the hands-free origin in %s', (locale, added, changed) => {
   it('names the in-app hands-free mode', async () => {
     await useTestLocale(locale);
     const first = renderUi(<AssistantOriginNote event={stub({ via: 'handsfree' })} />);
     expect(screen.getByTestId('assistant-origin').textContent).toBe(added);
     first.unmount();
-    renderUi(<AssistantOriginNote event={stub({ kind: 'nap', updated_via: 'handsfree' })} />);
-    expect(screen.getByTestId('assistant-origin').textContent).toBe(finished);
+    const second = renderUi(
+      <AssistantOriginNote event={stub({ kind: 'nap', updated_via: 'handsfree' })} />,
+    );
+    expect(screen.getByTestId('assistant-origin').textContent).toBe(changed);
+    second.unmount();
+    // A running timer hands-free paused or resumed: still "Changed", never "Finished".
+    renderUi(
+      <AssistantOriginNote
+        event={stub({
+          kind: 'nap',
+          paused_at: '2026-11-28T10:00:00.000Z',
+          updated_via: 'handsfree',
+        })}
+      />,
+    );
+    expect(screen.getByTestId('assistant-origin').textContent).toBe(changed);
   });
 });
 

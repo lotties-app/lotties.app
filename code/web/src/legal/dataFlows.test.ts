@@ -270,8 +270,9 @@ describe('the data flows behind the privacy policy', () => {
       experimental:
         /experimental feature, off until you turn it on yourself in Settings > Experimental > Hands-free \(experimental\)/,
       askedAgain:
-        /if you had turned on the earlier voice test, which logged nothing, you are asked again/,
-      purpose: /used to log entries by speaking, to answer two questions/,
+        /if you had turned on the earlier voice test, which logged nothing, or an earlier hands-free that could not pause or resume, you are asked again/,
+      purpose:
+        /used to log entries by speaking, to stop, pause or resume a running timer, to answer two questions/,
       noAskOnSwitch: /Turning it on asks for no permission/,
       askOnTap: /only when you tap to speak and the permission was not given yet/,
       onDevice: /on the phone itself \(on-device mode\)/,
@@ -283,8 +284,10 @@ describe('the data flows behind the privacy policy', () => {
       logs: /it logs it at once for the baby on the screen as an ordinary entry, the same as a tap/,
       synced: /saved on the phone and sent to our server with the next sync/,
       marked: /marked as made by hands-free; the mark holds only the word “handsfree”/,
-      finished: /marked as finished by hands-free/,
-      others: /never changes or deletes what someone else logged/,
+      stopPauseResume:
+        /It can stop a running breastfeed or sleep \(with its night wakings\), and pause or resume a running breastfeed, bottle, sleep or night waking, including one another person started, without changing anything else someone logged/,
+      changed: /such an entry is marked as changed by hands-free/,
+      others: /It never deletes what someone else logged/,
       undo: /removes only the last entry it made itself on that phone, within 60 minutes and only if nobody changed it/,
       medicine: /It never logs a medicine/,
       guided: /In the guided test, where you read fixed test phrases, nothing is logged/,
@@ -305,8 +308,9 @@ describe('the data flows behind the privacy policy', () => {
       experimental:
         /recurso experimental, desligado até você ligá-lo em Ajustes > Experimental > Mãos livres \(experimental\)/,
       askedAgain:
-        /se você tinha ligado o teste de voz anterior, que não registrava nada, ele pergunta de novo/,
-      purpose: /Serve para registrar falando, para responder duas perguntas/,
+        /se você tinha ligado o teste de voz anterior, que não registrava nada, ou uma versão anterior do Mãos livres, que não pausava nem retomava, ele pergunta de novo/,
+      purpose:
+        /Serve para registrar falando, para parar, pausar ou retomar um cronômetro em andamento, para responder duas perguntas/,
       noAskOnSwitch: /Ao ligar, nenhuma permissão é pedida/,
       askOnTap: /quando você toca para falar e a permissão ainda não foi dada/,
       onDevice: /no próprio aparelho \(modo no aparelho\)/,
@@ -318,8 +322,10 @@ describe('the data flows behind the privacy policy', () => {
       logs: /ele registra na hora, para o bebê da tela, um registro comum, igual a um toque/,
       synced: /guardado no celular e enviado ao nosso servidor na próxima sincronização/,
       marked: /marcados como feitos pelo Mãos livres; a marca tem só a palavra “handsfree”/,
-      finished: /marcado como finalizado pelo Mãos livres/,
-      others: /nunca muda nem apaga o que outra pessoa registrou/,
+      stopPauseResume:
+        /Ele pode parar uma mamada no peito ou um sono em andamento \(com os despertares noturnos\), e pausar ou retomar uma mamada no peito, uma mamadeira, um sono ou um despertar noturno em andamento, inclusive um que outra pessoa começou, sem mudar mais nada do que alguém registrou/,
+      changed: /esse registro fica marcado como alterado pelo Mãos livres/,
+      others: /Ele nunca apaga o que outra pessoa registrou/,
       undo: /remove só o último registro que ele mesmo fez naquele celular, em até 60 minutos e só se ninguém o mudou/,
       medicine: /Ele nunca registra remédio/,
       guided: /No teste guiado, em que você lê frases de teste fixas, nada é registrado/,
@@ -400,6 +406,19 @@ describe('the data flows behind the privacy policy', () => {
 
   it('raised it again when hands-free started to log (version 19 or later)', () => {
     expect(Number(PRIVACY_POLICY_VERSION)).toBeGreaterThanOrEqual(19);
+  });
+
+  it('raised it again when hands-free started to pause and resume others timers (version 20 or later)', () => {
+    expect(Number(PRIVACY_POLICY_VERSION)).toBeGreaterThanOrEqual(20);
+  });
+
+  it('no longer claims that hands-free only stops what someone else logged', () => {
+    for (const locale of ['en', 'pt-BR'] as const) {
+      const text = JSON.stringify(POLICY_DOCUMENTS[locale]);
+      expect(text).not.toMatch(
+        /Apart from that stop|Fora essa parada|finished by hands-free|finalizado pelo Mãos livres/,
+      );
+    }
   });
 
   /* The words the policy must use for the accuracy of the estimates (docs/design/33-privacy-audit.md section 20). */

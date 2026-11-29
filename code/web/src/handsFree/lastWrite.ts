@@ -7,9 +7,9 @@ import type { EntryKind, LastWrite } from './handsFreeRules';
 
 /*
  * What hands-free last wrote on this device (docs/design/49b-hands-free-logging.md section 4, rule 3):
- * the entry an "undo" may remove, or that the last thing was a stop (nothing to undo). Kept per account
- * in this device's storage (settings/handsFreeLastWrite.ts), so undo survives the app being closed or
- * killed within its 60 minutes; cleared at sign-out, on an account switch and when hands-free is turned
+ * the entry an "undo" may remove, or that the last thing was a stop, a pause or a resume (nothing to
+ * undo). Kept per account in this device's storage (settings/handsFreeLastWrite.ts), so undo survives
+ * the app being closed or killed within its 60 minutes; cleared at sign-out, on an account switch and when hands-free is turned
  * off. It holds ids, times and the edit stamp only, never what was said. Anything stored that is not a
  * valid write reads as none: "nothing to undo".
  */
@@ -33,7 +33,9 @@ export function parseLastWrite(text: string | null): LastWrite | null {
   const record = value as Record<string, unknown>;
   const { kind, account, babyId, at } = record;
   if (!isText(account) || !isText(babyId) || !isInstant(at)) return null;
-  if (kind === 'stopped') return { kind, account, babyId, at };
+  if (kind === 'stopped' || kind === 'paused' || kind === 'resumed') {
+    return { kind, account, babyId, at };
+  }
   if (kind !== 'created') return null;
   const { eventId, entry, stamp } = record;
   if (!isText(eventId) || !isText(entry) || !ENTRIES.has(entry) || !isInstant(stamp)) return null;

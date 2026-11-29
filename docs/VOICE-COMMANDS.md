@@ -49,7 +49,7 @@ What is certain on Android: the launcher shortcuts. Everything that depends on G
   runs on the phone and logs offline; the entries sync later.
 - **Hands-free undo** is the one voice command that removes an entry (docs/design/49b section 4): only the last entry
   hands-free itself created on this phone, for the same account, at most 60 minutes old and not changed by anyone
-  since; one level (a second "undo" finds nothing) and never a stop. The hands-free tab of the app shows its own notes
+  since; one level (a second "undo" finds nothing) and never a stop, a pause or a resume. The hands-free tab of the app shows its own notes
   under "Good to know" (no medicine, answers on screen only and never the baby's name, its undo, offline, experimental).
 - Several babies: choose the one voice commands are about in Settings > Voice assistants.
 - Units: what is said follows the person's units setting (Alexa takes ml or ounces for a bottle; temperatures are
@@ -185,16 +185,21 @@ and below 0.4) logs nothing and says why. The phrases are examples: the parser r
 | Bottle | "bottle of 120 ml", "120 ml bottle of formula" | "mamadeira de 120 ml", "mamadeira de 60 ml de fórmula" | A bottle now, all drunk; with "Time bottle feedings" on, a running bottle with the prepared amount (Alexa's rule). Amount required, 1-500 ml | "Logged a bottle of 120 ml at 3:15 PM." |
 | Breastfeed | "left side", "start nursing on the right" | "peito esquerdo", "começou no peito direito" | Nursing timer on the side said, else opposite to the last feed; one running already: nothing | "Started a breastfeed on the left at 3:15 PM." |
 | Stop breastfeed | "stop nursing", "done" (only a feed running) | "parou de mamar", "parou" | Stops the running session (none or several: nothing); refused when it switched sides or is someone else's a Caregiver may not stop | "Stopped the breastfeed at 3:30 PM, after 15 min." |
+| Pause | "pause nursing", "pause the bottle", "pause sleep", "pause" (only one timer running) | "pausar a mamada", "pausar a mamadeira", "pausar o sono", "pausa" | Pauses the running breastfeed, timed bottle or sleep, also one someone else started, exactly as the Pause button (a bottle closes its drinking stretch, its level asked in the app). Bare "pause": the only running timer (a night waking included); two or more, already paused, or none: nothing, and it says so. Same locks as the button (a Caregiver never pauses someone else's breastfeed) | "Paused the breastfeed at 3:20 PM." |
+| Resume | "resume nursing", "continue the bottle", "resume sleep", "resume" (only one paused) | "retomar a mamada", "continuar a mamadeira", "retomar o sono", "retomar" | Resumes the paused one, also someone else's, exactly as the Resume button; never reopens a stopped entry; two or more paused, not paused, or none: nothing | "Resumed the breastfeed at 3:25 PM." |
 | Fell asleep | "fell asleep" | "dormiu", "pegou no sono" | Sleep timer (nap or night); one running already: nothing | "Nap started at 1:05 PM." |
 | Woke up | "woke up" | "acordou" | Stops the one running sleep and night wakings, logs the wake-up (none or several: nothing) | "Woke up at 2:20 PM, after 1 h 15 min of sleep." |
 | Diaper | "wet diaper", "dirty diaper", "wet and dirty diaper" | "fralda de xixi", "fralda de cocô", "xixi e cocô" | A diaper change now | "Logged a wet diaper at 3:15 PM." |
 | Last feed | "when was the last feed" | "quando foi a última mamada" | Reads this phone's log | "Last feed: a bottle of 120 ml at 3:15 PM, 40 minutes ago." |
 | Milk today | "how much milk today" | "quanto leite hoje" | Reads today's finished bottles | "Milk today: 340 ml drunk, of 360 ml prepared." |
-| Undo | "undo" | "desfazer" | Removes hands-free's own last entry (rules above) | "Removed the diaper of 3:15 PM that hands-free logged." |
+| Undo | "undo" | "desfazer" | Removes hands-free's own last entry (rules above); refused when the last thing it did was a stop, a pause or a resume | "Removed the diaper of 3:15 PM that hands-free logged." |
 | Medicines | (anything about a medicine or dose) | (remédio, dose, gotas...) | Nothing, by design | "Nothing logged (medicines are not logged by voice)." |
 
 Also logs nothing: "apagar" / "delete" (hands-free never deletes on request), a negation, a question other than the
-two, another time ("ontem", "yesterday"), a plan, a comment ("dormiu bem"), two commands at once. A Viewer can only
+two, another time ("ontem", "yesterday"), a plan, a comment ("dormiu bem"), two commands at once, a pause or resume
+word said with anything but what to pause ("pausa pra trocar a fralda"), both words or two things named. "Sono" /
+"sleep" never means a night waking; other timers (pump, tummy time...) are never paused by voice. A pause or resume
+of an entry another origin made keeps its mark and adds "Changed by Hands-free" (`updated_via: handsfree`). A Viewer can only
 ask the two questions; a Doctor never reaches it. Unverified: every phrase above has run only against the parser and a
 scripted recogniser, never a real phone's recogniser.
 
@@ -204,8 +209,9 @@ scripted recogniser, never a real phone's recogniser.
 - Deleting anything: assistants only ask, a person approves in the app. Hands-free's "undo" of its own last entry
   (section 5a) is the only exception.
 - Free text (notes, names, titles): every value is a number or an option of the event's own field.
-- Stopping or pausing a running timer by voice (except ending a sleep, and a breastfeed with hands-free): stop it in
-  the app. Hands-free has no pause or resume command.
+- Stopping or pausing a running timer by voice (except ending a sleep, and, with hands-free, stopping a breastfeed
+  and pausing or resuming a breastfeed, a timed bottle, a sleep or a night waking): do it in the app. Alexa, Siri,
+  Android and MCP have no pause or resume command.
 - On Siri, a number inside the phrase ("15 minutes of tummy time"): Siri asks for it after.
 
 ## 7. Not confirmed from the sources
