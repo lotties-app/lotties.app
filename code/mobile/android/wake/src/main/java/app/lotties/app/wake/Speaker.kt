@@ -14,7 +14,7 @@ import java.util.concurrent.Executors
 
 /**
  * Spoken answers and tones (docs/design/51-wake-word.md section 4.2). Speech uses only an offline voice of the
- * session's locale (a voice that needs no network and no network synthesis); without one the answers are tones only.
+ * session's locale (a voice that does not need the network); without one the answers are tones only.
  * The sentences come from the page (or the native fallback sentences) and are passed to the phone's text-to-speech
  * engine on the device; nothing is logged or kept. Main thread for `say` and `tone`; callbacks come back on `main`.
  */
@@ -49,8 +49,7 @@ class Speaker(context: Context, private val locale: Locale, private val main: Ha
                 engine.voices.orEmpty().filter { voice ->
                     voice.locale.language == locale.language &&
                         voice.locale.country.equals(locale.country, ignoreCase = true) &&
-                        !voice.isNetworkConnectionRequired &&
-                        TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS !in voice.features.orEmpty()
+                        !voice.isNetworkConnectionRequired
                 }.maxByOrNull { it.quality }
             }.getOrNull()
         offlineVoice = voice != null && runCatching { engine.setVoice(voice) == TextToSpeech.SUCCESS }.getOrDefault(false)
