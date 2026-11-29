@@ -703,10 +703,17 @@ or one that happened while the app was closed, the reason until dismissed (with 
   stays tier A. Question openers without their mark ("será que", "quando ...", "did she", "has he", "is she") already
   refused; English "already" is refused as tap and speak refuses it; tests pin all of them
   (`wakePhrasing.test.ts`, the host tests). Every vector command worded as a statement is tier B on every fixture log.
-- *A repeat asks first* (`wakeRules.ts` `recentTwin`, `TWIN_WINDOW_MS`, 2 minutes per kind): a create whose type and
-  every value equal a live entry hands-free created for the baby within the window is tier B `duplicate`, and the
-  question says it: "Acabei de anotar uma mamadeira de 120 mililitros. Diga sim para anotar de novo." / "I just logged a
-  bottle of 120 milliliters. Say yes to log it again." Never dropped silently.
+- *A repeat asks first* (`wakeRules.ts` `recentTwin`, `TWIN_WINDOW_MS`, 2 minutes per kind; fix round 2): a create
+  is tier B `duplicate` when a live entry of the same type for the baby, of **any origin** (a tap, Alexa, Siri,
+  hands-free), was started and **created** within the window (creation recency: an edited or backfilled old entry
+  never counts) and no value conflicts: one side's values (origin marks left out) are all in the other's, so
+  "mamadeira de 120" then "mamadeira de 120 de fórmula" asks in either order, while another amount, formula against
+  breast milk or another diaper content is a new entry. The question names the kind only, true whoever logged it:
+  "Já existe uma mamadeira anotada agora há pouco. Diga sim para anotar de novo." / "There is already a bottle
+  logged just now. Say yes to log it again." Never dropped silently. `createdAt` of an entry synced from another
+  phone is that phone's clock: a skew only moves when it asks, never what it writes.
+- *Copula-less stops* ("sleep over", "nap over", "nursing over"): "over" is a statement word (round 2); one-word
+  nouns ("poop", "xixi", "asleep"), "fim do sono" / "fim da mamada", imperatives and request-verb forms are unchanged.
 - *An entry edited after the spoken moment is not stopped, paused, resumed or undone* (`planWake`): its update would
   carry the spoken moment as its edit time, older than the stored `clientUpdatedAt`, and the server's last-write-wins
   would drop it although the person heard it was done. Only the client clock of the last edit is compared (never the
@@ -896,7 +903,7 @@ Pure modules, nothing reachable yet (no host, no UI: T4). Tap and speak (`voice/
   | `B` `amounts_disagree` | a bottle when the n-best list names more than one amount |
   | `B` `noisy` | anything that writes after a wake in the adaptive state (`WakeUtterance.noisy`) |
   | `B` `may_be_question` | (fix round 1 of T4) a write worded as a statement that could be a question by intonation, without a request verb (`wakePhrasing.ts`; recognisers write no "?") |
-  | `B` `duplicate` | (fix round 1 of T4) the same entry, same values, created by hands-free for the baby within 2 minutes (`recentTwin`) |
+  | `B` `duplicate` | (fix rounds 1 and 2 of T4) an entry of the same kind with no conflicting value, created for the baby by anyone within 2 minutes (`recentTwin`) |
   | `A` | every other write: a bottle of 21 to 300 ml with one clear amount, a diaper, sleep start, nursing start, a named stop, pause or resume of its own entry |
 
   `samePlan` is the check after a "sim". `parseConfirmation`: `yes` only when every alternative holds only the

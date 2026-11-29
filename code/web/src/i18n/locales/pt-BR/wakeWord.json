@@ -238,7 +238,7 @@
           "waking": "Diga sim para retomar o despertar noturno."
         },
         "temperature": "Diga sim para anotar a temperatura de {{value}} graus.",
-        "duplicate": "Acabei de anotar {{what}}. Diga sim para anotar de novo."
+        "duplicate": "{{what}} Diga sim para anotar de novo."
       },
       "control": {
         "pause": "Escuta pausada por {{minutes}} minutos.",
@@ -318,20 +318,11 @@
         }
       },
       "twin": {
-        "bottle": "uma mamadeira de {{amount}}",
-        "diaper": {
-          "wet": "uma fralda de xixi",
-          "dirty": "uma fralda de cocô",
-          "both": "uma fralda de xixi e cocô"
-        },
-        "nursing": {
-          "left": "uma mamada no peito esquerdo",
-          "right": "uma mamada no peito direito"
-        },
-        "sleep": {
-          "nap": "uma soneca",
-          "night": "o sono da noite"
-        }
+        "bottle": "Já existe uma mamadeira anotada agora há pouco.",
+        "diaper": "Já existe uma fralda anotada agora há pouco.",
+        "nursing": "Já existe uma mamada anotada agora há pouco.",
+        "sleep": "Já existe um sono anotado agora há pouco.",
+        "other": "Já existe uma anotação igual de agora há pouco."
       }
     }
   }

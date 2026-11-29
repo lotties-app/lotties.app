@@ -238,7 +238,7 @@
           "waking": "Say yes to resume the night waking."
         },
         "temperature": "Say yes to log a temperature of {{value}} degrees.",
-        "duplicate": "I just logged {{what}}. Say yes to log it again."
+        "duplicate": "{{what}} Say yes to log it again."
       },
       "control": {
         "pause": "Listening paused for {{minutes}} minutes.",
@@ -318,20 +318,11 @@
         }
       },
       "twin": {
-        "bottle": "a bottle of {{amount}}",
-        "diaper": {
-          "wet": "a wet diaper",
-          "dirty": "a dirty diaper",
-          "both": "a wet and dirty diaper"
-        },
-        "nursing": {
-          "left": "a breastfeed on the left",
-          "right": "a breastfeed on the right"
-        },
-        "sleep": {
-          "nap": "a nap",
-          "night": "the night sleep"
-        }
+        "bottle": "There is already a bottle logged just now.",
+        "diaper": "There is already a diaper logged just now.",
+        "nursing": "There is already a breastfeed logged just now.",
+        "sleep": "There is already a sleep logged just now.",
+        "other": "There is already the same entry logged just now."
       }
     }
   }

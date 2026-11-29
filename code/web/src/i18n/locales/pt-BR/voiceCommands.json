@@ -57,7 +57,7 @@
       "handsFreeStrict": "Fale só o comando, como está escrito aqui. Uma frase com outras palavras (um nome, uma história, um remédio), uma descrição como “ela está dormindo”, um comentário como “muito” ou “hoje”, um pedido como “troca a fralda”, ou só “parou” ou “acabou” não registra nada, e a tela diz o que falar no lugar.",
       "wakeAlways": "Enquanto estiver ligado, o microfone ouve o tempo todo, com a tela bloqueada também, e uma notificação mostra isso. Pare no app, na notificação ou por voz.",
       "wakeAnyone": "Qualquer pessoa perto do celular, e a TV, pode dar um comando: as anotações ficam marcadas “Feito pelo Mãos livres”.",
-      "wakeYes": "Desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum, a mesma anotação de novo em 2 minutos, uma frase que também pode ser pergunta (“ela acordou”: o reconhecimento de fala não escreve ponto de interrogação) ou um comando ouvido em um lugar barulhento só são anotados depois que você diz “sim”.",
+      "wakeYes": "Desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum, uma anotação igual a uma feita por qualquer pessoa nos últimos 2 minutos, uma frase que também pode ser pergunta (“ela acordou”: o reconhecimento de fala não escreve ponto de interrogação) ou um comando ouvido em um lugar barulhento só são anotados depois que você diz “sim”.",
       "wakeSpoken": "As respostas são faladas, curtas, no idioma que você escolheu para a escuta, e nunca dizem o nome do bebê. O que o celular ouviu não é guardado nem enviado.",
       "wakeExperimental": "Experimental e ainda não testado em celulares de verdade: confira o que ele anotou."
     },
@@ -413,7 +413,7 @@
         "answer": "Nada registrado (remédios não são registrados por voz)."
       },
       "wakeBottle": {
-        "does": "Anota uma mamadeira agora, como o comando do Mãos livres. Uma mamadeira de 20 ml ou menos, acima de 300 ml, com duas quantidades ouvidas, a mesma mamadeira de novo em 2 minutos, ou uma afirmação como “tomou mamadeira de 120” só é anotada depois que você diz “sim”.",
+        "does": "Anota uma mamadeira agora, como o comando do Mãos livres. Uma mamadeira de 20 ml ou menos, acima de 300 ml, com duas quantidades ouvidas, uma mamadeira igual a uma anotada por qualquer pessoa nos últimos 2 minutos, ou uma afirmação como “tomou mamadeira de 120” só é anotada depois que você diz “sim”.",
         "answer": "Mamadeira de 120 mililitros anotada."
       },
       "wakeNursing": {
@@ -441,7 +441,7 @@
         "answer": "Acordou, depois de 1 hora e 15 minutos de sono."
       },
       "wakeDiaper": {
-        "does": "Anota uma troca de fralda agora: xixi, cocô ou os dois. “Fez cocô” ou “fez xixi” (pode ser pergunta) e a mesma fralda de novo em 2 minutos pedem um “sim” antes.",
+        "does": "Anota uma troca de fralda agora: xixi, cocô ou os dois. “Fez cocô” ou “fez xixi” (pode ser pergunta) e uma fralda igual a uma anotada por qualquer pessoa nos últimos 2 minutos pedem um “sim” antes.",
         "answer": "Fralda de xixi anotada."
       },
       "wakeLastFeed": {

@@ -450,7 +450,7 @@ describe('the wake host: fix round 1', () => {
     await say(again);
     expect(lastAnswer()).toMatchObject({
       kind: 'ask',
-      speech: 'Acabei de anotar uma mamadeira de 120 mililitros. Diga sim para anotar de novo.',
+      speech: 'Já existe uma mamadeira anotada agora há pouco. Diga sim para anotar de novo.',
     });
     expect(await live()).toHaveLength(1);
     confirmYes(again, lastAnswer().token as string);
@@ -462,6 +462,32 @@ describe('the wake host: fix round 1', () => {
     clock += 3 * 60_000;
     await say(utterance('lótis, mamadeira de 120 ml', session));
     expect(lastAnswer()).toMatchObject({ kind: 'logged' });
+  });
+
+  it('asks before a bottle that adds a detail to one just logged, and before what was just tapped', async () => {
+    const session = fake.running(KEY, 'pt-BR');
+    await say(utterance('lótis, mamadeira de 120 ml', session));
+    clock += 20_000;
+    await say(utterance('lótis, mamadeira de 120 ml de fórmula', session));
+    expect(lastAnswer()).toMatchObject({ kind: 'ask' });
+    // A diaper tapped in the app a moment ago (no origin mark), then said by voice.
+    await createEvent(
+      db,
+      {
+        babyId: BABY_ID,
+        typeId: DIAPER_TYPE.id,
+        startedAt: new Date(clock - 30_000).toISOString(),
+        endedAt: new Date(clock - 30_000).toISOString(),
+        payload: { content: 'WET' },
+      },
+      { now: () => new Date(clock - 30_000) },
+    );
+    await say(utterance('lótis, fralda de xixi', session));
+    expect(lastAnswer()).toMatchObject({
+      kind: 'ask',
+      speech: 'Já existe uma fralda anotada agora há pouco. Diga sim para anotar de novo.',
+    });
+    expect(fake.claims).toHaveLength(1);
   });
 
   it('does not stop an entry edited after the spoken moment, and says so', async () => {

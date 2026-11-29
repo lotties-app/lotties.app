@@ -1,6 +1,6 @@
 import { isOwnEvent } from '../baby/permissions';
 import type { BabyEvent } from '../db/models';
-import { HANDS_FREE_VIA, VIA_KEY } from '../events/assistantOrigin';
+import { ASSISTANT_KEYS, HANDS_FREE_VIA, VIA_KEY } from '../events/assistantOrigin';
 import { getOwn } from '../util/ownProperty';
 import type { HandsFreeCommand } from '../voice/commandParser';
 import type { EntryKind } from './handsFreeRules';
@@ -112,7 +112,7 @@ export type TierReason =
   | 'noisy'
   /** Worded as a statement that could be a question asked by intonation (no "?" from the recogniser). */
   | 'may_be_question'
-  /** The same entry, same values, was created by hands-free for this baby a moment ago (a repeat). */
+  /** The same entry (no conflicting value) was created for this baby a moment ago, by anyone (a repeat). */
   | 'duplicate';
 
 /**
@@ -128,7 +128,7 @@ export interface TierSignals {
   amountsAgree: boolean;
   /** From `understandWake`: worded as a statement that could be a question (the wake mode only; tap leaves it out). */
   statement?: boolean;
-  /** Ask when hands-free created the same entry a moment ago (`recentTwin`; the wake mode only). */
+  /** Ask when anyone created a like entry a moment ago (`recentTwin`; the wake mode only). */
   checkTwins?: boolean;
 }
 
@@ -173,7 +173,7 @@ export function wakeTier(
   return reasons.size === 0 ? { tier: 'A' } : { tier: 'B', reasons: [...reasons] };
 }
 
-/** How long after an entry hands-free created the same entry again counts as a repeat, per kind (default 2 min). */
+/** How long after an entry was created a like entry counts as a repeat, per kind (default 2 min). */
 export const TWIN_WINDOW_MS: Readonly<Record<EntryKind | 'other', number>> = {
   bottle: 2 * 60_000,
   diaper: 2 * 60_000,
@@ -182,12 +182,28 @@ export const TWIN_WINDOW_MS: Readonly<Record<EntryKind | 'other', number>> = {
   other: 2 * 60_000,
 };
 
+/** The values of a payload that describe the entry (the origin marks of assistants and hands-free left out). */
+function entryValues(payload: BabyEvent['payload']): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.keys(payload)
+      .filter((key) => !ASSISTANT_KEYS.includes(key))
+      .map((key) => [key, getOwn(payload, key)]),
+  );
+}
+
+/** Every value of `small` is the same in `large` (a bottle of 120 ml in a bottle of 120 ml of formula). */
+const containedIn = (small: Record<string, unknown>, large: Record<string, unknown>) =>
+  Object.keys(small).every((key) => Object.hasOwn(large, key) && sameJson(small[key], large[key]));
+
 /**
- * The entry a plan would create again (fix round 1 of T4): a live entry of the same type, made by hands-free (`via:
- * handsfree`, the wake mode included), with every value the new one has, started within the kind's window before or
- * after it, for the same baby (the context's events are that baby's). A person who missed the answer and says it
- * again gets a question ("... was just logged. Say yes to log another."), never a silent drop and never a second
- * entry without a yes. Null when the plan creates nothing or nothing matches.
+ * The entry a plan would create again (fix rounds 1 and 2 of T4): a live entry of the same type for the same baby (the
+ * context's events are that baby's), of **any origin** (a tap in the app, Alexa, Siri, hands-free), whose values do not
+ * conflict with the new one's (one side's values are all in the other's: "mamadeira de 120" and "mamadeira de 120 de
+ * fórmula" either way; different amounts or diaper contents are separate entries), started **and created** within the
+ * kind's window of the new one (creation recency: editing or backfilling an old entry never counts). A person who missed
+ * the answer and says it again, or says what someone just tapped, gets a question ("Já existe um registro de agora há
+ * pouco: ... Diga sim para anotar de novo."), never a silent drop and never a second entry without a yes. Null when the
+ * plan creates nothing or nothing matches.
  */
 export function recentTwin(
   plan: Pick<WakePlan, 'writes'>,
@@ -197,16 +213,14 @@ export function recentTwin(
     if (write.op !== 'create') continue;
     const window = TWIN_WINDOW_MS[write.undoable ?? 'other'];
     const at = Date.parse(write.startedAt);
-    const twin = context.events.find(
-      (event) =>
-        event.deletedAt === null &&
-        event.typeId === write.typeId &&
-        getOwn(event.payload, VIA_KEY) === HANDS_FREE_VIA &&
-        Math.abs(Date.parse(event.startedAt) - at) <= window &&
-        Object.keys(write.payload).every((key) =>
-          sameJson(getOwn(event.payload, key), getOwn(write.payload, key)),
-        ),
-    );
+    const near = (iso: string) => Math.abs(Date.parse(iso) - at) <= window;
+    const values = entryValues(write.payload);
+    const twin = context.events.find((event) => {
+      if (event.deletedAt !== null || event.typeId !== write.typeId) return false;
+      if (!near(event.startedAt) || !near(event.createdAt)) return false;
+      const stored = entryValues(event.payload);
+      return containedIn(values, stored) || containedIn(stored, values);
+    });
     if (twin) return twin;
   }
   return null;

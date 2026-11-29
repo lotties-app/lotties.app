@@ -77,6 +77,8 @@ const EN_FINITE = new Set([
   'made',
   'began',
   'begun',
+  // A stop said without its verb ("sleep over", "nap over", "nursing over"): the copula left out, still a statement.
+  'over',
 ]);
 
 const SUBJECTS: Readonly<Record<SpeechLocale, ReadonlySet<string>>> = {

@@ -210,29 +210,32 @@ export function askSpeech(outcome: PlannedOutcome, context: SpeechContext): stri
 }
 
 /**
- * The question when the same entry was just created by hands-free (a repeat, wakeRules.ts `recentTwin`): it says that
- * one was just logged, then asks ("Acabei de anotar uma mamadeira de 120 mililitros. Diga sim para anotar de novo.").
+ * The question when an entry of the same kind, with no conflicting value, was just created for the baby by anyone (a
+ * repeat, wakeRules.ts `recentTwin`): it says that there is one already, by kind only (true whoever logged it and
+ * whatever details it holds), then asks ("Já existe uma mamadeira anotada agora há pouco. Diga sim para anotar de
+ * novo.").
  */
 export function twinAskSpeech(outcome: PlannedOutcome, context: SpeechContext): string | null {
   const lng = context.language;
-  const what = (() => {
+  const kind = (() => {
     switch (outcome.code) {
       case 'bottle_logged':
       case 'bottle_started':
-        return t('wakeWord.speech.twin.bottle', { amount: bottleAmount(outcome, context), lng });
+        return 'bottle' as const;
       case 'diaper_logged':
-        return t(`wakeWord.speech.twin.diaper.${outcome.diaper}`, { lng });
+        return 'diaper' as const;
       case 'nursing_started':
-        return t(`wakeWord.speech.twin.nursing.${outcome.side}`, { lng });
+        return 'nursing' as const;
       case 'sleep_started':
-        return t(`wakeWord.speech.twin.sleep.${outcome.sleepKind}`, { lng });
+        return 'sleep' as const;
       default:
-        return null;
+        return 'other' as const;
     }
   })();
-  return what === null
-    ? askSpeech(outcome, context)
-    : t('wakeWord.speech.ask.duplicate', { what, lng });
+  return t('wakeWord.speech.ask.duplicate', {
+    what: t(`wakeWord.speech.twin.${kind}`, { lng }),
+    lng,
+  });
 }
 
 /** The answer to one of the two questions. Null for any other code. */

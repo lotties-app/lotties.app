@@ -53,6 +53,9 @@ const QUESTIONS_BY_INTONATION: Readonly<Record<SpeechLocale, string[]>> = {
     'had a bottle of 120 ml',
     'she just woke up',
     'done nursing',
+    'sleep over',
+    'nap over',
+    'nursing over',
   ],
 };
 
@@ -176,7 +179,7 @@ describe('the rule by construction', () => {
   });
 });
 
-describe('the pure rules of fix round 1', () => {
+describe('the pure rules of fix rounds 1 and 2', () => {
   const NOW = new Date('2026-11-28T10:00:00.000Z');
   const diaper = (minutesAgo: number, payload: Record<string, unknown>, deleted = false) =>
     entry(
@@ -209,10 +212,52 @@ describe('the pure rules of fix round 1', () => {
     expect(
       recentTwin(plan, { events: [diaper(1, { content: 'dirty', via: 'handsfree' })] }),
     ).toBeNull();
-    // A tap's entry or a deleted one is not a repeat of hands-free's.
-    expect(recentTwin(plan, { events: [diaper(1, { content: 'wet' })] })).toBeNull();
+    // A deleted one is not a repeat.
     expect(
       recentTwin(plan, { events: [diaper(1, { content: 'wet', via: 'handsfree' }, true)] }),
+    ).toBeNull();
+  });
+
+  it('counts an entry of any origin, created within the window (fix round 2)', () => {
+    // Tapped in the app (no origin mark) or logged by Alexa: still a repeat.
+    expect(recentTwin(plan, { events: [diaper(1, { content: 'wet' })] })).not.toBeNull();
+    expect(
+      recentTwin(plan, { events: [diaper(1, { content: 'wet', via: 'alexa' })] }),
+    ).not.toBeNull();
+    // Backfilled now for three hours ago, or created long ago and edited now: not a repeat.
+    const backfilled = { ...diaper(180, { content: 'wet' }), createdAt: NOW.toISOString() };
+    const edited = {
+      ...diaper(1, { content: 'wet' }),
+      createdAt: new Date(NOW.getTime() - 180 * MIN).toISOString(),
+      clientUpdatedAt: NOW.toISOString(),
+    };
+    expect(recentTwin(plan, { events: [backfilled] })).toBeNull();
+    expect(recentTwin(plan, { events: [edited] })).toBeNull();
+  });
+
+  it('matches in both directions when no value conflicts (fix round 2)', () => {
+    const bottle = (payload: Record<string, unknown>) => ({
+      writes: [
+        {
+          op: 'create' as const,
+          typeId: TYPES[0].id,
+          startedAt: NOW.toISOString(),
+          endedAt: NOW.toISOString(),
+          payload: { ...payload, via: 'handsfree' },
+          undoable: 'bottle' as const,
+        },
+      ],
+    });
+    const stored = (payload: Record<string, unknown>) =>
+      entry(TYPES[0].id, new Date(NOW.getTime() - 20_000), {}, { ...payload, via: 'handsfree' });
+    const plain = { method: 'bottle', amount_ml: 120 };
+    const formula = { method: 'bottle', amount_ml: 120, content: 'formula', formula_id: 'f-now' };
+    expect(recentTwin(bottle(formula), { events: [stored(plain)] })).not.toBeNull();
+    expect(recentTwin(bottle(plain), { events: [stored(formula)] })).not.toBeNull();
+    // A different amount, or formula against breast milk, is another bottle.
+    expect(recentTwin(bottle({ ...plain, amount_ml: 90 }), { events: [stored(plain)] })).toBeNull();
+    expect(
+      recentTwin(bottle({ ...formula, content: 'breast_milk' }), { events: [stored(formula)] }),
     ).toBeNull();
   });
 

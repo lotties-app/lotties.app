@@ -237,8 +237,11 @@ asks first**: speech recognition writes no question mark (Vosk never does), so "
 drank 90 ml" may be a question asked by intonation: each is logged only after a "sim" / "yes". Say it as a command
 ("lótis, fralda de cocô", "lótis, marque que dormiu", "Lotties, log that she woke up", "Lotties, wet diaper") to log it at
 once. A question opener without its mark ("será que...", "quando ela...", "did she...", "has he...", "is she...") logs
-nothing. **The same entry again within 2 minutes asks first** ("Acabei de anotar uma mamadeira de 120 mililitros. Diga
-sim para anotar de novo."), so a repeat after a missed answer never logs twice without a yes. **English: if someone at home is called Lottie (or
+nothing. **An entry like one logged a moment ago asks first**: the same kind, created for the baby by
+anyone (a tap, Alexa, hands-free) within 2 minutes, with no value that differs ("mamadeira de 120" and "mamadeira de
+120 de fórmula" either way; another amount is another bottle): "Já existe uma mamadeira anotada agora há pouco. Diga
+sim para anotar de novo." / "There is already a bottle logged just now. Say yes to log it again." A repeat after a
+missed answer never logs twice without a yes. "Sleep over", "nap over", "nursing over" ask first too. **English: if someone at home is called Lottie (or
 the baby is), talk to or about them can be taken as a command; do not turn it on then** (design 51 section 16.4).
 
 | Command | English | Portuguese | What it does | Answer (example) |
