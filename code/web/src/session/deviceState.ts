@@ -53,6 +53,12 @@ export function clearAccountDeviceState(): void {
   bottleFollowUpDismissal.clearAll();
   localPushDeviceRecord.clear();
   clearPromptDismissed();
+  // The wake word choices (docs/design/51-wake-word.md): only builds with VITE_WAKE_WORD hold that code.
+  if (import.meta.env.VITE_WAKE_WORD === 'true') {
+    void import('../wakeWord/wakeSettings')
+      .then(({ clearWakeSettings }) => clearWakeSettings())
+      .catch(() => undefined);
+  }
   try {
     window.localStorage.removeItem(ACCOUNT_KEY);
   } catch {

@@ -10,11 +10,12 @@ import { describe, expect, it } from 'vitest';
  * result must equal the payload the rules checked) and the soft delete: never a finish, bottle level,
  * preset, tray or nursing command, nor the store or the outbox directly. The payload functions the rules
  * share with the Pause and Resume taps (timers/pausePayload.ts) are pure. The guided test never reaches
- * the runner.
+ * the runner. The wake word host (wakeWord/, docs/design/51-wake-word.md section 3.5) is its second caller and
+ * writes only through `writeWake`, which claims first; its listen-only answer reaches no writer at all.
  */
 
 const SRC = path.resolve(__dirname, '..');
-const FOLDERS = ['handsFree', 'voiceLab', 'voice'];
+const FOLDERS = ['handsFree', 'voiceLab', 'voice', 'wakeWord'];
 const RUNNER = 'handsFree/handsFreeRunner.ts';
 
 function sources(): { file: string; text: string }[] {
@@ -43,6 +44,7 @@ describe('the only writer of hands-free', () => {
     expect(files).toContain('handsFree/handsFreeRules.ts');
     expect(files).toContain('voiceLab/VoiceLabPage.tsx');
     expect(files).toContain('voice/commandParser.ts');
+    expect(files).toContain('wakeWord/wakeHost.ts');
   });
 
   it('is handsFreeRunner.ts: no other hands-free, voice test or parser source writes', () => {
@@ -82,13 +84,32 @@ describe('the only writer of hands-free', () => {
     expect(rules).toContain("from '../timers/pausePayload'");
   });
 
-  it('is reached only from "Speak": the guided test and the parser never import it', () => {
+  it('is reached only from "Speak" and the wake host: the guided test and the parser never import it', () => {
     const callers = sources()
       .filter(
         ({ file }) =>
           file !== RUNNER && /handsFreeRunner'/.test(readFileSync(path.join(SRC, file), 'utf8')),
       )
       .map(({ file }) => file);
-    expect(callers).toEqual(['voiceLab/useHandsFree.ts']);
+    expect(callers).toEqual(['voiceLab/useHandsFree.ts', 'wakeWord/wakeHost.ts']);
+  });
+
+  it('lets the wake host write only through writeWake, after a claim, and listen-only through nothing', () => {
+    const host = readFileSync(path.join(SRC, 'wakeWord/wakeHost.ts'), 'utf8');
+    const fromRunner =
+      /import \{([^}]*)\} from '\.\.\/handsFree\/handsFreeRunner'/.exec(host)?.[1] ?? '';
+    const names = fromRunner
+      .split(',')
+      .map((name) => name.trim())
+      .filter((name) => name && !name.startsWith('type '));
+    expect(names.sort()).toEqual(['planWakeHeard', 'writeWake']);
+    const runner = readFileSync(path.join(SRC, RUNNER), 'utf8');
+    // writeWake asks for the claim before its write transaction, and plans again inside it.
+    const body = runner.slice(runner.indexOf('export async function writeWake'));
+    expect(body.indexOf('await claim()')).toBeGreaterThan(0);
+    expect(body.indexOf('await claim()')).toBeLessThan(body.indexOf('await run('));
+    expect(body).toMatch(/if \(!samePlan\(expected, again\)\) throw new PlanChanged\(\)/);
+    const listenOnly = readFileSync(path.join(SRC, 'wakeWord/listenOnly.ts'), 'utf8');
+    expect(listenOnly).not.toMatch(/handsFreeRunner|\/db\/|eventCommands/);
   });
 });

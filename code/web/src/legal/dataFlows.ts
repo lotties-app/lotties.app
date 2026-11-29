@@ -39,15 +39,20 @@ export type DataCategoryId = (typeof DATA_CATEGORY_IDS)[number];
  * privacy.<lang>.ts files, the audit and the policy version.
  */
 export interface OnDeviceFlow {
-  id: 'cryMonitor' | 'handsFree';
+  id: 'cryMonitor' | 'handsFree' | 'wakeWord';
   /**
    * `active`: built and offered behind its own consent (the cry monitor, web app only). `experimental`: in the published phone
    * apps as an experimental feature, off until the person turns it on in Settings > Experimental, never in the web app (the
-   * hands-free mode, `VITE_VOICE_LAB` in the phone builds only, docs/design/49b-hands-free-logging.md).
+   * hands-free mode, `VITE_VOICE_LAB` in the phone builds only, docs/design/49b-hands-free-logging.md). `notPublic`: built
+   * behind build flags no published app sets (the wake word mode: `VITE_WAKE_WORD` and the Android Gradle flag
+   * `LOTTIES_WAKE_WORD`, docs/design/51-wake-word.md); the policy says it is not available to the public yet.
    */
-  status: 'active' | 'experimental';
-  /** The permissions it asks for, only when the person chooses to use it (`speechRecognition`: iOS only). */
-  permissions: readonly ('microphone' | 'speechRecognition')[];
+  status: 'active' | 'experimental' | 'notPublic';
+  /**
+   * The permissions it asks for, only when the person chooses to use it (`speechRecognition`: iOS only; `notifications`: the
+   * wake word mode, which never listens without its notification).
+   */
+  permissions: readonly ('microphone' | 'speechRecognition' | 'notifications')[];
   /** Off until the person chooses to use it on a device. */
   trigger: 'optIn';
   defaultOn: false;
@@ -62,9 +67,10 @@ export interface OnDeviceFlow {
   /**
    * Text made from the signal. `none`: the cry monitor makes only a score. `memoryUntilExported`: the recognised text stays in
    * memory on the screen until she leaves it; only the guided test's records (fixed test phrases) can leave the phone, in a
-   * results file she exports herself (what is said in Speak is never exported).
+   * results file she exports herself (what is said in Speak is never exported). `memoryOnly`: parsed in memory and dropped,
+   * never shown, kept or exported (the wake word mode).
    */
-  derivedText: 'none' | 'memoryUntilExported';
+  derivedText: 'none' | 'memoryUntilExported' | 'memoryOnly';
   /**
    * What it saves in the baby's log, synced like any entry. `cryingSpells`: a crying spell marked as detected automatically.
    * `spokenCommands`: the entry a spoken command describes (a bottle, a breastfeed, a sleep, a wake-up, a diaper change), marked
@@ -77,8 +83,15 @@ export interface OnDeviceFlow {
   /**
    * Where the model runs from. `ownServer`: our own files, run in the page (the cry monitor). `phoneSystem`: the phone's own
    * speech recognition, asked for its on-device mode only (no server engine; refused, never replaced, where the phone cannot).
+   * Both, for the wake word mode: our own speech model (downloaded once from our server, run in the app) and, for the command,
+   * the phone's on-device recognition where it has one.
    */
-  modelFrom: 'ownServer' | 'phoneSystem';
+  modelFrom: 'ownServer' | 'phoneSystem' | readonly ('ownServer' | 'phoneSystem')[];
+  /**
+   * When it listens, if not only while its screen is open or after a tap: `background`, from a tap until she stops it,
+   * screen locked included, with a notification the whole time (the wake word mode).
+   */
+  listening?: 'background';
   /** Companies that receive something because of it from Lotties (the cry monitor: the encrypted alert to opted-in family members). */
   recipients: readonly ThirdPartyId[];
   /** The platforms that offer it. */
@@ -118,6 +131,24 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     modelFrom: 'phoneSystem',
     recipients: [],
     platforms: ['android', 'ios'],
+  },
+  {
+    // Policy 21: listening for "lótis" / "Lotties" (docs/design/51-wake-word.md section 7), built behind VITE_WAKE_WORD and
+    // the Android flag LOTTIES_WAKE_WORD, in no published app: the policy says it is not available to the public yet.
+    id: 'wakeWord',
+    status: 'notPublic',
+    permissions: ['microphone', 'notifications'],
+    trigger: 'optIn',
+    defaultOn: false,
+    consentBy: 'self',
+    rawSignal: { stored: false, sent: false },
+    derivedText: 'memoryOnly',
+    savedEntries: 'spokenCommands',
+    dataCategory: 'handsFree',
+    modelFrom: ['ownServer', 'phoneSystem'],
+    listening: 'background',
+    recipients: [],
+    platforms: ['android'],
   },
 ];
 

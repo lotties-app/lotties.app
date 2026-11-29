@@ -311,7 +311,7 @@ the snapshot and the undo slot are deleted and the native listening stops; anoth
 The interface task T4 (the web host) consumes. TypeScript: `code/web/src/platform/wakeWordTypes.ts` (types, one comment
 per field) and `platform/wakeWord.ts` (`wakeWordPlatform()`: non-null only inside the Android app, `@capacitor/core`
 loaded lazily, every native payload checked before the page sees it; test `wakeWord.test.ts`). Native: plugin
-`LottiesWake` (`code/mobile/android/wake`, section 3.7). Nothing calls it yet.
+`LottiesWake` (`code/mobile/android/wake`, section 3.7). The web host that calls it is section 3.8 (T4).
 
 **Languages.** Two wake languages, `pt-BR` (the person says "lótis") and `en` ("Lotties"), section 16. Each has its own
 data (`handsFree/wakeLanguages.json`: config, model pin, command grammar), compiled into the service, and its own model
@@ -623,6 +623,83 @@ mode in this app language). `K` = the account key.
   notification and the native sentences are English in an English session on a Portuguese phone and Portuguese in a
   pt-BR session on an English phone; both models installed at once, one deleted keeps the other working; switching
   the app's language stops the session and a new start runs in the other language.
+
+### 3.8 Web host and screens (as built, T4, 2026-11-29)
+
+Behind the web build flag **`VITE_WAKE_WORD`** (the `VITE_VOICE_LAB` pattern: the exact value `true`, inline
+comparisons, lazy chunks; **not** set in `code/web/.env.native`, so no build carries it today), Android app only, and
+only where `status().available` is true (a native build with `LOTTIES_WAKE_WORD=true`). `wakeWordSwitch.test.tsx` proves
+the default build has none of it: no file outside `wakeWord/` imports it statically, every reach (AppShell, Settings,
+sign-out, account switch, the Speak button, the voice commands tab) is a dynamic import or a check behind the comparison,
+and the shell and Settings render nothing of it. Files: `code/web/src/wakeWord/` (docs/agents/filemap.md).
+
+**The protocol as enforced** (`wakeWord/wakeHost.ts`, steps of 3.6):
+- *Mount* (`HandsFreeWakeHost` in `layout/AppShell.tsx`, every screen of the parents' shell): `subscribe(handlers,
+  K)`, `status()` (another account's running session or start: `stop('account_switch')`; its status is ignored),
+  `lastStop()` (shown in the state line, then `clearLastStop()`). `K = wakeAccountKey(db.name)`: `a` + 40 hex of a
+  SHA-256 of the account's local database name (never an e-mail or a name).
+- *Every message* is checked again on the page (the plugin filters too): this account, the running session's id and
+  its language; otherwise it is dropped (native times out). Messages are handled one at a time, in order.
+- *Utterance*: past `answerBy`: nothing. Listen-only (the utterance's flag **or** the session's): `answerListenOnly`
+  (`wakeWord/listenOnly.ts`, which imports only the contract types: it can reach no writer, pinned by a test). Not
+  ready: no current core consent (refused, then `stop('consent_required')`), no baby (refused), a role that cannot
+  log (refused, then `stop('role_cannot_log')`). Else the runner's read-only `planWakeHeard` (wakeRules `understandWake`
+  in the utterance's language, `planWake` at the spoken moment, `wakeTier` with `noisy` and the n-best amounts):
+  session control: `control`; nothing to write: `info` (the two questions) or `refused` (every reason has a sentence);
+  tier B: `ask` with a fresh token (instruction first), kept only if native accepted the ask; tier A: `writeWake`.
+- *`writeWake`* (`handsFree/handsFreeRunner.ts`, the only writer, `onlyWriter.test.ts` lists the host as its second
+  caller and pins the order): plans again read-only and goes on only if the plan equals the expected one; **then
+  claims** (the host's claim callback refuses after `answerBy`, after a sign-out or unmount, and fails closed); only a
+  granted claim writes, in one transaction that plans a third time and rolls back if the plan moved; clock = the spoken
+  moment (`spokenMoment` refuses a clock before 2020 or more than 5 minutes ahead), the one created entry's id = the
+  utterance id (a second id rolls back), `via: handsfree` from the rules. After a granted claim the answer is `logged`,
+  or `refused` ("the log changed") when the plan moved, or `refused` when the transaction failed.
+- *Confirmation*: only the token of a pending question of this session, id and language; one use; `yes` before its
+  `answerBy` re-checks consent, role and the same baby, then `writeWake` with the confirmed plan (so a plan changed by
+  another phone writes nothing and says so). `no` / `none`: nothing written, nothing answered. A stopped session drops
+  its pending questions.
+- *Start* (`wakeWord/wakeController.ts`, from a tap): `wakeLanguageData(language)` gives `language`, the recogniser tag,
+  the command grammar; the person's limit, night and listen-only; `commandEngine: 'auto'`. A `busy` waits for the next
+  stopped/off status (or 1 s) and tries once more.
+- *Stops*: the person (state line, Settings, notification), sign-out (`session/endSession.ts` -> `wakeSignOut.ts`:
+  `stop('signed_out')`, `deleteModel()`, the choices cleared, before the database is deleted), account switch (mount,
+  and `deviceState.ts` clears the choices), consent lost (`consent_required`, also when the consent gate unmounts the
+  shell), a selected baby whose role cannot log (`role_cannot_log`), opt-out or hands-free switched off (`deleteModel()`,
+  which stops with `opted_out`, and the consent recorded off), the app's language changed while the session follows it
+  (`stop('user')`).
+
+**Spoken sentences** (`wakeWord/wakeSpeech.ts`, catalog `wakeWord.speech.*` in both languages): every written outcome,
+every question answer, every refusal code and every parser reason, the host's own refusals, the two controls, the tier
+B questions ("Diga sim para anotar uma mamadeira de 350 mililitros.", "Say yes to log a bottle of 350 milliliters.",
+the temperature form "Diga sim para anotar a temperatura de 38 vírgula 5 graus." / "Say yes to log a temperature of
+38.5 degrees." for step 3). Amounts in the person's units, spelled for speech ("120 mililitros", "4 ounces"; pt-BR
+decimals with "vírgula"). The session language's catalog is loaded before answering, whatever the app's language.
+`namesWakeWord` and `endsWithConfirmWord` are native's SelfWake and EchoGuard rules: the host never sends a sentence that
+breaks them (it falls back to "Não anotei: não entendi."), and `wakeSpeech.test.ts` checks every sentence in both
+languages and unit systems against both languages' wake data, the instruction-first form, no baby or medicine name, no
+advice.
+
+**Screens** (section 9): Settings > Experimental > Hands-free (shown only when the hands-free switch is on) > "Listen for
+“lótis”" / "Listen for “Lotties”" (the session language's word): the explainer (the points of section 7, the English
+Lottie warning, two boxes; "Turn on" stays off until both are ticked), then the language of the listening (the app's,
+or pt-BR / English), the Lottie warning again for English, the speech model of that language (size, Wi-Fi hint,
+progress, every `problem`, `busy`, retry, delete), permissions (microphone, notifications, Allow), the battery guide,
+the limit (2, 4, 8, 12 h default, until I stop), night tones, listen-only, Start / Pause / Resume / Stop with the state
+and the start refusals, and "Turn listening off on this phone". The state line under the header on every screen of the
+shell: every phase and pause reason, night, noisy, tones only, the session end; after a stop the person did not cause,
+or one that happened while the app was closed, the reason until dismissed (with `missingWords` for `model_problem`).
+
+**Owner's open choice (English "Lottie")**: the warning is in the explainer and the settings; the wake phrases stay data
+(`wakeConfig.en.json`), so "hey Lotties only" or a person's choice can be added without code.
+
+**Deviations from 3.6 / section 8, and what is left**:
+- The Speak button is not "routed into the running pipeline": the contract has no call to open stage 2 from a tap.
+  While a session holds the microphone, Speak is disabled with "say “lótis” and the command instead"
+  (`voiceLab/useWakeMicHold.ts`). The guided test of `/lab/voice` is not gated (T5 owns it).
+- An app language change stops the session; the person starts it again (no automatic restart).
+- Listen-only plans nothing and counts nothing: the soak counters, the guided wake test and their export are T5.
+- Not run on a phone: every claim above is the web code with a fake plugin (`fakeWakePlatform.ts`) and a real local
+  store; the native side is the JVM-tested contract of 3.7.
 
 ## 4. Safety against false activations (question C)
 

@@ -903,3 +903,67 @@ recommended default, not a legal review: no lawyer has approved it.
 
 Open points (not decided here): the store forms and App Review notes of sections 21 and 22 should mention pause and
 resume when they are written.
+
+## 24. Listening for "lótis" / "Lotties", the wake word mode (2026-11-29, policy 21, docs/design/51-wake-word.md)
+
+Status: **built behind build flags that no published app sets** (web `VITE_WAKE_WORD`, not in `code/web/.env.native`;
+Android Gradle `LOTTIES_WAKE_WORD`, off by default and refused by the Mobile release workflow while not `true`).
+Android only; never on the web or iOS. Nothing of it has run on a phone yet (design 51 section 3.7, device checklist):
+what this section says about native behaviour is the contract and its JVM tests, **UNVERIFIED on a device**.
+
+How the policy handles a feature nobody can reach: as the planned community insights (section 11), the policy states the
+facts in the present tense for a build that has it **and** says it is "being prepared for the Android app; it is not
+available to the public yet" ("está sendo preparada ... ainda não está disponível ao público"). The test
+`dataFlows.test.ts` ("the wake word flow") pins that sentence together with the absence of `VITE_WAKE_WORD` in
+`.env.native`: turning the flag on in a published build fails it until the policy is updated (a new version). The words
+"test version" / "test build" stay out (the earlier hands-free test, section 21). The owner's own test builds (the
+`android-debug-apk-wake-word` artifact, an internal-track build) are covered by the present-tense facts.
+
+What changed for privacy (policy 21, both languages, data row `handsFree`, consents line, microphone note, retention,
+device storage):
+
+- **Continuous listening, opt-in per phone.** Off until she turns it on under Settings > Experimental > Hands-free, after
+  an explainer with two boxes ("Lotties listens all the time while this is on, screen locked included", "I will tell the
+  people at home"; English adds the warning about a person called Lottie). Started by a tap; then the microphone stays
+  on, screen locked included, until she stops or pauses it, the session limit (2, 4, 8, 12 h or until she stops), low
+  battery (below 15 %, not charging) or sign-out; a notification shows the whole time (native refuses to start or stops
+  without it). Anyone near the phone, and the TV, is heard.
+- **Where the sound goes.** Analysed inside the Lotties app (Vosk, our own model) to notice the wake word and then the
+  command; for the command, the phone's own recogniser may be used, on-device only (`createOnDeviceSpeechRecognizer`,
+  `EXTRA_PREFER_OFFLINE`; the Play "another app" question of design 49 section 3.4 stays open). Never recorded, stored or
+  sent. The recognised alternatives reach the page in memory, are parsed by the wake rules and dropped
+  (`wakeWord/wakeHost.ts`, nothing logged); `dataFlows.ts` `derivedText: 'memoryOnly'`.
+- **New stored data on the phone (no new kind on the server):** the per-account choices (`lotties.wake-word.settings`:
+  the account key, opted in, language, limit, night tones, listen only); the speech models (no-backup storage, about 33
+  MB pt-BR and 41 MB English) and the last-state file (times and a reason code, design 51 section 3.7). Opt-out deletes
+  the models and the last-state file (`deleteModel()`); sign-out stops the session, deletes them and the choices
+  (`session/endSession.ts` -> `wakeWord/wakeSignOut.ts`); an account switch stops another account's session at mount and
+  clears the choices (`session/deviceState.ts`).
+- **The entries it writes** are the hands-free ones of sections 22 and 23 (`via: handsfree`, `updated_via: handsfree`),
+  through the same single writer (`handsFree/handsFreeRunner.ts` `writeWake`), with the spoken moment as the clock and
+  the utterance id as the event id; tier B commands (undo, another origin's timer, an unusual bottle, a noisy wake) only
+  after a spoken "sim" / "yes" on a plan made again. Never a medicine (the parsers' refusals; the adversarial corpora run
+  through the host on a real store in `wakeWord/wakeHost.test.ts`).
+- **A new request, to our own server only:** the model download (`prepareModel(origin, language)`: native builds
+  `https://<web origin>/models/wake/<name>-<12 hex>.zip`, size and SHA-256 checked; no personal header, `SourceGuardTest`).
+  Like any request it reaches the web server's access log (section 3: nginx logs, already covered by "technical logs").
+  The model file is served only from an image built with `WAKE_MODEL=true` (still off, docs/DEPLOY.md).
+- **Consent:** the optional consent `wake_word` (`ConsentKind.WakeWord`, wire `wake_word`, `PUT
+  /me/consents/optional/wake_word`, answered as `optional.wakeWord`), recorded when she turns the mode on and off
+  (`wakeWord/wakeController.ts` `optIn` / `optOut`, through the consent provider's retrying `recordOptional`). The kind is
+  stored as text (`user_consents.kind`, 16 characters; `wake_word` is 9): no migration (checked with `dotnet ef
+  migrations has-pending-model-changes`). Not listed in Settings > Privacy and data, like `byo_database` (the mode's own
+  settings show it).
+- **Not stored:** audio, recognised text, n-best lists, the spoken answers (built from the catalog in memory, never with a
+  baby, formula, person or medicine name).
+- **Recipients:** none new (`recipients: []`).
+
+Version: **minor, policy 21, consent entry `2026-11-29.1`** (design 51 section 7, owner answer Q6: minor + optional
+consent + per-device boxes). Nobody re-accepts; no build becomes stale. This is the recommended default, not a legal
+review: no lawyer has approved it. LGPD points (art. 14, other people's voices, the household notice) are design 51
+section 7; the legal-basis bullet of section 21 is not changed here (open, as design 51 says).
+
+Open points: the iOS mode (queue and snapshot on the phone) is not built and not in the policy; the guided wake test,
+the listen-only soak counters and their export (design 51 sections 6.3 and 6.4, task T5) are not built: when they are,
+their stored data (soak counters, export) needs this section and the policy updated; Play foreground-service and Data
+safety texts (owner).

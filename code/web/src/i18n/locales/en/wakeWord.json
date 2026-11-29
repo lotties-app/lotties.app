@@ -1,0 +1,321 @@
+{
+  "wakeWord": {
+    "settings": {
+      "title": "Listen for “{{word}}” (experimental)",
+      "description": "Say “{{word}}” and a command, screen locked included, without tapping. Android only.",
+      "on": "On for this account on this phone.",
+      "language": "Language of the listening",
+      "languageApp": "Same as the app ({{language}})",
+      "languageNames": {
+        "pt-BR": "Português (Brasil)",
+        "en": "English"
+      },
+      "languageNote": "One language per session: to change it, stop and start again.",
+      "lottieWarning": "If someone in your home is called Lottie (or the baby is), talk to or about them can be taken as a command. Do not turn this on then.",
+      "limit": "Stop listening after",
+      "limitHours_one": "{{count}} hour",
+      "limitHours_other": "{{count}} hours",
+      "limitUntilStopped": "Until I stop",
+      "night": "Night: tones only",
+      "nightDescription": "No spoken sentences: one tone when an entry is logged, another when it is not. Commands that need a spoken “{{yes}}” are not logged.",
+      "listenOnly": "Listen only (test)",
+      "listenOnlyDescription": "Listens and understands, but logs nothing and says nothing.",
+      "start": "Start listening",
+      "starting": "Starting…",
+      "pause": "Pause {{minutes}} min",
+      "resume": "Resume",
+      "stop": "Stop",
+      "turnOff": "Turn listening off on this phone",
+      "turnOffNote": "Stops listening and deletes the speech models from this phone.",
+      "speakBlocked": "Listening for “{{word}}” is on: say “{{word}}” and the command instead of tapping."
+    },
+    "model": {
+      "title": "Speech model ({{language}})",
+      "size": "{{size}} MB, downloaded once from the Lotties server. Use Wi-Fi if you can.",
+      "absent": "Not downloaded yet.",
+      "download": "Download",
+      "downloading": "Downloading: {{received}} of {{total}} MB",
+      "ready": "Downloaded.",
+      "delete": "Delete this model",
+      "busy": "Another download is running. Try again when it ends.",
+      "retry": "Try again",
+      "problem": {
+        "not_pinned": "This model is not available in this version of the app.",
+        "network": "The download stopped: no connection. Try again to continue where it stopped.",
+        "http": "The server did not send the file. Try again later.",
+        "size": "The file was not the expected one, so it was not installed.",
+        "checksum": "The file was not the expected one, so it was not installed.",
+        "unzip": "The file was damaged, so it was not installed.",
+        "storage": "There is not enough space on this phone.",
+        "load": "The model could not be loaded. Delete it and download it again."
+      }
+    },
+    "permissions": {
+      "title": "Permissions",
+      "microphone": "Microphone",
+      "notifications": "Notifications (a notification shows the whole time it listens)",
+      "granted": "Allowed",
+      "denied": "Not allowed: turn it on for Lotties in the phone's settings.",
+      "prompt": "Not asked yet",
+      "ask": "Allow"
+    },
+    "battery": {
+      "title": "Battery",
+      "text": "Some phones stop apps in the background to save battery. If listening stops by itself, set the battery use of Lotties to “Unrestricted” in the phone's settings (Apps > Lotties > Battery). Listening also stops when the battery is below {{percent}}% and the phone is not charging."
+    },
+    "explainer": {
+      "title": "Listen for “{{word}}”",
+      "points": {
+        "experimental": "Experimental, in the Android app only.",
+        "always": "While it is on, the microphone stays on, screen locked included, until you stop it, pause it or the time you chose ends. A notification shows the whole time.",
+        "onPhone": "The sound is analysed inside the Lotties app on this phone to notice “{{word}}” and then the command. If the phone's own on-device recognition is used for the command, its sound goes to that service on the phone. Nothing is recorded, stored or sent, and the recognised text is dropped at once.",
+        "anyone": "Anyone near the phone is heard and can give a command, and so can the TV. Entries are marked as made by hands-free.",
+        "logs": "It logs what it understands at once, as a tap does. For some commands (undo, a timer someone else started, an unusual amount) it first asks you to say “{{yes}}”. It never logs a medicine.",
+        "model": "A speech model of {{size}} MB is downloaded from the Lotties server the first time. Nothing about you or the baby is sent with it.",
+        "stop": "Stop it in the app, in the notification, or by saying “{{word}}, {{stopPhrase}}”."
+      },
+      "checkListens": "I understand that Lotties listens all the time while this is on, screen locked included.",
+      "checkHousehold": "I will tell the people at home that the phone is listening.",
+      "turnOn": "Turn on"
+    },
+    "state": {
+      "off": "Not listening.",
+      "starting": "Starting…",
+      "listening": "Listening for “{{word}}”",
+      "listenOnly": "Listen only (test): nothing is logged.",
+      "wake_heard": "Heard “{{word}}”: say the command.",
+      "command": "Listening for the command…",
+      "waiting_page": "Logging…",
+      "writing": "Logging…",
+      "answering": "Answering…",
+      "confirming": "Waiting for “{{yes}}”…",
+      "paused": {
+        "user": "Paused until {{time}}.",
+        "call": "Paused during a call.",
+        "mic_taken": "Paused: another app is using the microphone."
+      },
+      "night": "Night: tones only.",
+      "noisy": "It is noisy here: every command asks for a “{{yes}}” first.",
+      "tonesOnly": "This phone has no offline voice for {{language}}: you will hear tones only, and commands that need a “{{yes}}” are not logged.",
+      "endsAt": "Listens until {{time}}.",
+      "stopped": "Listening stopped: {{reason}}",
+      "lastStop": "Listening stopped at {{time}}: {{reason}}",
+      "dismiss": "Dismiss",
+      "missingWords": "Words the model does not know: {{words}}."
+    },
+    "stopReason": {
+      "user": "you stopped it.",
+      "voice": "stopped by voice.",
+      "limit": "the time you chose ended.",
+      "battery": "the battery was low.",
+      "task_removed": "the app was closed.",
+      "signed_out": "you signed out.",
+      "account_switch": "another account signed in.",
+      "consent_required": "the terms need your consent again.",
+      "role_cannot_log": "your role for this baby cannot log entries.",
+      "opted_out": "you turned it off.",
+      "model_problem": "the speech model has a problem.",
+      "command_engine_unavailable": "this phone cannot recognise commands offline.",
+      "microphone_denied": "the microphone is not allowed.",
+      "notifications_denied": "notifications are off, and it never listens without its notification.",
+      "audio_error": "the microphone could not be used.",
+      "error": "something went wrong.",
+      "reboot": "the phone restarted.",
+      "killed": "Android closed the app."
+    },
+    "startError": {
+      "busy": "Listening is still stopping. Try again in a moment.",
+      "not_visible": "Open the app and tap Start again.",
+      "microphone_denied": "Allow the microphone first.",
+      "notifications_denied": "Allow notifications first: it never listens without its notification.",
+      "model_absent": "Download the speech model first.",
+      "model_problem": "The speech model has a problem. Delete it and download it again.",
+      "command_engine_unavailable": "This phone cannot recognise commands offline.",
+      "battery": "The battery is too low to start.",
+      "invalid": "These settings cannot be used.",
+      "other": "Listening could not start."
+    },
+    "speech": {
+      "ml_one": "{{count}} milliliter",
+      "ml_other": "{{count}} milliliters",
+      "ounces_one": "{{count}} ounce",
+      "ounces_other": "{{count}} ounces",
+      "ouncesDecimal": "{{value}} ounces",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "hoursMinutes": "{{hours}} and {{minutes}}",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "bottleFormula": "{{amount}} of formula",
+      "bottleBreastMilk": "{{amount}} of breast milk",
+      "done": {
+        "bottleLogged": "Bottle of {{amount}} logged.",
+        "bottleStarted": "Bottle of {{amount}} started. Finish it in the app.",
+        "nursingStarted": {
+          "left": "Breastfeed on the left started.",
+          "right": "Breastfeed on the right started."
+        },
+        "nursingStopped": "Breastfeed stopped, after {{duration}}.",
+        "sleepStarted": {
+          "nap": "Nap started.",
+          "night": "Night sleep started."
+        },
+        "sleepEnded": "Woke up, after {{duration}} of sleep.",
+        "diaper": {
+          "wet": "Wet diaper logged.",
+          "dirty": "Dirty diaper logged.",
+          "both": "Wet and dirty diaper logged."
+        },
+        "undone": {
+          "bottle": "Removed the last bottle hands-free logged.",
+          "nursing": "Removed the last breastfeed hands-free logged.",
+          "sleep": "Removed the last sleep hands-free logged.",
+          "diaper": "Removed the last diaper hands-free logged."
+        },
+        "paused": {
+          "nursing": "Breastfeed paused.",
+          "bottle": "Bottle paused.",
+          "sleep": "Sleep paused.",
+          "waking": "Night waking paused."
+        },
+        "resumed": {
+          "nursing": "Breastfeed resumed.",
+          "bottle": "Bottle resumed.",
+          "sleep": "Sleep resumed.",
+          "waking": "Night waking resumed."
+        }
+      },
+      "answer": {
+        "lastFeedBottle": "The last feed was a bottle of {{amount}}, at {{time}}, {{ago}}.",
+        "lastFeedBreast": {
+          "left": "The last feed was on the left, at {{time}}, {{ago}}.",
+          "right": "The last feed was on the right, at {{time}}, {{ago}}.",
+          "both": "The last feed was on both sides, at {{time}}, {{ago}}.",
+          "unknown": "The last feed was a breastfeed, at {{time}}, {{ago}}."
+        },
+        "lastFeedOther": "The last feed was at {{time}}, {{ago}}.",
+        "lastFeedRunning": "A breastfeed is running since {{time}}.",
+        "lastFeedRunningBottle": "A bottle is running since {{time}}.",
+        "no_feeds": "No feed logged in the last 30 days.",
+        "milkToday": "Today: {{drunk}} of milk drunk.",
+        "milkTodayPrepared": "Today: {{drunk}} of milk drunk, of {{prepared}} prepared.",
+        "no_milk_today": "No finished bottle with an amount today."
+      },
+      "ask": {
+        "bottle": "Say yes to log a bottle of {{amount}}.",
+        "bottleStarted": "Say yes to start a bottle of {{amount}}.",
+        "nursingStarted": {
+          "left": "Say yes to start a breastfeed on the left.",
+          "right": "Say yes to start a breastfeed on the right."
+        },
+        "nursingStopped": "Say yes to stop the breastfeed.",
+        "sleepStarted": {
+          "nap": "Say yes to start a nap.",
+          "night": "Say yes to start the night sleep."
+        },
+        "sleepEnded": "Say yes to log that the baby woke up.",
+        "diaper": {
+          "wet": "Say yes to log a wet diaper.",
+          "dirty": "Say yes to log a dirty diaper.",
+          "both": "Say yes to log a wet and dirty diaper."
+        },
+        "undone": {
+          "bottle": "Say yes to remove the last bottle hands-free logged.",
+          "nursing": "Say yes to remove the last breastfeed hands-free logged.",
+          "sleep": "Say yes to remove the last sleep hands-free logged.",
+          "diaper": "Say yes to remove the last diaper hands-free logged."
+        },
+        "paused": {
+          "nursing": "Say yes to pause the breastfeed.",
+          "bottle": "Say yes to pause the bottle.",
+          "sleep": "Say yes to pause the sleep.",
+          "waking": "Say yes to pause the night waking."
+        },
+        "resumed": {
+          "nursing": "Say yes to resume the breastfeed.",
+          "bottle": "Say yes to resume the bottle.",
+          "sleep": "Say yes to resume the sleep.",
+          "waking": "Say yes to resume the night waking."
+        },
+        "temperature": "Say yes to log a temperature of {{value}} degrees."
+      },
+      "control": {
+        "pause": "Listening paused for {{minutes}} minutes.",
+        "stop": "Listening stopped."
+      },
+      "refused": {
+        "needs_amount": "I didn't log it: say the amount.",
+        "out_of_range": "I didn't log it: {{amount}} is outside the amounts I take by voice.",
+        "ambiguous": "I changed nothing: a feed and a sleep are both running.",
+        "low_confidence": "I didn't log it: I was not sure what I heard.",
+        "not_allowed": "I didn't log it: your role for this baby can only ask questions.",
+        "not_available": "I didn't log it: this kind of entry is not available for this baby.",
+        "invalid": "I didn't log it: the values do not fit.",
+        "sleep_already_running": "I didn't log it: a sleep is already running.",
+        "nursing_already_running": "I didn't log it: a breastfeed is already running.",
+        "no_running_sleep": "I changed nothing: no sleep is running.",
+        "several_running_sleeps": "I changed nothing: several sleeps are running. Use the app.",
+        "no_running_nursing": "I changed nothing: no breastfeed is running.",
+        "several_running_nursing": "I changed nothing: several breastfeeds are running. Use the app.",
+        "locked": "I changed nothing: someone else started this timer, and your role cannot change it.",
+        "stop_changes_entry": "I changed nothing: stop it in the app.",
+        "needs_details": "I changed nothing: this entry needs details. Finish it in the app.",
+        "nothing_to_undo": "There is nothing to undo.",
+        "undo_stop": "I removed nothing: undo never reverts a stop.",
+        "undo_expired": "I removed nothing: that entry is more than an hour old.",
+        "undo_edited": "I removed nothing: someone changed that entry.",
+        "undo_not_own": "I removed nothing: that entry was not made on this phone.",
+        "undo_pause": "I removed nothing: undo never reverts a pause or a resume.",
+        "pause_changes_entry": "I changed nothing: do it in the app.",
+        "pause_unsupported": "I changed nothing: this timer cannot be paused by voice.",
+        "pause_nothing_running": "I changed nothing: no timer is running.",
+        "already_paused": "I changed nothing: it is already paused.",
+        "not_paused": "I changed nothing: it is not paused.",
+        "none_to_pause": "I changed nothing: none of them can be paused.",
+        "none_to_resume": "I changed nothing: none of them is paused.",
+        "several_timers": "I changed nothing: several timers are running. Say which one.",
+        "consent_required": "I didn't log it: open the app to accept the terms.",
+        "clock": "I didn't log it: the phone's clock looks wrong.",
+        "changed": "I didn't log it: the log changed in the meantime.",
+        "noBaby": "I didn't log it: choose a baby in the app.",
+        "notReady": "I didn't log it: open the app.",
+        "medication": "Medicines are not logged by voice.",
+        "notUnderstood": "I didn't log it: I did not understand.",
+        "reason": {
+          "empty": "I didn't hear a command.",
+          "no_intent": "I didn't log it: I did not understand.",
+          "negation": "I didn't log it: that sounded like a no.",
+          "question": "I didn't log it: that sounded like a question.",
+          "report": "I didn't log it: say it as a command.",
+          "time": "I didn't log it: I only log what happens now.",
+          "conflict": "I didn't log it: that sounded like two things at once.",
+          "stray_number": "I didn't log it: I did not understand the number.",
+          "ambiguous_amount": "I didn't log it: say one amount.",
+          "content_conflict": "I didn't log it: say formula or breast milk, not both.",
+          "invalid_number": "I didn't log it: I did not understand the number.",
+          "diaper_kind": "I didn't log it: say wet, dirty or both.",
+          "no_running": "I changed nothing: nothing like that is running.",
+          "medication": "Medicines are not logged by voice.",
+          "delete": "I deleted nothing: delete entries in the app.",
+          "undo_alone": "I didn't undo anything: say just undo.",
+          "pause_alone": "I changed nothing: say what to pause or resume.",
+          "unknown_word": "I didn't log it: I did not understand every word.",
+          "state": "I didn't log it: say it as a command.",
+          "bottle_word": "I didn't log it: say bottle and the amount.",
+          "fragment": "I didn't log it: I heard only part of a sentence.",
+          "bare_stop": "I changed nothing: say what stopped.",
+          "count": "I didn't log it: say one bottle at a time.",
+          "cut_number": "I didn't log it: the number was cut off.",
+          "side_alone": "I didn't log it: say breastfeed and the side.",
+          "alternatives_disagree": "I didn't log it: I was not sure what I heard.",
+          "cut_short": "I didn't log it: the sentence was cut off.",
+          "formula_dose": "I didn't log it: say bottle and the amount.",
+          "instruction": "I didn't log it: that sounded like an instruction to someone.",
+          "small_bottle": "I didn't log it: say the amount again.",
+          "large_bottle": "I didn't log it: say the amount again.",
+          "amounts_disagree": "I didn't log it: I was not sure of the amount."
+        }
+      }
+    }
+  }
+}

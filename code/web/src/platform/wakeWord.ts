@@ -31,7 +31,7 @@ export * from './wakeWordTypes';
  * `LottiesWake` (code/mobile/android/wake), compiled into the app only by a build with the Gradle flag
  * LOTTIES_WAKE_WORD=true. Outside the Android app this returns no platform at all; in an app built without the flag the
  * plugin is not registered and `status()` answers `available: false`. `@capacitor/core` loads on first use (dynamic
- * import), so the PWA never carries it. Nothing calls this module yet (task T4 builds the web host). Everything the
+ * import), so the PWA never carries it. Its only caller is the web host (wakeWord/, design 51 section 3.8, behind VITE_WAKE_WORD). Everything the
  * native side sends is checked here before the page sees it; recognised text is passed on and kept nowhere. A
  * subscription delivers only its own account's utterances, confirmations and statuses (and statuses of no session).
  */
