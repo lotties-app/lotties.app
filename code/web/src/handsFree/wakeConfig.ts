@@ -3,7 +3,8 @@
  * the web and both native hosts read the same values and tuning is a data change:
  *  - wakeConfig.json: the engine spellings of "lótis" (the person says "lótis", the Vosk model only knows stand-ins
  *    such as "lotes"), the garbage path for everything else, the yes/no words of the spoken confirmation, the starting
- *    threshold and the time and session limits;
+ *    threshold and the time and session limits, and how the command recogniser writes "lótis" (`recognized`, read by
+ *    the parser only, never a grammar word);
  *  - wakeModel.json: the speech model pin (vosk-model-small-pt-0.3, Apache-2.0): its upstream URL, the size and MD5
  *    the publisher lists, and the SHA-256 Lotties pins (null until the first wake-model-check run printed it). The web
  *    image serves the file only when pinned (scripts/fetch-wake-model.mjs, WAKE_MODEL=true), at wakeModelPath().
@@ -36,6 +37,13 @@ export interface WakeConfig {
     /** ...and the command may start within this time after the tone. */
     afterToneWindowMs: number;
   };
+  /**
+   * How the command recogniser (stage 2) writes the wake form at the start of what it heard: never grammar words
+   * (they need not be in the model; "lótis" is not), read only by the parser (handsFree/wakeParser.ts), which strips
+   * them, and an ask form before one ("peça ao lótis"), only at the start of the command. Tuned from the guided test
+   * (design 51 section 6.3): a spelling no phone produces is dropped.
+   */
+  recognized: { spellings: string[]; askForms: string[] };
   /**
    * Everything that is not the wake word: `word` ("[unk]") when the model has it; else the distractor phrases; with
    * neither, the hosts refuse to listen (state "model problem"), never a grammar of wake phrases alone.
@@ -143,6 +151,14 @@ export function wakeConfigProblems(
     fail(
       `wake.phrases must not use "${spoken}": it is not in the model's vocabulary (design 51 section 2.3)`,
     );
+  }
+  phraseList('recognized.spellings', c.recognized.spellings, true);
+  phraseList('recognized.askForms', c.recognized.askForms, false);
+  for (const spelling of c.recognized.spellings) {
+    if (words(spelling).length !== 1) fail(`recognized.spellings: "${spelling}" is not one word`);
+  }
+  if (!c.recognized.spellings.includes(spoken)) {
+    fail(`recognized.spellings must hold "${spoken}" (what the person says)`);
   }
   if (c.garbage.word !== '[unk]') fail('garbage.word must be [unk]');
   const wakeSet = new Set(c.wake.phrases);

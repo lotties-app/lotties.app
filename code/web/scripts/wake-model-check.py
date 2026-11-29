@@ -13,8 +13,10 @@ Run by .github/workflows/wake-model-check.yml on a CI runner, never on a develop
    model folder as in this older model), which Vosk's grammar mode needs.
 3. Loads it with the vosk package and calls Model.vosk_model_find_word (the C vosk_model_find_word: the word's symbol,
    or -1) for every grammar word of src/handsFree/wakeConfig.json (same rule as wakeGrammarWords in wakeConfig.ts):
-   wake phrases, the garbage word [unk] and its distractors, the yes and no words. Any miss fails the run, and every
-   miss is printed: Vosk silently drops a missing word from a grammar.
+   wake phrases, the garbage word [unk] and its distractors, the yes and no words; then for every word of the stage 2
+   command grammar src/handsFree/commandGrammar.json (commandGrammarWords in commandGrammar.ts, generated from the
+   parser lexicon; its model must be the pinned one). Any miss fails the run, and every miss is printed: Vosk silently
+   drops a missing word from a grammar.
 4. Reports, for information only, whether "lótis" and nearby spellings are in the vocabulary.
 
 Fails (exit 1) on a download or checksum problem, a missing word, no garbage path, a model without grammar support,
@@ -32,6 +34,7 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parent.parent
 CONFIG_FILE = WEB / "src" / "handsFree" / "wakeConfig.json"
 PIN_FILE = WEB / "src" / "handsFree" / "wakeModel.json"
+COMMAND_GRAMMAR_FILE = WEB / "src" / "handsFree" / "commandGrammar.json"
 # Not grammar words: what the person says and how recognisers tend to write it (design 51 section 2.3).
 INFO_WORDS = ["lótis", "lotis", "lôtis", "lóttis", "lottis", "lotties", "lottie", "loti", "lote", "lotus", "loto"]
 
@@ -49,6 +52,14 @@ def grammar_words(config):
     for phrase in config["garbage"]["distractors"]:
         words += phrase_words(phrase)
     for phrase in config["confirm"]["yes"] + config["confirm"]["no"]:
+        words += phrase_words(phrase)
+    return list(dict.fromkeys(words))
+
+
+def command_grammar_words(grammar):
+    """Every word of the command grammar once, in first-seen order (commandGrammarWords in commandGrammar.ts)."""
+    words = []
+    for phrase in grammar["phrases"]:
         words += phrase_words(phrase)
     return list(dict.fromkeys(words))
 
@@ -93,11 +104,15 @@ def main(argv):
     work.mkdir(parents=True, exist_ok=True)
     config = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
     pin = json.loads(PIN_FILE.read_text(encoding="utf-8"))
+    command_grammar = json.loads(COMMAND_GRAMMAR_FILE.read_text(encoding="utf-8"))
     failures = []
     summary = ["## Wake model check", ""]
 
     if config["model"] != pin["name"]:
         print(f"wakeConfig.json names model {config['model']}, wakeModel.json pins {pin['name']}")
+        return 1
+    if command_grammar["model"] != pin["name"]:
+        print(f"commandGrammar.json names model {command_grammar['model']}, wakeModel.json pins {pin['name']}")
         return 1
 
     archive = work / f"{pin['name']}.zip"
@@ -167,6 +182,15 @@ def main(argv):
     for word in missing:
         failures.append(f"grammar word not in the vocabulary: {word}")
 
+    command_words = [word for word in command_grammar_words(command_grammar) if word not in words]
+    command_missing = [word for word in command_words if not found(word)]
+    print(f"Command grammar v{command_grammar['version']}: {len(command_grammar['phrases'])} phrases, "
+          f"{len(command_words)} more words:")
+    for word in command_words:
+        print(f"  {'ok     ' if word not in command_missing else 'MISSING'} {word}")
+    for word in command_missing:
+        failures.append(f"command grammar word not in the vocabulary: {word}")
+
     garbage = config["garbage"]
     distractors = [w for phrase in garbage["distractors"] for w in phrase_words(phrase)]
     unk = found(garbage["word"])
@@ -181,6 +205,12 @@ def main(argv):
         recognizer = vosk.KaldiRecognizer(model, config["audio"]["sampleRateHz"], json.dumps(grammar, ensure_ascii=False))
         recognizer.AcceptWaveform(b"\x00\x00" * config["audio"]["sampleRateHz"])
         print(f"Grammar recognizer on 1 s of silence: {recognizer.FinalResult().strip()}")
+    if lookahead and not missing and not command_missing:
+        recognizer = vosk.KaldiRecognizer(
+            model, config["audio"]["sampleRateHz"], json.dumps(command_grammar["phrases"], ensure_ascii=False)
+        )
+        recognizer.AcceptWaveform(b"\x00\x00" * config["audio"]["sampleRateHz"])
+        print(f"Command grammar recognizer on 1 s of silence: {recognizer.FinalResult().strip()}")
 
     info = {word: found(word) for word in INFO_WORDS}
     print("For information (not grammar words):")
@@ -191,6 +221,11 @@ def main(argv):
         "| Grammar word | In the vocabulary |",
         "| --- | --- |",
         *[f"| `{word}` | {'yes' if word not in missing else '**no**'} |" for word in words],
+        "",
+        f"Command grammar v{command_grammar['version']} ({len(command_grammar['phrases'])} phrases): "
+        f"{len(command_words) - len(command_missing)} of {len(command_words)} more words found"
+        + (f"; missing: {', '.join(f'`{w}`' for w in command_missing)}" if command_missing else "")
+        + ".",
         "",
         f"Lookahead model: {lookahead}. Garbage `{garbage['word']}`: {unk}. Licence or notice files in the archive: "
         f"{', '.join(notices) or 'none'}.",
@@ -204,7 +239,7 @@ def main(argv):
             print(f"  - {failure}")
         summary += ["**FAIL**", "", *[f"- {failure}" for failure in failures]]
     else:
-        print("OK: every grammar word is in the vocabulary and the model is the pinned file")
+        print("OK: every grammar word (wake, yes/no, command grammar) is in the vocabulary and the model is the pinned file")
         summary.append("**OK**")
     write_summary(summary)
     return 1 if failures else 0

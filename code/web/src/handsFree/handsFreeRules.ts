@@ -307,6 +307,14 @@ function runningNursing(events: readonly BabyEvent[], types: readonly EventType[
   return events.filter((e) => isRunning(e) && isNursingEvent(e, feedingTypeId));
 }
 
+/** The running breastfeeds and sleep timers, as `understand` reads them (the wake mode reads them the same way). */
+export function runningTimersOf(
+  events: readonly BabyEvent[],
+  types: readonly EventType[],
+): { nursing: BabyEvent[]; sleep: BabyEvent[] } {
+  return { nursing: runningNursing(events, types), sleep: runningSleeps(events, types) };
+}
+
 const laterIso = (a: string, b: string) => (Date.parse(a) >= Date.parse(b) ? a : b);
 
 const isEmptyValue = (value: unknown) => value === undefined || value === null || value === '';

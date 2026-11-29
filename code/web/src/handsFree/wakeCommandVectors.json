@@ -1,0 +1,621 @@
+{
+  "_doc": "Step-1 vectors of the wake word mode (docs/design/51-wake-word.md sections 5 and 6.1; parser handsFree/wakeParser.ts). `prefixes`: every wake form and recogniser spelling, stripped at the start only; each is said before every entry of `commands` of its language and must give the same result. `cases`: single phrases (articles and numbers, units, refusals that only the wake mode makes, with what tap and speak does with the words after the wake form in `tap`). `nBest`: the recogniser's alternatives, best first, the index of the one that decides and the amounts the list names (tier B when they disagree). Expectations: a command (an object with `kind`), a session control (`{\"session\": \"stop\"}`), or an outcome that does nothing (`needs_amount`, `out_of_range`, `ambiguous`, `not_understood` with an optional `reason`). Amounts are ml (storage). Synthetic text only.",
+  "prefixes": {
+    "pt-BR": [
+      "",
+      "lótis ",
+      "Lótis, ",
+      "lotis ",
+      "Lôtis, ",
+      "lotes ",
+      "Lótus, ",
+      "lotus ",
+      "Lotties ",
+      "lottie ",
+      "lote, ",
+      "loti ",
+      "ok lótis, ",
+      "ei lótis ",
+      "lótis lótis ",
+      "peça ao lótis ",
+      "Peça ao lótis, ",
+      "peça pro lótis ",
+      "pede pro lótis ",
+      "pede ao lótis ",
+      "pede pra lótis ",
+      "peça ao lótis para marcar ",
+      "peça ao lótis pra anotar ",
+      "pede pro lótis marcar ",
+      "pede pro lótis registrar ",
+      "lótis, marque ",
+      "lótis, marca ",
+      "lótis, anote ",
+      "lótis, anota ",
+      "lótis, anote que ",
+      "lótis, registre ",
+      "lótis, registra ",
+      "lótis, marcar ",
+      "marque ",
+      "anote que ",
+      "registre ",
+      "para marcar ",
+      "pra anotar ",
+      "para registrar que "
+    ],
+    "en": [
+      "",
+      "lotties ",
+      "Lotties, ",
+      "lottie ",
+      "Lotus, ",
+      "ok lotties, ",
+      "hey lotties ",
+      "ask lotties to log ",
+      "ask lotties to note that ",
+      "lotties, log ",
+      "lotties, add ",
+      "record ",
+      "note that "
+    ]
+  },
+  "commands": [
+    {
+      "id": "wk-pt-01",
+      "locale": "pt-BR",
+      "text": "mamadeira de 120 ml",
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null }
+    },
+    {
+      "id": "wk-pt-02",
+      "locale": "pt-BR",
+      "text": "uma mamadeira de 90 de fórmula",
+      "expect": { "kind": "bottle", "amountMl": 90, "content": "formula" }
+    },
+    {
+      "id": "wk-pt-03",
+      "locale": "pt-BR",
+      "text": "mamadeira de cento e cinquenta mililitros",
+      "expect": { "kind": "bottle", "amountMl": 150, "content": null }
+    },
+    {
+      "id": "wk-pt-04",
+      "locale": "pt-BR",
+      "text": "uma mamadeira de leite materno de 100",
+      "expect": { "kind": "bottle", "amountMl": 100, "content": "breast_milk" }
+    },
+    {
+      "id": "wk-pt-05",
+      "locale": "pt-BR",
+      "text": "mamadeira de trezentos e vinte",
+      "expect": { "kind": "bottle", "amountMl": 320, "content": null }
+    },
+    {
+      "id": "wk-pt-06",
+      "locale": "pt-BR",
+      "units": "us",
+      "text": "mamadeira de 4 onças",
+      "expect": { "kind": "bottle", "amountMl": 118, "content": null }
+    },
+    {
+      "id": "wk-pt-07",
+      "locale": "pt-BR",
+      "text": "peito esquerdo",
+      "expect": { "kind": "nursing_start", "side": "left" }
+    },
+    {
+      "id": "wk-pt-08",
+      "locale": "pt-BR",
+      "text": "começou no peito direito",
+      "expect": { "kind": "nursing_start", "side": "right" }
+    },
+    {
+      "id": "wk-pt-09",
+      "locale": "pt-BR",
+      "text": "começou a mamar",
+      "expect": { "kind": "nursing_start", "side": null }
+    },
+    {
+      "id": "wk-pt-10",
+      "locale": "pt-BR",
+      "text": "parou de mamar",
+      "expect": { "kind": "nursing_stop" }
+    },
+    {
+      "id": "wk-pt-11",
+      "locale": "pt-BR",
+      "text": "terminou a mamada",
+      "expect": { "kind": "nursing_stop" }
+    },
+    {
+      "id": "wk-pt-12",
+      "locale": "pt-BR",
+      "running": { "nursing": true },
+      "text": "parou",
+      "expect": { "kind": "nursing_stop" }
+    },
+    { "id": "wk-pt-13", "locale": "pt-BR", "text": "dormiu", "expect": { "kind": "sleep_start" } },
+    {
+      "id": "wk-pt-14",
+      "locale": "pt-BR",
+      "text": "ela pegou no sono",
+      "expect": { "kind": "sleep_start" }
+    },
+    { "id": "wk-pt-15", "locale": "pt-BR", "text": "acordou", "expect": { "kind": "sleep_end" } },
+    {
+      "id": "wk-pt-16",
+      "locale": "pt-BR",
+      "text": "a neném acabou de acordar",
+      "expect": { "kind": "sleep_end" }
+    },
+    {
+      "id": "wk-pt-17",
+      "locale": "pt-BR",
+      "text": "fralda de xixi",
+      "expect": { "kind": "diaper", "diaper": "wet" }
+    },
+    {
+      "id": "wk-pt-18",
+      "locale": "pt-BR",
+      "text": "fralda de cocô",
+      "expect": { "kind": "diaper", "diaper": "dirty" }
+    },
+    {
+      "id": "wk-pt-19",
+      "locale": "pt-BR",
+      "text": "fralda de xixi e cocô",
+      "expect": { "kind": "diaper", "diaper": "both" }
+    },
+    {
+      "id": "wk-pt-20",
+      "locale": "pt-BR",
+      "text": "fralda molhada",
+      "expect": { "kind": "diaper", "diaper": "wet" }
+    },
+    {
+      "id": "wk-pt-21",
+      "locale": "pt-BR",
+      "text": "troquei a fralda de cocô",
+      "expect": { "kind": "diaper", "diaper": "dirty" }
+    },
+    {
+      "id": "wk-pt-22",
+      "locale": "pt-BR",
+      "text": "quando foi a última mamada",
+      "expect": { "kind": "ask_last_feed" }
+    },
+    {
+      "id": "wk-pt-23",
+      "locale": "pt-BR",
+      "text": "quanto leite hoje",
+      "expect": { "kind": "ask_milk_today" }
+    },
+    { "id": "wk-pt-24", "locale": "pt-BR", "text": "desfazer", "expect": { "kind": "undo" } },
+    {
+      "id": "wk-pt-25",
+      "locale": "pt-BR",
+      "text": "desfazer o último registro",
+      "expect": { "kind": "undo" }
+    },
+    {
+      "id": "wk-pt-26",
+      "locale": "pt-BR",
+      "text": "pausar a mamada",
+      "expect": { "kind": "pause", "target": "nursing" }
+    },
+    {
+      "id": "wk-pt-27",
+      "locale": "pt-BR",
+      "text": "pausa o sono",
+      "expect": { "kind": "pause", "target": "sleep" }
+    },
+    {
+      "id": "wk-pt-28",
+      "locale": "pt-BR",
+      "text": "retomar a mamadeira",
+      "expect": { "kind": "resume", "target": "bottle" }
+    },
+    {
+      "id": "wk-pt-29",
+      "locale": "pt-BR",
+      "text": "retoma",
+      "expect": { "kind": "resume", "target": null }
+    },
+    {
+      "id": "wk-pt-30",
+      "locale": "pt-BR",
+      "text": "pare de ouvir",
+      "expect": { "session": "stop" }
+    },
+    {
+      "id": "wk-pt-31",
+      "locale": "pt-BR",
+      "text": "pare de escutar, por favor",
+      "expect": { "session": "stop" }
+    },
+    {
+      "id": "wk-pt-32",
+      "locale": "pt-BR",
+      "text": "pausa a escuta",
+      "expect": { "session": "pause" }
+    },
+    {
+      "id": "wk-en-01",
+      "locale": "en",
+      "text": "bottle of 120 ml",
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null }
+    },
+    {
+      "id": "wk-en-02",
+      "locale": "en",
+      "units": "us",
+      "text": "a four ounce bottle",
+      "expect": { "kind": "bottle", "amountMl": 118, "content": null }
+    },
+    {
+      "id": "wk-en-03",
+      "locale": "en",
+      "text": "left side",
+      "expect": { "kind": "nursing_start", "side": "left" }
+    },
+    {
+      "id": "wk-en-04",
+      "locale": "en",
+      "text": "stop nursing",
+      "expect": { "kind": "nursing_stop" }
+    },
+    {
+      "id": "wk-en-05",
+      "locale": "en",
+      "text": "fell asleep",
+      "expect": { "kind": "sleep_start" }
+    },
+    { "id": "wk-en-06", "locale": "en", "text": "woke up", "expect": { "kind": "sleep_end" } },
+    {
+      "id": "wk-en-07",
+      "locale": "en",
+      "text": "wet diaper",
+      "expect": { "kind": "diaper", "diaper": "wet" }
+    },
+    {
+      "id": "wk-en-08",
+      "locale": "en",
+      "text": "when was the last feed",
+      "expect": { "kind": "ask_last_feed" }
+    },
+    { "id": "wk-en-09", "locale": "en", "text": "undo", "expect": { "kind": "undo" } },
+    {
+      "id": "wk-en-10",
+      "locale": "en",
+      "text": "pause nursing",
+      "expect": { "kind": "pause", "target": "nursing" }
+    },
+    { "id": "wk-en-11", "locale": "en", "text": "stop listening", "expect": { "session": "stop" } },
+    {
+      "id": "wk-en-12",
+      "locale": "en",
+      "text": "pause listening",
+      "expect": { "session": "pause" }
+    }
+  ],
+  "cases": [
+    {
+      "id": "wc-01",
+      "locale": "pt-BR",
+      "text": "lótis, marque uma mamadeira de 120",
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null },
+      "note": "uma is an article, not 1 ml"
+    },
+    {
+      "id": "wc-02",
+      "locale": "pt-BR",
+      "text": "lótis, uma mamadeira",
+      "expect": { "outcome": "needs_amount" }
+    },
+    {
+      "id": "wc-03",
+      "locale": "pt-BR",
+      "text": "marque uma mamadeira",
+      "expect": { "outcome": "needs_amount" }
+    },
+    {
+      "id": "wc-04",
+      "locale": "pt-BR",
+      "text": "lótis, uma mamadeira de uma onça",
+      "expect": { "kind": "bottle", "amountMl": 30, "content": null },
+      "note": "uma right before a unit is one"
+    },
+    {
+      "id": "wc-05",
+      "locale": "pt-BR",
+      "text": "peça ao lótis uma mamadeira de 90",
+      "expect": { "kind": "bottle", "amountMl": 90, "content": null }
+    },
+    {
+      "id": "wc-06",
+      "locale": "pt-BR",
+      "text": "lótis, duas mamadeiras de 120",
+      "expect": { "outcome": "not_understood", "reason": "ambiguous_amount" }
+    },
+    {
+      "id": "wc-07",
+      "locale": "pt-BR",
+      "text": "lótis, anote 1 mamadeira de 120",
+      "expect": { "outcome": "not_understood", "reason": "ambiguous_amount" }
+    },
+    {
+      "id": "wc-08",
+      "locale": "pt-BR",
+      "text": "lótis, mamadeira de quinhentos e um",
+      "expect": { "outcome": "out_of_range" }
+    },
+    {
+      "id": "wc-09",
+      "locale": "pt-BR",
+      "units": "us",
+      "text": "lótis, mamadeira de 120",
+      "expect": { "outcome": "out_of_range" },
+      "note": "a bare number is fl oz in the US system"
+    },
+    {
+      "id": "wc-10",
+      "locale": "pt-BR",
+      "text": "lótis, para a mamada",
+      "expect": { "kind": "nursing_stop" },
+      "note": "para before a feed word stays the stop verb"
+    },
+    {
+      "id": "wc-11",
+      "locale": "pt-BR",
+      "text": "lótis",
+      "expect": { "outcome": "not_understood", "reason": "empty" }
+    },
+    {
+      "id": "wc-12",
+      "locale": "pt-BR",
+      "text": "peça ao lótis",
+      "expect": { "outcome": "not_understood", "reason": "empty" }
+    },
+    {
+      "id": "wc-13",
+      "locale": "pt-BR",
+      "text": "dormiu, lótis",
+      "expect": { "outcome": "not_understood", "reason": "unknown_word" },
+      "tap": { "kind": "sleep_start" },
+      "note": "a spelling after the start is not a command word"
+    },
+    {
+      "id": "wc-14",
+      "locale": "pt-BR",
+      "text": "lótis, ela está dormindo",
+      "expect": { "outcome": "not_understood", "reason": "state" },
+      "tap": { "kind": "sleep_start" }
+    },
+    {
+      "id": "wc-15",
+      "locale": "pt-BR",
+      "text": "lótis, ela tá acordada",
+      "expect": { "outcome": "not_understood", "reason": "state" },
+      "tap": { "kind": "sleep_end" }
+    },
+    {
+      "id": "wc-16",
+      "locale": "pt-BR",
+      "text": "lótis, mamando no lado esquerdo",
+      "expect": { "outcome": "not_understood", "reason": "state" },
+      "tap": { "kind": "nursing_start", "side": "left" }
+    },
+    {
+      "id": "wc-17",
+      "locale": "pt-BR",
+      "text": "lótis, a mamadeira é de 260 ml",
+      "expect": { "outcome": "not_understood", "reason": "state" },
+      "tap": { "kind": "bottle", "amountMl": 260, "content": null }
+    },
+    {
+      "id": "wc-18",
+      "locale": "pt-BR",
+      "text": "lótis, ela tomou 120 ml",
+      "expect": { "outcome": "not_understood", "reason": "bottle_word" },
+      "tap": { "kind": "bottle", "amountMl": 120, "content": null },
+      "note": "say mamadeira or leite: a dose in ml is never a bottle"
+    },
+    {
+      "id": "wc-19",
+      "locale": "pt-BR",
+      "text": "lótis, ela tomou 120 ml de leite",
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null }
+    },
+    {
+      "id": "wc-20",
+      "locale": "pt-BR",
+      "text": "lótis, dei 5 ml",
+      "expect": { "outcome": "not_understood", "reason": "bottle_word" },
+      "tap": { "kind": "bottle", "amountMl": 5, "content": null }
+    },
+    {
+      "id": "wc-21",
+      "locale": "pt-BR",
+      "text": "lótis, ela desfaz isso",
+      "expect": { "outcome": "not_understood", "reason": "undo_alone" },
+      "tap": { "kind": "undo" }
+    },
+    {
+      "id": "wc-22",
+      "locale": "pt-BR",
+      "running": { "nursing": true },
+      "text": "lótis, pronto",
+      "expect": { "outcome": "not_understood", "reason": "no_intent" },
+      "tap": { "kind": "nursing_stop" }
+    },
+    {
+      "id": "wc-23",
+      "locale": "pt-BR",
+      "text": "o lótis marcou a mamadeira de 120",
+      "expect": { "outcome": "not_understood", "reason": "report" },
+      "tap": { "kind": "bottle", "amountMl": 120, "content": null }
+    },
+    {
+      "id": "wc-24",
+      "locale": "pt-BR",
+      "text": "lótis, acordou e mamou",
+      "expect": { "outcome": "not_understood", "reason": "report" },
+      "tap": { "kind": "sleep_end" }
+    },
+    {
+      "id": "wc-25",
+      "locale": "pt-BR",
+      "text": "lótis, a Lia dormiu",
+      "expect": { "outcome": "not_understood", "reason": "unknown_word" },
+      "tap": { "kind": "sleep_start" },
+      "note": "a name is never a command word: a miss, never a guess"
+    },
+    {
+      "id": "wc-26",
+      "locale": "pt-BR",
+      "text": "lótis, pare de ouvir?",
+      "expect": { "outcome": "not_understood", "reason": "question" }
+    },
+    {
+      "id": "wc-27",
+      "locale": "pt-BR",
+      "text": "lótis, não pare de ouvir",
+      "expect": { "outcome": "not_understood", "reason": "negation" }
+    },
+    {
+      "id": "wc-28",
+      "locale": "pt-BR",
+      "text": "lótis, pare de ouvir a música",
+      "expect": { "outcome": "not_understood", "reason": "no_intent" }
+    },
+    {
+      "id": "wc-29",
+      "locale": "pt-BR",
+      "text": "lótis, dormiu?",
+      "expect": { "outcome": "not_understood", "reason": "question" }
+    },
+    {
+      "id": "wc-30",
+      "locale": "pt-BR",
+      "text": "lótis? dormiu",
+      "expect": { "outcome": "not_understood", "reason": "question" },
+      "note": "a question mark stuck to the wake word belongs to what was said"
+    },
+    {
+      "id": "wc-31",
+      "locale": "pt-BR",
+      "text": "lótis, ela pausou a mamada",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "wc-32",
+      "locale": "pt-BR",
+      "text": "lótis, dei o remédio",
+      "expect": { "outcome": "not_understood", "reason": "medication" }
+    },
+    {
+      "id": "wc-33",
+      "locale": "en",
+      "text": "lotties, she is sleeping",
+      "expect": { "outcome": "not_understood", "reason": "state" },
+      "tap": { "kind": "sleep_start" }
+    },
+    {
+      "id": "wc-35",
+      "locale": "pt-BR",
+      "running": { "nursing": true },
+      "text": "lótis, parou e fralda de xixi",
+      "expect": { "outcome": "not_understood", "reason": "conflict" },
+      "tap": { "kind": "diaper", "diaper": "wet" },
+      "note": "a stop said with another command is two commands"
+    },
+    {
+      "id": "wc-36",
+      "locale": "pt-BR",
+      "text": "lótis, fralda de cocô e fralda de xixi",
+      "expect": { "outcome": "not_understood", "reason": "conflict" },
+      "tap": { "kind": "diaper", "diaper": "both" },
+      "note": "two diapers are never one mixed diaper"
+    },
+    {
+      "id": "wc-37",
+      "locale": "pt-BR",
+      "text": "lótis, terminou a mamadeira de 120",
+      "expect": { "outcome": "not_understood", "reason": "conflict" },
+      "tap": { "kind": "bottle", "amountMl": 120, "content": null },
+      "note": "the end of a timed bottle is step 2, never a new bottle"
+    },
+    {
+      "id": "wc-34",
+      "locale": "en",
+      "text": "lotties, log 5 ml",
+      "expect": { "outcome": "not_understood", "reason": "bottle_word" },
+      "tap": { "kind": "bottle", "amountMl": 5, "content": null }
+    }
+  ],
+  "nBest": [
+    {
+      "id": "wn-01",
+      "locale": "pt-BR",
+      "alternatives": ["lótis, mamadeira de 120 ml", "lótis, mamadeira de 20 ml"],
+      "index": 0,
+      "amountsMl": [120, 20],
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null }
+    },
+    {
+      "id": "wn-02",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de 120", "lotes mamadeira de 120"],
+      "index": 0,
+      "amountsMl": [120],
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null }
+    },
+    {
+      "id": "wn-03",
+      "locale": "pt-BR",
+      "alternatives": ["peixe esquerdo", "peito esquerdo"],
+      "index": 1,
+      "amountsMl": [],
+      "expect": { "kind": "nursing_start", "side": "left" }
+    },
+    {
+      "id": "wn-04",
+      "locale": "pt-BR",
+      "alternatives": ["ela está dormindo", "ela dormindo", "dormiu"],
+      "index": 0,
+      "amountsMl": [],
+      "expect": { "outcome": "not_understood", "reason": "state" }
+    },
+    {
+      "id": "wn-05",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de 120 de água", "mamadeira de 120"],
+      "index": 0,
+      "amountsMl": [120],
+      "expect": { "outcome": "not_understood", "reason": "unknown_word" }
+    },
+    {
+      "id": "wn-06",
+      "locale": "pt-BR",
+      "alternatives": ["pare de ouvir", "pare de dormir"],
+      "index": 0,
+      "amountsMl": [],
+      "expect": { "session": "stop" }
+    },
+    {
+      "id": "wn-07",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de 90", "mamadeira de 1900"],
+      "index": 0,
+      "amountsMl": [90, 1900],
+      "expect": { "kind": "bottle", "amountMl": 90, "content": null }
+    },
+    {
+      "id": "wn-08",
+      "locale": "pt-BR",
+      "alternatives": [],
+      "index": null,
+      "amountsMl": [],
+      "expect": { "outcome": "not_understood", "reason": "empty" }
+    }
+  ]
+}

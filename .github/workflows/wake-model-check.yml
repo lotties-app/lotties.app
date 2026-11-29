@@ -3,9 +3,10 @@ name: Wake model check
 # The wake word data against the real speech model (docs/design/51-wake-word.md section 6.2): downloads the pinned
 # vosk-model-small-pt-0.3 from its author, checks the published size and MD5 and the pinned SHA-256 (prints the
 # computed one, which is how the pin was obtained), and fails on any grammar word of
-# code/web/src/handsFree/wakeConfig.json (wake spellings, [unk] or distractors, yes/no words) that is not in the model's
-# vocabulary, printing every miss. Then, when pinned, runs the image build's own fetch script the same way. No secret;
-# the model stays in the runner and is never uploaded. Runs for pull requests that touch the wake data or this check,
+# code/web/src/handsFree/wakeConfig.json (wake spellings, [unk] or distractors, yes/no words) or of the stage 2 command
+# grammar code/web/src/handsFree/commandGrammar.json that is not in the model's vocabulary, printing every miss. Then,
+# when pinned, runs the image build's own fetch script the same way. No secret; the model stays in the runner and is
+# never uploaded. Runs for pull requests that touch the wake data or this check,
 # or by hand.
 on:
   workflow_dispatch:
@@ -13,6 +14,7 @@ on:
     paths:
       - 'code/web/src/handsFree/wakeConfig.json'
       - 'code/web/src/handsFree/wakeModel.json'
+      - 'code/web/src/handsFree/commandGrammar.json'
       - 'code/web/scripts/wake-model-check.py'
       - 'code/web/scripts/wake-model-check.requirements.txt'
       - 'code/web/scripts/fetch-wake-model.mjs'

@@ -67,6 +67,23 @@ describe('wakeConfig.json', () => {
     });
   });
 
+  it('holds how the command recogniser writes "lótis" (parser only, never grammar words)', () => {
+    expect(WAKE_CONFIG.recognized.spellings).toContain('lótis');
+    expect(WAKE_CONFIG.recognized.askForms).toEqual([
+      'peça ao',
+      'peça pro',
+      'peça pra',
+      'pede ao',
+      'pede pro',
+      'pede pra',
+    ]);
+    for (const spelling of WAKE_CONFIG.recognized.spellings) {
+      if (!WAKE_CONFIG.wake.phrases.includes(spelling)) {
+        expect(wakeGrammarWords()).not.toContain(spelling);
+      }
+    }
+  });
+
   it('lists every grammar word once, the words the CI vocabulary check looks up', () => {
     expect(wakeGrammarWords()).toEqual([
       'lotes',
@@ -114,6 +131,21 @@ describe('wakeConfig.json', () => {
     ['a default limit not offered', (c: WakeConfig) => (c.session.defaultLimitHours = 6), 'one of'],
     ['unsorted limits', (c: WakeConfig) => (c.session.limitChoicesHours = [4, 2]), 'increasing'],
     ['another model', (c: WakeConfig) => (c.model = 'vosk-model-pt-fb-v0.1.1'), 'pinned model'],
+    [
+      'recognised spellings without the spoken word',
+      (c: WakeConfig) => (c.recognized.spellings = ['lotes']),
+      'must hold "lótis"',
+    ],
+    [
+      'a recognised spelling of two words',
+      (c: WakeConfig) => c.recognized.spellings.push('lo tis'),
+      'not one word',
+    ],
+    [
+      'an upper-case ask form',
+      (c: WakeConfig) => c.recognized.askForms.push('Peça ao'),
+      'recognized.askForms',
+    ],
   ])('refuses %s', (_label, change, message) => {
     const c = clone();
     change(c);
