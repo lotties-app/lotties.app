@@ -384,6 +384,26 @@ export function decideTapAlternatives<R extends Decidable>(
   return decided;
 }
 
+/** The first word of `text` reads as a number ("120", "cento e vinte", "210ml"). */
+const startsWithNumber = (text: string) => tokenized(text, 'pt-BR').tokens[0]?.value !== undefined;
+
+/**
+ * An iPhone mishearing of a bottle (pt-BR, docs/design/49b section 3c, owner approved): "madeira de" right before a
+ * number is "mamadeira de" ("Madeira de 210", "A madeira de 100 de leite materno"); "madeira" anywhere else stays a word
+ * no command has ("cadeira de 120", "comprei madeira de 2 metros", "a madeira de 100 reais" log nothing). Tap and speak
+ * only (fix round 1): the wake mode's n-best rule lets an alternative with an unexplained word agree when the parser v0
+ * reads the same command in it, so there ["madeira de 120", "comprei madeira de 120"] would write; its Vosk grammar
+ * never holds "madeira" anyway. Every rule of tap and speak reads the result.
+ */
+export function tapHeard(text: string, locale: SpeechLocale): string {
+  if (locale !== 'pt-BR') return text;
+  return text.replace(
+    /(^|[^\p{L}])(madeira)(?=\s+de\s+(\S+))/giu,
+    (whole: string, before: string, _word: string, next: string) =>
+      startsWithNumber(next) ? `${before}mamadeira` : whole,
+  );
+}
+
 /**
  * The n-best list, best first, to one result: the strict rules and the rules of tap and speak on every alternative
  * (a medicine, a negation or a disagreeing alternative anywhere refuses, the best alternative is never skipped), the
@@ -396,10 +416,8 @@ export function decideTapAlternatives<R extends Decidable>(
  * forms and imperatives ("fralda de xixi", "fim do sono", "stop nursing", "asleep") still write. Only the two
  * questions, which write nothing, answer.
  */
-export function parseTapAlternatives(
-  alternatives: readonly string[],
-  context: ParseContext,
-): TapReading {
+export function parseTapAlternatives(heard: readonly string[], context: ParseContext): TapReading {
+  const alternatives = heard.map((text) => tapHeard(text, context.locale));
   const read = alternatives.map((text) => ({
     text,
     result: tapReadingOf(text, parseCommandStrict(text, context), context),

@@ -306,8 +306,8 @@ writes only "four ounce" / "4 ounces" said alone, and fix round 2's formula bott
 (pt 8, 10 to 15; en 6 and 7) are now phrases that must log nothing. The known hole "pronouns are accepted" of section
 3a is closed: "ele acordou", "he woke up" write nothing now.
 
-**Three iPhone mishearings (owner approved), pt-BR only, in `voice/tokens.ts`** (after the numbers are read, so every
-strict check applies to the result, in both modes):
+**Three iPhone mishearings (owner approved), pt-BR only** (every strict check applies to the result; "madeira" in tap
+and speak only since fix round 1, `voice/tapParser.ts` `tapHeard`; the other two in `voice/tokens.ts`, both modes):
 - "madeira de" right before a number (digits or number words) is "mamadeira de" ("Madeira de 210", "A madeira de 100 de
   leite materno"); "madeira" alone or before anything else stays a word no command has ("cadeira de 120", "comprei
   madeira de 2 metros" and "a madeira de 100 reais" log nothing; "madeira de 120" alone is a bottle by this rule);
@@ -318,6 +318,41 @@ strict check applies to the result, in both modes):
 
 "leite manteiga", "terminou a chamada" and "terminou a aula" still log nothing. No lower n-best alternative ever
 rescues a refused best one, and `alternatives_disagree` and the vetoes are unchanged. Vectors `hf-80` to `hf-86`.
+
+**Fix round 1 (an independent tester's findings, same branch).**
+- *"acaba de" / "termina de" + a verb.* "acaba de dormir" ("she has just fallen asleep") was read as a stop with its
+  object and **ended the running sleep** (anyone's) at once in tap and speak, and at tier A in the wake mode; "acaba de
+  mamar" and "termina de mamar" stopped a breastfeed at once. Now (`voice/tokens.ts` `JUST_DID`) "acabou de" and "acaba
+  de" + "dormir", "adormecer", "pegar no sono", "acordar", "mamar", "fazer" read as their finite past ("dormiu",
+  "adormeceu", "pegou no sono", "acordou", "parou de mamar", "fez"), and "terminou de mamar" / "termina de mamar" as
+  "parou de mamar": the meaning is the one the words say (falling asleep starts a sleep, never stops one) and the
+  sentence is a statement, so tap and speak refuses it (`may_be_question`) and the wake mode asks a "sim" for that very
+  command. Every other form of "acabar" / "terminar" + "de" + a verb ("termina de dormir", "terminou de acordar",
+  "acabei de mamar", "acabamos de dormir", "acaba de tomar a mamadeira") is read by nobody (`Tokenized.unreadJustDid`):
+  the strict parser refuses it (`report`) in both modes. "termina a mamada", "terminar a mamada", "encerra o sono" and
+  "fim do sono" still write at once.
+- *Subjects.* The parser's baby fillers "bebezinha", "bebezinho" and "neneca" are subjects too ("neneca peito
+  esquerdo" could be a question).
+- *English copula left out, and -s forms.* What the diaper is said right after the noun ("diaper wet", "her diaper
+  wet", "diaper dirty", "the diaper poopy", "diaper soiled"), "gone" and "down" ("gone to sleep", "down for a nap") and
+  the -s forms ("starts nursing", "nursing starts", "nap starts", "stops nursing", "nursing stops") are statements.
+  "wet diaper", "dirty diaper", "wet and dirty diaper", "diaper change wet" and "diaper both" still write; pt-BR "fralda
+  molhada" and "fralda suja" are noun forms (the adjective follows the noun in Portuguese) and still write.
+- *-ed adjectives before the diaper.* "soiled", "soaked" and "mixed" right before "diaper" / "nappy" are a noun form
+  ("soiled nappy", "mixed diaper" write); after it ("diaper soiled") they stay a statement.
+- *"madeira de" in the wake mode.* With the reading in the tokenizer, the wake mode's lenient n-best rule (an alternative
+  with an unexplained word agrees when the parser v0 reads the same command in it) wrote ["madeira de 120", "comprei
+  madeira de 120"] at once. The reading moved to tap and speak only (`voice/tapParser.ts` `tapHeard`, a rewrite of each
+  alternative before every rule reads it; the guided test shares it), the stricter and simpler choice: the wake mode
+  never reads "madeira" (its Vosk grammar never holds it), so "lótis, madeira de 120" writes nothing. Tap and speak keeps
+  the approved readings and refuses the same lists (`alternatives_disagree`). "de forma" and "pegou um sono" stay in the
+  tokenizer, shared.
+
+Pinned changes: `en-var` vector "diaper both" is unchanged, one more English audit command refuses ("down for a nap"),
+"soiled nappy" and "mixed nappy" write again; vector `hf-80` ("Madeira de 210") is no command of the parser v0 any
+more and `hf-81` is refused by the strict parser, both written by tap and speak. Tests: the fix round 1 blocks of
+`tapQuestions.test.ts` (both modes, the whole "just did" family and what each one means, every log); 46 of them fail on
+the code before the round.
 
 **Tests.** `handsFree/tapQuestions.test.ts`: every question-shaped command of both languages (subject, "já" / "already" /
 "just" variants) in every log, with and without running timers, alone and anywhere in the n-best list, writes nothing,

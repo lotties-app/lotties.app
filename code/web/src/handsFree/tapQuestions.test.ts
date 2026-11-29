@@ -14,6 +14,8 @@ import {
   type HandsFreePlan,
 } from './handsFreeRules';
 import { tapGate } from './tapRules';
+import { parseWakeAlternatives } from './wakeParser';
+import { planWake, understandWake, wakeTier } from './wakeRules';
 
 /*
  * The question rule of tap and speak (docs/design/49b-hands-free-logging.md section 3c): an iPhone in pt-BR wrote no "?"
@@ -499,5 +501,228 @@ describe('what the report heard and must still refuse', () => {
     'fim da aula',
   ])('"%s" writes nothing, in any log', (text) => {
     expect(writesSomewhere('pt-BR', text), text).toBe(0);
+  });
+});
+
+/* ---------- fix round 1 (an independent tester's findings) ---------- */
+
+const WAKE: Readonly<Record<SpeechLocale, string>> = { 'pt-BR': 'lótis, ', en: 'Lotties, ' };
+
+/** What the wake mode does with `text` in every log: the command it reads and the tier of each plan that writes. */
+function wakeIn(locale: SpeechLocale, ...alternatives: string[]) {
+  return LOGS().map((ctx) => {
+    const understood = understandWake(
+      {
+        alternatives: alternatives.map((a) => WAKE[locale] + a),
+        confidences: alternatives.map(() => null),
+      },
+      { locale, units: 'metric', events: ctx.events, types: ctx.types },
+    );
+    if (!understood.ok || 'session' in understood)
+      return { command: null, writes: [], tier: 'none' };
+    const plan = planWake(understood.command, ctx);
+    const tier = wakeTier(plan, ctx, {
+      noisy: false,
+      amountsAgree: understood.amountsAgree,
+      statement: understood.statement,
+    }).tier;
+    return { command: understood.command, writes: plan.writes, tier };
+  });
+}
+
+/** What each "just did" verb means: the command it may become (after a spoken "sim" in the wake mode). */
+const JUST_DID_VERBS: readonly (readonly [string, HandsFreeCommand['kind']])[] = [
+  ['dormir', 'sleep_start'],
+  ['dormir agora', 'sleep_start'],
+  ['adormecer', 'sleep_start'],
+  ['pegar no sono', 'sleep_start'],
+  ['acordar', 'sleep_end'],
+  ['mamar', 'nursing_stop'],
+  ['fazer xixi', 'diaper'],
+  ['fazer cocô', 'diaper'],
+  ['tomar mamadeira de 120', 'bottle'],
+  ['tomar a mamadeira', 'bottle'],
+];
+const JUST_DID_FORMS = ['acaba', 'acabou', 'acabei', 'acabamos', 'terminou', 'termina', 'terminei'];
+const JUST_DID: readonly (readonly [string, HandsFreeCommand['kind']])[] = [
+  ...JUST_DID_FORMS.flatMap((form) =>
+    JUST_DID_VERBS.map(([verb, kind]) => [`${form} de ${verb}`, kind] as const),
+  ),
+  ['bebezinha acaba de dormir', 'sleep_start'],
+  ['ela acaba de dormir', 'sleep_start'],
+  ['o bebê acaba de mamar', 'nursing_stop'],
+];
+
+describe('fix round 1: "acaba de" / "termina de" + a verb (pt-BR)', () => {
+  it.each(JUST_DID.map(([text, kind]) => [text, kind] as const))(
+    '"%s" never writes at once in tap and speak',
+    (text) => {
+      expect(writesSomewhere('pt-BR', text), text).toBe(0);
+      for (const clean of ['fim do sono', 'início do sono', 'fralda de xixi', 'fim da mamada']) {
+        expect(writesSomewhere('pt-BR', clean, text), `${clean} / ${text}`).toBe(0);
+      }
+    },
+  );
+
+  it.each(JUST_DID.map(([text, kind]) => [text, kind] as const))(
+    '"%s" in the wake mode: asked first or refused, never the opposite action',
+    (text, kind) => {
+      for (const reading of wakeIn('pt-BR', text)) {
+        if (reading.command === null) continue;
+        // Never written at once, and what a "sim" would write is what the words mean.
+        if (reading.writes.length > 0) expect(reading.tier, text).toBe('B');
+        expect(reading.command.kind, text).toBe(kind);
+        // Falling asleep never stops a sleep; a stop never starts one.
+        const ops = reading.writes.map((w) => w.op);
+        if (kind === 'sleep_start') expect(ops, text).not.toContain('stop');
+        // A stop never starts anything (the wake-up marker it logs is an instant, never a running timer).
+        const startsTimer = reading.writes.some((w) => w.op === 'create' && w.endedAt === null);
+        if (kind === 'sleep_end' || kind === 'nursing_stop') expect(startsTimer, text).toBe(false);
+      }
+    },
+  );
+
+  it('"acaba de dormir" no longer ends the running sleep (it once did, in both modes)', () => {
+    const ctx = context(NOW, [sleep()]);
+    expect(tapPlan(ctx, 'pt-BR', 'acaba de dormir').writes).toEqual([]);
+    expect(
+      parseTapAlternatives(['acaba de dormir'], { locale: 'pt-BR', units: 'metric' }).result,
+    ).toEqual({ outcome: 'not_understood', reason: 'may_be_question' });
+    const wake = parseWakeAlternatives([`${WAKE['pt-BR']}acaba de dormir`], {
+      locale: 'pt-BR',
+      units: 'metric',
+      running: { sleep: true },
+    });
+    expect(wake.result).toEqual({ outcome: 'command', command: { kind: 'sleep_start' } });
+    expect(wake.statement).toBe(true);
+    // A "just did" no phrase reads (its meaning cannot be told apart) is refused in both modes.
+    for (const text of [
+      'termina de dormir',
+      'terminou de acordar',
+      'acabei de mamar',
+      'acabamos de dormir',
+    ]) {
+      expect(
+        parseTapAlternatives([text], { locale: 'pt-BR', units: 'metric' }).result,
+        text,
+      ).toEqual({ outcome: 'not_understood', reason: 'report' });
+      expect(
+        wakeIn('pt-BR', text).every((r) => r.command === null),
+        text,
+      ).toBe(true);
+    }
+  });
+
+  it('keeps the imperatives and the noun forms writing at once', () => {
+    for (const [text, events, code] of [
+      ['termina a mamada', [nursing()], 'nursing_stopped'],
+      ['terminar a mamada', [nursing()], 'nursing_stopped'],
+      ['encerra o sono', [sleep()], 'sleep_ended'],
+      ['fim do sono', [sleep()], 'sleep_ended'],
+      ['fim da mamada', [nursing()], 'nursing_stopped'],
+    ] as const) {
+      expect(tapPlan(context(NOW, [...events]), 'pt-BR', text).outcome.code, text).toBe(code);
+      expect(
+        wakeIn('pt-BR', text).some((r) => r.writes.length > 0 && r.tier === 'A'),
+        text,
+      ).toBe(true);
+    }
+  });
+});
+
+describe('fix round 1: the baby words of the fillers are subjects (pt-BR)', () => {
+  it.each([
+    'bebezinha dormiu',
+    'bebezinho acordou',
+    'neneca dormiu',
+    'a bebezinha fez xixi',
+    'neneca acordou',
+    // No past verb: only the subject makes these statements ("a bebezinha, fralda de xixi?").
+    'bebezinha fralda de xixi',
+    'neneca peito esquerdo',
+    'bebezinho mamadeira de 120',
+  ])('"%s" never writes at once', (text) => {
+    expect(statementShaped(text, 'pt-BR', false), text).toBe(true);
+    expect(writesSomewhere('pt-BR', text), text).toBe(0);
+    expect(
+      wakeIn('pt-BR', text).every((r) => r.writes.length === 0 || r.tier === 'B'),
+      text,
+    ).toBe(true);
+  });
+});
+
+describe('fix round 1: copula-less and -s forms (English) are statements', () => {
+  it.each([
+    'diaper wet',
+    'her diaper wet',
+    'diaper dirty',
+    'the diaper poopy',
+    'nappy wet',
+    'diaper soiled',
+    'gone to sleep',
+    'down for a nap',
+    'starts nursing',
+    'nursing starts',
+    'nap starts',
+    'stops nursing',
+    'nursing stops',
+  ])('"%s" never writes at once', (text) => {
+    expect(statementShaped(text, 'en', false), text).toBe(true);
+    expect(writesSomewhere('en', text), text).toBe(0);
+    expect(
+      wakeIn('en', text).every((r) => r.writes.length === 0 || r.tier === 'B'),
+      text,
+    ).toBe(true);
+  });
+
+  it.each([
+    ['wet diaper', 'en'],
+    ['dirty diaper', 'en'],
+    ['wet and dirty diaper', 'en'],
+    ['soiled diaper', 'en'],
+    ['soiled nappy', 'en'],
+    ['soaked diaper', 'en'],
+    ['mixed diaper', 'en'],
+    ['mixed nappy', 'en'],
+    ['fralda molhada', 'pt-BR'],
+    ['fralda suja', 'pt-BR'],
+  ] as const)('"%s" (%s) is a noun form and writes at once', (text, locale) => {
+    expect(statementShaped(text, locale, false), text).toBe(false);
+    expect(tapPlan(context(NOW, []), locale, text).outcome.code, text).toBe('diaper_logged');
+  });
+});
+
+describe('fix round 1: "madeira de" + a number is read by tap and speak only', () => {
+  const wakeReads = (...alternatives: string[]) =>
+    parseWakeAlternatives(
+      alternatives.map((a) => WAKE['pt-BR'] + a),
+      { locale: 'pt-BR', units: 'metric' },
+    ).result;
+
+  it('the wake mode writes nothing for a list with "madeira" (its lenient n-best rule could let one through)', () => {
+    for (const alternatives of [
+      ['madeira de 120', 'comprei madeira de 120'],
+      ['madeira de 120', 'madeira de 120 metros'],
+      ['madeira de 120', 'a madeira de 120 reais'],
+      ['madeira de 120'],
+      ['Madeira de 210'],
+    ]) {
+      expect(wakeReads(...alternatives).outcome, alternatives.join(' / ')).not.toBe('command');
+      expect(wakeIn('pt-BR', ...alternatives).every((r) => r.writes.length === 0)).toBe(true);
+    }
+  });
+
+  it('tap and speak keeps the approved readings and refuses the same lists', () => {
+    expect(tapPlan(context(NOW, []), 'pt-BR', 'Madeira de 210').outcome.code).toBe('bottle_logged');
+    expect(
+      tapPlan(context(NOW, []), 'pt-BR', 'A madeira de 100 de leite materno').outcome,
+    ).toMatchObject({ code: 'bottle_logged', content: 'breast_milk' });
+    for (const second of [
+      'comprei madeira de 120',
+      'madeira de 120 metros',
+      'a madeira de 120 reais',
+    ]) {
+      expect(writesSomewhere('pt-BR', 'madeira de 120', second), second).toBe(0);
+    }
   });
 });

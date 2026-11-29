@@ -20,7 +20,8 @@ import { tokenize, type Tokenized } from './tokens';
  * Every refusal of the tap parser stays and wins. Added:
  * - `medication`: the longer medicine and dose list of strictLexicon.ts, or a dose verb with a temperature;
  * - `fragment`: a command never starts with "de", "da", "com"... (the rest of "lotes de fralda" on TV);
- * - `report`: another form of a request verb ("marcou"), or a past feed verb outside a bottle ("acordou e mamou");
+ * - `report`: another form of a request verb ("marcou"), a past feed verb outside a bottle ("acordou e mamou"), or
+ *   "acabar" / "terminar" + "de" + a verb that no "just did" phrase reads ("termina de dormir", tokens.ts);
  * - `state`: a copula or a gerund ("ela está dormindo"), except in the two questions (they only read);
  * - `unknown_word`: a word no command has (the closed vocabulary), or a sequence word outside its sequence;
  * - `cut_number`: a number cut after its connector ("mamadeira de cento e");
@@ -191,6 +192,8 @@ export function parseCommandStrict(
     (parsed.command.kind === 'ask_last_feed' || parsed.command.kind === 'ask_milk_today');
   if (!asks) {
     if (t.words.some((word) => strict.requestReports.has(word))) return refuse('report');
+    // "termina de dormir", "acabei de mamar": a "just did" no phrase reads (voice/tokens.ts `JUST_DID`).
+    if (t.unreadJustDid) return refuse('report');
     const pastFeed =
       parsed.outcome === 'command' &&
       parsed.command.kind !== 'bottle' &&

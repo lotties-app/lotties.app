@@ -17,7 +17,9 @@ import { tokenize } from './tokens';
  * forms in -ou, -eu, -iu and the irregular ones; English -ed forms and the irregular past and auxiliaries), a subject
  * ("ela", "ele", "she", "he", "baby"...) or "já" / "already" / "just". A noun form ("mamadeira de 120", "fralda de xixi",
  * "peito esquerdo", "wet diaper", "bottle of 120 ml") or an imperative or infinitive ("pausa a mamada", "desfazer",
- * "stop nursing", "pause sleep", "undo") is a clear command. A request verb before it ("marque que ela dormiu", "log a
+ * "stop nursing", "pause sleep", "undo") is a clear command; so is an -ed adjective right before the diaper ("soiled
+ * diaper"), while what the diaper is said after it ("diaper wet", "diaper soiled") is a statement with its copula left
+ * out, and so are "gone" / "down" ("gone to sleep", "down for a nap") and the -s forms ("starts nursing"). A request verb before it ("marque que ela dormiu", "log a
  * wet diaper", "registre ...") makes any sentence a clear command: the person asked for a write. Numbers are never read
  * as words ("one hundred" ends in -ed). Pure, no I/O.
  */
@@ -82,10 +84,32 @@ const EN_FINITE = new Set([
   'begun',
   // A stop said without its verb ("sleep over", "nap over", "nursing over"): the copula left out, still a statement.
   'over',
+  // Copula-less "(she's) gone to sleep", "(she's) down for a nap" (fix round 1).
+  'gone',
+  'down',
+  // Present forms in -s: "starts nursing", "nursing stops", "nap starts" (fix round 1).
+  'starts',
+  'stops',
+  'ends',
+  'begins',
+  'finishes',
+  'wakes',
+  'falls',
+  'goes',
 ]);
 
+/** English diaper nouns, and what a diaper is: after the noun the copula is left out ("diaper wet", fix round 1). */
+const EN_DIAPER = new Set(['diaper', 'diapers', 'nappy', 'nappies']);
+const EN_DIAPER_STATES = new Set(['wet', 'dirty', 'poopy', 'soiled', 'soaked', 'messy', 'mixed']);
+/** -ed adjectives that are a noun form right before a diaper noun ("soiled diaper", "mixed nappy"). */
+const EN_DIAPER_ADJECTIVES = new Set(['soiled', 'soaked', 'mixed']);
+
 const SUBJECTS: Readonly<Record<SpeechLocale, ReadonlySet<string>>> = {
-  'pt-BR': new Set(['ela', 'ele', 'bebe', 'nenem', 'nene', 'eu', 'nos', 'voce', 'gente']),
+  'pt-BR': new Set([
+    ...['ela', 'ele', 'bebe', 'nenem', 'nene', 'eu', 'nos', 'voce', 'gente'],
+    // The baby words of the parser's fillers (voice/lexicon.ts), fix round 1.
+    ...['bebezinha', 'bebezinho', 'neneca'],
+  ]),
   en: new Set(['she', 'he', 'baby', 'it', 'they', 'i', 'we', 'you']),
 };
 
@@ -100,11 +124,16 @@ const ALREADY: Readonly<Record<SpeechLocale, ReadonlySet<string>>> = {
  */
 const EN_NOT_PAST: ReadonlySet<string> = new Set(['feed', 'breastfeed']);
 
-function finite(word: string, locale: SpeechLocale): boolean {
+function finite(word: string, locale: SpeechLocale, next: string | undefined): boolean {
   if (locale === 'pt-BR')
     return (word.length > 3 && /(ou|eu|iu)$/.test(word)) || PT_FINITE.has(word);
+  if (EN_DIAPER_ADJECTIVES.has(word) && EN_DIAPER.has(next ?? '')) return false;
   return (/^[a-z]{2,}ed$/.test(word) && !EN_NOT_PAST.has(word)) || EN_FINITE.has(word);
 }
+
+/** English: what the diaper is said right after the noun ("diaper wet", "her diaper dirty", "the diaper poopy"). */
+const stateAfterDiaper = (word: string, next: string | undefined, locale: SpeechLocale) =>
+  locale === 'en' && EN_DIAPER.has(word) && EN_DIAPER_STATES.has(next ?? '');
 
 /** The words of `text` the rule reads (normalized, numbers left out). */
 function wordsOf(text: string, locale: SpeechLocale): string[] {
@@ -125,6 +154,10 @@ export function statementShaped(rest: string, locale: SpeechLocale, requested: b
   if (requested) return false;
   const words = wordsOf(rest, locale);
   return words.some(
-    (word) => finite(word, locale) || SUBJECTS[locale].has(word) || ALREADY[locale].has(word),
+    (word, i) =>
+      finite(word, locale, words[i + 1]) ||
+      stateAfterDiaper(word, words[i + 1], locale) ||
+      SUBJECTS[locale].has(word) ||
+      ALREADY[locale].has(word),
   );
 }

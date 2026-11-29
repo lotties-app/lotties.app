@@ -212,6 +212,7 @@ const QUESTION_REFUSED: string[] = [
   'went down',
   'she went down',
   'went down for a nap',
+  'down for a nap',
   'nap started',
   'sleep started',
   'went to sleep',
@@ -230,8 +231,6 @@ const QUESTION_REFUSED: string[] = [
   'she did a poo',
   'she did a wee',
   'changed a wet nappy',
-  'soiled nappy',
-  'mixed nappy',
 ];
 
 /** Whether `text` is refused as a possible question in some log (and writes in none: `verdict`). */

@@ -197,8 +197,9 @@ than one unknown word in one that names no command) all log nothing. Other phras
 question mark (an iPhone in Portuguese wrote none for "quanto leite ela tomou hoje", "quando foi a última mamada" or "que
 horas são"), so "ela dormiu?" asked by intonation reaches Lotties as "ela dormiu". Hands-free has no spoken "yes" to ask
 with, so a command worded as a statement (a past verb such as "dormiu", "acordou", "fez", "parou", "terminou", "tomou",
-"deu", "troquei"; "fell", "woke", "pooped", "peed", "had", "drank", "done", "finished", "changed", "over"; a subject such
-as "ela", "ele", "o bebê", "she", "he", "baby"; or "já", "already", "just") logs nothing and the screen says to say the
+"deu", "troquei", and "acaba de dormir", "acabou de mamar"; "fell", "woke", "pooped", "peed", "had", "drank", "done",
+"finished", "changed", "over", "gone", "starts", "stops"; what the diaper is said after it, "diaper wet"; a subject such
+as "ela", "ele", "o bebê", "bebezinha", "she", "he", "baby"; or "já", "already", "just") logs nothing and the screen says to say the
 command alone. Say it as a noun or an order: "início do sono", "fim do sono", "fralda de xixi", "fim da mamada";
 "asleep", "end of sleep", "wet diaper", "stop nursing". The two questions still answer, and "undo" / "desfazer" still
 undo. The wake word mode (section 5b) asks a spoken "yes" for the same sentences instead.

@@ -4,7 +4,7 @@ import { readNumbers, type SpeechLocale, type Token } from './numberWords';
  * Text to tokens for the hands-free parser: lower case, accents removed ("cocô" -> "coco"), English
  * contractions opened ("didn't" -> "did not"), punctuation dropped (a question mark is remembered),
  * multi-word names joined ("leite materno" -> one token, so "peito" in "leite do peito" is not a
- * breast side), "acabou de dormir" read as "dormiu", then numbers read (numberWords.ts). Pure.
+ * breast side), "acabou de dormir" read as "dormiu" (`JUST_DID`), then numbers read (numberWords.ts). Pure.
  */
 
 /** Joined names: content of a bottle and the fluid ounce. */
@@ -16,6 +16,40 @@ export const APPROX = '§approx';
 export const CLOCK = '§clock';
 
 type Phrase = readonly [readonly string[], readonly string[]];
+
+/**
+ * "Just did" (pt-BR): "acabou de dormir" / "acaba de dormir" is "dormiu", the event happened now; "acabou de mamar",
+ * "acaba de mamar", "terminou de mamar" and "termina de mamar" are "parou de mamar" (docs/design/49b section 3c, fix
+ * round 1). Each becomes its finite past, so it is a statement that could be a question (voice/statementShape.ts) and
+ * never the opposite action ("acaba de dormir" once ended the running sleep). Any other "acabar" / "terminar" + "de" +
+ * a verb is read by nobody: `Tokenized.unreadJustDid`.
+ */
+const JUST_DID: readonly Phrase[] = (['acabou', 'acaba'] as const)
+  .flatMap((form): Phrase[] => [
+    [
+      [form, 'de', 'pegar', 'no', 'sono'],
+      ['pegou', 'no', 'sono'],
+    ],
+    [[form, 'de', 'dormir'], ['dormiu']],
+    [[form, 'de', 'adormecer'], ['adormeceu']],
+    [[form, 'de', 'acordar'], ['acordou']],
+    [
+      [form, 'de', 'mamar'],
+      ['parou', 'de', 'mamar'],
+    ],
+    [[form, 'de', 'fazer'], ['fez']],
+  ])
+  .concat(
+    (['terminou', 'termina'] as const).map((form): Phrase => [
+      [form, 'de', 'mamar'],
+      ['parou', 'de', 'mamar'],
+    ]),
+  );
+
+/** A form of "acabar" or "terminar" ("acabei", "acabamos", "termina", "terminando"...). */
+const JUST_DID_VERB = /^(acab|termin)[a-z]*$/;
+/** An infinitive ("dormir", "tomar", "fazer"). */
+const INFINITIVE = /^[a-z]{2,}(ar|er|ir)$/;
 
 /** Longest first within a locale; applied left to right. */
 const PHRASES: Readonly<Record<SpeechLocale, readonly Phrase[]>> = {
@@ -36,24 +70,12 @@ const PHRASES: Readonly<Record<SpeechLocale, readonly Phrase[]>> = {
     [['aproximadamente'], [APPROX]],
     [['uns'], [APPROX]],
     [['umas'], [APPROX]],
-    // "Just did": the event happened now.
-    [
-      ['acabou', 'de', 'pegar', 'no', 'sono'],
-      ['pegou', 'no', 'sono'],
-    ],
+    ...JUST_DID,
     // An iPhone hearing of "pegou no sono" (docs/design/49b section 3c): only this exact verb sequence.
     [
       ['pegou', 'um', 'sono'],
       ['pegou', 'no', 'sono'],
     ],
-    [['acabou', 'de', 'dormir'], ['dormiu']],
-    [['acabou', 'de', 'adormecer'], ['adormeceu']],
-    [['acabou', 'de', 'acordar'], ['acordou']],
-    [
-      ['acabou', 'de', 'mamar'],
-      ['parou', 'de', 'mamar'],
-    ],
-    [['acabou', 'de', 'fazer'], ['fez']],
   ],
   en: [
     [['breast', 'milk'], [BREAST_MILK]],
@@ -91,6 +113,11 @@ export interface Tokenized {
   words: string[];
   questionMark: boolean;
   invalidNumber: boolean;
+  /**
+   * pt-BR: "acabar" / "terminar" + "de" + a verb that no "just did" phrase reads ("termina de dormir", "acabei de
+   * mamar", "acaba de tomar a mamadeira"): what it means cannot be told apart, so the strict parser refuses it.
+   */
+  unreadJustDid: boolean;
 }
 
 function replacePhrases(words: readonly string[], phrases: readonly Phrase[]): string[] {
@@ -136,12 +163,19 @@ export function tokenize(
   const raw = normalized.match(/§[a-z]+|\d+(?:[.,]\d+)*|[a-z]+/g) ?? [];
   const joined = replacePhrases(raw, PHRASES[locale]);
   const read = readNumbers(joined, locale, isUnit);
-  const tokens = locale === 'pt-BR' ? bottleMishearings(read.tokens, isUnit) : read.tokens;
+  const tokens = locale === 'pt-BR' ? formulaMishearing(read.tokens, isUnit) : read.tokens;
+  const unreadJustDid =
+    locale === 'pt-BR' &&
+    joined.some(
+      (word, i) =>
+        JUST_DID_VERB.test(word) && joined[i + 1] === 'de' && INFINITIVE.test(joined[i + 2] ?? ''),
+    );
   return {
     tokens,
     words: tokens.map((token) => token.text),
     questionMark,
     invalidNumber: read.invalid,
+    unreadJustDid,
   };
 }
 
@@ -151,22 +185,17 @@ const isNumber = (token: Token | undefined) => token?.value !== undefined;
 const PT_BOTTLE = new Set(['mamadeira', 'mamadeirinha']);
 
 /**
- * Two pt-BR mishearings of a bottle by the iPhone's recogniser (docs/design/49b section 3c), read as what was said only
- * in their one position, after the numbers are read, so every strict rule still applies to the result:
- * - "madeira de" right before a number is "mamadeira de" ("madeira de 210", "a madeira de 100 de leite materno");
- *   "madeira" anywhere else stays a word no command has;
- * - "de forma" as the last two words, right after a bottle amount ("mamadeira de 60 ml de forma"), is "de fórmula";
- *   "de forma" anywhere else ("de forma nenhuma", "de forma errada") stays as it is.
+ * A pt-BR mishearing of a formula bottle by the iPhone's recogniser (docs/design/49b section 3c), read as what was said
+ * only in its one position, after the numbers are read, so every strict rule still applies to the result: "de forma"
+ * as the last two words, right after a bottle amount ("mamadeira de 60 ml de forma"), is "de fórmula"; "de forma"
+ * anywhere else ("de forma nenhuma", "de forma errada") stays as it is. ("madeira de" + a number is read by tap and
+ * speak only: voice/tapParser.ts `tapHeard`.)
  */
-function bottleMishearings(
+function formulaMishearing(
   tokens: readonly Token[],
   isUnit: (word: string | undefined) => boolean,
 ): Token[] {
-  const out = tokens.map((token, i) =>
-    token.text === 'madeira' && tokens[i + 1]?.text === 'de' && isNumber(tokens[i + 2])
-      ? { text: 'mamadeira' }
-      : token,
-  );
+  const out = [...tokens];
   const last = out.length - 1;
   if (out[last]?.text !== 'forma' || out[last - 1]?.text !== 'de') return out;
   // Before "de forma": the amount, with or without its unit, right after "mamadeira de".

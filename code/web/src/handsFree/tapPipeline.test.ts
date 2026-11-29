@@ -687,7 +687,7 @@ describe('the tap vectors through tap and speak', () => {
   const commands = (vectors.cases as VectorCase[]).filter((c) => c.expect.kind !== undefined);
 
   it('reads every command vector as before, except the ones listed', () => {
-    expect(commands).toHaveLength(156);
+    expect(commands).toHaveLength(155);
     const refused: Record<string, string> = {};
     for (const c of commands) {
       const events = [

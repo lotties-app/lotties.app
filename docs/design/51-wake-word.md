@@ -739,7 +739,13 @@ or one that happened while the app was closed, the reason until dismissed (with 
   `tapGate` passes the `statement` signal so the plan check refuses it too. `duplicate` is still never asked for at the
   tap. The rule's one change in this round (`feed` and `breastfeed` are no past forms) also reaches the wake mode:
   "Lotties, pause the feed" and "Lotties, breastfeed" are tier A again. The iOS queue (`needsConfirmation`) does not see
-  the wording: the iOS core must apply `statementShaped` at speak time when it is built (T10).
+  the wording: the iOS core must apply `statementShaped` at speak time when it is built (T10). Fix round 1 of that
+  change (49b section 3c) also reaches the wake mode: "acaba de dormir" was a stop of the running sleep at tier A and is
+  now the sleep start it means, asked first; "acabou de" / "acaba de" + a verb reads as its finite past (asked first),
+  every other "acabar" / "terminar" + "de" + a verb is refused (`report`); "bebezinha", "bebezinho", "neneca", the
+  English copula-less forms ("diaper wet", "gone to sleep", "down for a nap") and the -s forms ("starts nursing") ask
+  first; "soiled", "soaked", "mixed" right before "diaper" / "nappy" are tier A; and the wake mode never reads "madeira"
+  as "mamadeira" (tap and speak only), so ["madeira de 120", "comprei madeira de 120"] writes nothing.
 - Left as they are (tester's list): a claim that hangs keeps the queue waiting (native's deadline then speaks the
   timeout sentence; nothing is written); the Lottie name case (owner); the Android foreground start error code.
 
