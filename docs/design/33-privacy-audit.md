@@ -848,3 +848,58 @@ Open points (not decided here):
   claim an assistant's name. Not changed here.
 - The store forms of section 21 stay open; App Review notes should now say the feature logs entries.
 
+
+## 23. Hands-free pauses and resumes running timers (2026-11-28, policy 20)
+
+Status: **experimental, phone apps only, off by default**, as sections 21 and 22. Owner decision of 2026-11-28:
+hands-free gets "pause" and "resume", and both work on running timers made by anyone, not only on entries hands-free
+created (docs/design/49b-hands-free-logging.md section 4a).
+
+What changed for privacy:
+
+- **A sentence of policy 19 became false.** It said that, apart from stopping a running feed or sleep, hands-free never
+  changes or deletes what someone else logged. Now it may also pause or resume a running breastfeed, bottle, sleep or
+  night waking that another person started. Policy 20 says, in both languages (data row `handsFree`, purpose cell): it can
+  stop a running breastfeed or sleep (with its night wakings), and pause or resume a running breastfeed, bottle, sleep or
+  night waking, including one another person started, without changing anything else someone logged; such an entry is
+  marked as changed by hands-free; it never deletes what someone else logged; the purpose names stopping, pausing and
+  resuming; an earlier hands-free opt-in is asked again; the device-storage line says the undo slot may hold that the
+  last action was a stop, a pause or a resume. `dataFlows.ts` (`savedEntries: 'spokenCommands'` doc) and
+  `dataFlows.test.ts` pin each sentence and that the old claim ("Apart from that stop", "finished by hands-free") is gone.
+- **New stored data: none of a new kind.** A pause or resume writes the same payload members a tap on Pause or Resume
+  writes (`paused_at`, `paused_seconds`, `pause_count`, a bottle's `segments`, a breastfeed's `side_since`; the exact list
+  per kind is design 49b section 4a) plus the existing origin member `updated_via: "handsfree"` on another origin's
+  entry. The undo slot (`lotties.hands-free.last-write`) gains the kinds `paused` / `resumed` (account, baby, time; no
+  event id).
+- **Not stored, as before:** the audio, the recognised text, the n-best list.
+- **No new recipient, third party or server call:** the writes are the existing synced `PUT /babies/{id}/events/{eventId}`;
+  the server accepts them with the existing rules (`RunningEventControl`, `AppOrigin.Sanitize`), unchanged.
+- **Who sees the change:** everyone who sees that baby sees the paused or resumed timer, as after a tap. On an entry
+  made in the app, the origin line reads "Changed by Hands-free" (it read "Finished by Hands-free" before, which would be
+  false on a timer that still runs); on an entry an assistant made, the created mark wins and the line still reads
+  "Added by Alexa" (Siri, Android), while the payload carries `updated_via: "handsfree"` (`events/AssistantOriginNote.tsx`).
+  The policy's sentence is about the mark ("such an entry is marked as changed by hands-free"), not the visible line, and
+  holds in both cases.
+- **The opt-in does not carry over:** the stored value is now `logs-pauses`; `on` (policy 18) and `logs` (policy 19) read
+  as off with "Hands-free changed: it now logs entries and can pause and resume running timers, also ones someone else
+  started", and the new explainer says it before she turns it on again. Nobody is opted in to more than she read.
+
+Facts, checked against `feat/handsfree-pause` on 2026-11-28:
+
+| Fact | Where in the code |
+| --- | --- |
+| The payload is the taps' own (`pausedPayload`, `resumedPayload`, also used by `pauseTimer` / `resumeTimer`); the runner writes with `pauseTimer` / `resumeTimer` and rolls back if the result differs from the plan | `timers/pausePayload.ts`, `db/eventCommands.ts`, `handsFree/handsFreeRunner.ts`, `handsFree/pauseRunner.test.ts` (twin store), `handsFree/onlyWriter.test.ts` |
+| Only the running state changes; paused time and count never decrease; a bottle's history only grows; nothing else is changed or filled | `handsFree/handsFreeRules.ts` `pausesOnly`, `handsFree/pauseRules.test.ts` |
+| Exactly one candidate or nothing; an ended or deleted entry is never written; other timers are never written | `handsFree/handsFreeRules.ts` `planPauseResume`, tests |
+| The app's lock (`canControlTimer`) and the API's rule (`isRunningControlChange`); Viewer and Doctor write nothing | `handsFree/handsFreeRules.ts`, tests |
+| Undo never reverts a pause or a resume | `handsFree/handsFreeRules.ts` `planUndo`, `handsFree/lastWrite.ts`, tests |
+| The old opt-in values read as off | `settings/voiceTestOptIn.ts`, `voiceLab/voiceLabRoute.test.tsx` |
+
+Version: **minor, policy 20, consent entry `2026-11-28.3`** (design 38 section 2, decision 3, and section 11), approved as
+minor by the owner (2026-11-28). Reasoning: no new kind of data, no new recipient, no change of rights, purpose of the
+service or controller; the change widens what an opt-in, experimental feature may do on a timer, and the feature asks
+again before it does it. Existing consents stay valid (the newest material entry is still `2026-11-15.1`). This is the
+recommended default, not a legal review: no lawyer has approved it.
+
+Open points (not decided here): the store forms and App Review notes of sections 21 and 22 should mention pause and
+resume when they are written.

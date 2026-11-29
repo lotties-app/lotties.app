@@ -519,6 +519,7 @@ describe('understanding: ambiguous, incomplete, low-confidence or unsupported in
       ok: true,
       command: { kind: 'diaper', diaper: 'wet' },
       index: 0,
+      amountsAgree: true,
     });
     expect(understand(heard('fralda de xixi', 0), base).ok).toBe(true);
     expect(understand(heard('fralda de xixi'), base).ok).toBe(true);
@@ -532,17 +533,24 @@ describe('understanding: ambiguous, incomplete, low-confidence or unsupported in
     });
   });
 
-  it('refuses a missing amount, an ambiguous stop, medicines and delete requests', () => {
+  it('refuses a missing amount, a bare stop, medicines and delete requests', () => {
     expect(understand(heard('mamadeira'), base)).toMatchObject({
       ok: false,
       outcome: { code: 'needs_amount' },
     });
+    // A bare "parou" never stops anything (the strict rules, design 49b section 3a): it says what to say instead.
     const both = [sleep(), nursing({ side: 'left' })];
-    expect(understand(heard('parou'), { ...base, events: both })).toMatchObject({
+    for (const events of [both, [both[1]], [both[0]]]) {
+      expect(understand(heard('parou'), { ...base, events })).toMatchObject({
+        ok: false,
+        outcome: { code: 'not_understood', reason: 'bare_stop' },
+      });
+    }
+    expect(understand(heard('parou'), base)).toMatchObject({
       ok: false,
-      outcome: { code: 'ambiguous' },
+      outcome: { code: 'not_understood', reason: 'no_running' },
     });
-    expect(understand(heard('parou'), { ...base, events: [both[1]] })).toMatchObject({
+    expect(understand(heard('parou de mamar'), { ...base, events: [both[1]] })).toMatchObject({
       ok: true,
       command: { kind: 'nursing_stop' },
     });

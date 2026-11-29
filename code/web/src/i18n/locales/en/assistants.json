@@ -41,7 +41,7 @@
       "finishedByAlexa": "Finished by Alexa",
       "finishedBySiri": "Finished by Siri",
       "finishedByAndroid": "Finished by Android voice",
-      "finishedByHandsFree": "Finished by Hands-free",
+      "changedByHandsFree": "Changed by Hands-free",
       "finishedByAssistant": "Finished by an AI assistant"
     },
     "deleteRequest": {

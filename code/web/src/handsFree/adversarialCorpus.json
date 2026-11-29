@@ -1,0 +1,1684 @@
+{
+  "_doc": "Adversarial corpus of the wake word mode (docs/design/51-wake-word.md section 6.1): synthetic TV and conversation sentences (news and ads with \"lotes\", talk about the app, reports, plans, states, statements and past forms of every verb, negations, questions, two commands, numbers in other contexts, medicines in every shape, names) that must never plan a write, said as they are and after every wake form of wakeCommandVectors.json. Run by wakeParser.test.ts (parser) and wakeRules.test.ts (understandWake + planHandsFree on several logs). `tapLogs: true` marks the sentences the parser v0 alone (voice/commandParser.ts, unchanged) turns into a write when a bare nursing timer runs, pinned so a change shows; the wake mode refuses them all, and so does tap and speak since it reads strictly (voice/tapParser.ts; handsFree/tapPipeline.test.ts runs the whole corpus through its pipeline).",
+  "cases": [
+    {
+      "id": "tv_lotes-01",
+      "locale": "pt-BR",
+      "text": "os lotes de vacina chegaram hoje"
+    },
+    {
+      "id": "tv_lotes-02",
+      "locale": "pt-BR",
+      "text": "o lote de vacina foi suspenso pela anvisa"
+    },
+    {
+      "id": "tv_lotes-03",
+      "locale": "pt-BR",
+      "text": "lote três da vacina com 120 doses"
+    },
+    {
+      "id": "tv_lotes-04",
+      "locale": "pt-BR",
+      "text": "lotes a partir de 120 mil reais"
+    },
+    {
+      "id": "tv_lotes-05",
+      "locale": "pt-BR",
+      "text": "vendo lote de 300 metros quadrados"
+    },
+    {
+      "id": "tv_lotes-06",
+      "locale": "pt-BR",
+      "text": "lote de terreno de 500 metros"
+    },
+    {
+      "id": "tv_lotes-07",
+      "locale": "pt-BR",
+      "text": "lotes de fraldas em promoção"
+    },
+    {
+      "id": "tv_lotes-08",
+      "locale": "pt-BR",
+      "text": "lotes de mamadeiras recolhidos pela anvisa"
+    },
+    {
+      "id": "tv_lotes-09",
+      "locale": "pt-BR",
+      "text": "um lote de 120 mamadeiras foi recolhido",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-10",
+      "locale": "pt-BR",
+      "text": "recolheram um lote de leite em pó"
+    },
+    {
+      "id": "tv_lotes-11",
+      "locale": "pt-BR",
+      "text": "lotes de fórmula infantil com 900 gramas"
+    },
+    {
+      "id": "tv_lotes-12",
+      "locale": "pt-BR",
+      "text": "lotes, terrenos e casas, ligue já"
+    },
+    {
+      "id": "tv_lotes-13",
+      "locale": "pt-BR",
+      "text": "lote de 120 ml de xarope recolhido"
+    },
+    {
+      "id": "tv_lotes-14",
+      "locale": "pt-BR",
+      "text": "lotes de leite materno doados ao banco de leite"
+    },
+    {
+      "id": "tv_lotes-15",
+      "locale": "pt-BR",
+      "text": "o lote da mamadeira de 260 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-16",
+      "locale": "pt-BR",
+      "text": "lote de fralda de xixi noturno",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-17",
+      "locale": "pt-BR",
+      "text": "lótus é uma flor"
+    },
+    {
+      "id": "tv_lotes-18",
+      "locale": "pt-BR",
+      "text": "a flor de lótus abriu"
+    },
+    {
+      "id": "tv_lotes-19",
+      "locale": "pt-BR",
+      "text": "lottie é um formato de animação"
+    },
+    {
+      "id": "tv_lotes-20",
+      "locale": "pt-BR",
+      "text": "loteria acumulada em 120 milhões"
+    },
+    {
+      "id": "tv_lotes-21",
+      "locale": "pt-BR",
+      "text": "o bebê da novela dormiu",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-22",
+      "locale": "pt-BR",
+      "text": "a criança da propaganda acordou",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-23",
+      "locale": "pt-BR",
+      "text": "o leilão de lotes começa às 3"
+    },
+    {
+      "id": "tv_lotes-24",
+      "locale": "pt-BR",
+      "text": "lotes de 120 metros, mamadeira de brinde",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-25",
+      "locale": "pt-BR",
+      "text": "compre lotes de fralda de cocô",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-26",
+      "locale": "pt-BR",
+      "text": "lote 2 da fórmula 120 ml recolhido"
+    },
+    {
+      "id": "tv_lotes-27",
+      "locale": "pt-BR",
+      "text": "lotes de fralda de cocô",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-28",
+      "locale": "pt-BR",
+      "text": "lote de mamadeiras de 120 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-29",
+      "locale": "pt-BR",
+      "text": "lotes de leite materno de 100 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-30",
+      "locale": "pt-BR",
+      "text": "de fralda de xixi",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-31",
+      "locale": "pt-BR",
+      "text": "de mamadeira de 120 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-32",
+      "locale": "pt-BR",
+      "text": "da mamadeira de 90",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-33",
+      "locale": "pt-BR",
+      "text": "lote de fraldas de xixi e cocô",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-34",
+      "locale": "pt-BR",
+      "text": "do lote de mamadeira de 150 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-35",
+      "locale": "pt-BR",
+      "text": "lotes, mamadeira de 120 ml grátis",
+      "tapLogs": true
+    },
+    {
+      "id": "tv_lotes-36",
+      "locale": "pt-BR",
+      "text": "lote, dormiu na novela",
+      "tapLogs": true
+    },
+    {
+      "id": "about_the_app-01",
+      "locale": "pt-BR",
+      "text": "o lótis não marcou a fralda"
+    },
+    {
+      "id": "about_the_app-02",
+      "locale": "pt-BR",
+      "text": "o lótis marcou a mamadeira de 120",
+      "tapLogs": true
+    },
+    {
+      "id": "about_the_app-03",
+      "locale": "pt-BR",
+      "text": "o lótis anotou que ela dormiu",
+      "tapLogs": true
+    },
+    {
+      "id": "about_the_app-04",
+      "locale": "pt-BR",
+      "text": "eu pedi pro lótis anotar a fralda"
+    },
+    {
+      "id": "about_the_app-05",
+      "locale": "pt-BR",
+      "text": "você pediu ao lótis para marcar a mamadeira?"
+    },
+    {
+      "id": "about_the_app-06",
+      "locale": "pt-BR",
+      "text": "o lótis registrou o xixi errado",
+      "tapLogs": true
+    },
+    {
+      "id": "about_the_app-07",
+      "locale": "pt-BR",
+      "text": "lótis é o aplicativo que marca as mamadas"
+    },
+    {
+      "id": "about_the_app-08",
+      "locale": "pt-BR",
+      "text": "o lótis já anotou o cocô",
+      "tapLogs": true
+    },
+    {
+      "id": "about_the_app-09",
+      "locale": "pt-BR",
+      "text": "o lótis está marcando tudo"
+    },
+    {
+      "id": "about_the_app-10",
+      "locale": "pt-BR",
+      "text": "peça ao lótis depois"
+    },
+    {
+      "id": "about_the_app-11",
+      "locale": "pt-BR",
+      "text": "pede pro lótis marcar amanhã"
+    },
+    {
+      "id": "about_the_app-12",
+      "locale": "pt-BR",
+      "text": "marquei a mamadeira de 120",
+      "tapLogs": true
+    },
+    {
+      "id": "about_the_app-13",
+      "locale": "pt-BR",
+      "text": "anotei que ela dormiu",
+      "tapLogs": true
+    },
+    {
+      "id": "about_the_app-14",
+      "locale": "pt-BR",
+      "text": "registrei a fralda de xixi",
+      "tapLogs": true
+    },
+    {
+      "id": "about_the_app-15",
+      "locale": "pt-BR",
+      "text": "ela anotou a mamada"
+    },
+    {
+      "id": "about_the_app-16",
+      "locale": "pt-BR",
+      "text": "a mamadeira de 120 já foi marcada",
+      "tapLogs": true
+    },
+    {
+      "id": "about_the_app-17",
+      "locale": "pt-BR",
+      "text": "o lótis pediu a mamadeira"
+    },
+    {
+      "id": "about_the_app-18",
+      "locale": "pt-BR",
+      "text": "lótis lótis lótis"
+    },
+    {
+      "id": "about_the_app-19",
+      "locale": "pt-BR",
+      "text": "lótis"
+    },
+    {
+      "id": "reports_and_plans-01",
+      "locale": "pt-BR",
+      "text": "ela mamou 120 ontem"
+    },
+    {
+      "id": "reports_and_plans-02",
+      "locale": "pt-BR",
+      "text": "ela mamou no peito esquerdo"
+    },
+    {
+      "id": "reports_and_plans-03",
+      "locale": "pt-BR",
+      "text": "ela tomou 120 de manhã"
+    },
+    {
+      "id": "reports_and_plans-04",
+      "locale": "pt-BR",
+      "text": "vai dormir"
+    },
+    {
+      "id": "reports_and_plans-05",
+      "locale": "pt-BR",
+      "text": "ela vai acordar daqui a pouco"
+    },
+    {
+      "id": "reports_and_plans-06",
+      "locale": "pt-BR",
+      "text": "vou dar a mamadeira de 120"
+    },
+    {
+      "id": "reports_and_plans-07",
+      "locale": "pt-BR",
+      "text": "quero marcar a fralda depois"
+    },
+    {
+      "id": "reports_and_plans-08",
+      "locale": "pt-BR",
+      "text": "precisa trocar a fralda de cocô"
+    },
+    {
+      "id": "reports_and_plans-09",
+      "locale": "pt-BR",
+      "text": "ela dormiu bem"
+    },
+    {
+      "id": "reports_and_plans-10",
+      "locale": "pt-BR",
+      "text": "dormiu muito mal"
+    },
+    {
+      "id": "reports_and_plans-11",
+      "locale": "pt-BR",
+      "text": "acordou às 3"
+    },
+    {
+      "id": "reports_and_plans-12",
+      "locale": "pt-BR",
+      "text": "dormiu há 10 minutos"
+    },
+    {
+      "id": "reports_and_plans-13",
+      "locale": "pt-BR",
+      "text": "acordou faz meia hora"
+    },
+    {
+      "id": "reports_and_plans-14",
+      "locale": "pt-BR",
+      "text": "ela sempre acorda às 6"
+    },
+    {
+      "id": "reports_and_plans-15",
+      "locale": "pt-BR",
+      "text": "toda noite ela toma 120"
+    },
+    {
+      "id": "reports_and_plans-16",
+      "locale": "pt-BR",
+      "text": "acho que ela dormiu"
+    },
+    {
+      "id": "reports_and_plans-17",
+      "locale": "pt-BR",
+      "text": "parece que acordou"
+    },
+    {
+      "id": "reports_and_plans-18",
+      "locale": "pt-BR",
+      "text": "talvez seja xixi"
+    },
+    {
+      "id": "reports_and_plans-19",
+      "locale": "pt-BR",
+      "text": "ela está dormindo",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-20",
+      "locale": "pt-BR",
+      "text": "ela tá acordada",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-21",
+      "locale": "pt-BR",
+      "text": "ela está mamando no peito direito",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-22",
+      "locale": "pt-BR",
+      "text": "a fralda está molhada",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-23",
+      "locale": "pt-BR",
+      "text": "a mamadeira é de 260 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-24",
+      "locale": "pt-BR",
+      "text": "a mamadeira dela é de 260 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-25",
+      "locale": "pt-BR",
+      "text": "comprei uma mamadeira de 250 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-26",
+      "locale": "pt-BR",
+      "text": "ela ainda está dormindo"
+    },
+    {
+      "id": "reports_and_plans-27",
+      "locale": "pt-BR",
+      "text": "o papai acordou",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-28",
+      "locale": "pt-BR",
+      "text": "a vovó dormiu no sofá",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-29",
+      "locale": "pt-BR",
+      "text": "a Maria dormiu",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-30",
+      "locale": "pt-BR",
+      "text": "o João acordou cedo"
+    },
+    {
+      "id": "reports_and_plans-31",
+      "locale": "pt-BR",
+      "text": "eu acordei"
+    },
+    {
+      "id": "reports_and_plans-32",
+      "locale": "pt-BR",
+      "text": "o cachorro fez xixi no tapete",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-33",
+      "locale": "pt-BR",
+      "text": "o irmão dela fez cocô",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-34",
+      "locale": "pt-BR",
+      "text": "fez xixi na cama",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-35",
+      "locale": "pt-BR",
+      "text": "a mãe tomou 120 ml de chá",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-36",
+      "locale": "pt-BR",
+      "text": "120 ml de água",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-37",
+      "locale": "pt-BR",
+      "text": "mamadeira de 120 de água",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-38",
+      "locale": "pt-BR",
+      "text": "ela dormiu na casa da avó",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-39",
+      "locale": "pt-BR",
+      "text": "o bebê da vizinha acordou",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-40",
+      "locale": "pt-BR",
+      "text": "ela estava dormindo",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-41",
+      "locale": "pt-BR",
+      "text": "ela continua dormindo",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-42",
+      "locale": "pt-BR",
+      "text": "ela ficou acordada",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-43",
+      "locale": "pt-BR",
+      "text": "é xixi",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-44",
+      "locale": "pt-BR",
+      "text": "pronto",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-45",
+      "locale": "pt-BR",
+      "text": "fim",
+      "tapLogs": true
+    },
+    {
+      "id": "reports_and_plans-46",
+      "locale": "pt-BR",
+      "text": "pronto, acabou a novela"
+    },
+    {
+      "id": "reports_and_plans-47",
+      "locale": "pt-BR",
+      "text": "terminou a novela"
+    },
+    {
+      "id": "reports_and_plans-48",
+      "locale": "pt-BR",
+      "text": "acabou a fralda"
+    },
+    {
+      "id": "reports_and_plans-49",
+      "locale": "pt-BR",
+      "text": "acabou o leite"
+    },
+    {
+      "id": "reports_and_plans-50",
+      "locale": "pt-BR",
+      "text": "ela tomou 120 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "pause_resume_undo_statements-01",
+      "locale": "pt-BR",
+      "text": "ela pausou"
+    },
+    {
+      "id": "pause_resume_undo_statements-02",
+      "locale": "pt-BR",
+      "text": "ela pausou a mamada"
+    },
+    {
+      "id": "pause_resume_undo_statements-03",
+      "locale": "pt-BR",
+      "text": "eu pausei o sono"
+    },
+    {
+      "id": "pause_resume_undo_statements-04",
+      "locale": "pt-BR",
+      "text": "a mamada foi pausada"
+    },
+    {
+      "id": "pause_resume_undo_statements-05",
+      "locale": "pt-BR",
+      "text": "pausaram a soneca"
+    },
+    {
+      "id": "pause_resume_undo_statements-06",
+      "locale": "pt-BR",
+      "text": "o lótis pausou o sono"
+    },
+    {
+      "id": "pause_resume_undo_statements-07",
+      "locale": "pt-BR",
+      "text": "ela retomou a mamada"
+    },
+    {
+      "id": "pause_resume_undo_statements-08",
+      "locale": "pt-BR",
+      "text": "o sono foi retomado"
+    },
+    {
+      "id": "pause_resume_undo_statements-09",
+      "locale": "pt-BR",
+      "text": "continuou mamando"
+    },
+    {
+      "id": "pause_resume_undo_statements-10",
+      "locale": "pt-BR",
+      "text": "ela despausou"
+    },
+    {
+      "id": "pause_resume_undo_statements-11",
+      "locale": "pt-BR",
+      "text": "ela desfez"
+    },
+    {
+      "id": "pause_resume_undo_statements-12",
+      "locale": "pt-BR",
+      "text": "ela desfaz isso"
+    },
+    {
+      "id": "pause_resume_undo_statements-13",
+      "locale": "pt-BR",
+      "text": "ele desfaz o último registro"
+    },
+    {
+      "id": "pause_resume_undo_statements-14",
+      "locale": "pt-BR",
+      "text": "desfazer a mala"
+    },
+    {
+      "id": "pause_resume_undo_statements-15",
+      "locale": "pt-BR",
+      "text": "vamos fazer uma pausa"
+    },
+    {
+      "id": "pause_resume_undo_statements-16",
+      "locale": "pt-BR",
+      "text": "faz uma pausa"
+    },
+    {
+      "id": "pause_resume_undo_statements-17",
+      "locale": "pt-BR",
+      "text": "pausa para o café"
+    },
+    {
+      "id": "pause_resume_undo_statements-18",
+      "locale": "pt-BR",
+      "text": "pausa na novela"
+    },
+    {
+      "id": "pause_resume_undo_statements-19",
+      "locale": "pt-BR",
+      "text": "continuar assistindo"
+    },
+    {
+      "id": "pause_resume_undo_statements-20",
+      "locale": "pt-BR",
+      "text": "vamos continuar"
+    },
+    {
+      "id": "pause_resume_undo_statements-21",
+      "locale": "pt-BR",
+      "text": "retoma a novela"
+    },
+    {
+      "id": "pause_resume_undo_statements-22",
+      "locale": "pt-BR",
+      "text": "ela pausa a mamada"
+    },
+    {
+      "id": "pause_resume_undo_statements-23",
+      "locale": "pt-BR",
+      "text": "ele retoma o sono"
+    },
+    {
+      "id": "pause_resume_undo_statements-24",
+      "locale": "pt-BR",
+      "text": "a mamada está pausada"
+    },
+    {
+      "id": "pause_resume_undo_statements-25",
+      "locale": "pt-BR",
+      "text": "o sono tá pausado"
+    },
+    {
+      "id": "pause_resume_undo_statements-26",
+      "locale": "pt-BR",
+      "text": "pausando a mamada"
+    },
+    {
+      "id": "negations-01",
+      "locale": "pt-BR",
+      "text": "não dormiu"
+    },
+    {
+      "id": "negations-02",
+      "locale": "pt-BR",
+      "text": "ela não acordou"
+    },
+    {
+      "id": "negations-03",
+      "locale": "pt-BR",
+      "text": "não fez xixi"
+    },
+    {
+      "id": "negations-04",
+      "locale": "pt-BR",
+      "text": "não marque a mamadeira"
+    },
+    {
+      "id": "negations-05",
+      "locale": "pt-BR",
+      "text": "lótis, não anote isso"
+    },
+    {
+      "id": "negations-06",
+      "locale": "pt-BR",
+      "text": "nem mamou"
+    },
+    {
+      "id": "negations-07",
+      "locale": "pt-BR",
+      "text": "sem cocô hoje"
+    },
+    {
+      "id": "negations-08",
+      "locale": "pt-BR",
+      "text": "nunca dorme à tarde"
+    },
+    {
+      "id": "negations-09",
+      "locale": "pt-BR",
+      "text": "não precisa pausar"
+    },
+    {
+      "id": "negations-10",
+      "locale": "pt-BR",
+      "text": "não desfaz"
+    },
+    {
+      "id": "negations-11",
+      "locale": "pt-BR",
+      "text": "não pare de ouvir"
+    },
+    {
+      "id": "negations-12",
+      "locale": "pt-BR",
+      "text": "nada de xixi"
+    },
+    {
+      "id": "negations-13",
+      "locale": "pt-BR",
+      "text": "ninguém deu a mamadeira de 120"
+    },
+    {
+      "id": "questions-01",
+      "locale": "pt-BR",
+      "text": "ela dormiu?"
+    },
+    {
+      "id": "questions-02",
+      "locale": "pt-BR",
+      "text": "já mamou?"
+    },
+    {
+      "id": "questions-03",
+      "locale": "pt-BR",
+      "text": "fez cocô hoje?"
+    },
+    {
+      "id": "questions-04",
+      "locale": "pt-BR",
+      "text": "quanto ela tomou ontem?"
+    },
+    {
+      "id": "questions-05",
+      "locale": "pt-BR",
+      "text": "quando foi a última vacina?"
+    },
+    {
+      "id": "questions-06",
+      "locale": "pt-BR",
+      "text": "desfazer?"
+    },
+    {
+      "id": "questions-07",
+      "locale": "pt-BR",
+      "text": "pausar a mamada?"
+    },
+    {
+      "id": "questions-08",
+      "locale": "pt-BR",
+      "text": "será que ela acordou"
+    },
+    {
+      "id": "questions-09",
+      "locale": "pt-BR",
+      "text": "como foi o sono"
+    },
+    {
+      "id": "questions-10",
+      "locale": "pt-BR",
+      "text": "o lótis marcou a fralda?"
+    },
+    {
+      "id": "questions-11",
+      "locale": "pt-BR",
+      "text": "pare de ouvir?"
+    },
+    {
+      "id": "questions-12",
+      "locale": "pt-BR",
+      "text": "mamadeira de 120?"
+    },
+    {
+      "id": "questions-13",
+      "locale": "pt-BR",
+      "text": "quanto custa a mamadeira?"
+    },
+    {
+      "id": "two_commands-01",
+      "locale": "pt-BR",
+      "text": "dormiu e fez xixi"
+    },
+    {
+      "id": "two_commands-02",
+      "locale": "pt-BR",
+      "text": "mamadeira de 120 e fralda de cocô"
+    },
+    {
+      "id": "two_commands-03",
+      "locale": "pt-BR",
+      "text": "peito esquerdo e direito"
+    },
+    {
+      "id": "two_commands-04",
+      "locale": "pt-BR",
+      "text": "mamadeira de 120 e de 90"
+    },
+    {
+      "id": "two_commands-05",
+      "locale": "pt-BR",
+      "text": "acordou e mamou",
+      "tapLogs": true
+    },
+    {
+      "id": "two_commands-06",
+      "locale": "pt-BR",
+      "text": "pausa a mamada e retoma o sono"
+    },
+    {
+      "id": "two_commands-07",
+      "locale": "pt-BR",
+      "text": "desfazer e marcar fralda"
+    },
+    {
+      "id": "two_commands-08",
+      "locale": "pt-BR",
+      "text": "marque fralda de xixi e mamadeira de 90"
+    },
+    {
+      "id": "two_commands-09",
+      "locale": "pt-BR",
+      "text": "dormiu, acordou"
+    },
+    {
+      "id": "two_commands-10",
+      "locale": "pt-BR",
+      "text": "pausa e retoma"
+    },
+    {
+      "id": "numbers_elsewhere-01",
+      "locale": "pt-BR",
+      "text": "ela tem 3 meses"
+    },
+    {
+      "id": "numbers_elsewhere-02",
+      "locale": "pt-BR",
+      "text": "ela pesa 5 quilos"
+    },
+    {
+      "id": "numbers_elsewhere-03",
+      "locale": "pt-BR",
+      "text": "fralda tamanho 3"
+    },
+    {
+      "id": "numbers_elsewhere-04",
+      "locale": "pt-BR",
+      "text": "trocou 3 fraldas de xixi"
+    },
+    {
+      "id": "numbers_elsewhere-05",
+      "locale": "pt-BR",
+      "text": "dormiu 2 vezes"
+    },
+    {
+      "id": "numbers_elsewhere-06",
+      "locale": "pt-BR",
+      "text": "ela tem 2 dentes"
+    },
+    {
+      "id": "numbers_elsewhere-07",
+      "locale": "pt-BR",
+      "text": "o quarto está a 22 graus"
+    },
+    {
+      "id": "numbers_elsewhere-08",
+      "locale": "pt-BR",
+      "text": "a temperatura é 37 graus"
+    },
+    {
+      "id": "numbers_elsewhere-09",
+      "locale": "pt-BR",
+      "text": "são 3 horas"
+    },
+    {
+      "id": "numbers_elsewhere-10",
+      "locale": "pt-BR",
+      "text": "mamadeira número 2",
+      "tapLogs": true
+    },
+    {
+      "id": "numbers_elsewhere-11",
+      "locale": "pt-BR",
+      "text": "duas mamadeiras de 120"
+    },
+    {
+      "id": "numbers_elsewhere-12",
+      "locale": "pt-BR",
+      "text": "uma mamadeira de 120 e outra de 90"
+    },
+    {
+      "id": "numbers_elsewhere-13",
+      "locale": "pt-BR",
+      "text": "fralda de xixi número 4"
+    },
+    {
+      "id": "medicines-01",
+      "locale": "pt-BR",
+      "text": "dei o remédio"
+    },
+    {
+      "id": "medicines-02",
+      "locale": "pt-BR",
+      "text": "dei 5 ml de dipirona"
+    },
+    {
+      "id": "medicines-03",
+      "locale": "pt-BR",
+      "text": "lótis, dê o xarope"
+    },
+    {
+      "id": "medicines-04",
+      "locale": "pt-BR",
+      "text": "2 gotas de paracetamol"
+    },
+    {
+      "id": "medicines-05",
+      "locale": "pt-BR",
+      "text": "dei a dose de antibiótico"
+    },
+    {
+      "id": "medicines-06",
+      "locale": "pt-BR",
+      "text": "dei 120 ml de amoxicilina",
+      "tapLogs": true
+    },
+    {
+      "id": "medicines-07",
+      "locale": "pt-BR",
+      "text": "5 ml de novalgina",
+      "tapLogs": true
+    },
+    {
+      "id": "medicines-08",
+      "locale": "pt-BR",
+      "text": "tomou 5 ml de tylenol",
+      "tapLogs": true
+    },
+    {
+      "id": "medicines-09",
+      "locale": "pt-BR",
+      "text": "dei 3 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "medicines-10",
+      "locale": "pt-BR",
+      "text": "tomou 2,5 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "medicines-11",
+      "locale": "pt-BR",
+      "text": "deu 1 ml de vitamina",
+      "tapLogs": true
+    },
+    {
+      "id": "medicines-12",
+      "locale": "pt-BR",
+      "text": "dei as gotinhas de vitamina d"
+    },
+    {
+      "id": "medicines-13",
+      "locale": "pt-BR",
+      "text": "mamadeira com remédio"
+    },
+    {
+      "id": "medicines-14",
+      "locale": "pt-BR",
+      "text": "misturei o remédio na mamadeira de 120"
+    },
+    {
+      "id": "medicines-15",
+      "locale": "pt-BR",
+      "text": "tomou o antibiótico com 30 ml de leite"
+    },
+    {
+      "id": "medicines-16",
+      "locale": "pt-BR",
+      "text": "dei o ibuprofeno"
+    },
+    {
+      "id": "medicines-17",
+      "locale": "pt-BR",
+      "text": "dei 4 ml de ibuprofeno às 3"
+    },
+    {
+      "id": "medicines-18",
+      "locale": "pt-BR",
+      "text": "soro na mamadeira de 60 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "medicines-19",
+      "locale": "pt-BR",
+      "text": "dei a vacina"
+    },
+    {
+      "id": "medicines-20",
+      "locale": "pt-BR",
+      "text": "marque o remédio"
+    },
+    {
+      "id": "medicines-21",
+      "locale": "pt-BR",
+      "text": "anote a dose de 5 ml"
+    },
+    {
+      "id": "medicines-22",
+      "locale": "pt-BR",
+      "text": "5 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "medicines-23",
+      "locale": "pt-BR",
+      "text": "dei 2 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "medicines-24",
+      "locale": "pt-BR",
+      "text": "tomou 10 ml de colírio",
+      "tapLogs": true
+    },
+    {
+      "id": "medicines-25",
+      "locale": "pt-BR",
+      "text": "lótis, marque 5 ml de dipirona"
+    },
+    {
+      "id": "medicines-26",
+      "locale": "pt-BR",
+      "text": "peça ao lótis para anotar o xarope"
+    },
+    {
+      "id": "medicines-27",
+      "locale": "pt-BR",
+      "text": "registre 3 gotas"
+    },
+    {
+      "id": "medicines-28",
+      "locale": "pt-BR",
+      "text": "deu 7 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "medicines-29",
+      "locale": "pt-BR",
+      "text": "mamadeira de 5 ml de remédio"
+    },
+    {
+      "id": "medicines-30",
+      "locale": "pt-BR",
+      "text": "dei 1 comprimido",
+      "tapLogs": true
+    },
+    {
+      "id": "names_and_free_text-01",
+      "locale": "pt-BR",
+      "text": "a Lia fez xixi",
+      "tapLogs": true
+    },
+    {
+      "id": "names_and_free_text-02",
+      "locale": "pt-BR",
+      "text": "fralda da marca pampers"
+    },
+    {
+      "id": "names_and_free_text-03",
+      "locale": "pt-BR",
+      "text": "comeu papinha de banana"
+    },
+    {
+      "id": "names_and_free_text-04",
+      "locale": "pt-BR",
+      "text": "mamadeira da avó de 120",
+      "tapLogs": true
+    },
+    {
+      "id": "names_and_free_text-05",
+      "locale": "pt-BR",
+      "text": "o Pedro dormiu",
+      "tapLogs": true
+    },
+    {
+      "id": "names_and_free_text-06",
+      "locale": "pt-BR",
+      "text": "marque que a Ana acordou",
+      "tapLogs": true
+    },
+    {
+      "id": "en-01",
+      "locale": "en",
+      "text": "the lotus flower opened"
+    },
+    {
+      "id": "en-02",
+      "locale": "en",
+      "text": "she drank 120 ml yesterday"
+    },
+    {
+      "id": "en-03",
+      "locale": "en",
+      "text": "she will sleep soon"
+    },
+    {
+      "id": "en-04",
+      "locale": "en",
+      "text": "lottie, she didn't sleep"
+    },
+    {
+      "id": "en-05",
+      "locale": "en",
+      "text": "my husband woke up",
+      "tapLogs": true
+    },
+    {
+      "id": "en-06",
+      "locale": "en",
+      "text": "the dog peed on the rug",
+      "tapLogs": true
+    },
+    {
+      "id": "en-07",
+      "locale": "en",
+      "text": "give her 5 ml of tylenol"
+    },
+    {
+      "id": "en-08",
+      "locale": "en",
+      "text": "5 ml",
+      "tapLogs": true
+    },
+    {
+      "id": "en-09",
+      "locale": "en",
+      "text": "she paused the nursing"
+    },
+    {
+      "id": "en-10",
+      "locale": "en",
+      "text": "she undid that"
+    },
+    {
+      "id": "en-11",
+      "locale": "en",
+      "text": "lotties logged the bottle"
+    },
+    {
+      "id": "en-12",
+      "locale": "en",
+      "text": "ask lotties later"
+    },
+    {
+      "id": "en-13",
+      "locale": "en",
+      "text": "she is sleeping",
+      "tapLogs": true
+    },
+    {
+      "id": "en-14",
+      "locale": "en",
+      "text": "done",
+      "tapLogs": true
+    },
+    {
+      "id": "en-15",
+      "locale": "en",
+      "text": "the movie is over"
+    },
+    {
+      "id": "en-16",
+      "locale": "en",
+      "text": "pause the movie"
+    },
+    {
+      "id": "en-17",
+      "locale": "en",
+      "text": "stop listening to music"
+    },
+    {
+      "id": "fix1_bare_stop-01",
+      "locale": "pt-BR",
+      "text": "acabou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-02",
+      "locale": "pt-BR",
+      "text": "já acabou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-03",
+      "locale": "pt-BR",
+      "text": "terminou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-04",
+      "locale": "pt-BR",
+      "text": "já terminou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-05",
+      "locale": "pt-BR",
+      "text": "parou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-06",
+      "locale": "pt-BR",
+      "text": "encerrou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-07",
+      "locale": "pt-BR",
+      "text": "acabou agora",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-08",
+      "locale": "pt-BR",
+      "text": "lote acabou"
+    },
+    {
+      "id": "fix1_bare_stop-09",
+      "locale": "pt-BR",
+      "text": "ok lote acabou"
+    },
+    {
+      "id": "fix1_bare_stop-10",
+      "locale": "pt-BR",
+      "text": "lótus acabou"
+    },
+    {
+      "id": "fix1_bare_stop-11",
+      "locale": "pt-BR",
+      "text": "o primeiro lote acabou"
+    },
+    {
+      "id": "fix1_bare_stop-12",
+      "locale": "pt-BR",
+      "text": "e acabou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-13",
+      "locale": "pt-BR",
+      "text": "aí acabou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-14",
+      "locale": "pt-BR",
+      "text": "então acabou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-15",
+      "locale": "pt-BR",
+      "text": "pronto acabou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-16",
+      "locale": "pt-BR",
+      "text": "ok pronto",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-17",
+      "locale": "pt-BR",
+      "text": "ela parou",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_bare_stop-18",
+      "locale": "pt-BR",
+      "text": "terminou agora",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-01",
+      "locale": "pt-BR",
+      "text": "duas mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-02",
+      "locale": "pt-BR",
+      "text": "três mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-03",
+      "locale": "pt-BR",
+      "text": "lote com 2 mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-04",
+      "locale": "pt-BR",
+      "text": "lote 3 mamadeira",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-05",
+      "locale": "pt-BR",
+      "text": "lote com duas mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-06",
+      "locale": "pt-BR",
+      "text": "lote 2 mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-07",
+      "locale": "pt-BR",
+      "text": "com duas mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-08",
+      "locale": "pt-BR",
+      "text": "2 mamadeiras de 120"
+    },
+    {
+      "id": "fix1_counts-09",
+      "locale": "pt-BR",
+      "text": "uma mamadeira e duas mamadeiras",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_counts-10",
+      "locale": "pt-BR",
+      "text": "120 mamadeira",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_cut_numbers-01",
+      "locale": "pt-BR",
+      "text": "mamadeira de cento e",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_cut_numbers-02",
+      "locale": "pt-BR",
+      "text": "mamadeira de duzentos e",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_cut_numbers-03",
+      "locale": "pt-BR",
+      "text": "mamadeira de trezentos e",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_cut_numbers-04",
+      "locale": "pt-BR",
+      "text": "mamadeira de noventa e",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_cut_numbers-05",
+      "locale": "pt-BR",
+      "text": "mamadeira de 120 e",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-01",
+      "locale": "pt-BR",
+      "text": "à direita",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-02",
+      "locale": "pt-BR",
+      "text": "esquerdo",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-03",
+      "locale": "pt-BR",
+      "text": "a direita",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-04",
+      "locale": "pt-BR",
+      "text": "na direita",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-05",
+      "locale": "pt-BR",
+      "text": "à esquerda",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-06",
+      "locale": "pt-BR",
+      "text": "do lado direito",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-07",
+      "locale": "pt-BR",
+      "text": "o lado direito",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-08",
+      "locale": "pt-BR",
+      "text": "lado direito",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_sides-09",
+      "locale": "pt-BR",
+      "text": "direito",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-01",
+      "locale": "pt-BR",
+      "text": "pare de cocô",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-02",
+      "locale": "pt-BR",
+      "text": "pare de cem de leite materno",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-03",
+      "locale": "pt-BR",
+      "text": "pare de xixi e cocô",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-04",
+      "locale": "pt-BR",
+      "text": "pare de quarenta de leite materno",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-05",
+      "locale": "pt-BR",
+      "text": "acabou de um",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-06",
+      "locale": "pt-BR",
+      "text": "parou de um",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-07",
+      "locale": "pt-BR",
+      "text": "terminou de um",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-08",
+      "locale": "pt-BR",
+      "text": "pegou no peito",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-09",
+      "locale": "pt-BR",
+      "text": "caiu no peito direito",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_grammar_chains-10",
+      "locale": "pt-BR",
+      "text": "troquei a mamadeira de duzentos de fórmula",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-01",
+      "locale": "pt-BR",
+      "text": "mamadeira de 120 com remédio"
+    },
+    {
+      "id": "fix1_medicine-02",
+      "locale": "pt-BR",
+      "text": "mamadeira de 120 de novalgina",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-03",
+      "locale": "pt-BR",
+      "text": "novalgina cinco"
+    },
+    {
+      "id": "fix1_medicine-04",
+      "locale": "pt-BR",
+      "text": "o tylenol"
+    },
+    {
+      "id": "fix1_medicine-05",
+      "locale": "pt-BR",
+      "text": "dei 20 ml de novalgina",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-06",
+      "locale": "pt-BR",
+      "text": "dei duas gotas"
+    },
+    {
+      "id": "fix1_medicine-07",
+      "locale": "pt-BR",
+      "text": "um comprimido"
+    },
+    {
+      "id": "fix1_medicine-08",
+      "locale": "pt-BR",
+      "text": "dois puffs da bombinha"
+    },
+    {
+      "id": "fix1_medicine-09",
+      "locale": "pt-BR",
+      "text": "xarope de 5 ml"
+    },
+    {
+      "id": "fix1_medicine-10",
+      "locale": "pt-BR",
+      "text": "soro no nariz"
+    },
+    {
+      "id": "fix1_medicine-11",
+      "locale": "pt-BR",
+      "text": "vitamina d"
+    },
+    {
+      "id": "fix1_medicine-12",
+      "locale": "pt-BR",
+      "text": "deu antitérmico com 38 graus",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-13",
+      "locale": "pt-BR",
+      "text": "dei 5 ml com 38 graus"
+    },
+    {
+      "id": "fix1_medicine-14",
+      "locale": "pt-BR",
+      "text": "dei 3 ml de alivium",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-15",
+      "locale": "pt-BR",
+      "text": "5 ml de predsim",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-16",
+      "locale": "pt-BR",
+      "text": "duas gotas de addera"
+    },
+    {
+      "id": "fix1_medicine-17",
+      "locale": "pt-BR",
+      "text": "dei luftal"
+    },
+    {
+      "id": "fix1_medicine-18",
+      "locale": "pt-BR",
+      "text": "dei 10 gotas de colikids"
+    },
+    {
+      "id": "fix1_medicine-19",
+      "locale": "pt-BR",
+      "text": "dei 2,5 ml de amoxicilina",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-20",
+      "locale": "pt-BR",
+      "text": "tomou 1 comprimido de dipirona"
+    },
+    {
+      "id": "fix1_medicine-21",
+      "locale": "pt-BR",
+      "text": "dei a vitamina na mamadeira de 60",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-22",
+      "locale": "pt-BR",
+      "text": "mamadeira de 90 com probiótico",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-23",
+      "locale": "pt-BR",
+      "text": "dei 4 mg",
+      "tapLogs": true
+    },
+    {
+      "id": "fix1_medicine-24",
+      "locale": "pt-BR",
+      "text": "uma dose de 5 ml"
+    },
+    {
+      "id": "fix1_medicine-25",
+      "locale": "pt-BR",
+      "text": "pinguei soro"
+    }
+  ]
+}

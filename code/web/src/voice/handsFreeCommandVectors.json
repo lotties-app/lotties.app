@@ -1,5 +1,5 @@
 {
-  "_doc": "Shared vectors of the hands-free command parser v0 (code/web/src/voice/commandParser.ts; docs/design/49-hands-free.md sections 4 and 7.3; undo, medicines and delete requests: docs/design/49b-hands-free-logging.md section 3). Each case: the recognised text, the speech locale, the unit system (default metric), what is running (default nothing) and the expected result: a command (an object with `kind`) or an outcome that logs nothing (`needs_amount`, `out_of_range`, `ambiguous`, `not_understood`; `reason` is checked only when given). `spec` names the phrase of design 49 section 7.3 the lab reads aloud. Amounts are ml (storage); a US amount is converted with units/convert.ts flOzToMl. `nBest` cases give the recogniser's alternatives, best first, and the index of the alternative the result comes from.",
+  "_doc": "Shared vectors of the hands-free command parser v0 (code/web/src/voice/commandParser.ts; docs/design/49-hands-free.md sections 4 and 7.3; undo, medicines, delete requests, pause and resume: docs/design/49b-hands-free-logging.md section 3). Each case: the recognised text, the speech locale, the unit system (default metric), what is running (default nothing) and the expected result: a command (an object with `kind`) or an outcome that logs nothing (`needs_amount`, `out_of_range`, `ambiguous`, `not_understood`; `reason` is checked only when given). `spec` names the phrase of design 49 section 7.3 the lab reads aloud. Amounts are ml (storage); a US amount is converted with units/convert.ts flOzToMl. `nBest` cases give the recogniser's alternatives, best first, and the index of the alternative the result comes from.",
   "cases": [
     {
       "id": "pt-01",
@@ -1567,6 +1567,387 @@
       "locale": "pt-BR",
       "text": "não desfazer",
       "expect": { "outcome": "not_understood", "reason": "negation" }
+    },
+    {
+      "id": "hf-17",
+      "locale": "pt-BR",
+      "text": "pausar a mamada",
+      "expect": { "kind": "pause", "target": "nursing" }
+    },
+    {
+      "id": "hf-18",
+      "locale": "pt-BR",
+      "text": "pausa",
+      "expect": { "kind": "pause", "target": null }
+    },
+    {
+      "id": "hf-19",
+      "locale": "pt-BR",
+      "text": "pausar a mamadeira",
+      "expect": { "kind": "pause", "target": "bottle" }
+    },
+    {
+      "id": "hf-20",
+      "locale": "pt-BR",
+      "text": "pausa o sono",
+      "expect": { "kind": "pause", "target": "sleep" }
+    },
+    {
+      "id": "hf-21",
+      "locale": "pt-BR",
+      "text": "retomar a mamada",
+      "expect": { "kind": "resume", "target": "nursing" }
+    },
+    {
+      "id": "hf-22",
+      "locale": "pt-BR",
+      "text": "continuar a mamadeira",
+      "expect": { "kind": "resume", "target": "bottle" }
+    },
+    {
+      "id": "hf-23",
+      "locale": "pt-BR",
+      "text": "retoma a soneca",
+      "expect": { "kind": "resume", "target": "sleep" }
+    },
+    {
+      "id": "hf-24",
+      "locale": "pt-BR",
+      "text": "retomar",
+      "expect": { "kind": "resume", "target": null }
+    },
+    {
+      "id": "hf-25",
+      "locale": "pt-BR",
+      "text": "não pausar a mamada",
+      "expect": { "outcome": "not_understood", "reason": "negation" }
+    },
+    {
+      "id": "hf-26",
+      "locale": "pt-BR",
+      "text": "pausar a mamada e retomar",
+      "expect": { "outcome": "not_understood", "reason": "conflict" }
+    },
+    {
+      "id": "hf-27",
+      "locale": "pt-BR",
+      "text": "pausa a mamada e o sono",
+      "expect": { "outcome": "not_understood", "reason": "conflict" }
+    },
+    {
+      "id": "hf-28",
+      "locale": "pt-BR",
+      "text": "pausou a mamada ontem",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-29",
+      "locale": "pt-BR",
+      "text": "ela vai pausar a mamada",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-30",
+      "locale": "pt-BR",
+      "text": "pausar a mamada?",
+      "expect": { "outcome": "not_understood", "reason": "question" }
+    },
+    {
+      "id": "hf-31",
+      "locale": "pt-BR",
+      "text": "pausa a mamadeira de 120",
+      "expect": { "outcome": "not_understood", "reason": "stray_number" }
+    },
+    {
+      "id": "hf-32",
+      "locale": "pt-BR",
+      "text": "pausa pra trocar a fralda",
+      "expect": { "outcome": "not_understood", "reason": "pause_alone" }
+    },
+    {
+      "id": "hf-33",
+      "locale": "pt-BR",
+      "text": "pausar o remédio",
+      "expect": { "outcome": "not_understood", "reason": "medication" }
+    },
+    {
+      "id": "hf-34",
+      "locale": "pt-BR",
+      "running": { "nursing": true },
+      "text": "parou",
+      "expect": { "kind": "nursing_stop" }
+    },
+    {
+      "id": "hf-35",
+      "locale": "pt-BR",
+      "running": { "nursing": true, "sleep": true },
+      "text": "parou",
+      "expect": { "outcome": "ambiguous" }
+    },
+    {
+      "id": "hf-36",
+      "locale": "en",
+      "text": "pause nursing",
+      "expect": { "kind": "pause", "target": "nursing" }
+    },
+    {
+      "id": "hf-37",
+      "locale": "en",
+      "text": "pause",
+      "expect": { "kind": "pause", "target": null }
+    },
+    {
+      "id": "hf-38",
+      "locale": "en",
+      "text": "pause the bottle",
+      "expect": { "kind": "pause", "target": "bottle" }
+    },
+    {
+      "id": "hf-39",
+      "locale": "en",
+      "text": "pause sleep",
+      "expect": { "kind": "pause", "target": "sleep" }
+    },
+    {
+      "id": "hf-40",
+      "locale": "en",
+      "text": "resume nursing",
+      "expect": { "kind": "resume", "target": "nursing" }
+    },
+    {
+      "id": "hf-41",
+      "locale": "en",
+      "text": "resume",
+      "expect": { "kind": "resume", "target": null }
+    },
+    {
+      "id": "hf-42",
+      "locale": "en",
+      "text": "continue the bottle",
+      "expect": { "kind": "resume", "target": "bottle" }
+    },
+    {
+      "id": "hf-43",
+      "locale": "en",
+      "text": "unpause the nap",
+      "expect": { "kind": "resume", "target": "sleep" }
+    },
+    {
+      "id": "hf-44",
+      "locale": "en",
+      "text": "resume the timer please",
+      "expect": { "kind": "resume", "target": null }
+    },
+    {
+      "id": "hf-45",
+      "locale": "en",
+      "text": "do not pause the feed",
+      "expect": { "outcome": "not_understood", "reason": "negation" }
+    },
+    {
+      "id": "hf-46",
+      "locale": "en",
+      "text": "pause and resume",
+      "expect": { "outcome": "not_understood", "reason": "conflict" }
+    },
+    {
+      "id": "hf-47",
+      "locale": "en",
+      "text": "pause nursing and sleep",
+      "expect": { "outcome": "not_understood", "reason": "conflict" }
+    },
+    {
+      "id": "hf-48",
+      "locale": "en",
+      "text": "she paused nursing yesterday",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-49",
+      "locale": "en",
+      "text": "pause nursing?",
+      "expect": { "outcome": "not_understood", "reason": "question" }
+    },
+    {
+      "id": "hf-50",
+      "locale": "en",
+      "text": "pause it for 5 minutes",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-51",
+      "locale": "en",
+      "text": "pause so I can change her diaper",
+      "expect": { "outcome": "not_understood", "reason": "pause_alone" }
+    },
+    {
+      "id": "hf-52",
+      "locale": "en",
+      "running": { "nursing": true },
+      "text": "stop",
+      "expect": { "kind": "nursing_stop" }
+    },
+    {
+      "id": "hf-53",
+      "locale": "pt-BR",
+      "text": "ela pausou",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-54",
+      "locale": "pt-BR",
+      "text": "já pausou",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-55",
+      "locale": "pt-BR",
+      "text": "a mamada pausou",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-56",
+      "locale": "pt-BR",
+      "text": "ela fez uma pausa",
+      "expect": { "outcome": "not_understood", "reason": "pause_alone" }
+    },
+    {
+      "id": "hf-57",
+      "locale": "pt-BR",
+      "text": "fez uma pausa na mamada",
+      "expect": { "outcome": "not_understood", "reason": "pause_alone" }
+    },
+    {
+      "id": "hf-58",
+      "locale": "pt-BR",
+      "text": "ela pausa a mamada",
+      "expect": { "outcome": "not_understood", "reason": "pause_alone" }
+    },
+    {
+      "id": "hf-59",
+      "locale": "pt-BR",
+      "text": "o bebê pausou a mamadeira",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-60",
+      "locale": "pt-BR",
+      "text": "a mamada está pausada",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-61",
+      "locale": "pt-BR",
+      "text": "ela retomou a mamada",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-62",
+      "locale": "pt-BR",
+      "text": "retomou",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-63",
+      "locale": "pt-BR",
+      "text": "o sono foi retomado",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-64",
+      "locale": "pt-BR",
+      "text": "ela retoma o sono",
+      "expect": { "outcome": "not_understood", "reason": "pause_alone" }
+    },
+    {
+      "id": "hf-65",
+      "locale": "pt-BR",
+      "text": "tá pausado?",
+      "expect": { "outcome": "not_understood", "reason": "question" }
+    },
+    {
+      "id": "hf-66",
+      "locale": "en",
+      "text": "it is paused",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-67",
+      "locale": "en",
+      "text": "she paused",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-68",
+      "locale": "en",
+      "text": "the baby paused",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-69",
+      "locale": "en",
+      "text": "she resumed",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-70",
+      "locale": "en",
+      "text": "nursing is paused",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-71",
+      "locale": "en",
+      "text": "the bottle is paused",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-72",
+      "locale": "en",
+      "text": "she pauses",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-73",
+      "locale": "en",
+      "text": "she is pausing the feed",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-74",
+      "locale": "en",
+      "text": "sleep continued",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "hf-75",
+      "locale": "en",
+      "text": "she pause nursing",
+      "expect": { "outcome": "not_understood", "reason": "pause_alone" }
+    },
+    {
+      "id": "hf-76",
+      "locale": "en",
+      "text": "baby pause",
+      "expect": { "outcome": "not_understood", "reason": "pause_alone" }
+    },
+    {
+      "id": "hf-77",
+      "locale": "en",
+      "text": "is it paused",
+      "expect": { "outcome": "not_understood", "reason": "question" }
+    },
+    {
+      "id": "hf-78",
+      "locale": "en",
+      "text": "pause it",
+      "expect": { "kind": "pause", "target": null }
+    },
+    {
+      "id": "hf-79",
+      "locale": "pt-BR",
+      "text": "pausa a mamada, por favor",
+      "expect": { "kind": "pause", "target": "nursing" }
     }
   ],
   "nBest": [
@@ -1632,6 +2013,34 @@
       "alternatives": ["peixe esquerdo", "peito esquerdo"],
       "expect": { "kind": "nursing_start", "side": "left" },
       "index": 1
+    },
+    {
+      "id": "nb-10",
+      "locale": "pt-BR",
+      "alternatives": ["não pausa", "pausa"],
+      "expect": { "outcome": "not_understood", "reason": "negation" },
+      "index": 0
+    },
+    {
+      "id": "nb-11",
+      "locale": "en",
+      "alternatives": ["hmm", "pause nursing"],
+      "expect": { "kind": "pause", "target": "nursing" },
+      "index": 1
+    },
+    {
+      "id": "nb-12",
+      "locale": "pt-BR",
+      "alternatives": ["ela pausou a mamada", "pausa a mamada"],
+      "expect": { "outcome": "not_understood", "reason": "report" },
+      "index": 0
+    },
+    {
+      "id": "nb-13",
+      "locale": "en",
+      "alternatives": ["she paused nursing", "pause nursing"],
+      "expect": { "outcome": "not_understood", "reason": "report" },
+      "index": 0
     }
   ]
 }

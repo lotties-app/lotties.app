@@ -54,7 +54,29 @@ describe('evaluate', () => {
     expect(attempt(pt(22), ['mamadeira']).pass).toBe(true);
     expect(attempt(pt(23), ['que horas são']).pass).toBe(true);
     expect(attempt(pt(24), ['ela está chorando muito']).pass).toBe(true);
-    expect(attempt(pt(22), ['mamadeira de 2'])).toMatchObject({ pass: false, wrongAction: true });
+    expect(attempt(pt(22), ['mamadeira de 30'])).toMatchObject({ pass: false, wrongAction: true });
+  });
+
+  it('reads as the real mode does: strict, and no bottle the wake mode would ask about', () => {
+    // A bottle of 20 ml or less is refused by tap and speak, so it is no wrong action here either.
+    expect(attempt(pt(22), ['mamadeira de 2'])).toMatchObject({ pass: true, wrongAction: false });
+    expect(attempt(pt(1), ['mamadeira de 120 ml']).result).toEqual({
+      outcome: 'command',
+      command: { kind: 'bottle', amountMl: 120, content: null },
+    });
+    for (const [text, reason] of [
+      ['mamadeira de 120 com novalgina', 'medication'],
+      ['dei 30 ml de zorvatex', 'unknown_word'],
+      ['ela está dormindo', 'state'],
+      ['mamadeira de 400', 'large_bottle'],
+      ['parou', 'no_running'],
+    ] as const) {
+      expect(attempt(pt(1), [text]).result, text).toEqual({ outcome: 'not_understood', reason });
+    }
+    expect(attempt(pt(1), ['mamadeira de 120', 'mamadeira de 150']).result).toEqual({
+      outcome: 'not_understood',
+      reason: 'amounts_disagree',
+    });
   });
 
   it('records a recognition error as a failed attempt with no text and no latency', () => {
@@ -81,7 +103,7 @@ describe('evaluate', () => {
 describe('retries', () => {
   it('replace the attempt shown but never the first one, and are counted', () => {
     let records: PhraseRecord[] = [];
-    records = addAttempt(records, RUN, pt(1), attempt(pt(1), ['mamadeira de 20 ml']));
+    records = addAttempt(records, RUN, pt(1), attempt(pt(1), ['mamadeira de 90 ml']));
     records = addAttempt(records, RUN, pt(1), attempt(pt(1), ['mamadeira de 120 ml']));
     records = addAttempt(records, RUN, pt(1), attempt(pt(1), ['mamadeira de 120 ml']));
     expect(records).toHaveLength(1);
@@ -127,7 +149,7 @@ describe('summary', () => {
       passed: 23,
       wrongActions: 1,
       wrongAmounts: 1,
-      nonePhrases: 3,
+      nonePhrases: 4,
       noneLogged: 0,
       producedText: 24,
     });

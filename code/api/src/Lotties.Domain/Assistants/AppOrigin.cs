@@ -12,7 +12,7 @@ namespace Lotties.Domain.Assistants;
 /// <item>a new event: <c>via</c> and <c>updated_via</c> absent or <c>handsfree</c>, no delete request;</item>
 /// <item>a stored event: <c>via</c> and the delete request (<c>delete_requested_via</c>, <c>delete_requested_at</c>) as
 /// stored or removed (Keep removes the request), and <c>updated_via</c> as stored, removed, or <c>handsfree</c>
-/// (hands-free stopped a timer another origin started).</item>
+/// (hands-free stopped, paused or resumed a timer another origin started).</item>
 /// </list>
 /// A write is never refused for these members (that would dead-letter a real change in the outbox: an offline edit made
 /// before a Keep elsewhere, the app's "Undo" of a delete that copies an assistant's entry into a new event, an older

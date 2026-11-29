@@ -3,6 +3,7 @@ import type { Locale } from '../i18n/config';
 import { formatDuration, formatRelative, formatTime } from '../i18n/format';
 import { formatVolume } from '../units/format';
 import type { UnitSystem } from '../units/system';
+import { BOTTLE_ASK_ABOVE_ML, BOTTLE_ASK_UP_TO_ML } from '../voice/strictParser';
 import type { HandsFreeOutcome } from './handsFreeRules';
 
 /*
@@ -59,6 +60,27 @@ export function outcomeText(
       return t(`voiceLab.handsFree.done.diaper.${outcome.diaper}`, { time: time(outcome.at), lng });
     case 'undone':
       return t(`voiceLab.handsFree.done.undone.${outcome.entry}`, { time: time(outcome.at), lng });
+    case 'timer_paused':
+    case 'timer_resumed': {
+      const done = outcome.code === 'timer_paused' ? 'paused' : 'resumed';
+      return t(`voiceLab.handsFree.done.${done}.${outcome.timer}`, { time: time(outcome.at), lng });
+    }
+    case 'already_paused':
+    case 'not_paused':
+      return t(`voiceLab.handsFree.nothing.${outcome.code}.${outcome.timer}`, {
+        time: time(outcome.at),
+        lng,
+      });
+    case 'pause_nothing_running':
+      return t(`voiceLab.handsFree.nothing.${outcome.code}.${outcome.target ?? 'any'}`, { lng });
+    case 'none_to_pause':
+    case 'none_to_resume':
+      return t(`voiceLab.handsFree.nothing.${outcome.code}.${outcome.target}`, { lng });
+    case 'several_timers':
+      return t(
+        `voiceLab.handsFree.nothing.several_timers.${outcome.command}.${outcome.target ?? 'any'}`,
+        { count: outcome.count, lng },
+      );
     case 'last_feed': {
       const values = {
         time: time(outcome.at),
@@ -97,7 +119,11 @@ export function outcomeText(
       });
     case 'not_understood':
       return t('voiceLab.handsFree.nothing.not_understood', {
-        reason: t(`voiceLab.reason.${outcome.reason}`, { lng }),
+        reason: t(`voiceLab.reason.${outcome.reason}`, {
+          small: amount(BOTTLE_ASK_UP_TO_ML),
+          large: amount(BOTTLE_ASK_ABOVE_ML),
+          lng,
+        }),
         lng,
       });
     case 'sleep_already_running':

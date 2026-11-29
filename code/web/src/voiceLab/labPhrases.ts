@@ -13,7 +13,11 @@ export type LabCondition = 'C1' | 'C2' | 'C3' | 'C4';
 export const LAB_CONDITIONS: readonly LabCondition[] = ['C1', 'C2', 'C3', 'C4'];
 export const LAB_LOCALES: readonly SpeechLocale[] = ['pt-BR', 'en'];
 
-/** What a phrase must give: a command, or nothing logged (22 needs an amount, 23 and 24 are not commands). */
+/**
+ * What a phrase must give in tap and speak (voice/tapParser.ts, the strict rules): a command, or nothing logged (22 needs
+ * an amount; 23 and 24 are not commands; pt 9 and en 3 are not commands under the strict rules, docs/design/49b
+ * section 3a).
+ */
 export type LabExpectation =
   | { type: 'command'; command: HandsFreeCommand }
   | { type: 'none'; outcome: 'needs_amount' | 'not_understood' };
@@ -43,7 +47,8 @@ const PT: readonly Row[] = [
   ['mamadeira de 210', bottle(210)],
   ['peito esquerdo', cmd({ kind: 'nursing_start', side: 'left' })],
   ['começou no peito direito', cmd({ kind: 'nursing_start', side: 'right' })],
-  ['mamando no lado esquerdo', cmd({ kind: 'nursing_start', side: 'left' })],
+  // A state ("mamando") is not a command in tap and speak (the strict rules): it must log nothing.
+  ['mamando no lado esquerdo', { type: 'none', outcome: 'not_understood' }],
   ['parou de mamar', cmd({ kind: 'nursing_stop' })],
   ['terminou a mamada', cmd({ kind: 'nursing_stop' })],
   ['dormiu', cmd({ kind: 'sleep_start' })],
@@ -64,7 +69,8 @@ const PT: readonly Row[] = [
 const EN: readonly Row[] = [
   ['bottle 120 ml', bottle(120)],
   ['90 ml bottle of formula', bottle(90, 'formula')],
-  ['left side', cmd({ kind: 'nursing_start', side: 'left' })],
+  // A side without a breast or feed word is not a breastfeed in tap and speak (the strict rules).
+  ['left side', { type: 'none', outcome: 'not_understood' }],
   ['start nursing on the right', cmd({ kind: 'nursing_start', side: 'right' })],
   ['stop nursing', cmd({ kind: 'nursing_stop' })],
   ['she fell asleep', cmd({ kind: 'sleep_start' })],

@@ -8,24 +8,12 @@ import {
   InvalidEventTimeRangeError,
 } from './errors';
 import { toEventUpsertRequest, toUtcIso } from '../sync/contract';
-import {
-  effectiveElapsedSeconds,
-  isPaused,
-  normalizePause,
-  readPause,
-  withPause,
-  withResume,
-} from '../timers/pauseMath';
+import { effectiveElapsedSeconds, isPaused, normalizePause, readPause } from '../timers/pauseMath';
+import { pausedPayload, resumedPayload } from '../timers/pausePayload';
 import { withHistoryTotals } from '../events/bottleHistory';
-import {
-  closeAtStop,
-  closeSegment,
-  isBuiltInBottle,
-  readSegments,
-  settleSegments,
-  withLastLevel,
-} from '../events/bottleSegments';
+import { closeAtStop, readSegments, settleSegments, withLastLevel } from '../events/bottleSegments';
 import { DRUNK_KEY, preparedMl, withoutRedundantDrunk } from '../events/bottleAmounts';
+import { UPDATED_VIA_KEY } from '../events/assistantOrigin';
 import { setOwn } from '../util/ownProperty';
 
 /** Injectable clock and id source (tests); defaults to the system clock and `crypto.randomUUID`. */
@@ -190,28 +178,38 @@ async function loadRunning(db: BabyRoutineDb, id: string): Promise<BabyEvent> {
 }
 
 /**
+ * `payload` with `updated_via` set (the hands-free mode pausing or resuming a timer another origin
+ * made, docs/design/49b-hands-free-logging.md section 4); unchanged without one.
+ */
+function withUpdatedVia(payload: EventPayload, updatedVia: string | undefined): EventPayload {
+  if (updatedVia === undefined) return payload;
+  const next: EventPayload = { ...payload };
+  setOwn<unknown>(next, UPDATED_VIA_KEY, updatedVia);
+  return next;
+}
+
+/**
  * Pauses a running timer: `paused_at` = now. Pausing a paused timer changes nothing. The elapsed
  * time stops counting from then (`effectiveElapsedSeconds`); the timer keeps running as an event.
  * A bottle of the built-in feeding type also closes its drinking stretch, its level unknown until
- * the parent answers (`recordBottleLevel`).
+ * the parent answers (`recordBottleLevel`). The payload is `pausedPayload` (shared with hands-free);
+ * `updatedVia` is given only by the hands-free runner.
  */
 export async function pauseTimer(
   db: BabyRoutineDb,
   id: string,
   options: CommandOptions = {},
+  updatedVia?: string,
 ): Promise<BabyEvent> {
   return db.transaction('rw', db.events, db.outbox, db.eventTypes, async () => {
     const current = await loadRunning(db, id);
     if (isPaused(current)) return current;
     const now = nowIso(options);
-    const at = Date.parse(now);
     const type = await db.eventTypes.get(current.typeId);
-    const payload = isBuiltInBottle(type, current.payload)
-      ? closeSegment(current.payload, effectiveElapsedSeconds(current, at), null)
-      : current.payload;
+    const payload = pausedPayload(current, type, Date.parse(now));
     return saveWithMutation(
       db,
-      { ...current, payload: withPause(payload, at), ...editStamp(now) },
+      { ...current, payload: withUpdatedVia(payload, updatedVia), ...editStamp(now) },
       'upsert',
     );
   });
@@ -254,20 +252,23 @@ export async function recordBottleLevel(
 
 /**
  * Resumes a paused timer: the pause is added to `paused_seconds`, `pause_count` grows by one and
- * `paused_at` is removed. Resuming a timer that is not paused changes nothing.
+ * `paused_at` is removed. Resuming a timer that is not paused changes nothing. The payload is
+ * `resumedPayload` (shared with hands-free); `updatedVia` is given only by the hands-free runner.
  */
 export async function resumeTimer(
   db: BabyRoutineDb,
   id: string,
   options: CommandOptions = {},
+  updatedVia?: string,
 ): Promise<BabyEvent> {
   return db.transaction('rw', db.events, db.outbox, async () => {
     const current = await loadRunning(db, id);
     if (!isPaused(current)) return current;
     const now = nowIso(options);
+    const payload = resumedPayload(current, Date.parse(now));
     return saveWithMutation(
       db,
-      { ...current, payload: withResume(current.payload, Date.parse(now)), ...editStamp(now) },
+      { ...current, payload: withUpdatedVia(payload, updatedVia), ...editStamp(now) },
       'upsert',
     );
   });

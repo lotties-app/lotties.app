@@ -7,8 +7,9 @@
  *   intents (LottiesSiriIntents.swift) or the Android voice catalog (VoiceCatalog.kt) call;
  * - `siriPhrases`: keys of code/mobile/ios/App/App/en.lproj/AppShortcuts.strings;
  * - `androidShortcut`: a shortcut id of code/mobile/android/app/src/main/res/xml/shortcuts.xml;
- * - `handsFree`: the command of the in-app hands-free parser (voice/commandParser.ts) that every quoted
- *   phrase of the entry's `say` text parses to, in English and in Portuguese (experimental, phone apps
+ * - `handsFree`: the command of the in-app hands-free mode that every quoted phrase of the entry's `say`
+ *   text gives through its strict reading (voice/tapParser.ts) and logs or answers through its whole
+ *   pipeline (handsFree/tapPipeline.test.ts), in English and in Portuguese (experimental, phone apps
  *   only, docs/design/49b-hands-free-logging.md; the tab shows only where hands-free exists).
  * Texts live in the catalog: `voiceCommands.say.<say>` (the phrase or shortcut, per assistant) and
  * `voiceCommands.actions.<action>.does|answer` (shared: the same server sentence answers every
@@ -33,7 +34,7 @@ export interface VoiceCommandShape {
   handsFree?: HandsFreeKind;
 }
 
-/** The commands of the hands-free parser (voice/commandParser.ts `HandsFreeCommand['kind']`). */
+/** The commands of hands-free (voice/commandParser.ts `HandsFreeCommand['kind']`). */
 export type HandsFreeKind =
   | 'bottle'
   | 'nursing_start'
@@ -43,7 +44,9 @@ export type HandsFreeKind =
   | 'diaper'
   | 'ask_milk_today'
   | 'ask_last_feed'
-  | 'undo';
+  | 'undo'
+  | 'pause'
+  | 'resume';
 
 /** The activities of the generic Siri and Android "activity" entry (SiriActivity, VoiceCatalog.ACTIVITIES). */
 const ACTIVITY_TOOLS = [
@@ -390,6 +393,8 @@ export const VOICE_COMMANDS = {
       topic: 'log',
       handsFree: 'nursing_stop',
     },
+    { say: 'handsFreePause', action: 'handsFreePause', topic: 'log', handsFree: 'pause' },
+    { say: 'handsFreeResume', action: 'handsFreeResume', topic: 'log', handsFree: 'resume' },
     {
       say: 'handsFreeSleepStart',
       action: 'handsFreeSleepStart',

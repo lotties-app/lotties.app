@@ -133,7 +133,13 @@ describe('a build with the voice test, inside the phone app', () => {
     fireEvent.click(screen.getByRole('switch', { name: /Hands-free \(experimental\)/ }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Turn on hands-free?' }));
     expect(dialog.getByText(/logs it at once for the baby on screen/)).toBeTruthy();
-    expect(dialog.getByText(/never edits or deletes what someone logged/)).toBeTruthy();
+    expect(
+      dialog.getByText(
+        /pause or resume a running breastfeed, bottle or sleep, also one someone else started/,
+      ),
+    ).toBeTruthy();
+    expect(dialog.getByText(/never changes anything else someone logged/)).toBeTruthy();
+    expect(dialog.getByText(/never reverts a stop, a pause or a resume/)).toBeTruthy();
     expect(dialog.getByText(/within 60 minutes/)).toBeTruthy();
     expect(dialog.getByText(/The guided test logs nothing/)).toBeTruthy();
     expect(dialog.getByText(/only after you tap to speak/)).toBeTruthy();
@@ -188,27 +194,33 @@ describe('a build with the voice test, inside the phone app', () => {
     expect(screen.queryByTestId('voice-lab')).toBeNull();
   });
 
-  it('does not carry over an opt-in of the first version: it reads off, says it changed, explains again', async () => {
-    window.localStorage.setItem('lotties.voice-test.opt-in', 'on');
-    expect(readVoiceTestOptIn()).toBe(false);
-    expect(readVoiceTestOptInChanged()).toBe(true);
-    renderWithDb(db, <AppRoutes />, { route: '/lab/voice' });
-    await experimental();
-    expect(
-      screen.getByText(
-        'Hands-free changed: it now logs entries. Turn it on again if you want to use it.',
-      ),
-    ).toBeTruthy();
-    const row = screen.getByRole('switch', { name: /Hands-free \(experimental\)/ });
-    expect(row.getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(row);
-    const dialog = within(await screen.findByRole('dialog', { name: 'Turn on hands-free?' }));
-    fireEvent.click(dialog.getByRole('button', { name: 'Turn on' }));
-    expect(readVoiceTestOptIn()).toBe(true);
-    expect(readVoiceTestOptInChanged()).toBe(false);
-    expect(await screen.findByRole('link', { name: 'Open hands-free' })).toBeTruthy();
-    expect(screen.queryByText(/Hands-free changed/)).toBeNull();
-  });
+  it.each([
+    ['the first version (it logged nothing)', 'on'],
+    ['policy 19 (it only stopped others timers)', 'logs'],
+  ])(
+    'does not carry over an opt-in of %s: it reads off, says it changed, explains again',
+    async (_, earlier) => {
+      window.localStorage.setItem('lotties.voice-test.opt-in', earlier);
+      expect(readVoiceTestOptIn()).toBe(false);
+      expect(readVoiceTestOptInChanged()).toBe(true);
+      renderWithDb(db, <AppRoutes />, { route: '/lab/voice' });
+      await experimental();
+      expect(
+        screen.getByText(
+          'Hands-free changed: it now logs entries and can pause and resume running timers, also ones someone else started. Turn it on again if you want to use it.',
+        ),
+      ).toBeTruthy();
+      const row = screen.getByRole('switch', { name: /Hands-free \(experimental\)/ });
+      expect(row.getAttribute('aria-checked')).toBe('false');
+      fireEvent.click(row);
+      const dialog = within(await screen.findByRole('dialog', { name: 'Turn on hands-free?' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Turn on' }));
+      expect(readVoiceTestOptIn()).toBe(true);
+      expect(readVoiceTestOptInChanged()).toBe(false);
+      expect(await screen.findByRole('link', { name: 'Open hands-free' })).toBeTruthy();
+      expect(screen.queryByText(/Hands-free changed/)).toBeNull();
+    },
+  );
 
   it('puts a button to it on Now only once it is on', async () => {
     const off = renderWithDb(db, <AppRoutes />, { route: '/' });

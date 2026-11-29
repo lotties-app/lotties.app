@@ -14,12 +14,14 @@ import { clearHandsFreeLastWrite } from './handsFreeLastWrite';
 
 const KEY = 'lotties.voice-test.opt-in';
 /**
- * The opt-in of this version: hands-free logs entries (docs/design/49b-hands-free-logging.md). The value of
- * the first version, `on` (a test that logged nothing), no longer counts: the meaning of the switch changed, so
- * whoever turned that one on sees the new explainer and turns it on again.
+ * The opt-in of this version: hands-free logs entries and may also pause and resume running timers, someone else's
+ * too (docs/design/49b-hands-free-logging.md, policy 20). The values of earlier versions no longer count: `on` (a test
+ * that logged nothing) and `logs` (it logged, and on others' entries only stopped a timer). The meaning of the switch
+ * widened each time, so whoever turned an earlier one on sees the new explainer and turns it on again; nobody is opted
+ * in to more than she read.
  */
-const ON = 'logs';
-const EARLIER_ON = 'on';
+const ON = 'logs-pauses';
+const EARLIER_ON: ReadonlySet<string> = new Set(['on', 'logs']);
 
 const listeners = new Set<() => void>();
 
@@ -36,10 +38,11 @@ export function readVoiceTestOptIn(): boolean {
   }
 }
 
-/** The switch was turned on in the first version (the test that logged nothing) and not again since. */
+/** The switch was turned on in an earlier version (before it logged, or before it paused) and not again since. */
 export function readVoiceTestOptInChanged(): boolean {
   try {
-    return window.localStorage.getItem(KEY) === EARLIER_ON;
+    const stored = window.localStorage.getItem(KEY);
+    return stored !== null && EARLIER_ON.has(stored);
   } catch {
     return false;
   }

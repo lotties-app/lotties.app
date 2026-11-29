@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import vectors from '../voice/handsFreeCommandVectors.json';
 import { parseCommand } from '../voice/commandParser';
+import { parseTapAlternatives } from '../voice/tapParser';
 import { LAB_CONDITIONS, LAB_PHRASES, phrasesFor } from './labPhrases';
 
-/* The phrases the lab reads aloud are design 49 section 7.3, and the parser's vectors say the same. */
+/*
+ * The phrases the lab reads aloud are design 49 section 7.3, with the parser's vectors; what each must give is what tap
+ * and speak (the strict pipeline) does with it. Two vectors the strict rules refuse are phrases that must log nothing.
+ */
+
+/** Lab phrases whose parser vector is a command that tap and speak refuses (docs/design/49b section 3a). */
+const STRICT_NONE = ['pt-09', 'en-03'];
 
 describe('lab phrases', () => {
   it('are the 24 pt-BR phrases, the 10 en ones and the US one', () => {
@@ -21,10 +28,14 @@ describe('lab phrases', () => {
       expect(vector?.text).toBe(phrase.text);
       expect(vector?.locale).toBe(phrase.locale);
       expect(vector?.units ?? 'metric').toBe(phrase.units);
-      const result = parseCommand(phrase.text, { locale: phrase.locale, units: phrase.units });
+      const context = { locale: phrase.locale, units: phrase.units };
+      const result = parseTapAlternatives([phrase.text], context).result;
       if (phrase.expected.type === 'command') {
         expect(vector?.expect).toEqual(phrase.expected.command);
         expect(result).toEqual({ outcome: 'command', command: phrase.expected.command });
+      } else if (STRICT_NONE.includes(phrase.id)) {
+        expect(parseCommand(phrase.text, context).outcome).toBe('command');
+        expect(result.outcome).toBe(phrase.expected.outcome);
       } else {
         expect(vector?.expect.outcome).toBe(phrase.expected.outcome);
         expect(result.outcome).toBe(phrase.expected.outcome);

@@ -16,13 +16,13 @@
       "switch": "Mãos livres (experimental)",
       "description": "Registre mamadeiras, mamadas no peito, sono e fraldas falando. Fica desligado até você ligar.",
       "open": "Abrir o Mãos livres",
-      "changed": "O Mãos livres mudou: agora ele registra. Ligue de novo se quiser usar."
+      "changed": "O Mãos livres mudou: agora ele registra e pode pausar e retomar cronômetros em andamento, inclusive os que outra pessoa começou. Ligue de novo se quiser usar."
     },
     "optIn": {
       "title": "Ligar o Mãos livres?",
       "points": {
         "experimental": "É um recurso experimental: o Lotties pode entender errado. Confira o que ele mostra depois de cada comando.",
-        "records": "Quando entende uma mamadeira, uma mamada no peito, um sono ou uma fralda, ele registra na hora para o bebê da tela, marcado como “Adicionado por Mãos livres”. Ele pode parar uma mamada ou um sono em andamento, mas nunca edita nem apaga o que alguém registrou; “desfazer” remove só o último registro dele mesmo, em até 60 minutos. O teste guiado não registra nada.",
+        "records": "Quando entende uma mamadeira, uma mamada no peito, um sono ou uma fralda, ele registra na hora para o bebê da tela, marcado como “Adicionado por Mãos livres”. Ele pode parar uma mamada no peito ou um sono em andamento, e pausar ou retomar uma mamada no peito, uma mamadeira ou um sono em andamento, inclusive um que outra pessoa começou, mas nunca muda mais nada do que alguém registrou; “desfazer” remove só o último registro dele mesmo, em até 60 minutos, e nunca volta uma parada, uma pausa ou uma retomada. O teste guiado não registra nada.",
         "microphone": "O microfone só é usado depois que você toca para falar. O celular pede a permissão na primeira vez.",
         "onPhone": "A fala é reconhecida neste celular. O Lotties não grava nem envia o áudio, e não guarda o que você falou.",
         "turnOff": "Você pode desligar quando quiser, aqui nos Ajustes."
@@ -30,7 +30,7 @@
       "turnOn": "Ligar"
     },
     "tryIt": {
-      "hint": "Toque no botão e fale o que aconteceu, como “mamadeira de 120 ml”, “dormiu” ou “fralda de xixi”. O Lotties registra na hora e mostra o que fez; fale “desfazer” ou toque em Desfazer para remover.",
+      "hint": "Toque no botão e fale o que aconteceu, como “mamadeira de 120 ml”, “dormiu” ou “fralda de xixi”. Fale só o comando: uma frase com outras palavras, ou sobre remédio, não registra nada. O Lotties registra na hora e mostra o que fez; fale “desfazer” ou toque em Desfazer para remover.",
       "speak": "Tocar para falar",
       "heard": "O celular ouviu",
       "quoted": "“{{text}}”",
@@ -172,7 +172,15 @@
       "diaperBoth": "Fralda, xixi e cocô",
       "askMilkToday": "Pergunta: leite hoje",
       "askLastFeed": "Pergunta: última mamada",
-      "undo": "Desfazer"
+      "undo": "Desfazer",
+      "pause": "Pausar",
+      "pauseNursing": "Pausar a mamada",
+      "pauseBottle": "Pausar a mamadeira",
+      "pauseSleep": "Pausar o sono",
+      "resume": "Retomar",
+      "resumeNursing": "Retomar a mamada",
+      "resumeBottle": "Retomar a mamadeira",
+      "resumeSleep": "Retomar o sono"
     },
     "outcome": {
       "needsAmount": "Falta a quantidade (não registraria nada)",
@@ -197,7 +205,23 @@
       "no_running": "nada em andamento para parar",
       "medication": "remédios não são registrados por voz",
       "delete": "o Mãos livres não apaga; fale “desfazer” logo depois de um registro dele",
-      "undo_alone": "fale só “desfazer”"
+      "undo_alone": "fale só “desfazer”",
+      "pause_alone": "fale só “pausar” ou “retomar” e o quê, como “pausar a mamada”",
+      "unknown_word": "palavras que não fazem parte de um comando; fale só o comando, como “mamadeira de 120 ml” ou “fralda de xixi”",
+      "state": "uma descrição, não um comando; fale o que aconteceu, como “dormiu” ou “parou de mamar”",
+      "bottle_word": "uma quantidade sem a palavra “mamadeira” ou “leite”; fale com a mamadeira, como “mamadeira de 120”",
+      "fragment": "só um pedaço de frase; fale o comando inteiro, como “mamadeira de 120”",
+      "bare_stop": "não diz o que parou; fale “parou de mamar” ou “acordou”",
+      "count": "um número de mamadeiras; fale uma mamadeira com a quantidade, como “mamadeira de 120”",
+      "cut_number": "um número cortado; fale a quantidade inteira de novo",
+      "side_alone": "um lado sem a mamada; fale “peito direito” ou “peito esquerdo”",
+      "alternatives_disagree": "o celular ficou em dúvida entre coisas diferentes; fale de novo",
+      "small_bottle": "mamadeira de {{small}} ou menos não é registrada por voz; registre no app",
+      "large_bottle": "mamadeira de mais de {{large}} não é registrada por voz; registre no app",
+      "amounts_disagree": "o celular ouviu quantidades diferentes; fale de novo, como “mamadeira de 120”, ou registre no app",
+      "cut_short": "a frase parou no meio; fale o comando inteiro de novo, como “mamadeira de 120”",
+      "formula_dose": "“fórmula” com uma palavra como “dei” e sem a mamadeira; fale com a mamadeira, como “mamadeira de 90 de fórmula”",
+      "instruction": "uma instrução, não algo que foi feito; fale o que foi feito, como “troquei a fralda de xixi” ou “fralda de xixi”"
     },
     "seconds": "{{value}} s",
     "summary": {
@@ -261,6 +285,18 @@
           "nursing": "Removi a mamada das {{time}} que o Mãos livres registrou.",
           "sleep": "Removi o sono das {{time}} que o Mãos livres registrou.",
           "diaper": "Removi a fralda das {{time}} que o Mãos livres registrou."
+        },
+        "paused": {
+          "nursing": "Pausei a mamada às {{time}}.",
+          "bottle": "Pausei a mamadeira às {{time}}. Para dizer quanto sobrou, abra no app.",
+          "sleep": "Pausei o sono às {{time}}.",
+          "waking": "Pausei o despertar noturno às {{time}}."
+        },
+        "resumed": {
+          "nursing": "Retomei a mamada às {{time}}.",
+          "bottle": "Retomei a mamadeira às {{time}}.",
+          "sleep": "Retomei o sono às {{time}}.",
+          "waking": "Retomei o despertar noturno às {{time}}."
         }
       },
       "answer": {
@@ -296,14 +332,61 @@
         "several_running_sleeps": "Nada mudou: {{count}} sonos estão em andamento. Pare o certo no app.",
         "no_running_nursing": "Nada mudou: nenhuma mamada no peito está em andamento.",
         "several_running_nursing": "Nada mudou: {{count}} mamadas no peito estão em andamento. Pare a certa no app.",
-        "locked": "Nada mudou: outra pessoa começou este cronômetro, e o seu papel não permite pará-lo.",
+        "locked": "Nada mudou: outra pessoa começou este cronômetro, e o seu papel não permite mudá-lo.",
         "stop_changes_entry": "Nada mudou: parar aqui mudaria detalhes que alguém definiu (como os lados). Pare no app.",
         "needs_details": "Nada mudou: este registro precisa de mais detalhes para parar. Termine no app.",
         "nothing_to_undo": "Nada para desfazer.",
         "undo_stop": "Nada removido: a última coisa que o Mãos livres fez foi parar algo, e desfazer nunca volta uma parada. Corrija no app.",
         "undo_expired": "Nada removido: esse registro foi feito há mais de 60 minutos. Corrija no app se estiver errado.",
         "undo_edited": "Nada removido: alguém mudou esse registro depois que o Mãos livres o fez. Corrija no app.",
-        "undo_not_own": "Nada removido: esse registro não foi feito por você neste celular."
+        "undo_not_own": "Nada removido: esse registro não foi feito por você neste celular.",
+        "undo_pause": "Nada removido: a última coisa que o Mãos livres fez foi pausar ou retomar, e desfazer nunca volta isso. Corrija no app.",
+        "pause_changes_entry": "Nada mudou: fazer isso aqui mudaria detalhes que alguém definiu. Pause ou retome no app.",
+        "pause_unsupported": "Nada mudou: o Mãos livres não pausa nem retoma este cronômetro. Use o app.",
+        "pause_nothing_running": {
+          "nursing": "Nada mudou: nenhuma mamada no peito está em andamento.",
+          "bottle": "Nada mudou: nenhuma mamadeira está sendo cronometrada.",
+          "sleep": "Nada mudou: nenhum sono está em andamento.",
+          "any": "Nada mudou: nenhum cronômetro está em andamento."
+        },
+        "already_paused": {
+          "nursing": "Nada mudou: a mamada já está em pausa desde as {{time}}.",
+          "bottle": "Nada mudou: a mamadeira já está em pausa desde as {{time}}.",
+          "sleep": "Nada mudou: o sono já está em pausa desde as {{time}}.",
+          "waking": "Nada mudou: o despertar noturno já está em pausa desde as {{time}}.",
+          "other": "Nada mudou: o cronômetro já está em pausa desde as {{time}}."
+        },
+        "not_paused": {
+          "nursing": "Nada mudou: a mamada não está em pausa; está em andamento desde as {{time}}.",
+          "bottle": "Nada mudou: a mamadeira não está em pausa; está em andamento desde as {{time}}.",
+          "sleep": "Nada mudou: o sono não está em pausa; está em andamento desde as {{time}}.",
+          "waking": "Nada mudou: o despertar noturno não está em pausa; está em andamento desde as {{time}}.",
+          "other": "Nada mudou: o cronômetro não está em pausa; está em andamento desde as {{time}}."
+        },
+        "none_to_pause": {
+          "nursing": "Nada mudou: todas as mamadas em andamento já estão em pausa.",
+          "bottle": "Nada mudou: todas as mamadeiras em andamento já estão em pausa.",
+          "sleep": "Nada mudou: todos os sonos em andamento já estão em pausa."
+        },
+        "none_to_resume": {
+          "nursing": "Nada mudou: nenhuma mamada em andamento está em pausa.",
+          "bottle": "Nada mudou: nenhuma mamadeira em andamento está em pausa.",
+          "sleep": "Nada mudou: nenhum sono em andamento está em pausa."
+        },
+        "several_timers": {
+          "pause": {
+            "any": "Nada mudou: {{count}} cronômetros estão em andamento. Fale qual, como “pausar a mamada”, “pausar a mamadeira” ou “pausar o sono”.",
+            "nursing": "Nada mudou: {{count}} mamadas estão em andamento. Pause a certa no app.",
+            "bottle": "Nada mudou: {{count}} mamadeiras estão em andamento. Pause a certa no app.",
+            "sleep": "Nada mudou: {{count}} sonos estão em andamento. Pause o certo no app."
+          },
+          "resume": {
+            "any": "Nada mudou: {{count}} cronômetros estão em andamento. Fale qual, como “retomar a mamada”, “retomar a mamadeira” ou “retomar o sono”.",
+            "nursing": "Nada mudou: {{count}} mamadas estão em pausa. Retome a certa no app.",
+            "bottle": "Nada mudou: {{count}} mamadeiras estão em pausa. Retome a certa no app.",
+            "sleep": "Nada mudou: {{count}} sonos estão em pausa. Retome o certo no app."
+          }
+        }
       }
     }
   }

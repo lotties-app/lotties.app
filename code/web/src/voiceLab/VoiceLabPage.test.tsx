@@ -177,12 +177,12 @@ describe('VoiceLabPage', () => {
   });
 
   it('listens with the hints, shows the n-best texts, the parse and a pass, then moves on', async () => {
-    const { platform } = renderLab({ replies: [['mamadeira de 120 ml', 'mamadeira de 20 ml']] });
+    const { platform } = renderLab({ replies: [['mamadeira de 120 ml', 'mamadeira de 120']] });
     guidedInPortuguese();
     speak();
     expect(await phraseCard().findByText('Pass')).toBeTruthy();
     expect(phraseCard().getByText('Understood as: Bottle 120 ml')).toBeTruthy();
-    expect(phraseCard().getByText('mamadeira de 20 ml')).toBeTruthy();
+    expect(phraseCard().getByText('mamadeira de 120')).toBeTruthy();
     expect(phraseCard().getByText(/^Latency: 0[.,]4\d s$/)).toBeTruthy();
     expect(platform.calls).toEqual([expect.objectContaining({ locale: 'pt-BR' })]);
     expect(platform.calls[0].hints).toContain('mamadeira');
@@ -203,7 +203,7 @@ describe('VoiceLabPage', () => {
   });
 
   it('keeps the first attempt for the measures when a failure is retried, and counts the retry', async () => {
-    renderLab({ replies: [['mamadeira de 20 ml'], ['mamadeira de 120 ml']] });
+    renderLab({ replies: [['mamadeira de 90 ml'], ['mamadeira de 120 ml']] });
     guidedInPortuguese();
     speak();
     expect(await phraseCard().findByText('Fail')).toBeTruthy();

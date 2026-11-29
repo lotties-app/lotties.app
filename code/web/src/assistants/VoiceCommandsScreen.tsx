@@ -16,6 +16,7 @@ const SAFETY = ['facts', 'cry', 'medication', 'names', 'undo', 'internet', 'baby
 /** Hands-free is not a remote assistant: its own notes (it logs offline, its undo removes). */
 const HANDS_FREE_SAFETY = [
   'facts',
+  'handsFreeStrict',
   'handsFreeMedication',
   'handsFreeScreen',
   'handsFreeUndo',

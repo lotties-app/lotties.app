@@ -50,10 +50,11 @@ describe('the undo slot', () => {
     expect(window.localStorage.getItem(KEY)).not.toContain('mamadeira');
   });
 
-  it('keeps a stop as a stop', () => {
-    const stopped: LastWrite = { kind: 'stopped', account: 'a', babyId: 'b', at: CREATED.at };
-    rememberLastWrite(stopped);
-    expect(readLastWrite()).toEqual(stopped);
+  it.each(['stopped', 'paused', 'resumed'] as const)('keeps a %s write as it is', (kind) => {
+    const write: LastWrite = { kind, account: 'a', babyId: 'b', at: CREATED.at };
+    // Nothing beyond the write is kept (an event id belongs only to a creation).
+    rememberLastWrite({ ...write, eventId: 'e-1' } as LastWrite);
+    expect(readLastWrite()).toEqual(write);
   });
 
   it.each([

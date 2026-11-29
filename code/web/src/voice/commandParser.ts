@@ -16,7 +16,11 @@ import { BREAST_MILK, FORMULA, tokenize } from './tokens';
  * - a bottle needs an amount in 1-500 ml (AssistantLimits); a bare number is ml in the metric system
  *   and fl oz in the US one, a said unit wins; storage is ml;
  * - a medicine or a dose, and a request to delete, never log (`medication`, `delete`); "desfazer" /
- *   "undo" said alone (with "isso", "that"...) is the undo command, with anything else it is not.
+ *   "undo" said alone (with "isso", "that"...) is the undo command, with anything else it is not;
+ * - "pausar" / "pause" and "retomar" / "resume" are commands only as an order: the verb, at most what to pause
+ *   ("pausar a mamada", "resume the bottle"), articles and "please"; a subject or any other word ("ela pausa",
+ *   "fez uma pausa"), both verbs or two things named: nothing; a past or a state ("pausou", "it is paused"):
+ *   a report.
  */
 
 export const BOTTLE_MIN_ML = 1;
@@ -36,7 +40,16 @@ export type HandsFreeCommand =
   | { kind: 'ask_milk_today' }
   | { kind: 'ask_last_feed' }
   /** Removes the last entry hands-free made, under the undo rules (handsFree/handsFreeRules.ts). */
-  | { kind: 'undo' };
+  | { kind: 'undo' }
+  /** Pauses the running timer named (or the only one), as the Pause tap (handsFree/handsFreeRules.ts). */
+  | { kind: 'pause'; target: PauseTarget | null }
+  /** Resumes the paused timer named (or the only one), as the Resume tap. */
+  | { kind: 'resume'; target: PauseTarget | null };
+
+/** What a pause or a resume names: a breastfeed, a timed bottle, a sleep; `null`: not said. */
+export type PauseTarget = 'nursing' | 'bottle' | 'sleep';
+
+const PAUSE_TARGETS: readonly PauseTarget[] = ['nursing', 'bottle', 'sleep'];
 
 export type CommandKind = HandsFreeCommand['kind'];
 
@@ -56,7 +69,8 @@ export type NotUnderstoodReason =
   | 'no_running'
   | 'medication'
   | 'delete'
-  | 'undo_alone';
+  | 'undo_alone'
+  | 'pause_alone';
 
 export type ParseResult =
   | { outcome: 'command'; command: HandsFreeCommand }
@@ -273,6 +287,32 @@ function statement(
   }
 }
 
+/**
+ * "pausar a mamada", "resume", "pause the bottle": a pause or resume word with at most one thing named and fillers
+ * (docs/design/49b-hands-free-logging.md section 3). Anything else said with it is not a pause (`pause_alone`), both verbs
+ * or two things named are a `conflict`. Which timer it reaches is decided by the command layer, which sees the log.
+ */
+function pauseCommand(
+  words: readonly string[],
+  numbers: readonly SpokenNumber[],
+  lexicon: Lexicon,
+): ParseResult {
+  if (numbers.length > 0) return notUnderstood('stray_number');
+  const pause = anyIn(words, lexicon.pause);
+  if (pause && anyIn(words, lexicon.resume)) return notUnderstood('conflict');
+  const named = PAUSE_TARGETS.filter((target) => anyIn(words, lexicon.pauseTargets[target]));
+  if (named.length > 1) return notUnderstood('conflict');
+  // Not the general fillers: a subject ("ela", "she", "the baby") or "is" / "fez" makes it a statement.
+  const allowed = (word: string) =>
+    lexicon.pause.has(word) ||
+    lexicon.resume.has(word) ||
+    lexicon.pauseFillers.has(word) ||
+    PAUSE_TARGETS.some((target) => lexicon.pauseTargets[target].has(word));
+  if (!words.every(allowed)) return notUnderstood('pause_alone');
+  const target = named[0] ?? null;
+  return command(pause ? { kind: 'pause', target } : { kind: 'resume', target });
+}
+
 /** One recognised sentence to a command, or the reason nothing may be logged. */
 export function parseCommand(text: string, context: ParseContext): ParseResult {
   const lexicon = LEXICONS[context.locale];
@@ -294,11 +334,18 @@ export function parseCommand(text: string, context: ParseContext): ParseResult {
   const ask = askCommand(words, lexicon);
   if (isQuestion(words, questionMark, lexicon)) return ask ?? notUnderstood('question');
   if (ask) return ask;
-  if (anyIn(words, lexicon.report) || anySeq(words, lexicon.reportSeqs)) {
+  if (
+    anyIn(words, lexicon.report) ||
+    anySeq(words, lexicon.reportSeqs) ||
+    anyIn(words, lexicon.pauseReport)
+  ) {
     return notUnderstood('report');
   }
   const numbers = numbersOf(tokens, lexicon);
   if (numbers.some((n) => n.time)) return notUnderstood('time');
+  if (anyIn(words, lexicon.pause) || anyIn(words, lexicon.resume)) {
+    return pauseCommand(words, numbers, lexicon);
+  }
   return statement(words, numbers, context, lexicon);
 }
 
@@ -331,7 +378,10 @@ export function parseAlternatives(
   return firstSkipped ?? { result: notUnderstood('empty'), index: null };
 }
 
-/** Whether a command writes a new entry (the two questions only read; undo only removes). */
+/**
+ * Whether a command writes to the log: a new entry, or a pause or resume of a running timer (the two questions only
+ * read; undo only removes).
+ */
 export function isLoggingCommand(value: HandsFreeCommand): boolean {
   return value.kind !== 'ask_milk_today' && value.kind !== 'ask_last_feed' && value.kind !== 'undo';
 }
@@ -346,6 +396,10 @@ export function sameCommand(a: HandsFreeCommand, b: HandsFreeCommand): boolean {
       return b.kind === 'nursing_start' && a.side === b.side;
     case 'diaper':
       return b.kind === 'diaper' && a.diaper === b.diaper;
+    case 'pause':
+      return b.kind === 'pause' && a.target === b.target;
+    case 'resume':
+      return b.kind === 'resume' && a.target === b.target;
     default:
       return true;
   }
