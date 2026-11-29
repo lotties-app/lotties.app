@@ -237,7 +237,8 @@
           "sleep": "Say yes to resume the sleep.",
           "waking": "Say yes to resume the night waking."
         },
-        "temperature": "Say yes to log a temperature of {{value}} degrees."
+        "temperature": "Say yes to log a temperature of {{value}} degrees.",
+        "duplicate": "{{what}} Say yes to log it again."
       },
       "control": {
         "pause": "Listening paused for {{minutes}} minutes.",
@@ -315,6 +316,13 @@
           "large_bottle": "I didn't log it: say the amount again.",
           "amounts_disagree": "I didn't log it: I was not sure of the amount."
         }
+      },
+      "twin": {
+        "bottle": "There is already a bottle logged just now.",
+        "diaper": "There is already a diaper logged just now.",
+        "nursing": "There is already a breastfeed logged just now.",
+        "sleep": "There is already a sleep logged just now.",
+        "other": "There is already the same entry logged just now."
       }
     }
   }

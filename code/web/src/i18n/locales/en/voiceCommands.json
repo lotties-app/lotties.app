@@ -57,7 +57,7 @@
       "handsFreeStrict": "Say only the command, as written here. A sentence with other words (a name, a story, a medicine), a description such as “she is sleeping”, a comment such as “a lot” or “today”, an order such as “change the diaper”, or a bare “stop” or “done” logs nothing, and the screen says what to say instead.",
       "wakeAlways": "While it is on, the microphone listens all the time, screen locked included, and a notification shows it. Stop it in the app, in the notification or by voice.",
       "wakeAnyone": "Anyone near the phone, and the TV, can give a command: entries are marked “Added by Hands-free”.",
-      "wakeYes": "Undo, a timer someone else started, an unusual amount, or a command heard in a noisy room is logged only after you say “yes”.",
+      "wakeYes": "Undo, a timer someone else started, an unusual amount, an entry like one logged by anyone in the last 2 minutes, a sentence that could also be a question (“she woke up”: speech recognition writes no question mark), or a command heard in a noisy room is logged only after you say “yes”.",
       "wakeSpoken": "Answers are spoken, short, in the language you chose for the listening, and never say the baby's name. What the phone heard is not saved or sent.",
       "wakeExperimental": "Experimental and not yet tried on real phones: check what it logged."
     },
@@ -145,8 +145,8 @@
       "wakeNursingStop": "“Lotties, stop nursing”",
       "wakePause": "“Lotties, pause nursing”, “Lotties, pause sleep”",
       "wakeResume": "“Lotties, resume nursing”, “Lotties, resume sleep”",
-      "wakeSleepStart": "“Lotties, fell asleep”",
-      "wakeSleepEnd": "“Lotties, woke up”",
+      "wakeSleepStart": "“Lotties, log that she fell asleep”, “Lotties, fell asleep” (this one asks for a yes first)",
+      "wakeSleepEnd": "“Lotties, log that she woke up”, “Lotties, woke up” (this one asks for a yes first)",
       "wakeDiaper": "“Lotties, wet diaper”, “Lotties, dirty diaper”",
       "wakeLastFeed": "“Lotties, when was the last feed”",
       "wakeMilkToday": "“Lotties, how much milk today”",
@@ -413,7 +413,7 @@
         "answer": "Nothing logged (medicines are not logged by voice)."
       },
       "wakeBottle": {
-        "does": "Logs a bottle now, as the hands-free command does. A bottle of 20 ml or less, above 300 ml, or one the phone heard two amounts for, is logged only after you say “yes”.",
+        "does": "Logs a bottle now, as the hands-free command does. A bottle of 20 ml or less, above 300 ml, one the phone heard two amounts for, a bottle like one logged by anyone in the last 2 minutes, or a statement such as “she drank 90 ml” is logged only after you say “yes”.",
         "answer": "Bottle of 120 milliliters logged."
       },
       "wakeNursing": {
@@ -433,15 +433,15 @@
         "answer": "Breastfeed resumed."
       },
       "wakeSleepStart": {
-        "does": "Starts a sleep timer (a nap or the night, as the app decides).",
+        "does": "Starts a sleep timer (a nap or the night, as the app decides). Said as a statement, which could also be a question (“fell asleep”, “she fell asleep”), it asks for a “yes” first: speech recognition writes no question mark.",
         "answer": "Nap started."
       },
       "wakeSleepEnd": {
-        "does": "Stops the sleep that is running and logs the wake-up; one someone else started asks for a “yes” first.",
+        "does": "Stops the sleep that is running and logs the wake-up. Said as a statement (“woke up”, “she woke up”), or for a sleep someone else started, it asks for a “yes” first.",
         "answer": "Woke up, after 1 hour and 15 minutes of sleep."
       },
       "wakeDiaper": {
-        "does": "Logs a diaper change now: wet, dirty, or both.",
+        "does": "Logs a diaper change now: wet, dirty, or both. “She pooped” or “she peed” (it could be a question) and a diaper like one logged by anyone in the last 2 minutes ask for a “yes” first.",
         "answer": "Wet diaper logged."
       },
       "wakeLastFeed": {

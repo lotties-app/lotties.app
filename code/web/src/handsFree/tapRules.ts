@@ -25,6 +25,10 @@ export const TAP_TIER_B: Readonly<Record<TierReason, HandsFreeOutcome | null>> =
   amounts_disagree: { code: 'not_understood', reason: 'amounts_disagree' },
   // Never reached: tap and speak has no wake threshold. Refused as an unsure hearing if it ever is.
   noisy: { code: 'low_confidence' },
+  // Never reached: `tapGate` passes neither signal, so tap and speak behaves as before (design 51 section 3.8, fix
+  // round 1: the intonation question and the repeat exist at the tap too; the owner decides). Refused if ever reached.
+  may_be_question: { code: 'not_understood', reason: 'question' },
+  duplicate: { code: 'low_confidence' },
 };
 
 /** `plan`, or nothing with the answer when the wake mode would ask before writing it and tap and speak may not. */

@@ -227,7 +227,8 @@ describe('voice commands catalog', () => {
         [enCatalog, 'en'],
         [ptBRCatalog, 'pt-BR'],
       ] as const) {
-        const phrases = quoted(String(at(catalog, `voiceCommands.say.${command.say}`)));
+        const text = String(at(catalog, `voiceCommands.say.${command.say}`));
+        const phrases = quoted(text);
         expect(phrases.length, `${locale} ${command.say}`).toBeGreaterThan(0);
         for (const phrase of phrases) {
           expect(phrase.toLowerCase(), phrase).toMatch(locale === 'en' ? /^lotties, / : /^lótis, /);
@@ -243,6 +244,23 @@ describe('voice commands catalog', () => {
                 ? `${result.control}_listening`
                 : result;
           expect(got, `${locale}: ${phrase}`).toBe(kind);
+          // A phrase worded as a statement (it could be a question) asks for a yes: the page says so.
+          const { statement } = parseWakeAlternatives([phrase], {
+            locale,
+            units: 'metric',
+            running: { nursing: kind === 'nursing_stop', sleep: kind === 'sleep_end' },
+          });
+          const writes = ![
+            'ask_last_feed',
+            'ask_milk_today',
+            'stop_listening',
+            'pause_listening',
+          ].includes(kind);
+          if (statement && writes) {
+            expect(text, `${locale}: ${phrase}`).toMatch(
+              locale === 'en' ? /asks for a yes first/ : /pede um sim antes/,
+            );
+          }
         }
       }
     }

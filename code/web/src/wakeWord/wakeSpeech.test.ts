@@ -17,6 +17,7 @@ import {
   safeRefusal,
   spokenNumber,
   temperatureAsk,
+  twinAskSpeech,
   type SpeechContext,
 } from './wakeSpeech';
 
@@ -111,6 +112,7 @@ function sentences(language: WakeLanguage, units: UnitSystem): { kind: string; t
   for (const outcome of WRITTEN) {
     all.push({ kind: 'logged', text: loggedSpeech(outcome, context) as string });
     all.push({ kind: 'ask', text: askSpeech(outcome, context) as string });
+    all.push({ kind: 'twin', text: twinAskSpeech(outcome, context) as string });
   }
   for (const outcome of READ)
     all.push({ kind: 'info', text: infoSpeech(outcome, context) as string });
@@ -162,6 +164,11 @@ describe.each(
       expect(endsWithConfirmWord(text, WAKE_CONFIGS[language]), `${kind}: ${text}`).toBe(false);
       // The instruction comes first.
       expect(text.startsWith(language === 'pt-BR' ? 'Diga sim para' : 'Say yes to')).toBe(true);
+    }
+    // A repeat says what was just logged, then the instruction (never ending with a confirm word either).
+    for (const { text } of sentences(language, units).filter((s) => s.kind === 'twin')) {
+      expect(endsWithConfirmWord(text, WAKE_CONFIGS[language]), text).toBe(false);
+      expect(text).toContain(language === 'pt-BR' ? 'Diga sim para' : 'Say yes to');
     }
   });
 
