@@ -11,7 +11,7 @@ screen ("Licences").
 | Kaldi, Alpha Cephei fork, branch `vosk` | commit `bc5baf14231660bd50b7d05788865b4ac6c34481` (2024-08-23) | Apache-2.0 | https://github.com/alphacep/kaldi |
 | OpenFst 1.8.0, Alpha Cephei fork | commit `18e94e63870ebcf79ebb42b7035cd3cb626ec090` (2024-08-23) | Apache-2.0 | https://github.com/alphacep/openfst |
 | Speech model `vosk-model-small-pt-0.3` (Alpha Cephei) | SHA-256 `6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7` | Apache-2.0 | https://alphacephei.com/vosk/models |
-| Speech model `vosk-model-small-en-us-0.15` (Alpha Cephei) | SHA-256 pinned in `data/wakeModel.en.json` | Apache-2.0 | https://alphacephei.com/vosk/models |
+| Speech model `vosk-model-small-en-us-0.15` (Alpha Cephei) | SHA-256 `30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498` | Apache-2.0 | https://alphacephei.com/vosk/models |
 
 The library is compiled from those commits without changes to their code. One build file is changed on the build
 machine before compiling: OpenFst's `configure.ac` loses the automake option `-Werror` (automake warnings must not stop

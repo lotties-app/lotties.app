@@ -3,7 +3,7 @@
   "url": "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
   "bytes": 41205931,
   "md5": "09ab50ccd62b674cbaa231b825f9c1cb",
-  "sha256": null,
+  "sha256": "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
   "license": "Apache-2.0",
   "licenseSource": "https://alphacephei.com/vosk/models",
   "checksumSource": "https://alphacephei.com/vosk/models/model-list.json"

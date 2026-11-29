@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The prototype's diagnostic screen: plain system list, no Lotties design (it is a test tool, never shipped to users).
 /// Shows start/stop, the state, the time listening, the battery, the wakes (time, configured spelling, confidence),
@@ -7,6 +8,11 @@ struct WakeSpikeScreen: View {
     @ObservedObject var controller: WakeSpikeController
     let onClose: () -> Void
     @State private var copied = false
+
+    init(controller: WakeSpikeController, onClose: @escaping () -> Void) {
+        self.controller = controller
+        self.onClose = onClose
+    }
 
     private var running: Bool {
         [.loading, .listening, .command, .paused].contains(controller.state)
