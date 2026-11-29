@@ -34,7 +34,7 @@ class SessionTest {
         val state = LastState(startedAt = 1_000, aliveAt = 5_000, stoppedAt = 6_000, reason = "limit")
         val text = state.encode()
         assertEquals(state, LastState.decode(text))
-        assertEquals(setOf("version", "startedAt", "aliveAt", "stoppedAt", "reason"), org.json.JSONObject(text).keySet())
+        assertEquals(setOf("version", "startedAt", "aliveAt", "stoppedAt", "reason"), org.json.JSONObject(text).keyNames())
         assertNull(LastState.decode(null))
         assertNull(LastState.decode("garbage"))
         assertNull(LastState.decode("""{"version":2,"startedAt":1,"aliveAt":2}"""))
