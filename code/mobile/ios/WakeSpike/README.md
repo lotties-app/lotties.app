@@ -17,3 +17,7 @@ or recognised text. It is opened from the Home Screen quick action "Wake word te
 - The owner's test checklist (pt-BR): docs/IPHONE-WAKE-TEST.md.
 
 Generated on the runner and gitignored: `Vendor/` (the XCFramework), `Sources/CVosk/include/`, the model bundle.
+
+First build (2026-11-29): the engine builds from source in about 9 minutes on the `macos-26` runner (`libvosk.a`
+45.8 MB, XCFramework 44 MB) and the prototype compiles unsigned for an iPhone (143 MB with both models). Nothing has
+run on a device yet: that is the owner's test.
