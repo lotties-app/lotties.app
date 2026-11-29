@@ -99,7 +99,14 @@
         "not_needed": "Não é necessária",
         "unknown": "Não informada"
       },
-      "reason": "Motivo: {{reason}}",
+      "reasons": {
+        "api_below_31": "O reconhecimento no aparelho precisa do Android 12 ou mais novo.",
+        "no_on_device_service": "Este celular não tem serviço de reconhecimento de fala no aparelho.",
+        "locale_unsupported": "Este celular não reconhece este idioma.",
+        "no_on_device_model": "Este celular só reconhece este idioma por um servidor, que o Lotties nunca usa.",
+        "no_native_app": "O reconhecimento de fala só funciona no app do celular.",
+        "other": "O celular não disse o motivo."
+      },
       "download": "Baixar este idioma",
       "downloadStatus": {
         "started": "Download iniciado. Verifique de novo daqui a pouco.",
@@ -208,7 +215,7 @@
       "undo_alone": "fale só “desfazer”",
       "pause_alone": "fale só “pausar” ou “retomar” e o quê, como “pausar a mamada”",
       "unknown_word": "palavras que não fazem parte de um comando; fale só o comando, como “mamadeira de 120 ml” ou “fralda de xixi”",
-      "state": "uma descrição, não um comando; fale o que aconteceu, como “dormiu” ou “parou de mamar”",
+      "state": "uma descrição, não um comando; fale o que aconteceu, como “dormiu”, “acordou” ou “parou de mamar”",
       "bottle_word": "uma quantidade sem a palavra “mamadeira” ou “leite”; fale com a mamadeira, como “mamadeira de 120”",
       "fragment": "só um pedaço de frase; fale o comando inteiro, como “mamadeira de 120”",
       "bare_stop": "não diz o que parou; fale “parou de mamar” ou “acordou”",

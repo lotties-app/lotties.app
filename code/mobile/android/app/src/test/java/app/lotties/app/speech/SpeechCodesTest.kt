@@ -16,6 +16,42 @@ class SpeechCodesTest {
     }
 
     @Test
+    fun englishFallsBackToAnInstalledEnglishVariantInOrder() {
+        val installed = listOf("pt-BR", "en-GB", "en-US", "en-IN")
+        // Exact first.
+        assertEquals("en-IN", SpeechCodes.resolveLanguage("en-IN", "GB", installed, emptyList(), emptyList()).tag)
+        // Then the device's region, then en-US, then en-GB, then any English.
+        assertEquals("en-GB", SpeechCodes.resolveLanguage("en-AU", "GB", installed, emptyList(), emptyList()).tag)
+        assertEquals("en-US", SpeechCodes.resolveLanguage("en-AU", "AU", installed, emptyList(), emptyList()).tag)
+        assertEquals("en-GB", SpeechCodes.resolveLanguage("en-AU", null, listOf("en-GB", "en-IN"), emptyList(), emptyList()).tag)
+        assertEquals("en-IN", SpeechCodes.resolveLanguage("en", "BR", listOf("pt-BR", "en-IN"), emptyList(), emptyList()).tag)
+        val resolved = SpeechCodes.resolveLanguage("en-AU", "AU", installed, emptyList(), emptyList())
+        assertEquals(LanguageSupport(installed = true, pending = false, downloadable = false), resolved.support)
+    }
+
+    @Test
+    fun anInstalledVariantWinsOverAPendingOrDownloadableExactTag() {
+        val resolved = SpeechCodes.resolveLanguage("en-AU", "AU", listOf("en-US"), listOf("en-AU"), listOf("en-AU"))
+        assertEquals("en-US", resolved.tag)
+        val pending = SpeechCodes.resolveLanguage("en-AU", "AU", emptyList(), listOf("en-GB"), listOf("en-AU", "en-GB"))
+        assertEquals(ResolvedLanguage("en-GB", LanguageSupport(installed = false, pending = true, downloadable = true)), pending)
+        val downloadable = SpeechCodes.resolveLanguage("en-AU", "AU", emptyList(), emptyList(), listOf("en-US", "en-AU"))
+        assertEquals("en-AU", downloadable.tag)
+    }
+
+    @Test
+    fun neverResolvesAcrossLanguagesNorPortugueseVariants() {
+        // pt-PT never replaces pt-BR, and no other language replaces English.
+        val portuguese = SpeechCodes.resolveLanguage("pt-BR", "BR", listOf("pt-PT", "en-US"), emptyList(), listOf("pt-PT"))
+        assertEquals(ResolvedLanguage("pt-BR", LanguageSupport(installed = false, pending = false, downloadable = false)), portuguese)
+        val english = SpeechCodes.resolveLanguage("en-US", "US", listOf("pt-BR", "es-US"), emptyList(), emptyList())
+        assertEquals("en-US", english.tag)
+        assertFalse(english.support.installed)
+        assertEquals(emptyList<String>(), SpeechCodes.candidates("pt-BR", "BR", listOf("pt", "pt-PT")))
+        assertEquals(listOf("pt_BR"), SpeechCodes.candidates("pt-BR", "BR", listOf("pt_BR", "pt-PT")))
+    }
+
+    @Test
     fun languageSupportReadsTheThreeLists() {
         assertEquals(
             LanguageSupport(installed = true, pending = false, downloadable = false),

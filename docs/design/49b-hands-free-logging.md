@@ -1,10 +1,10 @@
 # 49b. Hands-free logs entries (Phase 1 of the hands-free mode, 2026-11-28)
 
-> **Switched off on 2026-11-29 (owner decision).** The phone builds no longer set `VITE_VOICE_LAB`, so releases built
-> from now on hold neither hands-free nor the voice test. Reason: in tests against sentences that must not log, speech
-> about a medicine ("5 ml de novalgina") became a bottle, and ordinary talk could end a sleep or log a diaper. Turn it
-> back on only after the parser fix passes an independent test. Entries already logged stay and keep their label.
-> The text below describes the mode as built.
+> **Switched off and back on, 2026-11-29 (owner decisions).** Build 61 shipped without hands-free: in tests against
+> sentences that must not log, speech about a medicine became a bottle and ordinary talk could end a sleep or log a
+> diaper. Tap and speak now reads speech strictly (section 3a), passed an independent test in Portuguese and English
+> (section 3b) and is on again in the phone builds. It has not been verified on a real phone, and the known holes of
+> section 3a stand.
 
 > **Owner decision of 2026-11-28:** "hands-free now really logs, in the same way as the voice assistants (Alexa) do".
 > Tap and speak inside the app: no wake word, no background listening. The commands are what the parser v0 already covers
@@ -185,6 +185,63 @@ best, only corpus sentences with no command word, number or dose verb pass as no
 lexicon cannot know, in every template, write nothing; the 152 vectors; normal commands in both languages still write;
 every phrase the voice commands page and the screen's hint advertise logs or answers; the tier B cases; every reason's
 sentence. `handsFreeRunner.test.ts` runs the sentences of the safety report against a real local store.
+
+## 3b. Hands-free in English (owner request "make sure hands-free also works in English", branch `feat/handsfree-en`)
+
+**The recogniser's language.** The parser speaks `pt-BR` and `en` (`voice/numberWords.ts` `SpeechLocale`), but a bare
+`en` was refused by both phones: Android 13+ matches the tag exactly against `installedOnDeviceLanguages`, iOS against
+`supportedLocales`. Two layers now resolve it:
+
+- web (`platform/speechLocale.ts` `recognizerTag`, used by `platform/speech.ts` for the capabilities, the download and
+  every listen): English is the first English tag with a region in `navigator.languages` (`en-GB`, `en-AU`...), else
+  `en-US`; `pt-BR` is sent as it is. The parser still gets `en`.
+- native, when the exact tag is not on the phone: Android `SpeechCodes.resolveLanguage` (pure, unit-tested in
+  `SpeechCodesTest.kt`) and iOS `SpeechLocaleMatch.candidates` (pure, in `LottiesSpeechPlugin.swift`) rank the tags of
+  the same primary language: the exact tag, then (English only) the device's region, en-US, en-GB and any other English.
+  Android takes the best installed one, else the best scheduled for download, else the best downloadable, and uses that
+  tag for the support check, the download request and the recognition; iOS takes the best with on-device recognition,
+  else the best supported. Never another primary language, never server recognition, and Portuguese is never
+  interchangeable: pt-PT never replaces pt-BR (only `en` is in `VARIANTS_INTERCHANGEABLE` / `interchangeable`). Both
+  report the tag used as `resolvedLocale` in the capabilities. The reason a phone gives for no on-device recognition is
+  shown as a sentence (`voiceLab.capabilities.reasons.*`), never the raw code.
+
+**What English tap and speak reads differently** (`voice/tapParser.ts` `englishReading`; pt-BR and the wake mode keep
+the strict reading of section 3a):
+
+- a bottle said without the word "bottle" or "milk": a feed verb ("drank", "drunk", "had", "took", "fed", "finished";
+  "gave" is not one, it is a dose verb) and exactly one number with a volume unit right after it ("she drank 90 ml",
+  "she had 4 ounces", "she took 3 ounces", "fed 100 ml"), or the number and an ounce unit alone ("four ounce"); every
+  word of the closed vocabulary (or a feed verb); more than 30 ml (1 fl oz, `EN_FEED_ABOVE_ML`) and at most 300 ml. Only
+  a strict refusal for a missing bottle word is relaxed; a medicine, a dose word, an unknown word, a state, a comment or
+  anything else stays refused, and the rules of section 3a and the bottle limits apply after it. "she had 5 ml", "she
+  took 1 ounce", "gave 90 ml", "90 ml" log nothing;
+- "she finished a 150 ml bottle": "finished" with the word "bottle" and its amount is the bottle, not a stop (with "Time
+  bottle feedings" on it starts a timer, as any bottle does);
+- "cancel that" and "scratch that", said alone, are "undo" (the same command, the same guards);
+- an order to someone ("feed her on the right", "nurse her", "give him"...) is an `instruction`;
+- "bottle of 1.20": a decimal with two digits or more and no unit after it is `invalid_number` ("one twenty" written as
+  a decimal); "4.5 oz" and "0.25 liters" still read.
+
+Lexicon (both modes, English only): "boob" / "boobs" as breast words of the strict side rule ("left boob"), "dozed
+off", "woken up", "ozs", "millis", and "4 and a half" (`numberWords.ts`, English: a half after a number). States ("she's
+asleep", "she is awake") stay refused in both languages; the sentence now says what to say ("she fell asleep", "she woke
+up"). English medicine and care-product words (calpol, nurofen, gaviscon, infacol, dioralyte, piriton, sudocrem,
+bepanthen, metanium, bonjela, abidec, dalivit, dentinox, movicol, lactulose, augmentin, cefdinir, omnicef, pepcid, zantac,
+prilosec, desitin, aquaphor, vicks, vaccines, jab(s), mmr, teaspoon(s), tablespoon(s), sachet(s)).
+
+**Ounces as the screen says them.** The small and large limits are compared in fluid ounces with one decimal (what
+`formatVolume` shows: 0.7 fl oz or less, more than 10.1 fl oz) when ounces were said, or a bare number was read in US
+units; in ml otherwise. So "bottle of 0.7 ounces" (21 ml) is refused like the sentence says.
+
+**Tests.** `handsFree/tapEnglish.test.ts` runs the English audit (`tapEnglishVectors.json`: 259 must-not-write
+sentences, 178 normal commands, 60 unit spellings, 31 recogniser lists) through the pipeline in every log and both unit
+systems: nothing it must not write writes (no allow list), no sentence writes a wrong entry, and the 35 normal commands
+and the unit spellings it refuses are pinned (bare "bottle", "she's asleep", "switched sides", "off the boob", "bottle of
+for ounces", "40z"...). `tapRunner.test.ts` runs the must-not-write sentences and the new bottles through `runHeard`.
+The pure locale functions: `platform/speechLocale.test.ts`, `SpeechCodesTest.kt` (CI "Android compile check"); the Swift
+twin compiles in "iOS compile check" (no Swift test target).
+
+**Not done.** "switched sides" (a new command), and the English recognisers' real n-best lists on a phone (unverified).
 
 ## 4. The command layer and the hard rules
 

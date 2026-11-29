@@ -17,6 +17,19 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** The reasons the plugins give (LottiesSpeechPlugin, speech.ts); anything else reads as "did not say why". */
+const REASONS = [
+  'api_below_31',
+  'no_on_device_service',
+  'locale_unsupported',
+  'no_on_device_model',
+  'no_native_app',
+] as const;
+type ReasonKey = (typeof REASONS)[number] | 'other';
+
+const reasonKey = (reason: string): ReasonKey =>
+  (REASONS as readonly string[]).includes(reason) ? (reason as ReasonKey) : 'other';
+
 type LanguageState = 'installed' | 'pending' | 'downloadable' | 'missing' | 'unknown';
 
 function languageState(c: SpeechCapabilities): LanguageState {
@@ -42,7 +55,7 @@ function Rows({ c }: { c: SpeechCapabilities }) {
       <Row label={t('voiceLab.capabilities.onDevice')} value={yesNo(c.onDeviceAvailable)} />
       {c.onDeviceReason && (
         <Typography variant="body2" color="text.secondary">
-          {t('voiceLab.capabilities.reason', { reason: c.onDeviceReason })}
+          {t(`voiceLab.capabilities.reasons.${reasonKey(c.onDeviceReason)}`)}
         </Typography>
       )}
       <Row

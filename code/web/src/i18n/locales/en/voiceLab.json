@@ -99,7 +99,14 @@
         "not_needed": "Not needed",
         "unknown": "Not reported"
       },
-      "reason": "Why: {{reason}}",
+      "reasons": {
+        "api_below_31": "On-device recognition needs Android 12 or later.",
+        "no_on_device_service": "This phone has no on-device speech recognition service.",
+        "locale_unsupported": "This phone cannot recognise this language.",
+        "no_on_device_model": "This phone recognises this language only through a server, which Lotties never uses.",
+        "no_native_app": "Speech recognition works only in the phone app.",
+        "other": "The phone did not say why."
+      },
       "download": "Download this language",
       "downloadStatus": {
         "started": "Download started. Check again in a moment.",
@@ -208,7 +215,7 @@
       "undo_alone": "say only “undo”",
       "pause_alone": "say only “pause” or “resume” and what, such as “pause nursing”",
       "unknown_word": "words that are not part of a command; say only the command, such as “bottle of 120 ml” or “wet diaper”",
-      "state": "a description, not a command; say what happened, such as “fell asleep” or “stop nursing”",
+      "state": "a description, not a command; say what happened, such as “she fell asleep”, “she woke up” or “stop nursing”",
       "bottle_word": "an amount without the word “bottle” or “milk”; say it with the bottle, such as “bottle of 120 ml”",
       "fragment": "only part of a sentence; say the whole command, such as “bottle of 120 ml”",
       "bare_stop": "it does not say what stopped; say “stop nursing” or “woke up”",

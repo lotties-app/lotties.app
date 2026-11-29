@@ -13,6 +13,9 @@ import UIKit
 /// microphone (audio engine, tap, audio session) is released on every way out: result, error, Cancel, timeout, the app
 /// going to the background, an audio interruption. Nothing heard is logged or kept here. `SpeechTranscriber` (iOS 26)
 /// is not used in v0. UNVERIFIED: written without Xcode, compiled by CI only, never run on a device.
+/// The tag asked for is resolved first (`SpeechLocaleMatch`): the exact tag; for English only, when the phone lacks it,
+/// an English variant it supports (the device's region, en-US, en-GB, any English), preferring one with on-device
+/// recognition. Never another language: pt-PT never replaces pt-BR.
 @objc(LottiesSpeechPlugin)
 public class LottiesSpeechPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "LottiesSpeechPlugin"
@@ -102,8 +105,9 @@ public class LottiesSpeechPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         DispatchQueue.main.async {
-            let recognizer = SFSpeechRecognizer(locale: Locale(identifier: tag))
-            let supported = SFSpeechRecognizer.supportedLocales().contains { Self.sameLanguage($0.identifier, tag) }
+            let resolved = Self.resolvedLocale(tag)
+            let recognizer = resolved.flatMap { SFSpeechRecognizer(locale: Locale(identifier: $0)) }
+            let supported = resolved != nil
             let onDevice = recognizer?.supportsOnDeviceRecognition ?? false
             var answer: [String: Any] = [
                 "platform": "ios",
@@ -117,6 +121,7 @@ public class LottiesSpeechPlugin: CAPPlugin, CAPBridgedPlugin {
                 "microphonePermission": Self.microphoneStatus(),
                 "speechPermission": Self.speechStatus(),
             ]
+            if let resolved { answer["resolvedLocale"] = resolved }
             if recognizer == nil || !supported {
                 answer["onDeviceReason"] = "locale_unsupported"
             } else if !onDevice {
@@ -137,7 +142,7 @@ public class LottiesSpeechPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let request = Request(
-            locale: tag,
+            locale: Self.resolvedLocale(tag) ?? tag,
             maxResults: min(max(call.getInt("maxResults") ?? 5, 1), 10),
             timeout: Double(min(max(call.getInt("timeoutMs") ?? 15_000, 3_000), 60_000)) / 1000,
             hints: Array((call.getArray("hints", String.self) ?? []).filter { !$0.isEmpty }.prefix(100)))
@@ -352,9 +357,13 @@ public class LottiesSpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         Int((Date().timeIntervalSince1970 * 1000).rounded())
     }
 
-    private static func sameLanguage(_ a: String, _ b: String) -> Bool {
-        let normalize = { (tag: String) in tag.replacingOccurrences(of: "_", with: "-").lowercased() }
-        return normalize(a) == normalize(b)
+    /// The supported locale that serves `tag` (`SpeechLocaleMatch`), one with on-device recognition first; nil: none.
+    private static func resolvedLocale(_ tag: String) -> String? {
+        let supported = SFSpeechRecognizer.supportedLocales().map { $0.identifier }
+        let candidates = SpeechLocaleMatch.candidates(
+            requested: tag, deviceRegion: Locale.current.regionCode, available: supported)
+        let onDevice = candidates.first { SFSpeechRecognizer(locale: Locale(identifier: $0))?.supportsOnDeviceRecognition == true }
+        return onDevice ?? candidates.first
     }
 
     /// Speech recognition first, then the microphone; each prompt appears only once (iOS remembers the answer).
@@ -428,5 +437,39 @@ public class LottiesSpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         default:
             return "recognizer_error"
         }
+    }
+}
+
+/// Pure matching of language tags (the Swift twin of Android's `SpeechCodes.candidates`): which of `available` may
+/// serve `requested`, best first. The exact tag (`pt-BR`, `pt_BR`, `PT-br` are the same); for English only, then the
+/// device's region, en-US, en-GB and any other English in the given order. Never another primary language, and never a
+/// Portuguese variant for pt-BR.
+enum SpeechLocaleMatch {
+    static let interchangeable: Set<String> = ["en"]
+    static let preferred = ["en-us", "en-gb"]
+
+    static func normalize(_ tag: String) -> String {
+        tag.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "_", with: "-").lowercased()
+    }
+
+    static func primary(_ tag: String) -> String {
+        String(normalize(tag).split(separator: "-", maxSplits: 1).first ?? "")
+    }
+
+    static func candidates(requested: String, deviceRegion: String?, available: [String]) -> [String] {
+        let wanted = normalize(requested)
+        let exact = available.filter { normalize($0) == wanted }
+        let language = primary(wanted)
+        var ranked = exact
+        if interchangeable.contains(language) {
+            let variants = available.filter { primary($0) == language }
+            var order: [String] = []
+            if let region = deviceRegion, !region.isEmpty { order.append("\(language)-\(region.lowercased())") }
+            order += preferred
+            for tag in order { ranked += variants.filter { normalize($0) == tag } }
+            ranked += variants
+        }
+        var seen = Set<String>()
+        return ranked.filter { seen.insert(normalize($0)).inserted }
     }
 }

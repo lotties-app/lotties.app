@@ -196,6 +196,12 @@ function readWords(table: NumberTable, words: readonly string[], start: number):
   return { value: total + current, next: index, words: index - start };
 }
 
+/** "4 and a half": a half said after an English number (the words it takes, 0 when none). */
+function halfAfter(locale: SpeechLocale, words: readonly string[], index: number): number {
+  if (locale !== 'en' || words[index] !== 'and' || words[index + 2] !== 'half') return 0;
+  return words[index + 1] === 'a' || words[index + 1] === 'one' ? 3 : 0;
+}
+
 export interface NumberedTokens {
   tokens: Token[];
   /** A number could not be read without guessing (adjacent numbers, malformed digits). */
@@ -221,9 +227,13 @@ export function readNumbers(
     if (DIGITS.test(word)) {
       const value = digitValue(word);
       if (Number.isNaN(value) || previousWasNumber) invalid = true;
-      tokens.push({ text: word, value });
+      const half = halfAfter(locale, words, index + 1);
+      tokens.push({
+        text: words.slice(index, index + 1 + half).join(' '),
+        value: value + (half ? 0.5 : 0),
+      });
       previousWasNumber = true;
-      index += 1;
+      index += 1 + half;
       continue;
     }
     const read = readWords(table, words, index);
@@ -234,9 +244,13 @@ export function readNumbers(
       (DIGITS.test(words[read.next] ?? '') || readWords(table, words, read.next) !== null);
     if (read && !(lone && !isUnit(words[read.next]) && !beforeNumber)) {
       if (previousWasNumber) invalid = true;
-      tokens.push({ text: words.slice(index, read.next).join(' '), value: read.value });
+      const half = halfAfter(locale, words, read.next);
+      tokens.push({
+        text: words.slice(index, read.next + half).join(' '),
+        value: read.value + (half ? 0.5 : 0),
+      });
       previousWasNumber = true;
-      index = read.next;
+      index = read.next + half;
       continue;
     }
     tokens.push({ text: word });

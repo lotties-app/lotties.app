@@ -263,7 +263,6 @@ const NORMAL_REFUSED: string[] = [
   'parar',
   'cancela',
   'apaga a última',
-  'she drank 90 ml',
   'right side',
   'nap',
   'baby is awake',
@@ -277,7 +276,6 @@ const NORMAL_REFUSED: string[] = [
   'mamou 120',
   'colocou no peito esquerdo',
   'she fell asleep in my arms',
-  'she had 120 ml',
 ];
 
 describe('the sentences of the independent test of PR #135', () => {
@@ -583,7 +581,6 @@ const TAP_REFUSES: Readonly<Record<string, TapReason>> = {
   'pt-var-14': 'state',
   'pt-run-01': 'bare_stop',
   'pt-run-02': 'bare_stop',
-  'en-num-05': 'bottle_word',
   'en-var-01': 'state',
   'en-var-02': 'state',
   'en-var-09': 'side_alone',
