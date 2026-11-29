@@ -1,5 +1,10 @@
 import UIKit
 import Capacitor
+// The iPhone wake word prototype exists only in the prototype build, which adds the LottiesWakeSpike package
+// (code/mobile/ios/WakeSpike, docs/design/51-wake-word.md section 15); a normal build compiles none of it.
+#if canImport(LottiesWakeSpike)
+import LottiesWakeSpike
+#endif
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -11,6 +16,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.rootViewController = LottiesBridgeViewController()
         window?.makeKeyAndVisible()
 
+        #if canImport(LottiesWakeSpike)
+        WakeSpikeEntry.sceneConnected(window: window, shortcut: connectionOptions.shortcutItem)
+        #endif
+
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }
 
@@ -21,4 +30,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
     }
+
+    #if canImport(LottiesWakeSpike)
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        completionHandler(WakeSpikeEntry.handle(shortcutItem, window: window))
+    }
+    #endif
 }

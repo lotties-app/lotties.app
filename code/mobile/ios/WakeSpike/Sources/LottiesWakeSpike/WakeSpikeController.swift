@@ -1,0 +1,547 @@
+import AVFoundation
+import Combine
+import UIKit
+
+/// The prototype's listening session (docs/design/51-wake-word.md section 15). It answers three questions on a real
+/// iPhone: does Vosk hear the wake word and short commands; does listening go on with the screen locked
+/// (`UIBackgroundModes` audio, `.playAndRecord` + `.mixWithOthers`, started by a tap in the foreground); what happens
+/// after a call, Siri, an alarm or another app taking the audio. It WRITES NOTHING: no baby data, no event, no outbox,
+/// no server call; it does not touch the web app. Audio and recognised text stay in memory; the on-device log
+/// (`WakeLog`) holds times and codes only. Main thread, except the audio tap and the engine queue.
+final class WakeSpikeController: ObservableObject {
+    static let shared = WakeSpikeController()
+
+    enum State: String {
+        case idle, loading, listening, command, paused, modelProblem, micDenied, failed
+    }
+
+    struct WakeRow: Identifiable {
+        let id = UUID()
+        let at: Date
+        let lang: String
+        let phrase: String
+        let confidence: Double
+        let partial: Bool
+    }
+
+    /// What stage 2 heard after a wake: on the screen only, never written or copied.
+    struct CommandRow: Identifiable {
+        let id = UUID()
+        let at: Date
+        let text: String
+        let reason: String
+        let durationMs: Int
+    }
+
+    @Published private(set) var state: State = .idle
+    @Published var languageCode = "pt-BR"
+    @Published var beepOnWake = true
+    @Published var noInterruptionsFromAlerts = false
+    @Published private(set) var sessionStartedAt: Date?
+    @Published private(set) var listeningSince: Date?
+    @Published private(set) var listenedSeconds: TimeInterval = 0
+    @Published private(set) var batteryAtStart: Int?
+    @Published private(set) var wakes: [WakeRow] = []
+    @Published private(set) var commands: [CommandRow] = []
+    @Published private(set) var events: [WakeLog.Entry] = []
+    @Published private(set) var missingWords: [String] = []
+
+    let log = WakeLog()
+
+    private static let heartbeatSeconds: TimeInterval = 300
+    private static let shownRows = 50
+
+    private var engine: AVAudioEngine?
+    private var wakeEngine: WakeEngine?
+    private var language: WakeLanguage?
+    private var tonePlayer: AVAudioPlayerNode?
+    private var toneBuffer: AVAudioPCMBuffer?
+    private var heartbeat: Timer?
+    private var observers: [NSObjectProtocol] = []
+    private var samplesAtLastHeartbeat: Int64 = 0
+    private var sessionActive = false
+
+    private init() {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        events = Array(log.entries.suffix(Self.shownRows))
+        observe()
+    }
+
+    // MARK: - Session
+
+    /// Called when the scene connects: records the launch and whether the previous session ended without a Stop
+    /// (the app was killed or the phone restarted), with the time of the last entry it wrote.
+    func appLaunched() {
+        let closing: Set<String> = ["session_stop", "previous_session_unexpected_end"]
+        let lastStart = log.entries.lastIndex { $0.code == "session_start" }
+        let lastClose = log.entries.lastIndex { closing.contains($0.code) }
+        if let lastStart, lastClose.map({ $0 < lastStart }) ?? true, let last = log.entries.last {
+            record("previous_session_unexpected_end", detail: "last entry \(Self.isoTime(last.at)) \(last.code)")
+        }
+        record("app_launch")
+    }
+
+    func start() {
+        guard [.idle, .failed, .modelProblem, .micDenied].contains(state) else { return }
+        guard let language = WakeBundle.language(languageCode) else {
+            state = .failed
+            record("bundle_missing", lang: languageCode)
+            return
+        }
+        missingWords = []
+        state = .loading
+        requestMicrophone { [weak self] granted in
+            guard let self else { return }
+            guard granted else {
+                self.state = .micDenied
+                self.record("mic_denied", lang: language.code)
+                return
+            }
+            self.load(language)
+        }
+    }
+
+    func stop() {
+        guard sessionActive || state == .loading else {
+            state = .idle
+            return
+        }
+        stopAudio(deactivate: true)
+        accumulateListening()
+        heartbeat?.invalidate()
+        heartbeat = nil
+        let engineToFree = wakeEngine
+        wakeEngine = nil
+        engineToFree?.queue.async { _ = engineToFree }
+        sessionActive = false
+        state = .idle
+        record("session_stop", lang: language?.code, detail: "listened \(Int(listenedSeconds)) s")
+    }
+
+    func clearLog() {
+        log.clear()
+        events = []
+    }
+
+    var totalListenedSeconds: TimeInterval {
+        listenedSeconds + (listeningSince.map { Date().timeIntervalSince($0) } ?? 0)
+    }
+
+    private func load(_ language: WakeLanguage) {
+        let engine = WakeEngine(language: language)
+        engine.onWake = { [weak self] wake in DispatchQueue.main.async { self?.heard(wake) } }
+        engine.onCommand = { [weak self] command in DispatchQueue.main.async { self?.heard(command) } }
+        engine.queue.async { [weak self] in
+            do {
+                try engine.load()
+                DispatchQueue.main.async { self?.begin(language, engine) }
+            } catch WakeEngine.LoadError.wordsMissing(let words) {
+                DispatchQueue.main.async {
+                    self?.missingWords = words
+                    self?.state = .modelProblem
+                    self?.record("model_words_missing", lang: language.code, detail: words.joined(separator: " "))
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self?.state = .failed
+                    self?.record("model_load_failed", lang: language.code, detail: "\(error)")
+                }
+            }
+        }
+    }
+
+    private func begin(_ language: WakeLanguage, _ engine: WakeEngine) {
+        guard state == .loading else { return }
+        self.language = language
+        wakeEngine = engine
+        wakes = []
+        commands = []
+        listenedSeconds = 0
+        sessionStartedAt = Date()
+        batteryAtStart = Self.batteryPercent
+        do {
+            try startAudio()
+        } catch {
+            stopAudio(deactivate: true)
+            wakeEngine = nil
+            state = .failed
+            record("audio_start_failed", lang: language.code, ok: false, detail: Self.code(error))
+            return
+        }
+        sessionActive = true
+        listeningSince = Date()
+        state = .listening
+        record(
+            "session_start", lang: language.code,
+            detail: "beep \(beepOnWake ? 1 : 0) no_alert_interruptions \(noInterruptionsFromAlerts ? 1 : 0) command \(engine.commandMode)")
+        if !engine.commandWordsMissing.isEmpty {
+            missingWords = engine.commandWordsMissing
+            record("command_words_missing", lang: language.code, detail: engine.commandWordsMissing.joined(separator: " "))
+        }
+        startHeartbeat()
+    }
+
+    // MARK: - Audio
+
+    private func startAudio() throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
+        if #available(iOS 14.5, *) {
+            try session.setPrefersNoInterruptionsFromSystemAlerts(noInterruptionsFromAlerts)
+        }
+        try session.setActive(true)
+        try startEngine()
+    }
+
+    private func startEngine() throws {
+        guard let wakeEngine else { throw SpikeError.noEngine }
+        let engine = AVAudioEngine()
+        let input = engine.inputNode
+        let hardware = input.outputFormat(forBus: 0)
+        guard hardware.sampleRate > 0, hardware.channelCount > 0 else { throw SpikeError.noInput }
+        guard let target = AVAudioFormat(
+                commonFormat: .pcmFormatInt16, sampleRate: Double(WakeEngine.sampleRate), channels: 1,
+                interleaved: true),
+              let converter = AVAudioConverter(from: hardware, to: target)
+        else { throw SpikeError.noConverter }
+        let ratio = target.sampleRate / hardware.sampleRate
+        input.installTap(onBus: 0, bufferSize: 4096, format: hardware) { [weak wakeEngine] buffer, _ in
+            guard let wakeEngine else { return }
+            let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 64
+            guard let converted = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return }
+            var supplied = false
+            var error: NSError?
+            let status = converter.convert(to: converted, error: &error) { _, inputStatus in
+                if supplied {
+                    inputStatus.pointee = .noDataNow
+                    return nil
+                }
+                supplied = true
+                inputStatus.pointee = .haveData
+                return buffer
+            }
+            guard status != .error, converted.frameLength > 0, let channel = converted.int16ChannelData else { return }
+            let samples = Array(UnsafeBufferPointer(start: channel[0], count: Int(converted.frameLength)))
+            wakeEngine.queue.async { wakeEngine.feed(samples) }
+        }
+        if beepOnWake { attachTone(to: engine) }
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            throw error
+        }
+        tonePlayer?.play()
+        self.engine = engine
+    }
+
+    private func stopAudio(deactivate: Bool) {
+        if let engine {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
+        engine = nil
+        tonePlayer = nil
+        if deactivate {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    /// A short soft tone on each wake, played through our own engine, so the owner can hear a wake with the screen
+    /// locked (and the test shows whether our own playback goes on while locked).
+    private func attachTone(to engine: AVAudioEngine) {
+        let player = AVAudioPlayerNode()
+        let rate = engine.outputNode.outputFormat(forBus: 0).sampleRate > 0
+            ? engine.outputNode.outputFormat(forBus: 0).sampleRate : 44_100
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(rate * 0.15)),
+              let channel = buffer.floatChannelData?[0]
+        else { return }
+        buffer.frameLength = buffer.frameCapacity
+        let frames = Int(buffer.frameLength)
+        for frame in 0..<frames {
+            let fade = min(1, min(Double(frame), Double(frames - frame)) / (rate * 0.01))
+            channel[frame] = Float(sin(2 * Double.pi * 880 * Double(frame) / rate) * 0.25 * fade)
+        }
+        engine.attach(player)
+        engine.connect(player, to: engine.mainMixerNode, format: format)
+        tonePlayer = player
+        toneBuffer = buffer
+    }
+
+    private func playTone() {
+        guard let tonePlayer, let toneBuffer, engine?.isRunning == true else { return }
+        tonePlayer.scheduleBuffer(toneBuffer, at: nil, options: [], completionHandler: nil)
+        if !tonePlayer.isPlaying { tonePlayer.play() }
+    }
+
+    /// After an interruption or when the app comes back: reactivate the session and restart the engine, and log
+    /// whether it worked (the developer report of design 51 section 3.2: `!int` in the background after a call).
+    private func tryResume(_ trigger: String) {
+        guard sessionActive, state == .paused || engine?.isRunning != true else { return }
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            if engine?.isRunning != true {
+                stopAudio(deactivate: false)
+                try startEngine()
+            }
+            wakeEngine?.queue.async { [weak wakeEngine] in wakeEngine?.audioGap() }
+            if listeningSince == nil { listeningSince = Date() }
+            state = .listening
+            record("resume", lang: language?.code, ok: true, detail: trigger)
+        } catch {
+            accumulateListening()
+            state = .paused
+            record("resume", lang: language?.code, ok: false, detail: "\(trigger) \(Self.code(error))")
+        }
+    }
+
+    private func pauseByInterruption(_ code: String, detail: String) {
+        guard sessionActive else { return }
+        accumulateListening()
+        state = .paused
+        record(code, lang: language?.code, detail: detail)
+    }
+
+    private func accumulateListening() {
+        if let since = listeningSince { listenedSeconds += Date().timeIntervalSince(since) }
+        listeningSince = nil
+    }
+
+    // MARK: - Results
+
+    private func heard(_ wake: WakeEngine.Wake) {
+        guard sessionActive else { return }
+        let row = WakeRow(
+            at: wake.at, lang: language?.code ?? "?", phrase: wake.phrase, confidence: wake.confidence,
+            partial: wake.partial)
+        wakes.insert(row, at: 0)
+        if wakes.count > Self.shownRows { wakes.removeLast() }
+        record(
+            "wake", lang: row.lang, phrase: wake.phrase, conf: (wake.confidence * 100).rounded() / 100,
+            detail: wake.partial ? "partial" : "final")
+        state = .command
+        if beepOnWake { playTone() }
+    }
+
+    private func heard(_ command: WakeEngine.Command) {
+        guard sessionActive else { return }
+        // The text stays in this in-memory list only; the log gets the reason and the time it took.
+        commands.insert(
+            CommandRow(at: command.at, text: command.text, reason: command.reason, durationMs: command.durationMs),
+            at: 0)
+        if commands.count > Self.shownRows { commands.removeLast() }
+        record("command_end", lang: language?.code, ok: !command.text.isEmpty,
+               detail: "\(command.reason) \(command.durationMs) ms")
+        if state == .command { state = .listening }
+    }
+
+    // MARK: - Observers
+
+    private func observe() {
+        let center = NotificationCenter.default
+        let session = AVAudioSession.sharedInstance()
+        let handled: Set<Notification.Name> = [
+            AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification,
+            AVAudioSession.mediaServicesWereResetNotification, AVAudioSession.mediaServicesWereLostNotification,
+        ]
+        add(center.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: .main) {
+            [weak self] note in self?.interruption(note)
+        })
+        add(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: session, queue: .main) {
+            [weak self] note in
+            let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            self?.recordIfActive("route_change", detail: "reason \(reason.map(String.init) ?? "?")")
+        })
+        add(center.addObserver(forName: AVAudioSession.mediaServicesWereLostNotification, object: session, queue: .main) {
+            [weak self] _ in self?.pauseByInterruption("media_services_lost", detail: "")
+        })
+        add(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: session, queue: .main) {
+            [weak self] _ in
+            guard let self, self.sessionActive else { return }
+            self.record("media_services_reset", lang: self.language?.code)
+            self.stopAudio(deactivate: false)
+            do {
+                try self.startAudio()
+                if self.listeningSince == nil { self.listeningSince = Date() }
+                self.state = .listening
+                self.record("resume", lang: self.language?.code, ok: true, detail: "media_reset")
+            } catch {
+                self.accumulateListening()
+                self.state = .paused
+                self.record("resume", lang: self.language?.code, ok: false, detail: "media_reset \(Self.code(error))")
+            }
+        })
+        // Any other notification the session posts (for example the life-cycle notifications of iOS 27, which this
+        // SDK does not declare): its system name and, when the object answers them, its source, recommendation and
+        // reason numbers. No user data is in these.
+        add(center.addObserver(forName: nil, object: session, queue: .main) { [weak self] note in
+            guard !handled.contains(note.name) else { return }
+            self?.recordIfActive("session_note", detail: "\(note.name.rawValue) \(Self.describe(note.userInfo))")
+        })
+        add(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) {
+            [weak self] _ in
+            guard let self, self.sessionActive else { return }
+            self.record("engine_config_change", lang: self.language?.code, ok: self.engine?.isRunning == true)
+            if self.engine?.isRunning != true { self.tryResume("engine_config_change") }
+        })
+        let app: [(Notification.Name, String)] = [
+            (UIApplication.didEnterBackgroundNotification, "app_background"),
+            (UIApplication.willEnterForegroundNotification, "app_foreground"),
+            (UIApplication.protectedDataWillBecomeUnavailableNotification, "screen_locked"),
+            (UIApplication.protectedDataDidBecomeAvailableNotification, "screen_unlocked"),
+            (UIApplication.didReceiveMemoryWarningNotification, "memory_warning"),
+            (UIApplication.willTerminateNotification, "app_terminating"),
+            (ProcessInfo.thermalStateDidChangeNotification, "thermal_state"),
+        ]
+        for (name, code) in app {
+            add(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                let thermal = code == "thermal_state" ? "\(ProcessInfo.processInfo.thermalState.rawValue)" : nil
+                self.recordIfActive(code, detail: thermal)
+                if code == "app_foreground", self.sessionActive, self.state == .paused { self.tryResume("foreground") }
+            })
+        }
+    }
+
+    private func interruption(_ note: Notification) {
+        guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: raw)
+        else { return }
+        switch type {
+        case .began:
+            var detail = ""
+            if #available(iOS 14.5, *), let reason = note.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt {
+                detail += "reason \(reason)"
+            }
+            if let suspended = note.userInfo?[AVAudioSessionInterruptionWasSuspendedKey] as? Bool {
+                detail += " was_suspended \(suspended ? 1 : 0)"
+            }
+            pauseByInterruption("interruption_began", detail: detail)
+            wakeEngine?.queue.async { [weak wakeEngine] in wakeEngine?.audioGap() }
+        case .ended:
+            let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            let shouldResume = AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume)
+            recordIfActive("interruption_ended", ok: shouldResume)
+            // Tried whatever the option says: the prototype measures whether resuming works, also in the background.
+            tryResume(shouldResume ? "interruption_end_should_resume" : "interruption_end")
+        @unknown default:
+            recordIfActive("interruption_unknown", detail: "\(raw)")
+        }
+    }
+
+    private func add(_ observer: NSObjectProtocol) {
+        observers.append(observer)
+    }
+
+    // MARK: - Heartbeat, battery, log
+
+    private func startHeartbeat() {
+        heartbeat?.invalidate()
+        samplesAtLastHeartbeat = 0
+        let timer = Timer(timeInterval: Self.heartbeatSeconds, repeats: true) { [weak self] _ in self?.beat() }
+        RunLoop.main.add(timer, forMode: .common)
+        heartbeat = timer
+    }
+
+    private func beat() {
+        guard sessionActive, let wakeEngine else { return }
+        wakeEngine.queue.async { [weak self, weak wakeEngine] in
+            let samples = wakeEngine?.samplesReceived ?? 0
+            DispatchQueue.main.async {
+                guard let self else { return }
+                let seconds = Double(samples - self.samplesAtLastHeartbeat) / Double(WakeEngine.sampleRate)
+                self.samplesAtLastHeartbeat = samples
+                let charging = UIDevice.current.batteryState == .charging || UIDevice.current.batteryState == .full
+                self.record(
+                    "alive", lang: self.language?.code, ok: self.engine?.isRunning == true,
+                    detail: "\(self.state.rawValue) audio \(Int(seconds)) s charging \(charging ? 1 : 0) thermal \(ProcessInfo.processInfo.thermalState.rawValue)")
+            }
+        }
+    }
+
+    private func recordIfActive(_ code: String, ok: Bool? = nil, detail: String? = nil) {
+        guard sessionActive else { return }
+        record(code, lang: language?.code, ok: ok, detail: detail)
+    }
+
+    private func record(
+        _ code: String, lang: String? = nil, phrase: String? = nil, conf: Double? = nil, ok: Bool? = nil,
+        detail: String? = nil
+    ) {
+        let entry = WakeLog.Entry(
+            at: Date(), code: code, lang: lang, phrase: phrase, conf: conf, ok: ok, detail: detail,
+            battery: Self.batteryPercent, app: Self.appState)
+        let saved = log.add(entry, allowedPhrases: language?.wakePhrases ?? [])
+        events.append(saved)
+        if events.count > Self.shownRows { events.removeFirst(events.count - Self.shownRows) }
+    }
+
+    private func requestMicrophone(_ done: @escaping (Bool) -> Void) {
+        let session = AVAudioSession.sharedInstance()
+        switch session.recordPermission {
+        case .granted: done(true)
+        case .denied: done(false)
+        default:
+            session.requestRecordPermission { granted in DispatchQueue.main.async { done(granted) } }
+        }
+    }
+
+    static var batteryPercent: Int? {
+        let level = UIDevice.current.batteryLevel
+        return level < 0 ? nil : Int((level * 100).rounded())
+    }
+
+    static var appState: String {
+        switch UIApplication.shared.applicationState {
+        case .active: return "active"
+        case .inactive: return "inactive"
+        case .background: return "background"
+        @unknown default: return "unknown"
+        }
+    }
+
+    static func isoTime(_ date: Date) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        formatter.timeZone = .current
+        return formatter.string(from: date)
+    }
+
+    /// An error as a code: the OSStatus as four characters when it is one (`!int`, `!rec`), else the domain and number.
+    static func code(_ error: Error) -> String {
+        let nsError = error as NSError
+        let value = UInt32(truncatingIfNeeded: nsError.code)
+        let bytes = [24, 16, 8, 0].map { UInt8((value >> UInt32($0)) & 0xFF) }
+        if bytes.allSatisfy({ $0 >= 32 && $0 < 127 }) {
+            return "'\(String(decoding: bytes, as: UTF8.self))'"
+        }
+        return "\(nsError.domain) \(nsError.code)"
+    }
+
+    /// Keys of a notification's user info and, for objects that answer them, the numeric source, recommendation and
+    /// reason (the iOS 27 context objects); never a free value.
+    static func describe(_ info: [AnyHashable: Any]?) -> String {
+        guard let info, !info.isEmpty else { return "" }
+        return info.map { key, value -> String in
+            var text = "\(key)"
+            if let number = value as? NSNumber {
+                text += "=\(number)"
+            } else if let object = value as? NSObject {
+                text += "=\(type(of: object))"
+                for property in ["source", "recommendation", "reason"]
+                where object.responds(to: NSSelectorFromString(property)) {
+                    if let number = object.value(forKey: property) as? NSNumber { text += " \(property) \(number)" }
+                }
+            }
+            return text
+        }
+        .sorted()
+        .joined(separator: ", ")
+    }
+
+    enum SpikeError: Error {
+        case noEngine, noInput, noConverter
+    }
+}

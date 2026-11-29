@@ -295,6 +295,10 @@ jobs:
             OTHER_CODE_SIGN_FLAGS="--keychain $IOS_KEYCHAIN" \
             MARKETING_VERSION="$LOTTIES_VERSION_NAME" \
             CURRENT_PROJECT_VERSION="$LOTTIES_VERSION_CODE"
+      # Read-only guard: a store build never contains the wake word prototype (no audio background mode, no Vosk, no
+      # model, no prototype code); the prototype has its own workflow (ios-wake-spike.yml, docs/design/51 section 15).
+      - name: The archive has no trace of the wake word prototype
+        run: bash code/mobile/ios/WakeSpike/scripts/check-app.sh "$RUNNER_TEMP/Lotties.xcarchive/Products/Applications/App.app" default
       # The App Store Connect API key is only for the TestFlight upload (signing no longer needs it).
       - name: Store the App Store Connect API key
         if: github.ref_type == 'tag' || inputs.upload_testflight
