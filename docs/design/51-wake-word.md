@@ -535,6 +535,8 @@ battery, signed out, consent required, role cannot log); listen-only running.
 
 ## 10. Open questions for the owner (with a recommendation)
 
+**Answered 2026-11-28:** the owner accepted every recommendation below (Q1 to Q18).
+
 | # | Question | Recommendation |
 | --- | --- | --- |
 | Q1 | Engine spellings for "lótis": `lotes`, `lótus`, the `peça ao lotes` forms? | All of them as data, then drop by measurement (2.3) |
