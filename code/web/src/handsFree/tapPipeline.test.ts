@@ -678,6 +678,8 @@ const TAP_ASKS_FIRST: readonly string[] = [
   'en-var-11',
   'en-var-12',
   'en-var-13',
+  // "diaper both": what the diaper holds said after the noun (fix round 2).
+  'en-var-14',
   'en-var-16',
   'hf-78',
   'hf-82',

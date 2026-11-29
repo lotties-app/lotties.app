@@ -3,6 +3,7 @@ import type { BabyEvent } from '../db/models';
 import { FEEDING_TYPE, SLEEP_TYPE, DIAPER_TYPE } from '../test/builtInTypes';
 import { ACCOUNT, allContexts, BABY, context, entry, MIN } from '../test/handsFreeContexts';
 import type { HandsFreeCommand } from '../voice/commandParser';
+import { LEXICONS } from '../voice/lexicon';
 import type { SpeechLocale } from '../voice/numberWords';
 import { statementShaped } from '../voice/statementShape';
 import { parseTapAlternatives } from '../voice/tapParser';
@@ -724,5 +725,162 @@ describe('fix round 1: "madeira de" + a number is read by tap and speak only', (
     ]) {
       expect(writesSomewhere('pt-BR', 'madeira de 120', second), second).toBe(0);
     }
+  });
+});
+
+/* ---------- fix round 2: a stop word with a verb never does the opposite ---------- */
+
+const PT = LEXICONS['pt-BR'];
+/** Every stop word the pt-BR parser knows. */
+const STOP_WORDS = [...new Set([...PT.stop, ...PT.weakStop, ...PT.bareStop])];
+const LINKS = ['de ', 'pra ', 'a ', 'e ', ''];
+/** What the sentence is about, and the commands it may mean (after a wake "sim" too). */
+const OBJECTS: readonly (readonly [string, readonly HandsFreeCommand['kind'][]])[] = [
+  ['dormir', ['sleep_start']],
+  ['mamar', ['nursing_stop']],
+  ['pôr pra dormir', []],
+  ['pôr no peito', []],
+  ['colocar pra dormir', []],
+];
+const PARAR = new Set(['parou', 'para', 'pare', 'parar']);
+
+describe('fix round 2: a stop word with a verb (pt-BR)', () => {
+  const cases = STOP_WORDS.flatMap((stop) =>
+    LINKS.flatMap((link) =>
+      OBJECTS.map(([object, meanings]) => {
+        // "parar de mamar" / "parou de dormir" stop what they say: the one stop with a verb.
+        const parar = PARAR.has(stop) && link === 'de ';
+        const allowed: readonly HandsFreeCommand['kind'][] = parar
+          ? object === 'mamar'
+            ? ['nursing_stop']
+            : object === 'dormir'
+              ? ['sleep_end']
+              : []
+          : meanings;
+        return [`${stop} ${link}${object}`, allowed, parar && object === 'mamar'] as const;
+      }),
+    ),
+  );
+
+  it('enumerates every stop word', () => {
+    expect(STOP_WORDS.length).toBeGreaterThan(15);
+    expect(cases.length).toBe(STOP_WORDS.length * LINKS.length * OBJECTS.length);
+  });
+
+  it.each(cases.map(([text, allowed, writes]) => [text, allowed, writes] as const))(
+    '"%s": never the opposite action, never at once unless it is "parar de mamar"',
+    (text, allowed, writesAtOnce) => {
+      for (const ctx of LOGS()) {
+        const plan = tapPlan(ctx, 'pt-BR', text);
+        if (plan.writes.length > 0) {
+          expect(writesAtOnce, `tap ${text}`).toBe(true);
+          expect(plan.outcome.code, `tap ${text}`).toBe('nursing_stopped');
+        }
+      }
+      for (const reading of wakeIn('pt-BR', text)) {
+        if (reading.command === null) continue;
+        expect(allowed, `wake ${text}`).toContain(reading.command.kind);
+        if (reading.writes.length > 0 && reading.tier === 'A')
+          expect(writesAtOnce, `wake ${text}`).toBe(true);
+      }
+    },
+  );
+
+  it('the readings that were reported', () => {
+    for (const text of [
+      'acaba de pôr pra dormir',
+      'termina de pôr pra dormir',
+      'acaba de pôr pra mamar',
+      'acaba de por no peito',
+      'acaba dormir',
+      'termina dormir',
+      'acaba pra dormir',
+      'acaba a dormir',
+      'acaba e dormir',
+      'acabou dormir',
+      'acabou agora de dormir',
+      'fim de mamar',
+      'encerra mamar',
+    ]) {
+      const ctx = context(NOW, [nursing(), sleep()]);
+      expect(tapPlan(ctx, 'pt-BR', text).writes, text).toEqual([]);
+      expect(writesSomewhere('pt-BR', text), text).toBe(0);
+      expect(
+        wakeIn('pt-BR', text).every((r) => r.command === null),
+        text,
+      ).toBe(true);
+    }
+  });
+
+  it('"parou de dormir" is the wake-up it says (asked first); the stops of an activity noun still write', () => {
+    expect(
+      wakeIn('pt-BR', 'parou de dormir').every(
+        (r) =>
+          r.command === null ||
+          (r.command.kind === 'sleep_end' && (r.writes.length === 0 || r.tier === 'B')),
+      ),
+    ).toBe(true);
+    expect(writesSomewhere('pt-BR', 'parou de dormir')).toBe(0);
+    for (const [text, events, code] of [
+      ['fim do sono', [sleep()], 'sleep_ended'],
+      ['encerra o sono', [sleep()], 'sleep_ended'],
+      ['encerrar o sono', [sleep()], 'sleep_ended'],
+      ['termina a mamada', [nursing()], 'nursing_stopped'],
+      ['terminar a mamada', [nursing()], 'nursing_stopped'],
+      ['fim da mamada', [nursing()], 'nursing_stopped'],
+      ['parar de mamar', [nursing()], 'nursing_stopped'],
+      ['para de mamar', [nursing()], 'nursing_stopped'],
+    ] as const) {
+      expect(tapPlan(context(NOW, [...events]), 'pt-BR', text).outcome.code, text).toBe(code);
+    }
+    // Refused since fix round 1 and left refused: "terminar de" / "acabar de" + a verb is read by nobody.
+    for (const text of ['terminar de mamar', 'acabar de mamar']) {
+      expect(writesSomewhere('pt-BR', text), text).toBe(0);
+    }
+  });
+});
+
+describe('fix round 2: what a diaper holds, said after the noun (English)', () => {
+  it.each([
+    'diaper pee',
+    'diaper poop',
+    'diaper wee',
+    'diaper urine',
+    'diaper both',
+    'nappy poo',
+    'diaper and wet',
+  ])('"%s" never writes at once', (text) => {
+    expect(statementShaped(text, 'en', false), text).toBe(true);
+    expect(writesSomewhere('en', text), text).toBe(0);
+    expect(
+      wakeIn('en', text).every((r) => r.writes.length === 0 || r.tier === 'B'),
+      text,
+    ).toBe(true);
+  });
+
+  it('keeps the noun compound "diaper change" (approved in PR #135) and the noun forms', () => {
+    for (const text of [
+      'diaper change wet',
+      'diaper change poop',
+      'wet diaper',
+      'wet and dirty diaper',
+    ]) {
+      expect(statementShaped(text, 'en', false), text).toBe(false);
+      expect(tapPlan(context(NOW, []), 'en', text).outcome.code, text).toBe('diaper_logged');
+    }
+  });
+});
+
+describe('fix round 2: a lower wake alternative with a number is no noise (pt-BR)', () => {
+  it('["mamadeira de 120", "madeira de 2 metros"] writes nothing; a lone noise word still does not refuse', () => {
+    expect(
+      wakeIn('pt-BR', 'mamadeira de 120', 'madeira de 2 metros').every(
+        (r) => r.writes.length === 0,
+      ),
+    ).toBe(true);
+    expect(
+      wakeIn('pt-BR', 'mamadeira de 120', 'cadeira 120').every((r) => r.writes.length === 0),
+    ).toBe(true);
+    expect(wakeIn('pt-BR', 'fralda de xixi', 'hmm').some((r) => r.tier === 'A')).toBe(true);
   });
 });

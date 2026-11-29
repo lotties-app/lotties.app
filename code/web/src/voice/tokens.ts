@@ -48,8 +48,8 @@ const JUST_DID: readonly Phrase[] = (['acabou', 'acaba'] as const)
 
 /** A form of "acabar" or "terminar" ("acabei", "acabamos", "termina", "terminando"...). */
 const JUST_DID_VERB = /^(acab|termin)[a-z]*$/;
-/** An infinitive ("dormir", "tomar", "fazer"). */
-const INFINITIVE = /^[a-z]{2,}(ar|er|ir)$/;
+/** An infinitive ("dormir", "tomar", "fazer", "pôr"). */
+const INFINITIVE = /^([a-z]{2,}(ar|er|ir)|por)$/;
 
 /** Longest first within a locale; applied left to right. */
 const PHRASES: Readonly<Record<SpeechLocale, readonly Phrase[]>> = {

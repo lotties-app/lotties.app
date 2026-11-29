@@ -336,7 +336,8 @@ rescues a refused best one, and `alternatives_disagree` and the vetoes are uncha
 - *English copula left out, and -s forms.* What the diaper is said right after the noun ("diaper wet", "her diaper
   wet", "diaper dirty", "the diaper poopy", "diaper soiled"), "gone" and "down" ("gone to sleep", "down for a nap") and
   the -s forms ("starts nursing", "nursing starts", "nap starts", "stops nursing", "nursing stops") are statements.
-  "wet diaper", "dirty diaper", "wet and dirty diaper", "diaper change wet" and "diaper both" still write; pt-BR "fralda
+  "wet diaper", "dirty diaper", "wet and dirty diaper" and "diaper change wet" still write ("diaper both" too, until fix
+  round 2); pt-BR "fralda
   molhada" and "fralda suja" are noun forms (the adjective follows the noun in Portuguese) and still write.
 - *-ed adjectives before the diaper.* "soiled", "soaked" and "mixed" right before "diaper" / "nappy" are a noun form
   ("soiled nappy", "mixed diaper" write); after it ("diaper soiled") they stay a statement.
@@ -348,11 +349,37 @@ rescues a refused best one, and `alternatives_disagree` and the vetoes are uncha
   the approved readings and refuses the same lists (`alternatives_disagree`). "de forma" and "pegou um sono" stay in the
   tokenizer, shared.
 
-Pinned changes: `en-var` vector "diaper both" is unchanged, one more English audit command refuses ("down for a nap"),
+Pinned changes: one more English audit command refuses ("down for a nap"),
 "soiled nappy" and "mixed nappy" write again; vector `hf-80` ("Madeira de 210") is no command of the parser v0 any
 more and `hf-81` is refused by the strict parser, both written by tap and speak. Tests: the fix round 1 blocks of
 `tapQuestions.test.ts` (both modes, the whole "just did" family and what each one means, every log); 46 of them fail on
 the code before the round.
+
+**Fix round 2 (the same tester, last round).**
+- *A stop word with a verb never stops anything* (`voice/strictParser.ts` `stopsAVerb`, pt-BR, both modes, one
+  structural rule): the parser read any stop word next to "dormir" or "mamar" as the stop of that activity, so "acaba de
+  pôr pra dormir" and "termina de pôr pra dormir" ended the running sleep, "acaba de pôr pra mamar" / "acaba de por no
+  peito" stopped the breastfeed, and with "de" dropped or changed ("acaba dormir", "termina dormir", "acaba pra / a / e
+  dormir", "acabou dormir", "acabou agora de dormir") the sleep ended too. Now a stop sentence (a nursing stop or a sleep
+  end) with any infinitive that is not a stop word itself ("pôr", "colocar", "dormir", "mamar"...) is refused
+  (`bare_stop`: "say “fim da mamada” or “fim do sono”"), for every stop word the parser knows ("acaba", "termina",
+  "encerra", "finaliza", "fim", "pronto", "para"...), except "parar" / "parou" / "para" / "pare" + "de" + "mamar" /
+  "dormir", which stop what they say. The "just did" phrases are read before the rule. "pôr" also counts as an
+  infinitive for the "just did" check. A stop of an activity noun still writes ("fim do sono", "encerra o sono", "encerrar
+  o sono", "termina a mamada", "terminar a mamada", "fim da mamada", "parar de mamar"). "parou de dormir" is the wake-up
+  it says, a statement: refused at the tap, asked first in the wake mode. "terminar de mamar" and "acabar de mamar" (a
+  stop before fix round 1) stay refused (`report`): they are no reading of the rule and are left out on purpose.
+  English needs no such rule: a verb after its stop words ("done putting her down") is outside the closed vocabulary.
+  `tapQuestions.test.ts` enumerates every stop word x {de, pra, a, e, nothing} x {dormir, mamar, pôr pra dormir, pôr no
+  peito, colocar pra dormir} in every log, both modes.
+- *What the diaper holds after the noun* (English): every diaper-kind word of the parser (wet, pee, wee, urine, poop,
+  poo, poopy, dirty, soiled, soaked, messy, both, mixed...) right after "diaper" / "nappy" or with one word between is a
+  statement ("diaper pee", "nappy poo", "diaper both"); the noun compound "diaper change" is not ("diaper change wet",
+  approved in fix round 1 of PR #135, still writes). The parser vector `en-var-14` "diaper both" now refuses in tap and
+  speak (pinned in `TAP_ASKS_FIRST`).
+- *Wake pt-BR noise with a number*: a later alternative the parser v0 reads no command in but that holds a number or a
+  dose verb refuses a command (`wakeParser.ts` `withoutNumberNoise`, tap and speak's noise rule, its number part), so
+  ["mamadeira de 120", "madeira de 2 metros"] writes nothing; a lone noise word ("hmm") still does not refuse.
 
 **Tests.** `handsFree/tapQuestions.test.ts`: every question-shaped command of both languages (subject, "já" / "already" /
 "just" variants) in every log, with and without running timers, alone and anywhere in the n-best list, writes nothing,

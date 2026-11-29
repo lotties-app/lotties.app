@@ -745,7 +745,11 @@ or one that happened while the app was closed, the reason until dismissed (with 
   every other "acabar" / "terminar" + "de" + a verb is refused (`report`); "bebezinha", "bebezinho", "neneca", the
   English copula-less forms ("diaper wet", "gone to sleep", "down for a nap") and the -s forms ("starts nursing") ask
   first; "soiled", "soaked", "mixed" right before "diaper" / "nappy" are tier A; and the wake mode never reads "madeira"
-  as "mamadeira" (tap and speak only), so ["madeira de 120", "comprei madeira de 120"] writes nothing.
+  as "mamadeira" (tap and speak only), so ["madeira de 120", "comprei madeira de 120"] writes nothing. Fix round 2:
+  a pt-BR stop sentence with a verb ("acaba de pôr pra dormir", "acaba dormir") is refused (`bare_stop`) except
+  "parar de mamar" / "parou de dormir"; English "diaper pee", "diaper both" ask first; and a later pt-BR alternative the
+  parser v0 reads no command in but that holds a number or a dose verb refuses a command (`withoutNumberNoise`:
+  ["mamadeira de 120", "madeira de 2 metros"] wrote the bottle at tier A).
 - Left as they are (tester's list): a claim that hangs keeps the queue waiting (native's deadline then speaks the
   timeout sentence; nothing is written); the Lottie name case (owner); the Android foreground start error code.
 

@@ -100,7 +100,14 @@ const EN_FINITE = new Set([
 
 /** English diaper nouns, and what a diaper is: after the noun the copula is left out ("diaper wet", fix round 1). */
 const EN_DIAPER = new Set(['diaper', 'diapers', 'nappy', 'nappies']);
-const EN_DIAPER_STATES = new Set(['wet', 'dirty', 'poopy', 'soiled', 'soaked', 'messy', 'mixed']);
+/** What a diaper holds or is: every diaper-kind word of the parser (voice/lexicon.ts `wet`, `dirty`, `bothWithDiaper`). */
+const EN_DIAPER_STATES: ReadonlySet<string> = new Set([
+  ...LEXICONS.en.wet,
+  ...LEXICONS.en.dirty,
+  ...LEXICONS.en.bothWithDiaper,
+]);
+/** "diaper change wet" is a noun compound (approved in fix round 1 of PR #135), not a state after the noun. */
+const EN_DIAPER_COMPOUNDS: ReadonlySet<string> = new Set(['change', 'changes']);
 /** -ed adjectives that are a noun form right before a diaper noun ("soiled diaper", "mixed nappy"). */
 const EN_DIAPER_ADJECTIVES = new Set(['soiled', 'soaked', 'mixed']);
 
@@ -131,9 +138,18 @@ function finite(word: string, locale: SpeechLocale, next: string | undefined): b
   return (/^[a-z]{2,}ed$/.test(word) && !EN_NOT_PAST.has(word)) || EN_FINITE.has(word);
 }
 
-/** English: what the diaper is said right after the noun ("diaper wet", "her diaper dirty", "the diaper poopy"). */
-const stateAfterDiaper = (word: string, next: string | undefined, locale: SpeechLocale) =>
-  locale === 'en' && EN_DIAPER.has(word) && EN_DIAPER_STATES.has(next ?? '');
+/**
+ * English: what the diaper is or holds, said after the noun right after it or with one word between ("diaper wet", "her
+ * diaper dirty", "the diaper poopy", "diaper pee", "diaper both", "diaper all wet"): the copula left out (fix rounds 1
+ * and 2). A noun compound is not a state: "diaper change wet" writes.
+ */
+function stateAfterDiaper(words: readonly string[], i: number, locale: SpeechLocale): boolean {
+  if (locale !== 'en' || !EN_DIAPER.has(words[i])) return false;
+  const next = words[i + 1];
+  if (next === undefined) return false;
+  if (EN_DIAPER_STATES.has(next)) return true;
+  return !EN_DIAPER_COMPOUNDS.has(next) && EN_DIAPER_STATES.has(words[i + 2] ?? '');
+}
 
 /** The words of `text` the rule reads (normalized, numbers left out). */
 function wordsOf(text: string, locale: SpeechLocale): string[] {
@@ -156,7 +172,7 @@ export function statementShaped(rest: string, locale: SpeechLocale, requested: b
   return words.some(
     (word, i) =>
       finite(word, locale, words[i + 1]) ||
-      stateAfterDiaper(word, words[i + 1], locale) ||
+      stateAfterDiaper(words, i, locale) ||
       SUBJECTS[locale].has(word) ||
       ALREADY[locale].has(word),
   );

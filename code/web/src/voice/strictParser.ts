@@ -129,6 +129,35 @@ function described(text: string, words: readonly string[], strict: StrictWords):
   );
 }
 
+/** "parar" and its forms: "parar de mamar" / "parou de dormir" stop what the verb says (the one stop with a verb). */
+const PT_PARAR: ReadonlySet<string> = new Set(['parou', 'para', 'pare', 'parar']);
+const PT_PARAR_VERBS: ReadonlySet<string> = new Set(['mamar', 'dormir']);
+
+/** A pt-BR verb in the infinitive ("dormir", "mamar", "colocar", "pôr"). */
+const isPtInfinitive = (word: string) => /^[a-z]{2,}(ar|er|ir)$/.test(word) || word === 'por';
+
+/**
+ * pt-BR, a stop with a verb in it (docs/design/49b section 3c, fix round 2): a stop word stops the activity it names
+ * ("fim do sono", "terminou a mamada", "o sono acabou"); with a verb it says something else: "acaba de pôr pra dormir"
+ * and "acaba dormir" (she has just been put to sleep, the recogniser dropping "de") once ended the running sleep, "acaba
+ * de pôr no peito" stopped the breastfeed it had just begun. So any infinitive in a stop sentence that is not a stop word
+ * itself ("terminar a mamada", "encerrar o sono") refuses it, except "parar" / "parou" + "de" + "mamar" / "dormir",
+ * which stop what they say. The "just did" phrases are read before this (voice/tokens.ts `JUST_DID`: "acaba de dormir"
+ * is "dormiu"), and English needs no such rule: a verb after its stop words is outside the closed vocabulary.
+ */
+function stopsAVerb(words: readonly string[], locale: SpeechLocale): boolean {
+  if (locale !== 'pt-BR') return false;
+  const lexicon = LEXICONS[locale];
+  const stopWord = (w: string) =>
+    lexicon.stop.has(w) || lexicon.weakStop.has(w) || lexicon.bareStop.has(w);
+  return words.some(
+    (word, i) =>
+      isPtInfinitive(word) &&
+      !stopWord(word) &&
+      !(PT_PARAR_VERBS.has(word) && words[i - 1] === 'de' && PT_PARAR.has(words[i - 2] ?? '')),
+  );
+}
+
 /** The checks of a command (or an amount question) once the tap parser found one. */
 function commandChecks(
   parsed: Exclude<ParseResult, { outcome: 'not_understood' }>,
@@ -160,6 +189,7 @@ function commandChecks(
   if (has(strict.changeVerbs) && command?.kind !== 'diaper') return refuse('conflict');
   const bare = plain.every((word) => lexicon.fillers.has(word) || lexicon.bareStop.has(word));
   if (isStop(parsed) && bare) return refuse('bare_stop');
+  if (isStop(parsed) && stopsAVerb(plain, locale)) return refuse('bare_stop');
   if (isBottle(parsed)) {
     const countsBottles = t.tokens.some(
       (token, i) =>

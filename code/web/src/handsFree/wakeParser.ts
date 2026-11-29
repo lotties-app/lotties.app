@@ -8,6 +8,7 @@ import { LEXICONS } from '../voice/lexicon';
 import type { SpeechLocale } from '../voice/numberWords';
 import {
   decideAlternatives,
+  holdsNumberOrDoseVerb,
   parseCommandStrict,
   type StrictParseResult,
   type StrictReason,
@@ -196,6 +197,25 @@ export interface WakeAlternativesResult {
   statement: boolean;
 }
 
+const junk = (result: ParseResult) =>
+  result.outcome === 'not_understood' &&
+  (result.reason === 'no_intent' || result.reason === 'empty');
+
+/**
+ * pt-BR: the strict n-best rule, then (fix round 2 of docs/design/49b section 3c) a later alternative the parser v0
+ * reads no command in but that holds a number or a dose verb is a sentence of its own, not noise, and refuses a command
+ * (["mamadeira de 120", "madeira de 2 metros"] wrote the bottle at tier A): tap and speak's noise rule, its number part.
+ */
+function withoutNumberNoise(read: readonly Detailed[]) {
+  const decided = decideAlternatives(read);
+  if (decided.result.outcome !== 'command') return decided;
+  const sentence = read.findIndex(
+    (alt, i) => i > 0 && junk(alt.tap) && holdsNumberOrDoseVerb(alt.text, 'pt-BR'),
+  );
+  if (sentence < 0) return decided;
+  return { ...decided, result: refuse('alternatives_disagree'), index: sentence };
+}
+
 /**
  * The n-best list, best first, to one result: the strict n-best rule (voice/strictParser.ts `decideAlternatives`)
  * over the wake readings; English by tap and speak's n-best rules (`decideTapAlternatives`). The best alternative
@@ -209,7 +229,7 @@ export function parseWakeAlternatives(
 ): WakeAlternativesResult {
   const read = alternatives.map((text) => parseDetailed(text, context, words));
   const decided =
-    context.locale === 'en' ? decideTapAlternatives(read, 'en') : decideAlternatives(read);
+    context.locale === 'en' ? decideTapAlternatives(read, 'en') : withoutNumberNoise(read);
   return {
     ...decided,
     result: decided.result as WakeParseResult,
