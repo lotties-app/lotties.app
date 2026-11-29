@@ -92,6 +92,12 @@ jobs:
           if grep -Eq 'libvosk\.so|libjnidispatch\.so' "$RUNNER_TEMP/default-files.txt"; then
             echo "::error::The default APK carries Vosk or JNA"; exit 1
           fi
+          # Its web bundle has no wake word code either (VITE_WAKE_WORD off: the storage keys and the report format).
+          # (grep -c reads to the end: a grep -q would stop unzip early, which pipefail reports as a failure.)
+          hits="$(unzip -p "$apk" 'assets/public/*' | grep -Eac 'lotties\.wake-word\.|lotties-wake-guided' || true)"
+          if [ "${hits:-0}" != "0" ]; then
+            echo "::error::The default APK's web bundle carries the wake word screens (VITE_WAKE_WORD)"; exit 1
+          fi
           bytes="$(stat -c %s "$apk")"
           echo "$bytes" > "$RUNNER_TEMP/default-bytes.txt"
           {
@@ -108,6 +114,18 @@ jobs:
           path: code/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+      # The owner's device test APK (docs/ANDROID-WAKE-TEST.md) needs the screens too: only this artifact's web bundle is
+      # built with VITE_WAKE_WORD=true. The default APK above, code/web/.env.native and the store builds
+      # (mobile-release.yml, which checks its bundle) keep it off.
+      - name: Rebuild the web app with the wake word screens (VITE_WAKE_WORD=true, wake word debug APK only)
+        env:
+          VITE_OIDC_CLIENT_ID: ${{ vars.LOTTIES_OIDC_CLIENT_ID || 'compile-check' }}
+          VITE_WAKE_WORD: 'true'
+        run: |
+          set -euo pipefail
+          npm run build:web
+          npm run sync -- android
+        working-directory: code/mobile
       - name: Build, lint and unit-test the app with the wake word service (LOTTIES_WAKE_WORD=true)
         run: ./gradlew --no-daemon -PLOTTIES_WAKE_WORD=true :app:assembleDebug :app:lintDebug :app:testDebugUnitTest :wake:testDebugUnitTest
         working-directory: code/mobile/android
@@ -122,6 +140,9 @@ jobs:
           grep -q 'FOREGROUND_SERVICE_MICROPHONE' "$RUNNER_TEMP/wake-permissions.txt"
           grep -q 'LottiesWakeService' "$RUNNER_TEMP/wake-manifest.txt"
           grep -q 'libvosk\.so' "$RUNNER_TEMP/wake-files.txt"
+          # Its web bundle has the wake word screens (the rebuild above with VITE_WAKE_WORD=true).
+          hits="$(unzip -p "$apk" 'assets/public/*' | grep -Eac 'lotties\.wake-word\.|lotties-wake-guided' || true)"
+          [ "${hits:-0}" != "0" ] || { echo "::error::The wake word APK's web bundle has no wake word screens"; exit 1; }
           # JNA's copies for ABIs no phone of the app runs are excluded (app/build.gradle packaging).
           if grep -Eq 'lib/(armeabi|mips|mips64)/' "$RUNNER_TEMP/wake-files.txt"; then
             echo "::error::The wake word APK carries armeabi, mips or mips64 native libraries"; exit 1

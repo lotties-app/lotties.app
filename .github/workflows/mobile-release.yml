@@ -122,7 +122,12 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$VITE_OIDC_CLIENT_ID" || { echo "::error::Repository variable LOTTIES_OIDC_CLIENT_ID is not set"; exit 1; }
+          # A store build never carries the wake word screens (docs/design/51-wake-word.md: not public, policy 21).
+          test -z "${VITE_WAKE_WORD:-}" || { echo "::error::VITE_WAKE_WORD is set for a store build"; exit 1; }
           npm run build:web
+          if grep -rEaq 'lotties\.wake-word\.|lotties-wake-guided' ../web/dist; then
+            echo "::error::The store build's web bundle carries the wake word screens"; exit 1
+          fi
           npm run sync -- android
         working-directory: code/mobile
       - name: Restore the upload keystore
@@ -253,7 +258,12 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$VITE_OIDC_CLIENT_ID" || { echo "::error::Repository variable LOTTIES_OIDC_CLIENT_ID is not set"; exit 1; }
+          # A store build never carries the wake word screens (docs/design/51-wake-word.md: not public, policy 21).
+          test -z "${VITE_WAKE_WORD:-}" || { echo "::error::VITE_WAKE_WORD is set for a store build"; exit 1; }
           npm run build:web
+          if grep -rEaq 'lotties\.wake-word\.|lotties-wake-guided' ../web/dist; then
+            echo "::error::The store build's web bundle carries the wake word screens"; exit 1
+          fi
           npm run sync -- ios
         working-directory: code/mobile
       # Swift packages (Capacitor and the plugins, through CapApp-SPM) are cached by their resolved versions.

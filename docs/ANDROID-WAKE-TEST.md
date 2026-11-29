@@ -8,10 +8,49 @@ fralda ou dado do bebê) e não fala nada. Não grava áudio. Não envia nada ao
 você tocar em Compartilhar ou Copiar e escolher para onde mandar. O relatório não tem sua conta, o nome do bebê nem dados
 da família.
 
+## Instalar a versão de teste
+
+A versão de teste é um APK de depuração montado pelo GitHub. Ele tem o serviço de escuta do Android e as telas da escuta
+ligados. Nenhuma versão da Play Store tem isso. Ele usa o servidor de verdade (https://lotties.app) e a sua conta de
+sempre.
+
+**Antes de tudo: ele substitui o Lotties da Play Store, não fica ao lado.** Os dois usam o mesmo nome de pacote
+(`app.lotties.app`), mas a versão de teste é assinada com outra chave (a chave de depuração do GitHub). Por isso o Android
+não instala uma por cima da outra: é preciso **desinstalar o Lotties da Play Store primeiro**. Desinstalar apaga o que o
+app guarda no celular: o que ainda não foi enviado ao servidor se perde. Então:
+
+1. No Lotties da Play Store, abra o app com internet e confira que tudo foi sincronizado (sem aviso de itens esperando
+   envio). Se quiser uma cópia extra (dono ou pai/mãe do bebê), exporte um backup em Ajustes.
+2. Desinstale o Lotties (segure o ícone > Desinstalar). O que está no servidor continua lá.
+
+**Baixar o APK.**
+
+3. No GitHub, abra o repositório > **Actions** > **Android compile check** e escolha a execução mais recente do ramo
+   `feat/wake-measure` (PR #142) com tudo verde. Se não houver uma dos últimos 7 dias (o arquivo expira), peça ao
+   desenvolvedor para rodar de novo, ou use **Run workflow** nesse ramo.
+4. No fim da página da execução, em **Artifacts**, baixe **`android-debug-apk-wake-word`** (atenção: não o
+   `android-debug-apk`, que não tem a escuta). Vem um `.zip` com o arquivo `app-debug.apk` dentro.
+   Pelo computador também dá: `gh run download <número da execução> -n android-debug-apk-wake-word`.
+5. Passe o `app-debug.apk` para o celular (cabo, Drive, e-mail para você mesmo) e toque nele. O Android pede para
+   permitir "instalar apps desconhecidos" para o app que abriu o arquivo (Arquivos, Chrome, Drive): permita só para essa
+   instalação. Ou, com o celular no cabo e a depuração USB ligada: `adb install app-debug.apk`.
+6. Abra o Lotties e entre na sua conta: os dados do servidor voltam para o celular.
+
+**O que muda nessa versão.** Ela funciona como o app normal (o que você registrar com toques vai para o servidor como
+sempre), mas sem as notificações por push (a versão de teste não tem a configuração do Firebase). Cada APK novo do GitHub pode vir com outra chave
+de depuração: se o Android recusar a atualização ("app não instalado"), confira a sincronização, desinstale e instale o
+novo.
+
+**Voltar para a Play Store.** Confira a sincronização, desinstale a versão de teste e instale o Lotties pela Play Store
+de novo. O que não tinha sido enviado ao servidor se perde.
+
+**Modelo de fala.** O app baixa o modelo de fala do nosso servidor. Isso só funciona depois que o servidor for publicado
+com os modelos ligados (`WAKE_MODEL=true`, docs/DEPLOY.md "Wake word model"). Em 29/11/2026 ele ainda não servia os
+modelos: o download falha com erro até isso ser feito.
+
 ## Antes de começar
 
-1. Instale a versão de teste que o desenvolvedor mandar. Ela precisa ter as duas chaves ligadas: o serviço de escuta do
-   Android (`LOTTIES_WAKE_WORD=true`) e as telas da escuta (`VITE_WAKE_WORD=true`). Nenhuma versão publicada tem isso.
+1. Instale a versão de teste como acima.
 2. Entre na sua conta e ligue **Ajustes > Experimental > Mãos livres**.
 3. Logo abaixo, ligue **Ouvir “lótis”**: leia a explicação, marque as duas caixas e toque em Ligar. Permita o microfone e
    as notificações.

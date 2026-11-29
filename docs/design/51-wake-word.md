@@ -1131,9 +1131,17 @@ lastWake, meters)` with `WakeMoment` and `Meters`; tests in `WakeWireTest`, `Vos
 keyguard flag; that the CPU and battery numbers are plausible; that the page keeps receiving statuses for hours with the
 screen off (else the soak's listening time is short and a `page_gap` or a `killed` shows); that the share sheet hands the
 text file to e-mail, WhatsApp and Drive and that the clipboard works in the WebView; the model string of the user agent;
-the acceptance targets of 6.7 themselves. The owner's test build needs both flags: the CI artifact
-`android-debug-apk-wake-word` has the native service but its web bundle is built without `VITE_WAKE_WORD`, so it shows
-no wake screens (open point for the orchestrator).
+the acceptance targets of 6.7 themselves.
+
+**The owner's test APK.** The Android compile check rebuilds the web bundle with `VITE_WAKE_WORD=true` right before the
+flag-on Gradle build, so only the artifact `android-debug-apk-wake-word` carries both the service and the screens; the
+default APK (checked: no wake storage key or report format in `assets/public`), `.env.native` and the store builds
+(`mobile-release.yml` fails when `VITE_WAKE_WORD` is set or its bundle has them) keep it off. It is a debug build with the
+same application id `app.lotties.app`, signed with the runner's debug key and `versionCode` 1: it replaces the Play
+version only after that is uninstalled (local data, an unsynced outbox included, goes with it), and returning to Play
+needs the same. It signs in to production with the repository variable `LOTTIES_OIDC_CLIENT_ID` and `.env.native`'s API
+origin; no Firebase (no push). The model download needs the production web image built with `WAKE_MODEL=true` (on
+2026-11-29 `/models/wake/*.zip` answered 404). Steps in Portuguese: docs/ANDROID-WAKE-TEST.md.
 
 ## 7. Privacy and consent (question F)
 
