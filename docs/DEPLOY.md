@@ -181,7 +181,8 @@ the web image is what serves it.
   `/usr/share/nginx/html/models/wake/`, so `code/web/dist` (which the phone apps ship) never contains it and the service
   worker never precaches it (it is not in the build output, and `models/**` is in `globIgnores` anyway).
 - **Served path and headers.** `/models/wake/vosk-model-small-pt-0.3-<first 12 hex digits of the SHA-256>.zip`
-  (`wakeModelPath` in `src/handsFree/wakeConfig.ts`): a new pin is a new path, so nginx serves it
+  (`wakeModelPath` in `src/handsFree/wakeConfig.ts`; with today's pin `vosk-model-small-pt-0.3-6e1ce909032e.zip`):
+  a new pin is a new path, so nginx serves it
   `Cache-Control: public, max-age=31536000, immutable`, as `application/zip`, with an ETag, with byte ranges (a phone
   can resume a download) and without gzip. A missing file is a 404 (the `/models/` block), never the app shell. A
   reverse proxy or CDN in front must pass `/models/` through and keep `Range` requests working.

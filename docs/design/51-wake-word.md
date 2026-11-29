@@ -432,7 +432,10 @@ runner.
 **As built (T2, 2026-11-29).** The job downloads from Alpha Cephei, not from Lotties' server (the server serves the file
 only from an image built with the pin, so the pin has to exist first; a CI run should not load the production server
 either). Alpha Cephei publishes a size and an **MD5** per model (`model-list.json`), no SHA-256: the job checks both and
-prints the SHA-256 it computed, which is the pin. The Python method is `Model.vosk_model_find_word` (vosk 0.3.45, the
+prints the SHA-256 it computed, which is the pin (first run: size and MD5 matched, SHA-256
+`6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7`; every wake, `[unk]` and yes/no word found; "lótis",
+"lotis", "lotties", "lottie" absent, "lote", "lotus", "loto" present). The model is in Vosk's older layout (`HCLr.fst`
+and `Gr.fst` in the model folder, no `graph/`), which Vosk reads as a lookahead model (`ConfigureV1`). The Python method is `Model.vosk_model_find_word` (vosk 0.3.45, the
 latest on PyPI, installed by hash). The command grammar does not exist yet (T1): T1/T8 add its words to the check. The
 "500 most frequent words" distractor fallback of 2.3 has no source (the model has no word frequencies): with no `[unk]`
 the hosts refuse to listen until a distractor list is curated. Licences read on their primary sources on 2026-11-28/29,

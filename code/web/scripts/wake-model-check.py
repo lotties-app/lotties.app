@@ -9,8 +9,8 @@ Run by .github/workflows/wake-model-check.yml on a CI runner, never on a develop
    (https://alphacephei.com/vosk/models/model-list.json). It prints the SHA-256: while the pin is null, that printed
    value is what gets pinned (the MD5 and size match make it the author's file). A pinned SHA-256 that differs stops
    the run before the model is opened.
-2. Unzips it with a path check and reports whether it is a lookahead model (graph/HCLr.fst and graph/Gr.fst), which
-   Vosk's grammar mode needs.
+2. Unzips it with a path check and reports whether it is a lookahead model (HCLr.fst and Gr.fst, in graph/ or in the
+   model folder as in this older model), which Vosk's grammar mode needs.
 3. Loads it with the vosk package and calls Model.vosk_model_find_word (the C vosk_model_find_word: the word's symbol,
    or -1) for every grammar word of src/handsFree/wakeConfig.json (same rule as wakeGrammarWords in wakeConfig.ts):
    wake phrases, the garbage word [unk] and its distractors, the yes and no words. Any miss fails the run, and every
@@ -144,8 +144,11 @@ def main(argv):
         return 1
     notices = [n for n in names if Path(n).name.lower().split(".")[0] in ("license", "copying", "notice", "readme")]
     print(f"Licence or notice files in the archive: {notices or 'none'}")
-    lookahead = all((model_dir / "graph" / f).is_file() for f in ("HCLr.fst", "Gr.fst"))
-    print(f"Lookahead model (graph/HCLr.fst and graph/Gr.fst, needed by grammar mode): {lookahead}")
+    # Vosk reads the lookahead graph from graph/ (newer models) or from the model folder itself (older ones, this one).
+    graph_dirs = [d for d in (model_dir / "graph", model_dir) if all((d / f).is_file() for f in ("HCLr.fst", "Gr.fst"))]
+    lookahead = bool(graph_dirs)
+    where = graph_dirs[0].relative_to(extracted).as_posix() if graph_dirs else "none"
+    print(f"Lookahead model (HCLr.fst and Gr.fst, needed by grammar mode): {lookahead} (in {where})")
     if not lookahead:
         failures.append("not a lookahead model: Vosk grammar mode would be ignored")
 
