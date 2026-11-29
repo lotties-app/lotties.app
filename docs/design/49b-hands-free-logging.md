@@ -1,10 +1,10 @@
 # 49b. Hands-free logs entries (Phase 1 of the hands-free mode, 2026-11-28)
 
-> **Switched off on 2026-11-29 (owner decision).** The phone builds no longer set `VITE_VOICE_LAB`, so releases built
-> from now on hold neither hands-free nor the voice test. Reason: in tests against sentences that must not log, speech
-> about a medicine ("5 ml de novalgina") became a bottle, and ordinary talk could end a sleep or log a diaper. Turn it
-> back on only after the parser fix passes an independent test. Entries already logged stay and keep their label.
-> The text below describes the mode as built.
+> **Switched off and back on, 2026-11-29 (owner decisions).** Build 61 shipped without hands-free: in tests against
+> sentences that must not log, speech about a medicine became a bottle and ordinary talk could end a sleep or log a
+> diaper. Tap and speak now reads speech strictly (section 3a), passed an independent test in Portuguese and English
+> (section 3b) and is on again in the phone builds. It has not been verified on a real phone, and the known holes of
+> section 3a stand.
 
 > **Owner decision of 2026-11-28:** "hands-free now really logs, in the same way as the voice assistants (Alexa) do".
 > Tap and speak inside the app: no wake word, no background listening. The commands are what the parser v0 already covers
