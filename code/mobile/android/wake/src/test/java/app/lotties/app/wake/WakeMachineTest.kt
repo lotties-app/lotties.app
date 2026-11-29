@@ -35,6 +35,11 @@ class WakeMachineTest {
 
     private fun List<Effect>.says(): List<Effect.Say> = filterIsInstance<Effect.Say>()
 
+    /** The spotter listens again (with or without the echo guard). */
+    private fun List<Effect>.spots(): Boolean = any { it is Effect.Spot }
+
+    private fun List<Effect>.guarded(): Boolean = filterIsInstance<Effect.Spot>().single().echoGuard
+
     @Test
     fun startsListeningOnlyWhenReady() {
         val m = WakeMachine(settings, Fixtures.sentences, false, false) { "x" }
@@ -43,7 +48,7 @@ class WakeMachineTest {
         assertEquals(Phase.STARTING, m.phase)
         assertEquals(12 * hour, m.sessionEndsAt)
         assertTrue(m.wake(10, hit, true, false).isEmpty())
-        assertTrue(Effect.Spot in m.ready(50))
+        assertTrue(m.ready(50).spots())
         assertEquals(Phase.LISTENING, m.phase)
     }
 
@@ -71,7 +76,7 @@ class WakeMachineTest {
         assertEquals(Effect.Say("Mamadeira de 120 mililitros anotada", null, Tone.SUCCESS), answered.effects.one<Effect.Say>())
         assertEquals(Phase.ANSWERING, m.phase)
 
-        assertTrue(Effect.Spot in m.speakingDone(4_000))
+        assertTrue(m.speakingDone(4_000).spots())
         assertEquals(Phase.LISTENING, m.phase)
         assertFalse(m.claim(4_100, "u1").accepted)
         assertFalse(m.answer(4_100, PageAnswer.Info("u1", "late")).accepted)
@@ -96,13 +101,13 @@ class WakeMachineTest {
         m.wake(1_000, hit, speechGoingOn = false, noisy = false)
         m.tick(2_000) // tone
         val back = m.tick(7_001)
-        assertTrue(Effect.Spot in back)
+        assertTrue(back.spots())
         assertTrue(back.says().isEmpty())
         assertEquals(Phase.LISTENING, m.phase)
         // Speech after the window does not start a command.
         m.wake(10_000, hit, speechGoingOn = false, noisy = false)
         m.tick(11_000)
-        assertTrue(Effect.Spot in m.speechStarted(16_500))
+        assertTrue(m.speechStarted(16_500).spots())
     }
 
     @Test
@@ -113,7 +118,7 @@ class WakeMachineTest {
         assertTrue(effects.none { it is Effect.SendUtterance || it is Effect.Say })
         assertEquals(Phase.LISTENING, m.phase)
         m.wake(3_000, hit, speechGoingOn = true, noisy = false)
-        assertTrue(Effect.Spot in m.commandFailed(3_500))
+        assertTrue(m.commandFailed(3_500).spots())
     }
 
     @Test
@@ -164,7 +169,7 @@ class WakeMachineTest {
         val ignored = machine()
         heardCommand(ignored)
         val effects = ignored.answer(2_600, PageAnswer.Ignored("u1")).effects
-        assertTrue(effects.says().isEmpty() && Effect.Spot in effects)
+        assertTrue(effects.says().isEmpty() && effects.spots())
     }
 
     @Test
@@ -239,7 +244,7 @@ class WakeMachineTest {
         // No wake tone either: the command window is 1.5 s.
         m.wake(30_000, hit, speechGoingOn = false, noisy = false)
         assertTrue(m.tick(31_000).none { it is Effect.PlayTone })
-        assertTrue(Effect.Spot in m.tick(31_501))
+        assertTrue(m.tick(31_501).spots())
     }
 
     @Test
@@ -252,7 +257,9 @@ class WakeMachineTest {
         heardCommand(m, at = 4_000)
         val ask = m.answer(5_600, PageAnswer.Ask("u2", "Confirma?", "t"))
         assertEquals(Effect.Say(null, Tone.REFUSAL, null), ask.effects.one<Effect.Say>())
-        assertTrue(Effect.Spot in m.speakingDone(6_000))
+        // The page learns at once that its question was not asked (nothing is written).
+        assertEquals(Effect.SendConfirmation("u2", "t", ConfirmAnswer.NONE, null), ask.effects.one<Effect.SendConfirmation>())
+        assertTrue(m.speakingDone(6_000).spots())
     }
 
     @Test
@@ -281,7 +288,7 @@ class WakeMachineTest {
         assertFalse("the pending command is dropped", m.claim(3_100, "u1").accepted)
         assertTrue(m.tick(3_000 + settings.pauseMinutes * SessionRules.MINUTE_MS - 1).isEmpty())
         val back = m.tick(3_000 + settings.pauseMinutes * SessionRules.MINUTE_MS)
-        assertTrue(Effect.AcquireMicrophone in back && Effect.Spot in back)
+        assertTrue(Effect.AcquireMicrophone in back && back.spots())
         assertEquals(Phase.LISTENING, m.phase)
         assertNull(m.pausedUntil)
 
@@ -299,7 +306,7 @@ class WakeMachineTest {
         assertEquals(PauseReason.CALL, m.pauseReason)
         assertFalse(m.claim(3_100, "u1").accepted)
         assertTrue(m.tick(100_000).isEmpty())
-        assertTrue(Effect.Spot in m.unsilenced(200_000))
+        assertTrue(m.unsilenced(200_000).spots())
         assertEquals(Phase.LISTENING, m.phase)
 
         m.silenced(300_000, call = false)
@@ -332,5 +339,109 @@ class WakeMachineTest {
         val m = machine()
         m.wake(1_000, hit, speechGoingOn = true, noisy = true)
         assertTrue(m.commandHeard(2_000, heard).one<Effect.SendUtterance>().utterance.noisy)
+    }
+
+    @Test
+    fun theSpotterListensAgainOnlyAfterTheEchoGuardWhenThePhoneMadeASound() {
+        // Ready: nothing was played, no guard.
+        val m = machine()
+        // A command answered with a sentence: the guard runs before the spotter listens.
+        heardCommand(m)
+        m.claim(2_600, "u1")
+        m.answer(2_700, PageAnswer.Logged("u1", "Mamadeira anotada"))
+        assertTrue(m.speakingDone(4_000).guarded())
+        // Nothing heard after a wake in one breath: no sound, no guard.
+        m.wake(5_000, hit, speechGoingOn = true, noisy = false)
+        assertFalse(m.commandFailed(5_500).guarded())
+        // The wake tone played, then no command: the guard.
+        m.wake(6_000, hit, speechGoingOn = false, noisy = false)
+        assertEquals(Effect.PlayTone(Tone.WAKE), m.tick(7_000).one<Effect.PlayTone>())
+        assertTrue(m.tick(12_001).guarded())
+        // The timeout sentence, the refusal, the "not logged" after a question: each is followed by the guard.
+        heardCommand(m, at = 20_000)
+        m.tick(25_000)
+        assertTrue(m.speakingDone(26_000).guarded())
+        heardCommand(m, at = 30_000)
+        m.answer(31_600, PageAnswer.Refused("u3", "Não anotei: diga a quantidade"))
+        assertTrue(m.speakingDone(33_000).guarded())
+        heardCommand(m, at = 40_000)
+        m.answer(41_600, PageAnswer.Ask("u4", "Diga sim para anotar a febre.", "t"))
+        m.speakingDone(43_000, spoke = true)
+        m.confirmHeard(45_000, ConfirmAnswer.NO)
+        assertTrue(m.speakingDone(46_000).guarded())
+        // Night mode: tones only, still the guard.
+        val night = machine(night = true)
+        heardCommand(night)
+        night.claim(2_600, "u1")
+        night.answer(2_700, PageAnswer.Logged("u1", "anotado"))
+        assertTrue(night.speakingDone(3_000).guarded())
+        // Listen-only says nothing: no guard needed.
+        val quiet = machine(listenOnly = true)
+        heardCommand(quiet)
+        assertFalse(quiet.answer(2_700, PageAnswer.Refused("u1", "x")).effects.guarded())
+    }
+
+    @Test
+    fun aQuestionThatWasNotSpokenCanNeverBeConfirmed() {
+        // No offline voice (tones only), the engine not ready yet, an error or a cut: the yes/no window never opens.
+        val m = machine()
+        heardCommand(m)
+        val ask = m.answer(2_600, PageAnswer.Ask("u1", "Diga sim para anotar a febre.", "plan-1"))
+        assertTrue(ask.accepted)
+        val unheard = m.speakingDone(4_000, spoke = false)
+        assertFalse(Effect.BeginConfirm in unheard)
+        assertEquals(Effect.SendConfirmation("u1", "plan-1", ConfirmAnswer.NONE, null), unheard.one<Effect.SendConfirmation>())
+        assertEquals(Effect.Say(null, Tone.REFUSAL, null), unheard.one<Effect.Say>())
+        assertEquals(Phase.ANSWERING, m.phase)
+        // A "yes" now changes nothing, and nothing can be claimed.
+        assertTrue(m.confirmHeard(4_500, ConfirmAnswer.YES).isEmpty())
+        assertFalse(m.claim(4_600, "u1").accepted)
+        assertFalse(m.answer(4_700, PageAnswer.Logged("u1", "Febre anotada")).accepted)
+        assertTrue(m.speakingDone(5_000).spots())
+        assertEquals(Phase.LISTENING, m.phase)
+        // Other answers go on as before when the sentence could not be spoken (tones only).
+        heardCommand(m, at = 10_000)
+        m.claim(11_600, "u2")
+        m.answer(11_700, PageAnswer.Logged("u2", "anotado"))
+        assertTrue(m.speakingDone(12_000, spoke = false).spots())
+    }
+
+    @Test
+    fun aSentenceThatNamesTheWakeWordIsRefused() {
+        val m = machine()
+        heardCommand(m)
+        assertFalse(m.answer(2_600, PageAnswer.Refused("u1", "Não anotei. Abra o Lotties.")).accepted)
+        assertFalse(m.answer(2_610, PageAnswer.Info("u1", "Peça ao lótis de novo")).accepted)
+        assertFalse(m.answer(2_620, PageAnswer.Ask("u1", "Diga sim para o lotes anotar.", "t")).accepted)
+        assertEquals(Phase.WAITING_PAGE, m.phase)
+        assertTrue(m.answer(2_630, PageAnswer.Refused("u1", "Não anotei. Abra o aplicativo.")).accepted)
+
+        val english = WakeMachine(Fixtures.settingsEn, Fixtures.sentences, false, false) { "e1" }
+        english.start(0, 12 * hour)
+        english.ready(100)
+        english.wake(1_000, hit.copy(phrase = "lottie"), speechGoingOn = true, noisy = false)
+        english.commandHeard(2_500, heard.copy(alternatives = listOf("log a wet diaper")))
+        listOf(
+            "Lotties logged a wet diaper.",
+            "Lottie's done.",
+            "Ask Lottie again.",
+            "That was a lot ease.",
+            "Open lotus.",
+        ).forEach { assertFalse(it, english.answer(2_600, PageAnswer.Refused("e1", it)).accepted) }
+        // "a lot" and "lots" are distractors, not the wake word.
+        assertTrue(english.answer(2_700, PageAnswer.Refused("e1", "Not logged: there were lots of numbers, say one amount.")).accepted)
+    }
+
+    @Test
+    fun englishSessionsUseEnglishConfirmWords() {
+        val m = WakeMachine(Fixtures.settingsEn, Fixtures.sentences, false, false) { "e1" }
+        m.start(0, 12 * hour)
+        m.ready(100)
+        m.wake(1_000, hit.copy(phrase = "lottie"), speechGoingOn = true, noisy = false)
+        m.commandHeard(2_500, heard.copy(alternatives = listOf("temperature 38.5")))
+        // Ends with a confirm word: its echo would be the "yes" the stage waits for.
+        assertFalse(m.answer(2_600, PageAnswer.Ask("e1", "Log a temperature of 38.5 degrees? Say yes.", "t")).accepted)
+        assertFalse(m.answer(2_610, PageAnswer.Ask("e1", "Should I log it, yes or no", "t")).accepted)
+        assertTrue(m.answer(2_620, PageAnswer.Ask("e1", "Say yes to log a temperature of 38.5 degrees.", "t")).accepted)
     }
 }

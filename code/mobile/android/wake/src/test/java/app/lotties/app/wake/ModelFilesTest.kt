@@ -119,7 +119,7 @@ class ModelFilesTest {
     fun installMovesTheModelIntoPlaceAndCleansUp() {
         val root = temp.newFolder("wake")
         val archive = zip(
-            File(root, ModelInstall.PART_FILE),
+            temp.newFile("archive.zip"),
             mapOf(
                 "vosk-model-small-pt-0.3/" to "",
                 "vosk-model-small-pt-0.3/am/final.mdl" to "acoustic",
@@ -129,6 +129,7 @@ class ModelFilesTest {
         val pin = pinFor(archive)
         File(root, "model-000000000000").mkdirs()
         File(root, "staging-1").mkdirs()
+        File(root, ModelInstall.LEGACY_PART).writeText("old single-language partial download")
         assertNull(ModelInstall.modelDir(root, pin))
 
         val model = ModelInstall.install(archive, root, pin)
@@ -151,10 +152,48 @@ class ModelFilesTest {
         File(root, manifest).writeText("{}")
         assertFalse("a damaged manifest", ModelInstall.verify(root, pin))
 
-        File(root, ModelInstall.PART_FILE).writeText("partial")
+        requireNotNull(ModelInstall.partFile(root, pin)).writeText("partial")
         File(root, "last-state.json").writeText("{}")
         ModelInstall.deleteAll(root)
         assertEquals(setOf("last-state.json"), root.list()!!.toSet())
         assertTrue(ModelInstall.modelDir(root, pin) == null)
+    }
+
+    @Test
+    fun twoLanguagesModelsCoexistAndAreDeletedOneByOneOrAll() {
+        val root = temp.newFolder("wake")
+        val ptArchive = zip(temp.newFile("pt.zip"), mapOf("vosk-model-small-pt-0.3/" to "", "vosk-model-small-pt-0.3/HCLr.fst" to "pt graph"))
+        val enArchive = zip(temp.newFile("en.zip"), mapOf("vosk-model-small-en-us-0.15/" to "", "vosk-model-small-en-us-0.15/HCLr.fst" to "en graph"))
+        val pt = pinFor(ptArchive)
+        val en = pinFor(enArchive).copy(name = "vosk-model-small-en-us-0.15")
+        val both = listOf(pt, en)
+        assertTrue(pt.installFolder() != en.installFolder())
+        // Each partial download has its own file, so a download of one never resumes from the other's bytes.
+        assertTrue(ModelInstall.partFile(root, pt) != ModelInstall.partFile(root, en))
+        assertNull(ModelInstall.partFile(root, pt.copy(sha256 = null)))
+
+        ModelInstall.install(ptArchive, root, pt, both)
+        requireNotNull(ModelInstall.partFile(root, en)).writeText("half of the English model")
+        File(root, "model-0123456789ab").mkdirs() // an older pin of the build: removed by the next install
+        ModelInstall.install(enArchive, root, en, both)
+        assertEquals("pt graph", File(ModelInstall.modelDir(root, pt), "HCLr.fst").readText())
+        assertEquals("en graph", File(ModelInstall.modelDir(root, en), "HCLr.fst").readText())
+        assertFalse(File(root, "model-0123456789ab").exists())
+        assertTrue(ModelInstall.verify(root, pt) && ModelInstall.verify(root, en))
+
+        // Deleting the English model keeps the Portuguese one (and the last state).
+        File(root, "last-state.json").writeText("{}")
+        ModelInstall.delete(root, en)
+        assertNull(ModelInstall.modelDir(root, en))
+        assertTrue(ModelInstall.verify(root, pt))
+        assertTrue(File(root, "last-state.json").isFile)
+        // An install of a build that knows only one pin removes the other (a dropped language).
+        val other = zip(temp.newFile("en2.zip"), mapOf("x/" to "", "x/a" to "b"))
+        val newEn = pinFor(other).copy(name = en.name)
+        ModelInstall.install(other, root, newEn, listOf(newEn))
+        assertNull(ModelInstall.modelDir(root, pt))
+        assertTrue(ModelInstall.verify(root, newEn))
+        ModelInstall.deleteAll(root)
+        assertEquals(setOf("last-state.json"), root.list()!!.toSet())
     }
 }

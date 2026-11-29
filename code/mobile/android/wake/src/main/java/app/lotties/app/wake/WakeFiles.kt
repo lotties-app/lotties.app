@@ -17,10 +17,11 @@ import java.net.URL
 fun wakeFolder(context: Context): File = File(context.noBackupFilesDir, "wake")
 
 /**
- * Downloads, checks and installs the pinned model from the Lotties web origin. Blocking: run it on a worker thread.
- * The HTTP request carries nothing about the person (no cookie, no token, no account): it is an ordinary static request.
+ * Downloads, checks and installs one pinned model (one wake language) from the Lotties web origin. Blocking: run it on
+ * a worker thread. The HTTP request carries nothing about the person (no cookie, no token, no account): it is an
+ * ordinary static request. One store per pin; the pins of the build coexist on disk (`keep`).
  */
-class ModelStore private constructor(context: Context, private val pin: ModelPin) {
+class ModelStore private constructor(context: Context, private val pin: ModelPin, private val keep: List<ModelPin>) {
     private val root = wakeFolder(context)
 
     @Volatile
@@ -42,7 +43,7 @@ class ModelStore private constructor(context: Context, private val pin: ModelPin
             downloading -> ModelStatus("downloading", null, receivedBytes, pin.bytes)
             modelDir() != null -> ModelStatus("ready", null, pin.bytes, pin.bytes)
             lastProblem != null -> ModelStatus("problem", lastProblem, receivedBytes, pin.bytes)
-            else -> ModelStatus("absent", null, File(root, ModelInstall.PART_FILE).length(), pin.bytes)
+            else -> ModelStatus("absent", null, ModelInstall.partFile(root, pin)?.length() ?: 0L, pin.bytes)
         }
 
     /**
@@ -53,7 +54,7 @@ class ModelStore private constructor(context: Context, private val pin: ModelPin
     fun loadFailed(cause: Throwable?): Boolean {
         lastProblem = ModelProblem.LOAD
         if (cause is OutOfMemoryError || ModelInstall.verify(root, pin)) return false
-        ModelInstall.deleteAll(root)
+        ModelInstall.delete(root, pin)
         return true
     }
 
@@ -64,7 +65,7 @@ class ModelStore private constructor(context: Context, private val pin: ModelPin
         lastProblem = null
         try {
             if (!root.isDirectory && !root.mkdirs()) throw ModelException(ModelProblem.STORAGE, "no folder")
-            val part = File(root, ModelInstall.PART_FILE)
+            val part = ModelInstall.partFile(root, pin) ?: throw ModelException(ModelProblem.NOT_PINNED, "not pinned")
             var resumed = DownloadPlan.resumeFrom(part.length(), pin.bytes) > 0
             var installed = false
             var attempt = 0
@@ -72,7 +73,7 @@ class ModelStore private constructor(context: Context, private val pin: ModelPin
                 if (part.length() != pin.bytes) fetch(url, part, onProgress)
                 val problem = ModelIntegrity.check(part, pin)
                 if (problem == null) {
-                    ModelInstall.install(part, root, pin)
+                    ModelInstall.install(part, root, pin, keep)
                     installed = true
                 } else {
                     part.delete()
@@ -93,10 +94,16 @@ class ModelStore private constructor(context: Context, private val pin: ModelPin
         return status()
     }
 
+    /** This pin's model and partial download (the other languages' models stay). */
     fun delete() {
         lastProblem = null
         receivedBytes = 0
-        ModelInstall.deleteAll(root)
+        ModelInstall.delete(root, pin)
+    }
+
+    private fun forget() {
+        lastProblem = null
+        receivedBytes = 0
     }
 
     private fun fetch(url: String, part: File, onProgress: (ModelStatus) -> Unit) {
@@ -173,14 +180,32 @@ class ModelStore private constructor(context: Context, private val pin: ModelPin
         private const val READ_TIMEOUT_MS = 30_000
         private const val PROGRESS_STEP_BYTES = 512L * 1024
 
-        @Volatile
-        private var instance: ModelStore? = null
+        private val instances = mutableMapOf<String, ModelStore>()
 
-        /** One store per process: the plugin downloads, the service and the plugin read the same state. */
-        fun shared(context: Context, pin: ModelPin): ModelStore =
-            instance ?: synchronized(this) {
-                instance ?: ModelStore(context.applicationContext, pin).also { instance = it }
+        /**
+         * One store per pin and process: the plugin downloads, the service and the plugin read the same state. `keep`:
+         * every pin of the build (an install never removes another language's model).
+         */
+        fun shared(context: Context, pin: ModelPin, keep: List<ModelPin>): ModelStore =
+            synchronized(this) {
+                val key = "${pin.name}-${pin.sha256}"
+                instances.getOrPut(key) { ModelStore(context.applicationContext, pin, keep) }
             }
+
+        /** Whether any language's model is downloading (one download at a time). */
+        fun anyDownloading(): Boolean = synchronized(this) { instances.values.any(ModelStore::downloading) }
+
+        /** Every language's model status, for `WakeStatus.models`. */
+        fun statuses(context: Context, languages: Map<String, WakeLanguageData>): Map<String, ModelStatus> {
+            val pins = WakeLanguages.pins(languages)
+            return languages.mapValues { (_, data) -> shared(context, data.pin, pins).status() }
+        }
+
+        /** Deletes everything of every model (opt-out, sign-out): installs, partial downloads, staging folders. */
+        fun deleteAll(context: Context) {
+            synchronized(this) { instances.values.forEach { it.forget() } }
+            ModelInstall.deleteAll(wakeFolder(context))
+        }
     }
 }
 

@@ -6,18 +6,31 @@ import java.net.URI
 import java.text.Normalizer
 
 /*
- * The wake data as native reads it (docs/design/51-wake-word.md sections 2.3, 2.5, 4.1, 6.2). wakeConfig.json and
- * wakeModel.json live in code/web/src/handsFree and are compiled into BuildConfig (wake/build.gradle), so these classes
- * parse the very files the web and the CI vocabulary check read. Pure: no Android API, JVM unit tests.
+ * The wake data as native reads it (docs/design/51-wake-word.md sections 2.3, 2.5, 4.1, 6.2, 15). Every language of
+ * code/web/src/handsFree/wakeLanguages.json (pt-BR: wakeConfig.json + wakeModel.json; en: wakeConfig.en.json +
+ * wakeModel.en.json) is compiled into BuildConfig.WAKE_DATA_JSON (wake/build.gradle), so these classes parse the very
+ * files the web and the CI vocabulary check read. Pure: no Android API, JVM unit tests.
  */
 
-/** A lower-case pt-BR phrase of single-space-separated words, NFC: the rule of wakeConfig.ts. */
-private val PHRASE = Regex("^[a-zà-ÿ]+( [a-zà-ÿ]+)*$")
+/** The wake languages native knows (wakeConfig.ts `WAKE_LANGUAGES`). */
+val WAKE_LANGUAGES: List<String> = listOf("pt-BR", "en")
+
+/**
+ * A lower-case phrase of single-space-separated words, NFC, per language (wakeConfig.ts `wakePhrasePattern`): pt-BR
+ * words with accents; English words of ASCII letters with at most one inner apostrophe. Null for another language.
+ */
+private fun phrasePattern(language: String): Regex? =
+    when (language) {
+        "pt-BR" -> Regex("^[a-zà-ÿ]+( [a-zà-ÿ]+)*$")
+        "en" -> Regex("^[a-z]+(?:'[a-z]+)?( [a-z]+(?:'[a-z]+)?)*$")
+        else -> null
+    }
 
 /** The garbage word of Vosk grammars ("anything else"). */
 const val UNK = "[unk]"
 
-private fun isPhrase(text: String) = text == Normalizer.normalize(text, Normalizer.Form.NFC) && PHRASE.matches(text)
+private fun isPhrase(text: String, language: String) =
+    text == Normalizer.normalize(text, Normalizer.Form.NFC) && phrasePattern(language)?.matches(text) == true
 
 private fun words(phrase: String) = phrase.split(' ').filter(String::isNotEmpty)
 
@@ -25,13 +38,15 @@ private fun JSONArray.strings(): List<String> = (0 until length()).map { getStri
 
 private fun JSONArray.ints(): List<Int> = (0 until length()).map { getInt(it) }
 
-/** wakeConfig.json. */
+/** One language's wake config (wakeConfig.json, wakeConfig.en.json). */
 data class WakeSettings(
     val version: Int,
     val language: String,
     val model: String,
     val spokenWakeWord: String,
     val wakePhrases: List<String>,
+    /** How stage 2 writes the wake word (`recognized.spellings`): what native's own sentences must never say. */
+    val recognizedSpellings: List<String>,
     val confidenceMin: Double,
     val raiseBy: Double,
     val gateOpenShare: Double,
@@ -76,15 +91,16 @@ data class WakeSettings(
         fun phraseList(label: String, list: List<String>, required: Boolean) {
             if (required && list.isEmpty()) problems += "$label is empty"
             if (list.toSet().size != list.size) problems += "$label has a duplicate"
-            list.filterNot(::isPhrase).forEach { problems += "$label: \"$it\" is not lower-case words (NFC)" }
+            list.filterNot { isPhrase(it, language) }.forEach { problems += "$label: \"$it\" is not lower-case words (NFC)" }
         }
         if (version <= 0) problems += "version must be positive"
-        if (language != "pt-BR") problems += "language must be pt-BR"
+        if (language !in WAKE_LANGUAGES) problems += "language must be one of $WAKE_LANGUAGES"
         if (model != pin.name) problems += "model \"$model\" is not the pinned model \"${pin.name}\""
         phraseList("wake.phrases", wakePhrases, true)
         phraseList("garbage.distractors", distractors, false)
         phraseList("confirm.yes", yes, true)
         phraseList("confirm.no", no, true)
+        phraseList("recognized.spellings", recognizedSpellings, true)
         val spoken = Normalizer.normalize(spokenWakeWord, Normalizer.Form.NFC)
         if (wakePhrases.any { spoken in words(it) }) problems += "wake.phrases must not use \"$spoken\""
         if (garbageWord != UNK) problems += "garbage.word must be $UNK"
@@ -136,6 +152,7 @@ data class WakeSettings(
                 model = root.getString("model"),
                 spokenWakeWord = root.getString("spokenWakeWord"),
                 wakePhrases = wake.getJSONArray("phrases").strings(),
+                recognizedSpellings = root.getJSONObject("recognized").getJSONArray("spellings").strings(),
                 confidenceMin = wake.getDouble("confidenceMin"),
                 raiseBy = adaptive.getDouble("raiseBy"),
                 gateOpenShare = adaptive.getDouble("gateOpenShare"),
@@ -234,15 +251,16 @@ data class CommandGrammar(
 ) {
     fun words(): List<String> = phrases.flatMap(::words).distinct()
 
-    fun problems(pin: ModelPin): List<String> {
+    /** `sessionLanguage`: the session's wake language; the grammar must be that language's, for that language's pin. */
+    fun problems(pin: ModelPin, sessionLanguage: String): List<String> {
         val problems = mutableListOf<String>()
         if (version <= 0) problems += "version must be positive"
         if (model != pin.name) problems += "model \"$model\" is not the pinned model"
-        if (language != "pt-BR") problems += "language must be pt-BR"
+        if (language != sessionLanguage) problems += "language must be the session's ($sessionLanguage)"
         if (phrases.isEmpty() || phrases.size > MAX_PHRASES) problems += "phrases must hold 1 to $MAX_PHRASES phrases"
         if (UNK !in phrases) problems += "phrases must include $UNK"
         if (phrases.toSet().size != phrases.size) problems += "phrases has a duplicate"
-        phrases.filter { it != UNK && !isPhrase(it) }.take(5).forEach { problems += "\"$it\" is not lower-case words (NFC)" }
+        phrases.filter { it != UNK && !isPhrase(it, language) }.take(5).forEach { problems += "\"$it\" is not lower-case words (NFC)" }
         return problems
     }
 
@@ -271,4 +289,34 @@ object WordCheck {
 
     /** Grammar JSON for Vosk: a list of phrases (org.json escapes quotes; UTF-8 text stays as is). */
     fun grammarJson(phrases: List<String>): String = JSONArray(phrases).toString()
+}
+
+/** One wake language as native uses it: its config and its model pin. */
+data class WakeLanguageData(val language: String, val settings: WakeSettings, val pin: ModelPin) {
+    /** What is wrong with this language's data; empty when a session may run in it. */
+    fun problems(): List<String> {
+        val problems = settings.problems(pin) + pin.problems()
+        return if (settings.language != language) problems + "the config of $language says ${settings.language}" else problems
+    }
+}
+
+/**
+ * BuildConfig.WAKE_DATA_JSON: `{"<language>": {"config": <wake config>, "model": <model pin>}, ...}`, made by
+ * wake/build.gradle from wakeLanguages.json. Throws JSONException when a part is missing or malformed.
+ */
+object WakeLanguages {
+    fun parse(json: String): Map<String, WakeLanguageData> {
+        val root = JSONObject(json)
+        return root.keys().asSequence().toList().associateWith { language ->
+            val entry = root.getJSONObject(language)
+            WakeLanguageData(
+                language = language,
+                settings = WakeSettings.parse(entry.getJSONObject("config").toString()),
+                pin = ModelPin.parse(entry.getJSONObject("model").toString()),
+            )
+        }
+    }
+
+    /** Every pin of the build: installs keep all of them (two languages' models may coexist). */
+    fun pins(languages: Map<String, WakeLanguageData>): List<ModelPin> = languages.values.map(WakeLanguageData::pin)
 }

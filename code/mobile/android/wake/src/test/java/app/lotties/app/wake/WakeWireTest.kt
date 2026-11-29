@@ -2,18 +2,20 @@ package app.lotties.app.wake
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
 /** The JSON of the plugin contract, against the field lists of code/web/src/platform/wakeWordTypes.ts. */
 class WakeWireTest {
-    private val settings = Fixtures.settings
-    private val ref = SessionRef("s-1", "acct-key-0001")
+    private val languages = Fixtures.languages.keys
+    private val ref = SessionRef("s-1", "acct-key-0001", "pt-BR")
 
     private fun refused(json: String) {
         try {
-            WakeWire.startOptions(JSONObject(json), settings)
+            WakeWire.startOptions(JSONObject(json), languages)
             fail("accepted $json")
         } catch (expected: IllegalArgumentException) {
             // refused
@@ -24,31 +26,62 @@ class WakeWireTest {
     fun readsTheStartOptions() {
         val options = WakeWire.startOptions(
             JSONObject(
-                """{"locale":"pt-BR","accountKey":"acct-key-0001","limitHours":null,"night":true,"listenOnly":false,
-                   "commandEngine":"auto","commandGrammar":null}""",
+                """{"language":"pt-BR","locale":"pt-BR","accountKey":"acct-key-0001","limitHours":null,"night":true,
+                   "listenOnly":false,"commandEngine":"auto","commandGrammar":null}""",
             ),
-            settings,
+            languages,
         )
-        assertEquals(StartOptions("pt-BR", "acct-key-0001", null, true, false, "auto", null), options)
+        assertEquals(StartOptions("pt-BR", "pt-BR", "acct-key-0001", null, true, false, "auto", null), options)
         val withGrammar = WakeWire.startOptions(
             JSONObject(
-                """{"locale":"pt-BR","accountKey":"acct-key-0001","limitHours":8,"commandEngine":"vosk",
+                """{"language":"pt-BR","locale":"pt_br","accountKey":"acct-key-0001","limitHours":8,"commandEngine":"vosk",
                    "commandGrammar":{"version":1,"model":"vosk-model-small-pt-0.3","language":"pt-BR","phrases":["fralda","[unk]"]}}""",
             ),
-            settings,
+            languages,
         )
         assertEquals(8, withGrammar.limitHours)
+        assertEquals("pt-BR", withGrammar.locale)
         assertEquals(listOf("fralda", UNK), withGrammar.commandGrammar?.phrases)
-        refused("""{"locale":"en-US","accountKey":"acct-key-0001","limitHours":12}""")
-        refused("""{"locale":"pt-BR","accountKey":"acct-key-0001","limitHours":12,"commandEngine":"cloud"}""")
-        refused("""{"locale":"pt-BR","accountKey":"acct-key-0001","limitHours":"twelve"}""")
-        refused("""{"locale":"pt-BR","accountKey":"acct-key-0001","limitHours":12,"commandGrammar":{"version":1}}""")
-        refused("""{"accountKey":"acct-key-0001","limitHours":12}""")
+        // English: the language picks the data, the locale (with a region) the recogniser and the voice.
+        val english = WakeWire.startOptions(
+            JSONObject("""{"language":"en","locale":"en-gb","accountKey":"acct-key-0001","limitHours":12}"""),
+            languages,
+        )
+        assertEquals("en", english.language)
+        assertEquals("en-GB", english.locale)
+        refused("""{"language":"en","locale":"en","accountKey":"acct-key-0001","limitHours":12}""")
+        refused("""{"language":"en","locale":"pt-BR","accountKey":"acct-key-0001","limitHours":12}""")
+        refused("""{"language":"pt-BR","locale":"en-US","accountKey":"acct-key-0001","limitHours":12}""")
+        refused("""{"language":"pt-BR","locale":"pt-PT","accountKey":"acct-key-0001","limitHours":12}""")
+        refused("""{"language":"es","locale":"es-ES","accountKey":"acct-key-0001","limitHours":12}""")
+        refused("""{"locale":"pt-BR","accountKey":"acct-key-0001","limitHours":12}""")
+        refused("""{"language":"pt-BR","accountKey":"acct-key-0001","limitHours":12}""")
+        refused("""{"language":"pt-BR","locale":"pt-BR","accountKey":"acct-key-0001","limitHours":12,"commandEngine":"cloud"}""")
+        refused("""{"language":"pt-BR","locale":"pt-BR","accountKey":"acct-key-0001","limitHours":"twelve"}""")
+        refused("""{"language":"pt-BR","locale":"pt-BR","accountKey":"acct-key-0001","limitHours":12,"commandGrammar":{"version":1}}""")
         // The account key is opaque: never missing, an address or a name.
-        refused("""{"locale":"pt-BR","limitHours":12}""")
-        refused("""{"locale":"pt-BR","accountKey":"mae@example.com","limitHours":12}""")
-        refused("""{"locale":"pt-BR","accountKey":"short","limitHours":12}""")
-        refused("""{"locale":"pt-BR","accountKey":"Maria Souza","limitHours":12}""")
+        refused("""{"language":"pt-BR","locale":"pt-BR","limitHours":12}""")
+        refused("""{"language":"pt-BR","locale":"pt-BR","accountKey":"mae@example.com","limitHours":12}""")
+        refused("""{"language":"pt-BR","locale":"pt-BR","accountKey":"short","limitHours":12}""")
+        refused("""{"language":"pt-BR","locale":"pt-BR","accountKey":"Maria Souza","limitHours":12}""")
+    }
+
+    @Test
+    fun aModelCallNamesAKnownLanguage() {
+        assertEquals("en", WakeWire.language(JSONObject("""{"language":"en"}"""), languages, required = true))
+        assertNull(WakeWire.language(JSONObject("{}"), languages, required = false))
+        assertNull(WakeWire.language(JSONObject("""{"language":null}"""), languages, required = false))
+        listOf("""{"language":"es"}""", "{}").forEach { json ->
+            try {
+                WakeWire.language(JSONObject(json), languages, required = true)
+                fail("accepted $json")
+            } catch (expected: IllegalArgumentException) {
+                // refused
+            }
+        }
+        val progress = WakeWire.modelProgress("en", ModelStatus("downloading", null, 5, 10))
+        assertEquals(setOf("language", "state", "problem", "receivedBytes", "totalBytes"), progress.keyNames())
+        assertEquals("en", progress.getString("language"))
     }
 
     @Test
@@ -81,13 +114,14 @@ class WakeWireTest {
         val json = WakeWire.utterance(utterance, spokenAt = 1_700_000_000_000, answerBy = 1_700_000_003_000, session = ref)
         assertEquals(
             setOf(
-                "id", "sessionId", "accountKey", "spokenAt", "answerBy", "alternatives", "confidences", "engine",
-                "audioPath", "wake", "paused", "noisy", "listenOnly",
+                "id", "sessionId", "accountKey", "language", "spokenAt", "answerBy", "alternatives", "confidences",
+                "engine", "audioPath", "wake", "paused", "noisy", "listenOnly",
             ),
             json.keyNames(),
         )
         assertEquals("s-1", json.getString("sessionId"))
         assertEquals("acct-key-0001", json.getString("accountKey"))
+        assertEquals("pt-BR", json.getString("language"))
         assertEquals("own_mic", json.getString("audioPath"))
         assertEquals(JSONObject.NULL, json.getJSONArray("confidences").get(1))
         assertEquals(setOf("phrase", "confidence"), json.getJSONObject("wake").keyNames())
@@ -106,27 +140,47 @@ class WakeWireTest {
             CommandEngine.VOSK,
             true,
             listOf("lotes"),
-            ModelStatus("ready", null, 10, 10),
+            mapOf("pt-BR" to ModelStatus("ready", null, 10, 10), "en" to ModelStatus("absent", null, 0, 20)),
             "tones_only",
             ref,
         )
         assertEquals(
             setOf(
-                "available", "sessionId", "accountKey", "phase", "reason", "since", "sessionEndsAt", "pausedUntil",
-                "listenOnly", "night", "commandEngine", "noisy", "missingWords", "model", "speech",
+                "available", "sessionId", "accountKey", "language", "phase", "reason", "since", "sessionEndsAt",
+                "pausedUntil", "listenOnly", "night", "commandEngine", "noisy", "missingWords", "models", "speech",
             ),
             json.keyNames(),
         )
-        assertEquals(setOf("state", "problem", "receivedBytes", "totalBytes"), json.getJSONObject("model").keyNames())
+        assertEquals("pt-BR", json.getString("language"))
+        assertEquals(setOf("pt-BR", "en"), json.getJSONObject("models").keyNames())
         assertEquals(
-            setOf("id", "sessionId", "accountKey", "token", "answer", "answerBy"),
+            setOf("state", "problem", "receivedBytes", "totalBytes"),
+            json.getJSONObject("models").getJSONObject("en").keyNames(),
+        )
+        assertEquals(
+            setOf("id", "sessionId", "accountKey", "language", "token", "answer", "answerBy"),
             WakeWire.confirmation("u1", "t", ConfirmAnswer.YES, 5, ref).keyNames(),
         )
+        // A start that never became a session: its account and language, no session id.
+        val start = WakeWire.status(
+            Phase.STOPPED, "signed_out", 1, null, null, false, false, null, false, emptyList(), emptyMap(), "unknown",
+            SessionRef("", "acct-key-0001", "en"),
+        )
+        assertEquals(JSONObject.NULL, start.get("sessionId"))
+        assertEquals("acct-key-0001", start.getString("accountKey"))
+        assertEquals("en", start.getString("language"))
+        val off = WakeWire.status(Phase.OFF, null, null, null, null, false, false, null, false, emptyList(), emptyMap(), "unknown")
+        assertEquals(JSONObject.NULL, off.get("accountKey"))
+        assertEquals(JSONObject.NULL, off.get("language"))
     }
 
     @Test
     fun claimsAndAnswersNameTheirSessionAndAccount() {
-        assertEquals(ref, WakeWire.ref(JSONObject("""{"id":"u1","sessionId":"s-1","accountKey":"acct-key-0001"}""")))
+        val read = WakeWire.ref(JSONObject("""{"id":"u1","sessionId":"s-1","accountKey":"acct-key-0001"}"""))
+        assertTrue(ref.matches(read))
+        assertFalse(ref.matches(SessionRef("s-1", "acct-key-0002")))
+        assertFalse(ref.matches(SessionRef("s-2", "acct-key-0001")))
+        assertFalse(ref.matches(null))
         assertNull(WakeWire.ref(JSONObject("""{"id":"u1","sessionId":"s-1"}""")))
         assertNull(WakeWire.ref(JSONObject("""{"id":"u1","accountKey":"acct-key-0001"}""")))
     }

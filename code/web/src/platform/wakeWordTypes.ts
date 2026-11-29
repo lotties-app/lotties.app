@@ -1,6 +1,15 @@
+import type { WakeLanguage } from '../handsFree/wakeConfig';
+
+export type { WakeLanguage };
+
 /*
  * The contract between the web layer and the native wake word service of the Android app (local Capacitor plugin
- * `LottiesWake`, code/mobile/android/wake; docs/design/51-wake-word.md section 3.4 and "Contract (as built)").
+ * `LottiesWake`, code/mobile/android/wake; docs/design/51-wake-word.md section 3.4 and "Contract (as built)", section
+ * 3.6, which also lists what the web host calls, in which order, and which events it handles).
+ *
+ * Two wake languages, pt-BR ("lótis") and English ("Lotties"), one per session: the page starts a session with one
+ * language's data (handsFree/wakeLanguage.ts `wakeLanguageData`), and everything the session sends carries that
+ * `language`, which the page parses with. Each language has its own model on the phone; both may be installed.
  *
  * Native listens (stage 1 Vosk spotter, stage 2 command recogniser), hands what it heard to the live page as a
  * `WakeUtterance`, and speaks what the page answers. Native never writes events: the page's hands-free runner stays the
@@ -49,7 +58,7 @@ export type WakePauseReason =
 export type WakeStopReason =
   /** Stop in the app or in the notification. */
   | 'user'
-  /** The page answered `control: 'stop'` ("lótis, pare de ouvir"). */
+  /** The page answered `control: 'stop'` ("lótis, pare de ouvir", "Lotties, stop listening"). */
   | 'voice'
   /** The session limit was reached. */
   | 'limit'
@@ -98,8 +107,13 @@ export interface WakeModelStatus {
   state: WakeModelState;
   problem: WakeModelProblem | null;
   receivedBytes: number;
-  /** The pinned size (wakeModel.json `bytes`). */
+  /** The pinned size (that language's wakeModel*.json `bytes`). */
   totalBytes: number;
+}
+
+/** A `wakeModelProgress` event: one language's model download. */
+export interface WakeModelProgress extends WakeModelStatus {
+  language: WakeLanguage;
 }
 
 /** Stage 2 engine: the phone's on-device recogniser fed our audio (Android 13+), or Vosk with the command grammar. */
@@ -108,10 +122,15 @@ export type WakeCommandEngine = 'system' | 'vosk';
 export interface WakeStatus {
   /** The service exists in this build (the `LOTTIES_WAKE_WORD` Gradle flag); false everywhere else. */
   available: boolean;
-  /** The running (or last) session, null when none started yet. */
+  /** The running (or last) session, null when none started yet (also for a start stopped before it began). */
   sessionId: string | null;
-  /** The account key that session was started with. */
+  /**
+   * The account key that session (or start) was started with; null when none. A host compares it with its own
+   * before acting on a status it got from `status()` (`subscribe` already drops other accounts' statuses).
+   */
   accountKey: string | null;
+  /** That session's (or start's) wake language; null when none. */
+  language: WakeLanguage | null;
   phase: WakePhase;
   /** For `paused` a pause reason, for `stopped` a stop reason, else null. */
   reason: WakePauseReason | WakeStopReason | null;
@@ -128,8 +147,12 @@ export interface WakeStatus {
   noisy: boolean;
   /** With `model_problem`: the grammar words the model does not know (configuration words, never speech). */
   missingWords: string[];
-  model: WakeModelStatus;
-  /** Spoken answers: an offline voice of the locale exists (`offline_voice`), or tones only. */
+  /** Every wake language's model on this phone (both may be installed). */
+  models: Record<WakeLanguage, WakeModelStatus>;
+  /**
+   * Spoken answers: an offline voice of the session's language exists (`offline_voice`; its locale, else for English
+   * another English region), or tones only (`tones_only`: then no tier B question can be asked, see `ask`).
+   */
   speech: 'offline_voice' | 'tones_only' | 'unknown';
 }
 
@@ -142,21 +165,32 @@ export interface WakePermissions {
 }
 
 /**
- * The stage 2 grammar of the Vosk fallback, produced by task T1's generator from the parser lexicon (it does not exist
- * yet). Phrases follow wakeConfig.json's rule: lower-case words separated by single spaces, NFC, plus `[unk]`. Native
- * checks every word against the model's vocabulary and refuses to listen on a miss (`model_problem`).
+ * The stage 2 grammar of the Vosk fallback (handsFree/commandGrammar.ts `commandGrammar(language)`, the committed
+ * commandGrammar.json / commandGrammar.en.json). Phrases follow that language's phrase rule: lower-case words
+ * separated by single spaces, NFC, plus `[unk]`. Native checks every word against the model's vocabulary and refuses
+ * to listen on a miss (`model_problem`).
  */
 export interface WakeCommandGrammar {
   version: number;
-  /** Must equal wakeModel.json `name`. */
+  /** Must equal the `name` of the session language's pin (wakeModel.json, wakeModel.en.json). */
   model: string;
-  language: 'pt-BR';
+  /** Must be the session's `language` (else `invalid`). */
+  language: WakeLanguage;
   phrases: string[];
 }
 
 export interface WakeStartOptions {
-  /** wakeConfig.json `language`; pt-BR only (design 51 Q17). */
-  locale: 'pt-BR';
+  /**
+   * The session's wake language (`wakeLanguageData(language).language`): its wake phrases, yes/no words, model,
+   * native strings and voice. Fixed for the session; to change it, stop and start again.
+   */
+  language: WakeLanguage;
+  /**
+   * The tag of the phone's own recogniser and voice (`wakeLanguageData(language).recognizerTag`): `pt-BR` for pt-BR,
+   * an English tag with a region (`en-US`, `en-GB`...) for English; bare `en` or another language's tag is `invalid`.
+   * Native falls back within English only (another installed English region), never to another language.
+   */
+  locale: string;
   /**
    * Opaque key of the signed-in account on this device (8-128 of `A-Z a-z 0-9 . _ : -`, never an e-mail or a name,
    * for example a hash of the local database name), echoed on everything the session sends.
@@ -170,7 +204,10 @@ export interface WakeStartOptions {
   listenOnly: boolean;
   /** `auto`: the system recogniser when the phone has it (Android 13+, language installed), else Vosk (Q11). */
   commandEngine: 'auto' | WakeCommandEngine;
-  /** Required whenever stage 2 can be Vosk; null fails closed with `command_engine_unavailable`. */
+  /**
+   * Required whenever stage 2 can be Vosk (`wakeLanguageData(language).commandGrammar`); null fails closed with
+   * `command_engine_unavailable` when Vosk would be needed.
+   */
   commandGrammar: WakeCommandGrammar | null;
 }
 
@@ -185,6 +222,8 @@ export interface WakeRef {
 export interface WakeUtterance extends WakeRef {
   /** UUID, made by native at the wake; becomes the event id of what the page writes (idempotent). */
   id: string;
+  /** The session's wake language: parse `alternatives` with it (`understandWake(..., { locale: language })`). */
+  language: WakeLanguage;
   /** Epoch ms of the end of the wake word: the entry's clock (design 51 section 3.5). */
   spokenAt: number;
   /** Epoch ms: claim or answer before this, else native says "could not log that now" and refuses the claim. */
@@ -208,6 +247,8 @@ export interface WakeUtterance extends WakeRef {
 
 /** Native to page: what was heard after an `ask` answer. `none`: silence or anything else within `confirm.listenMs`. */
 export interface WakeConfirmation extends WakeRef {
+  /** The session's wake language. */
+  language: WakeLanguage;
   /** The page's own `token` from the `ask` answer, echoed. */
   token: string;
   answer: 'yes' | 'no' | 'none';
@@ -217,9 +258,15 @@ export interface WakeConfirmation extends WakeRef {
 
 /**
  * Page to native, for an utterance or a `yes` confirmation, with its `sessionId` and `accountKey` (`WakeAnswer`).
+ * Every `speech` is in the session's language and must never say the wake word, a wake phrase or a spelling of it
+ * (that language's `wake.phrases`, `recognized.spellings`, `spokenWakeWord`: "Lotties", "lótis", "lotes", "lottie"...):
+ * the phone would hear itself; native refuses such an answer (`answer` is false). Say "the app" / "o aplicativo".
  * An `ask` sentence must not end with a confirm word (its last two words are checked against `confirm.yes` and
  * `confirm.no`): its own echo would be the sound the yes/no stage waits for. Put the instruction first ("Diga sim
- * para anotar a temperatura de 38 vírgula 5 graus."); native refuses "... Confirma? Diga sim." (`answer` is false).
+ * para anotar a temperatura de 38 vírgula 5 graus.", "Say yes to log a temperature of 38.5 degrees."); native refuses
+ * "... Confirma? Diga sim." (`answer` is false). An `ask` that cannot be spoken (no offline voice, `speech:
+ * tones_only`, or night) never opens the yes/no window: native plays the refusal tone and sends `wakeConfirmation`
+ * `none`; nothing is written.
  */
 export type WakeAnswerBody =
   /** Written (after a granted claim): speak, then the success tone. */
@@ -240,7 +287,10 @@ export type WakeAnswer = WakeAnswerBody & { sessionId: string; accountKey: strin
 export type WakeErrorCode =
   /** No native service in this build or outside the Android app. */
   | 'unavailable'
-  /** Already running (start), or a download is running. */
+  /**
+   * A session or a start is running or still starting, or the last session's service is still shutting down (start:
+   * retry after the next `wakeState` with phase `stopped` or `off`, or after about a second); or a download is running.
+   */
   | 'busy'
   /** Start needs the app on screen (a tap): Android refuses a microphone service started from the background. */
   | 'not_visible'
@@ -250,7 +300,7 @@ export type WakeErrorCode =
   | 'model_problem'
   | 'command_engine_unavailable'
   | 'battery'
-  /** The options are not acceptable (limit not offered, bad grammar, bad origin). */
+  /** The options are not acceptable (limit not offered, bad grammar, bad origin, unknown language, bad locale). */
   | 'invalid'
   | 'timeout'
   | 'error';
@@ -272,10 +322,11 @@ export interface WakeLastStop {
 }
 
 export interface WakeHandlers {
+  /** Statuses of this account's sessions and starts, and of no session (`accountKey` null); never another account's. */
   state?: (status: WakeStatus) => void;
   utterance?: (utterance: WakeUtterance) => void;
   confirmation?: (confirmation: WakeConfirmation) => void;
-  modelProgress?: (progress: WakeModelStatus) => void;
+  modelProgress?: (progress: WakeModelProgress) => void;
 }
 
 export interface WakeWordPlatform {
@@ -283,11 +334,21 @@ export interface WakeWordPlatform {
   permissions(): Promise<WakePermissions>;
   /** Asks for the microphone and (Android 13+) notifications; call from a tap. */
   requestPermissions(): Promise<WakePermissions>;
-  /** Downloads the pinned model from `origin` (the Lotties web origin, https), checks it, installs it. Resumable. */
-  prepareModel(origin: string): Promise<WakeModelStatus>;
-  /** Stops listening and deletes the model, a partial download and the last-state file (opt-out, sign-out). */
-  deleteModel(): Promise<void>;
-  /** Call from a tap while the app is on screen. */
+  /**
+   * Downloads `language`'s pinned model from `origin` (the Lotties web origin, https), checks it, installs it next to
+   * the other language's. Resumable. One download at a time (`busy`).
+   */
+  prepareModel(origin: string, language: WakeLanguage): Promise<WakeModelStatus>;
+  /**
+   * With a language: stops a session or start in it (`opted_out`) and deletes that language's model and partial
+   * download. Without: stops any session or start and deletes every model, partial downloads and the last-state file
+   * (opt-out, sign-out, account switch).
+   */
+  deleteModel(language?: WakeLanguage): Promise<void>;
+  /**
+   * Call from a tap while the app is on screen. Resolves with `starting`; the session's own statuses follow as
+   * `wakeState` events. A `stop` or `deleteModel` right after it always wins (the service then opens nothing).
+   */
   start(options: WakeStartOptions): Promise<WakeStatus>;
   pause(): Promise<WakeStatus>;
   resume(): Promise<WakeStatus>;
@@ -305,9 +366,10 @@ export interface WakeWordPlatform {
   lastStop(): Promise<WakeLastStop | null>;
   clearLastStop(): Promise<void>;
   /**
-   * Listens to the service. Utterances and confirmations reach the handlers only when they carry `accountKey`; state
-   * and progress always do. The returned function removes the listeners. Rejects with a WakeError (after removing any
-   * listener it had added) when the plugin cannot be listened to.
+   * Listens to the service. Utterances and confirmations reach the handlers only when they carry `accountKey`;
+   * statuses only when they carry `accountKey` or no account (null); progress always does. The returned function
+   * removes the listeners. Rejects with a WakeError (after removing any listener it had added) when the plugin cannot
+   * be listened to.
    */
   subscribe(handlers: WakeHandlers, accountKey: string): Promise<() => Promise<void>>;
 }

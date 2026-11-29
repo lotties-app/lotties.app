@@ -11,6 +11,9 @@ import org.json.JSONObject
 
 /** `WakeStartOptions`. */
 data class StartOptions(
+    /** The wake language (`pt-BR`, `en`): the config, the model, the strings. Fixed for the session. */
+    val language: String,
+    /** The recogniser and voice tag (`pt-BR`, `en-GB`...), display form, checked against `language`. */
     val locale: String,
     /** Opaque, from the page (one per account on this device): echoed on everything the session sends. */
     val accountKey: String,
@@ -22,8 +25,14 @@ data class StartOptions(
     val commandGrammar: CommandGrammar?,
 )
 
-/** Which session and account a page call is about (`WakeRef`): both must be the running session's. */
-data class SessionRef(val sessionId: String, val accountKey: String)
+/**
+ * Which session and account a page call is about (`WakeRef`): both must be the running session's. `language` is the
+ * session's wake language, sent on everything the session sends (never compared on the way back).
+ */
+data class SessionRef(val sessionId: String, val accountKey: String, val language: String = "") {
+    /** The same session and account (claims and answers carry no language). */
+    fun matches(other: SessionRef?): Boolean = other != null && sessionId == other.sessionId && accountKey == other.accountKey
+}
 
 /** The model's state for `WakeModelStatus`. */
 data class ModelStatus(
@@ -34,17 +43,23 @@ data class ModelStatus(
 )
 
 object WakeWire {
-    /** Throws IllegalArgumentException("invalid") on anything outside the contract. */
-    fun startOptions(options: JSONObject, settings: WakeSettings): StartOptions {
+    /**
+     * Throws IllegalArgumentException("invalid") on anything outside the contract: a language this build has no data
+     * for, a locale of another language (or bare `en`), a bad account key, engine or grammar shape.
+     */
+    fun startOptions(options: JSONObject, languages: Collection<String>): StartOptions {
         try {
-            val locale = options.getString("locale")
-            if (locale != settings.language) throw IllegalArgumentException("locale must be ${settings.language}")
+            val language = options.getString("language")
+            if (language !in languages) throw IllegalArgumentException("language")
+            val locale = LanguageTags.sessionLocale(language, options.getString("locale"))
+                ?: throw IllegalArgumentException("locale must be a tag of $language")
             val accountKey = options.getString("accountKey")
             if (!ACCOUNT_KEY.matches(accountKey)) throw IllegalArgumentException("accountKey")
             val limitHours = if (options.isNull("limitHours")) null else options.getInt("limitHours")
             val engine = options.optString("commandEngine", "auto")
             if (engine !in setOf("auto", "system", "vosk")) throw IllegalArgumentException("commandEngine")
             return StartOptions(
+                language = language,
                 locale = locale,
                 accountKey = accountKey,
                 limitHours = limitHours,
@@ -58,7 +73,7 @@ object WakeWire {
         }
     }
 
-    /** The `sessionId` and `accountKey` of a claim or an answer, or null when one is missing. */
+    /** The `sessionId` and `accountKey` of a claim or an answer, or null when one is missing (`language` is empty). */
     fun ref(json: JSONObject): SessionRef? {
         val sessionId = json.optString("sessionId", "").takeIf(String::isNotEmpty) ?: return null
         val accountKey = json.optString("accountKey", "").takeIf(String::isNotEmpty) ?: return null
@@ -91,6 +106,7 @@ object WakeWire {
             .put("id", utterance.id)
             .put("sessionId", session.sessionId)
             .put("accountKey", session.accountKey)
+            .put("language", session.language)
             .put("spokenAt", spokenAt)
             .put("answerBy", answerBy)
             .put("alternatives", JSONArray(utterance.heard.alternatives))
@@ -108,6 +124,7 @@ object WakeWire {
             .put("id", id)
             .put("sessionId", session.sessionId)
             .put("accountKey", session.accountKey)
+            .put("language", session.language)
             .put("token", token)
             .put("answer", answer.wire)
             .put("answerBy", answerBy ?: JSONObject.NULL)
@@ -119,7 +136,25 @@ object WakeWire {
             .put("receivedBytes", status.receivedBytes)
             .put("totalBytes", status.totalBytes)
 
-    /** `WakeStatus`. Times are epoch ms (null: none). */
+    /** `WakeModelProgress`: a model status and the language whose model it is. */
+    fun modelProgress(language: String, status: ModelStatus): JSONObject = model(status).put("language", language)
+
+    /** `WakeStatus.models`: every language's model. */
+    fun models(statuses: Map<String, ModelStatus>): JSONObject =
+        JSONObject().also { json -> statuses.forEach { (language, status) -> json.put(language, model(status)) } }
+
+    /** The wake language of a `prepareModel` or `deleteModel` call: null when absent; throws for an unknown one. */
+    fun language(json: JSONObject, languages: Collection<String>, required: Boolean): String? {
+        if (json.isNull("language") || !json.has("language")) {
+            if (required) throw IllegalArgumentException("language")
+            return null
+        }
+        val language = json.optString("language", "")
+        if (language !in languages) throw IllegalArgumentException("language")
+        return language
+    }
+
+    /** `WakeStatus`. Times are epoch ms (null: none). `session`: the running (or last) session, with its language. */
     fun status(
         phase: Phase,
         reason: String?,
@@ -131,14 +166,15 @@ object WakeWire {
         commandEngine: CommandEngine?,
         noisy: Boolean,
         missingWords: List<String>,
-        model: ModelStatus,
+        models: Map<String, ModelStatus>,
         speech: String,
         session: SessionRef? = null,
     ): JSONObject =
         JSONObject()
             .put("available", true)
-            .put("sessionId", session?.sessionId ?: JSONObject.NULL)
+            .put("sessionId", session?.sessionId?.takeIf(String::isNotEmpty) ?: JSONObject.NULL)
             .put("accountKey", session?.accountKey ?: JSONObject.NULL)
+            .put("language", session?.language?.takeIf(String::isNotEmpty) ?: JSONObject.NULL)
             .put("phase", phase.wire)
             .put("reason", reason ?: JSONObject.NULL)
             .put("since", since ?: JSONObject.NULL)
@@ -149,7 +185,7 @@ object WakeWire {
             .put("commandEngine", commandEngine?.wire ?: JSONObject.NULL)
             .put("noisy", noisy)
             .put("missingWords", JSONArray(missingWords))
-            .put("model", model(model))
+            .put("models", models(models))
             .put("speech", speech)
 
     /** What an account key may look like: opaque to native, never an e-mail or a name (no '@', no spaces). */

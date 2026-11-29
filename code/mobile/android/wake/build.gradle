@@ -5,9 +5,10 @@
 apply plugin: 'com.android.library'
 apply plugin: 'org.jetbrains.kotlin.android'
 
-// One source for the wake data: code/web/src/handsFree (wakeConfig.json: spellings, grammar words, limits;
-// wakeModel.json: the model pin). They are compiled into BuildConfig, so native reads the very values and the very
-// SHA-256 pin the web and the CI vocabulary check read; a page can never hand native another pin.
+// One source for the wake data: code/web/src/handsFree. wakeLanguages.json names each language's files (pt-BR:
+// wakeConfig.json + wakeModel.json; en: wakeConfig.en.json + wakeModel.en.json): the config (spellings, grammar words,
+// limits) and the model pin. All of them are compiled into BuildConfig.WAKE_DATA_JSON, so native reads the very values
+// and the very SHA-256 pins the web and the CI vocabulary check read; a page can never hand native another pin.
 def handsFree = file('../../../web/src/handsFree')
 def javaString = { String text ->
     def out = new StringBuilder('"')
@@ -24,10 +25,20 @@ def javaString = { String text ->
     out << '"'
     out.toString()
 }
-def wakeJson = { String name ->
+def wakeText = { String name ->
     def source = new File(handsFree, name)
     if (!source.isFile()) throw new GradleException("Wake data not found: ${source}")
-    javaString(source.getText('UTF-8'))
+    source.getText('UTF-8').trim()
+}
+// {"<language>": {"config": <its wake config>, "model": <its model pin>}, ...} in the order of wakeLanguages.json.
+def wakeData = {
+    def index = new groovy.json.JsonSlurper().parseText(wakeText('wakeLanguages.json'))
+    if (!(index instanceof Map) || index.isEmpty()) throw new GradleException('wakeLanguages.json names no language')
+    def parts = index.collect { language, files ->
+        if (!(language ==~ /^[A-Za-z-]+$/)) throw new GradleException("Bad wake language: ${language}")
+        "\"${language}\":{\"config\":${wakeText(files.config as String)},\"model\":${wakeText(files.model as String)}}"
+    }
+    javaString('{' + parts.join(',') + '}')
 }
 
 android {
@@ -36,8 +47,7 @@ android {
     defaultConfig {
         minSdkVersion rootProject.ext.minSdkVersion
         consumerProguardFiles 'consumer-rules.pro'
-        buildConfigField 'String', 'WAKE_CONFIG_JSON', wakeJson('wakeConfig.json')
-        buildConfigField 'String', 'WAKE_MODEL_JSON', wakeJson('wakeModel.json')
+        buildConfigField 'String', 'WAKE_DATA_JSON', wakeData()
     }
     buildFeatures {
         buildConfig = true

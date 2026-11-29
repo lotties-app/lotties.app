@@ -24,7 +24,8 @@ import java.util.concurrent.Executors
  * contract in docs/design/51-wake-word.md "Contract (as built)"). Registered only in a build with LOTTIES_WAKE_WORD=true
  * (app/build.gradle), and no screen calls it yet (task T4 builds the web host). The service starts only from `start`,
  * which needs the app on screen (a tap): Android refuses a microphone foreground service started from the background.
- * Errors carry codes only, never anything heard.
+ * Every wake language of the build (pt-BR, en) has its own config and model; a session runs in one of them. Errors
+ * carry codes only, never anything heard.
  * UNVERIFIED: written without Android Studio, compiled by CI only, never run on a phone.
  */
 @CapacitorPlugin(
@@ -37,9 +38,8 @@ import java.util.concurrent.Executors
 class LottiesWakePlugin : Plugin() {
     private val main = Handler(Looper.getMainLooper())
     private val downloads = Executors.newSingleThreadExecutor()
-    private lateinit var settings: WakeSettings
-    private lateinit var pin: ModelPin
-    private lateinit var store: ModelStore
+    /** Every wake language of the build; empty when the data cannot be read (then every start is `model_problem`). */
+    private var languages: Map<String, WakeLanguageData> = emptyMap()
     private lateinit var lastState: LastStateFile
 
     private val hubListener =
@@ -54,12 +54,17 @@ class LottiesWakePlugin : Plugin() {
         }
 
     override fun load() {
-        settings = WakeSettings.parse(BuildConfig.WAKE_CONFIG_JSON)
-        pin = ModelPin.parse(BuildConfig.WAKE_MODEL_JSON)
-        store = ModelStore.shared(context, pin)
+        languages = runCatching { WakeLanguages.parse(BuildConfig.WAKE_DATA_JSON) }.getOrDefault(emptyMap())
         lastState = LastStateFile(context)
         WakeHub.listener = hubListener
     }
+
+    private fun store(data: WakeLanguageData): ModelStore = ModelStore.shared(context, data.pin, WakeLanguages.pins(languages))
+
+    private fun models(): Map<String, ModelStatus> = ModelStore.statuses(context, languages)
+
+    /** The plugin's clock for the start gate (monotonic). */
+    private fun now(): Long = SystemClock.elapsedRealtime()
 
     override fun handleOnDestroy() {
         if (WakeHub.listener === hubListener) WakeHub.listener = null
@@ -85,8 +90,8 @@ class LottiesWakePlugin : Plugin() {
 
     private fun currentStatus(): JSONObject =
         WakeHub.session?.status()
-            ?: WakeHub.lastStatus?.let { JSONObject(it.toString()).put("model", WakeWire.model(store.status())) }
-            ?: WakeWire.status(Phase.OFF, null, null, null, null, false, false, null, false, emptyList(), store.status(), "unknown")
+            ?: WakeHub.lastStatus?.let { JSONObject(it.toString()).put("models", WakeWire.models(models())) }
+            ?: WakeWire.status(Phase.OFF, null, null, null, null, false, false, null, false, emptyList(), models(), "unknown")
 
     @PluginMethod
     override fun checkPermissions(call: PluginCall) {
@@ -138,41 +143,72 @@ class LottiesWakePlugin : Plugin() {
 
     /* ---- The model ---- */
 
+    /** `prepareModel({origin, language})`: that language's pinned model. One download at a time (`busy`). */
     @PluginMethod
     fun prepareModel(call: PluginCall) {
-        if (pin.sha256 == null) {
-            resolve(call, WakeWire.model(store.status()))
+        val language =
+            try {
+                WakeWire.language(call.data, languages.keys, required = true)
+            } catch (error: IllegalArgumentException) {
+                null
+            }
+        val data = language?.let { languages[it] }
+        if (data == null) {
+            call.reject("Unknown wake language", "invalid")
             return
         }
-        val url = pin.downloadUrl(call.getString("origin") ?: "")
+        val modelStore = store(data)
+        if (data.pin.sha256 == null) {
+            resolve(call, WakeWire.model(modelStore.status()))
+            return
+        }
+        val url = data.pin.downloadUrl(call.getString("origin") ?: "")
         if (url == null) {
             call.reject("The origin must be the https web origin", "invalid")
             return
         }
-        if (store.downloading) {
+        if (ModelStore.anyDownloading()) {
             call.reject("A download is running", "busy")
             return
         }
         val started =
             runCatching {
                 downloads.execute {
-                    val result = store.download(url) { progress -> WakeHub.modelProgress(WakeWire.model(progress)) }
+                    val result =
+                        modelStore.download(url) { progress -> WakeHub.modelProgress(WakeWire.modelProgress(data.language, progress)) }
                     resolve(call, WakeWire.model(result))
                 }
             }
         if (started.isFailure) call.reject("The download could not start", "error")
     }
 
+    /**
+     * `deleteModel({language?})`: that language's model, or every model and the last-state file without a language
+     * (opt-out, sign-out, account switch). A session, or a start not yet taken by the service, in a deleted language
+     * stops (`opted_out`).
+     */
     @PluginMethod
     fun deleteModel(call: PluginCall) {
+        val language =
+            try {
+                WakeWire.language(call.data, languages.keys, required = false)
+            } catch (error: IllegalArgumentException) {
+                call.reject("Unknown wake language", "invalid")
+                return
+            }
         main.post {
-            WakeHub.session?.stop(StopReason.OPTED_OUT)
-            WakeHub.lastStatus = null
+            stopOnMain(StopReason.OPTED_OUT, language)
+            if (language == null) WakeHub.lastStatus = null
+            val data = language?.let { languages[it] }
             val started =
                 runCatching {
                     downloads.execute {
-                        store.delete()
-                        lastState.delete()
+                        if (data == null) {
+                            ModelStore.deleteAll(context)
+                            lastState.delete()
+                        } else {
+                            store(data).delete()
+                        }
                         call.resolve()
                     }
                 }
@@ -188,18 +224,24 @@ class LottiesWakePlugin : Plugin() {
     }
 
     private fun startOnMain(call: PluginCall) {
-        val refusal = refusal(call)
-        if (refusal != null) {
-            call.reject(refusal.second, refusal.first)
+        val checked = check(call)
+        val options = checked.second
+        if (options == null) {
+            val (code, message) = checked.first ?: ("error" to "Start options")
+            call.reject(message, code)
             return
         }
-        WakeHub.pendingStart = WakeWire.startOptions(call.data, settings)
+        // Reserved atomically on the main thread: a second quick start is `busy`, it never replaces these options.
+        if (!WakeHub.gate.reserve(options, now())) {
+            call.reject("Already running or starting", "busy")
+            return
+        }
         WakeHub.lastStatus = null
         try {
             // A plain start from the visible app; the service promotes itself to a microphone foreground service.
             LottiesWakeService.start(context)
         } catch (error: Exception) {
-            WakeHub.pendingStart = null
+            WakeHub.gate.startFailed()
             call.reject("The service could not start", "error")
             return
         }
@@ -211,34 +253,42 @@ class LottiesWakePlugin : Plugin() {
                 System.currentTimeMillis(),
                 null,
                 null,
-                call.getBoolean("listenOnly", false) == true,
-                call.getBoolean("night", false) == true,
+                options.listenOnly,
+                options.night,
                 null,
                 false,
                 emptyList(),
-                store.status(),
+                models(),
                 "unknown",
+                SessionRef("", options.accountKey, options.language),
             ),
         )
     }
 
-    /** Why a start is refused, as (code, message); null when it may start. Every check fails closed. */
-    private fun refusal(call: PluginCall): Pair<String, String>? {
-        if (WakeHub.session != null) return "busy" to "Already running"
+    /**
+     * The start options, or why a start is refused as (code, message). Every check fails closed. `busy` here is only
+     * a hint (the reservation in `startOnMain` decides).
+     */
+    private fun check(call: PluginCall): Pair<Pair<String, String>?, StartOptions?> {
+        fun no(code: String, message: String) = (code to message) to null
+        if (WakeHub.gate.busy(now()) || WakeHub.session != null) return no("busy", "Already running or starting")
         val visible = activity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
-        if (!visible) return "not_visible" to "Start needs the app on screen"
-        if (getPermissionState(MICROPHONE) != PermissionState.GRANTED) return "microphone_denied" to "Microphone permission"
-        if (!notificationVisible()) return "notifications_denied" to "Notifications are off or blocked"
-        if (settings.problems(pin).isNotEmpty() || pin.problems().isNotEmpty()) return "model_problem" to "Wake data"
+        if (!visible) return no("not_visible", "Start needs the app on screen")
+        if (getPermissionState(MICROPHONE) != PermissionState.GRANTED) return no("microphone_denied", "Microphone permission")
+        if (!notificationVisible()) return no("notifications_denied", "Notifications are off or blocked")
+        if (languages.isEmpty()) return no("model_problem", "Wake data")
         val options =
             try {
-                WakeWire.startOptions(call.data, settings)
+                WakeWire.startOptions(call.data, languages.keys)
             } catch (error: IllegalArgumentException) {
-                return "invalid" to "Start options"
+                return no("invalid", "Start options")
             }
-        if (SessionRules.limitMs(options.limitHours, settings) == null) return "invalid" to "Session limit not offered"
+        val data = languages[options.language] ?: return no("invalid", "Start options")
+        if (data.problems().isNotEmpty()) return no("model_problem", "Wake data")
+        val settings = data.settings
+        if (SessionRules.limitMs(options.limitHours, settings) == null) return no("invalid", "Session limit not offered")
         val grammar = options.commandGrammar
-        if (grammar != null && grammar.problems(pin).isNotEmpty()) return "invalid" to "Command grammar"
+        if (grammar != null && grammar.problems(data.pin, options.language).isNotEmpty()) return no("invalid", "Command grammar")
         val below33 = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
         val noEngine =
             when (options.commandEngine) {
@@ -246,12 +296,12 @@ class LottiesWakePlugin : Plugin() {
                 "system" -> below33
                 else -> below33 && grammar == null
             }
-        if (noEngine) return "command_engine_unavailable" to "No command recogniser"
-        if (store.modelDir() == null) return "model_absent" to "The model is not installed"
+        if (noEngine) return no("command_engine_unavailable", "No command recogniser")
+        if (store(data).modelDir() == null) return no("model_absent", "The model is not installed")
         val battery = context.getSystemService(BatteryManager::class.java)
         val percent = battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
-        if (SessionRules.batteryStops(percent, battery?.isCharging == true, settings)) return "battery" to "Battery low"
-        return null
+        if (SessionRules.batteryStops(percent, battery?.isCharging == true, settings)) return no("battery", "Battery low")
+        return null to options
     }
 
     @PluginMethod
@@ -271,7 +321,38 @@ class LottiesWakePlugin : Plugin() {
             call.reject("Unknown stop reason", "invalid")
             return
         }
-        main.post { resolve(call, WakeHub.session?.stop(reason) ?: currentStatus()) }
+        main.post { resolve(call, stopOnMain(reason, null)) }
+    }
+
+    /**
+     * Stops the session, and first a start the service has not taken yet (it then finds nothing and opens nothing),
+     * so a stop right after a start (sign-out, account switch) always wins. `language` non-null: only a session or a
+     * start in that language. Returns the status after it.
+     */
+    private fun stopOnMain(reason: StopReason, language: String?): JSONObject {
+        val cancelled =
+            WakeHub.gate.cancel(language)?.let { options ->
+                WakeWire.status(
+                    Phase.STOPPED,
+                    reason.wire,
+                    System.currentTimeMillis(),
+                    null,
+                    null,
+                    options.listenOnly,
+                    options.night,
+                    null,
+                    false,
+                    emptyList(),
+                    models(),
+                    "unknown",
+                    SessionRef("", options.accountKey, options.language),
+                ).also(WakeHub::state)
+            }
+        val running = WakeHub.session
+        // A service that has not begun yet (no language) is stopped only by a stop of every language.
+        val after =
+            if (running != null && (language == null || running.language() == language)) running.stop(reason) else null
+        return cancelled ?: after ?: currentStatus()
     }
 
     /** Granted only for the running session and its account (`sessionId`, `accountKey`), before the deadline. */

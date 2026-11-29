@@ -16,6 +16,7 @@ import androidx.annotation.RequiresApi
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Locale
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -30,6 +31,7 @@ import java.util.concurrent.TimeUnit
  */
 class SystemCommand(
     private val context: Context,
+    /** The installed on-device language `probe` resolved for the session (never bare `en`, never another language). */
     private val locale: String,
     private val main: Handler,
     private val listener: Listener,
@@ -148,33 +150,35 @@ class SystemCommand(
         private const val PROBE_MS = 4_000L
 
         /**
-         * Whether stage 2 can run on the system recogniser: Android 13+, an on-device recogniser, and `locale` reported
-         * installed on the phone (no download is started here). Answers on `main` within 4 s.
+         * Whether stage 2 can run on the system recogniser, and in which installed language: Android 13+, an on-device
+         * recogniser, and `locale` (or, for English only, another English region the phone has installed: the
+         * device's region, en-US, en-GB, any; LanguageTags.resolveInstalled) reported installed on the phone (no
+         * download is started here). Answers on `main` within 4 s: the tag to use, or null.
          */
-        fun probe(context: Context, locale: String, main: Handler, answer: (Boolean) -> Unit) {
+        fun probe(context: Context, locale: String, main: Handler, answer: (String?) -> Unit) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                answer(false)
+                answer(null)
                 return
             }
             probe33(context, locale, main, answer)
         }
 
         @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-        private fun probe33(context: Context, locale: String, main: Handler, answer: (Boolean) -> Unit) {
+        private fun probe33(context: Context, locale: String, main: Handler, answer: (String?) -> Unit) {
             if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
-                answer(false)
+                answer(null)
                 return
             }
             val recognizer =
                 try {
                     SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
                 } catch (error: Exception) {
-                    answer(false)
+                    answer(null)
                     return
                 }
             var answered = false
             lateinit var timeout: Runnable
-            fun reply(value: Boolean) {
+            fun reply(value: String?) {
                 if (answered) return
                 answered = true
                 main.removeCallbacks(timeout)
@@ -183,7 +187,7 @@ class SystemCommand(
                 }
                 answer(value)
             }
-            timeout = Runnable { reply(false) }
+            timeout = Runnable { reply(null) }
             main.postDelayed(timeout, PROBE_MS)
             val check = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -196,21 +200,21 @@ class SystemCommand(
                     context.mainExecutor,
                     object : RecognitionSupportCallback {
                         override fun onSupportResult(recognitionSupport: RecognitionSupport) {
-                            reply(installed(locale, recognitionSupport.installedOnDeviceLanguages))
+                            reply(
+                                LanguageTags.resolveInstalled(
+                                    locale,
+                                    Locale.getDefault().country,
+                                    recognitionSupport.installedOnDeviceLanguages,
+                                ),
+                            )
                         }
 
-                        override fun onError(error: Int) = reply(false)
+                        override fun onError(error: Int) = reply(null)
                     },
                 )
             } catch (error: Exception) {
-                reply(false)
+                reply(null)
             }
-        }
-
-        /** "pt-BR" against the phone's tags ("pt-BR", "pt_BR", "pt-br"). */
-        fun installed(locale: String, tags: List<String>): Boolean {
-            val wanted = locale.replace('_', '-').lowercase()
-            return tags.any { it.replace('_', '-').lowercase() == wanted }
         }
     }
 }

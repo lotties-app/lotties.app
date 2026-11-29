@@ -106,8 +106,12 @@ sealed interface Effect {
     /** Anything the page or the notification shows changed. */
     data object StateChanged : Effect
 
-    /** Stage 1: the spotter (reset) is fed again. Also ends any stage 2 or stage 3 still running. */
-    data object Spot : Effect
+    /**
+     * Stage 1: the spotter (reset) is fed again. Also ends any stage 2 or stage 3 still running. `echoGuard`: the
+     * phone spoke or played a tone since the spotter last listened, so audio is discarded for the echo guard first
+     * (the phone must not wake itself on its own sentence or its echo).
+     */
+    data class Spot(val echoGuard: Boolean) : Effect
 
     /** Feed no recogniser (answering, waiting for the page); the capture keeps running. */
     data object Mute : Effect
@@ -125,7 +129,10 @@ sealed interface Effect {
 
     data class PlayTone(val tone: Tone) : Effect
 
-    /** Plays `toneBefore`, speaks `text` (null: nothing), plays `toneAfter`, then reports `speakingDone`. */
+    /**
+     * Plays `toneBefore`, speaks `text` (null: nothing), plays `toneAfter`, then reports `speakingDone` with whether
+     * `text` was spoken to its end by a voice (false: no text, no offline voice, an engine error or a cut).
+     */
     data class Say(val text: String?, val toneBefore: Tone?, val toneAfter: Tone?) : Effect
 
     /** To the page; `answerInMs` from now is the deadline (`answerBy`). */
@@ -185,6 +192,8 @@ class WakeMachine(
     private var confirmAt = 0L
     private var pending: Pending? = null
     private var after: After = After.Listen
+    /** A sentence or a tone was played since the spotter last listened: the next Spot needs the echo guard. */
+    private var soundSinceSpot = false
 
     val isRunning: Boolean get() = phase != Phase.OFF && phase != Phase.STOPPED
 
@@ -200,7 +209,8 @@ class WakeMachine(
     /** The model is loaded, the words are checked, the microphone is open. */
     fun ready(now: Long): List<Effect> {
         if (phase != Phase.STARTING) return emptyList()
-        return listOf(Effect.Spot) + enter(Phase.LISTENING, now)
+        soundSinceSpot = false
+        return listOf(Effect.Spot(echoGuard = false)) + enter(Phase.LISTENING, now)
     }
 
     /** Stage 1 heard a wake phrase; `speechGoingOn`: the person is still talking (one breath). */
@@ -251,6 +261,8 @@ class WakeMachine(
         val p = pending
         if (p == null || p.utterance.id != answer.id || now >= p.deadline) return Outcome(false, emptyList())
         if (phase != Phase.WAITING_PAGE && phase != Phase.WRITING) return Outcome(false, emptyList())
+        // A sentence naming the wake word would wake the phone on its own voice (design 51 section 4.2): refused.
+        if (spokenText(answer)?.let { SelfWake.names(it, settings) } == true) return Outcome(false, emptyList())
         val effects =
             when (answer) {
                 // A write is announced only after a granted claim: the page must claim before it writes.
@@ -266,7 +278,9 @@ class WakeMachine(
                         EchoGuard.endsWithConfirmWord(answer.speech, settings.yes + settings.no) -> null
                         listenOnly -> listen(now)
                         // Night: tones only, so the question cannot be heard; a tier B command is not logged.
-                        night -> respond(now, null, Tone.REFUSAL, null, After.Listen)
+                        night ->
+                            listOf(Effect.SendConfirmation(p.utterance.id, answer.token, ConfirmAnswer.NONE, null)) +
+                                respond(now, null, Tone.REFUSAL, null, After.Listen)
                         else -> respond(now, answer.speech, null, null, After.Confirm(p.utterance, answer.token))
                     }
                 is PageAnswer.Control ->
@@ -281,15 +295,23 @@ class WakeMachine(
         return Outcome(true, effects)
     }
 
-    /** The phone finished speaking (or playing the tones) of the last `Say`. */
-    fun speakingDone(now: Long): List<Effect> {
+    /**
+     * The phone finished speaking (or playing the tones) of the last `Say`; `spoke`: its text was spoken to the end.
+     * A question that was not spoken (no offline voice yet or at all, an engine error, a cut) never opens the yes/no
+     * window: nothing can be confirmed unheard, the page gets `none` and nothing is written (refusal tone).
+     */
+    fun speakingDone(now: Long, spoke: Boolean = true): List<Effect> {
         if (phase != Phase.ANSWERING) return emptyList()
         return when (val next = after) {
             After.Listen -> listen(now)
-            is After.Confirm -> {
-                confirmAt = now
-                listOf(Effect.BeginConfirm) + enter(Phase.CONFIRMING, now)
-            }
+            is After.Confirm ->
+                if (spoke) {
+                    confirmAt = now
+                    listOf(Effect.BeginConfirm) + enter(Phase.CONFIRMING, now)
+                } else {
+                    listOf(Effect.SendConfirmation(next.utterance.id, next.token, ConfirmAnswer.NONE, null)) +
+                        respond(now, null, Tone.REFUSAL, null, After.Listen)
+                }
             After.Pause -> pause(now)
             is After.Stop -> stop(now, next.reason)
         }
@@ -371,6 +393,7 @@ class WakeMachine(
             listenOnly -> if (now - wakeAt > settings.commandStartWindowMs) listen(now) else emptyList()
             now - wakeAt >= settings.toneAfterSilenceMs -> {
                 toneAt = now
+                soundSinceSpot = true
                 listOf(Effect.PlayTone(Tone.WAKE), Effect.StateChanged)
             }
             else -> emptyList()
@@ -401,8 +424,19 @@ class WakeMachine(
             }
         }
         val spoken = if (night) null else text?.takeIf(String::isNotBlank)
+        soundSinceSpot = true
         return listOf(Effect.Mute, Effect.Say(spoken, toneBefore, toneAfter)) + enter(Phase.ANSWERING, now)
     }
+
+    private fun spokenText(answer: PageAnswer): String? =
+        when (answer) {
+            is PageAnswer.Logged -> answer.speech
+            is PageAnswer.Info -> answer.speech
+            is PageAnswer.Refused -> answer.speech
+            is PageAnswer.Ask -> answer.speech
+            is PageAnswer.Control -> answer.speech
+            is PageAnswer.Ignored -> null
+        }
 
     private fun resumeListening(now: Long): List<Effect> = listOf(Effect.AcquireMicrophone) + listen(now)
 
@@ -411,7 +445,9 @@ class WakeMachine(
         wakeHit = null
         toneAt = null
         after = After.Listen
-        return listOf(Effect.Spot) + enter(Phase.LISTENING, now)
+        val guard = soundSinceSpot
+        soundSinceSpot = false
+        return listOf(Effect.Spot(echoGuard = guard)) + enter(Phase.LISTENING, now)
     }
 
     private fun enter(next: Phase, now: Long, keepPause: Boolean = false): List<Effect> {

@@ -134,7 +134,12 @@ object SafeUnzip {
     }
 }
 
-/** The installed model: `<root>/model-<12 hex of the SHA-256>/`, holding the archive's single top folder or its files. */
+/**
+ * The installed models: `<root>/model-<12 hex of the SHA-256>/` per pin, holding the archive's single top folder or its
+ * files, with `model-<12 hex>.files.json` (the install manifest) and, while downloading, `download-<12 hex>.part`.
+ * Several pins coexist (one per wake language, design 51 section 15.9): an install removes only what belongs to no pin
+ * of the build (an older pin, a leftover), and a delete removes one pin or all.
+ */
 object ModelInstall {
     /** Where Vosk loads the installed pin from, or null when this pin is not installed. */
     fun modelDir(root: File, pin: ModelPin): File? {
@@ -143,14 +148,18 @@ object ModelInstall {
         return contentRoot(folder)
     }
 
+    /** The partial download of `pin` (resumable), or null when it is not pinned. */
+    fun partFile(root: File, pin: ModelPin): File? = pin.sha256?.take(12)?.let { File(root, "$PART_PREFIX$it$PART_SUFFIX") }
+
     /**
      * Installs a checked archive: unpacks it next to its final place, then renames it into place (atomic on one file
-     * system) and removes other pins' folders and leftovers. The archive is deleted afterwards.
+     * system) and removes leftovers and the folders of pins that are not in `keep` (the build's pins; `pin` is always
+     * kept). The archive is deleted afterwards.
      */
-    fun install(zip: File, root: File, pin: ModelPin): File {
+    fun install(zip: File, root: File, pin: ModelPin, keep: List<ModelPin> = listOf(pin)): File {
         val folderName = pin.installFolder() ?: throw ModelException(ModelProblem.NOT_PINNED, "not pinned")
         if (!root.isDirectory && !root.mkdirs()) throw ModelException(ModelProblem.STORAGE, "no model folder")
-        val staging = File(root, "staging-${System.nanoTime()}")
+        val staging = File(root, "$STAGING_PREFIX${System.nanoTime()}")
         val files = SafeUnzip.extract(zip, staging)
         val target = File(root, folderName)
         val manifest = File(root, "$folderName$MANIFEST_SUFFIX")
@@ -164,9 +173,11 @@ object ModelInstall {
         files.forEach { (path, entry) -> list.put(path, JSONObject().put("bytes", entry.first).put("sha256", entry.second)) }
         manifest.writeText(JSONObject().put("version", 1).put("files", list).toString())
         zip.delete()
-        root.listFiles()
-            ?.filter { it.name != folderName && it.name != manifest.name && (it.name.startsWith("model-") || it.name.startsWith("staging-")) }
-            ?.forEach { it.deleteRecursively() }
+        val kept = (keep + pin).flatMap { kept ->
+            val name = kept.installFolder() ?: return@flatMap emptyList()
+            listOfNotNull(name, "$name$MANIFEST_SUFFIX", partFile(root, kept)?.name)
+        }.toSet()
+        root.listFiles()?.filter { it.name !in kept && ours(it.name) }?.forEach { it.deleteRecursively() }
         return contentRoot(target)
     }
 
@@ -191,11 +202,22 @@ object ModelInstall {
         }.getOrDefault(false)
     }
 
-    /** Everything the model left on the phone: installed pins, a partial download, staging folders. */
-    fun deleteAll(root: File) {
-        root.listFiles()?.filter { it.name.startsWith("model-") || it.name.startsWith("staging-") || it.name == PART_FILE }
-            ?.forEach { it.deleteRecursively() }
+    /** One pin's model: its folder, its install manifest and its partial download. Other pins stay. */
+    fun delete(root: File, pin: ModelPin) {
+        val folderName = pin.installFolder() ?: return
+        File(root, folderName).deleteRecursively()
+        File(root, "$folderName$MANIFEST_SUFFIX").delete()
+        partFile(root, pin)?.delete()
     }
+
+    /** Everything the models left on the phone: installed pins, partial downloads, staging folders. */
+    fun deleteAll(root: File) {
+        root.listFiles()?.filter { ours(it.name) }?.forEach { it.deleteRecursively() }
+    }
+
+    /** A file or folder of the model store (never the last-state file). */
+    private fun ours(name: String): Boolean =
+        name.startsWith("model-") || name.startsWith(STAGING_PREFIX) || name.startsWith(PART_PREFIX) || name == LEGACY_PART
 
     /** Model archives hold one top folder (vosk-model-small-pt-0.3/); Vosk wants that folder. */
     private fun contentRoot(folder: File): File {
@@ -203,6 +225,10 @@ object ModelInstall {
         return if (children.size == 1 && children[0].isDirectory) children[0] else folder
     }
 
-    const val PART_FILE = "download.part"
+    const val PART_PREFIX = "download-"
+    /** The single partial download of the builds with one language (removed like any leftover). */
+    const val LEGACY_PART = "download.part"
+    const val PART_SUFFIX = ".part"
+    const val STAGING_PREFIX = "staging-"
     const val MANIFEST_SUFFIX = ".files.json"
 }

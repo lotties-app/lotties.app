@@ -21,6 +21,9 @@ object WakeHub {
 
     /** What the plugin asks of a running service. */
     interface Session {
+        /** The session's wake language, null before the service took its start options. */
+        fun language(): String?
+
         fun status(): JSONObject
 
         fun pause(): JSONObject
@@ -42,9 +45,8 @@ object WakeHub {
     @Volatile
     var session: Session? = null
 
-    /** The options of the next start, handed from the plugin to the service (memory only). */
-    @Volatile
-    var pendingStart: StartOptions? = null
+    /** The options of the next start, handed from the plugin to the service (memory only), and its stop guard. */
+    val gate = StartGate()
 
     /** The last status a stopped service published, until the next start (so `status()` can tell why it stopped). */
     @Volatile

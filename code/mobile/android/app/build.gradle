@@ -59,6 +59,16 @@ android {
             enableSplit = false
         }
     }
+    // The wake word build: JNA (a Vosk dependency) brings libjnidispatch.so for armeabi (ARMv5/6), mips and mips64, ABIs
+    // no phone of the app runs (Android 7+ phones are armeabi-v7a, arm64-v8a, x86 or x86_64); they are never packaged
+    // (docs/design/51-wake-word.md section 3.7). The compile check fails if one is in the wake word APK.
+    if (wakeWord) {
+        packaging {
+            jniLibs {
+                excludes.addAll(['**/armeabi/*.so', '**/mips/*.so', '**/mips64/*.so'])
+            }
+        }
+    }
     buildTypes {
         release {
             if (System.getenv('LOTTIES_KEYSTORE_FILE')) {

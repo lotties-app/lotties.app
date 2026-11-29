@@ -85,5 +85,49 @@ class GuardsTest {
         assertEquals("pt-br-x-local", VoiceChoice.pick(voices, "pt", "BR")?.name)
         assertNull(VoiceChoice.pick(voices.filter { it.networkRequired || it.features.isNotEmpty() && "embeddedTts" !in it.features }, "pt", "BR"))
         assertNull(VoiceChoice.pick(emptyList(), "pt", "BR"))
+        // An engine that names pt-BR in ISO 639-2 / 3166 alpha-3 still counts; pt-PT never replaces pt-BR.
+        val iso3 = VoiceInfo("pt-br-x-iso3", "por", "BRA", networkRequired = false, features = emptySet(), quality = 300)
+        assertEquals("pt-br-x-iso3", VoiceChoice.pick(listOf(iso3), "pt", "BR")?.name)
+        val portugal = voices.filter { it.country == "PT" }
+        assertNull(VoiceChoice.pick(portugal, "pt", "BR", deviceRegion = "PT"))
+    }
+
+    @Test
+    fun anEnglishSessionFallsBackToAnotherEnglishVoiceNeverAnotherLanguage() {
+        fun voice(name: String, language: String, country: String, quality: Int = 300) =
+            VoiceInfo(name, language, country, networkRequired = false, features = emptySet(), quality = quality)
+        val voices = listOf(
+            voice("en-us", "en", "US"),
+            voice("en-au", "en", "AU", quality = 400),
+            voice("en-gb-net", "en", "GB").copy(networkRequired = true),
+            voice("pt-br", "pt", "BR", quality = 500),
+        )
+        // en-GB asked, no installed offline en-GB voice: the phone's region first, then US.
+        assertEquals("en-au", VoiceChoice.pick(voices, "en", "GB", deviceRegion = "AU")?.name)
+        assertEquals("en-us", VoiceChoice.pick(voices, "en", "GB", deviceRegion = "BR")?.name)
+        assertEquals("en-us", VoiceChoice.pick(voices, "en", "US")?.name)
+        // Only another language installed: tones only, never English text in a Portuguese voice.
+        assertNull(VoiceChoice.pick(voices.filter { it.language == "pt" }, "en", "US", deviceRegion = "BR"))
+        // And the other way round: a pt-BR session never speaks with an English voice.
+        assertNull(VoiceChoice.pick(voices.filter { it.language == "en" }, "pt", "BR"))
+        assertEquals("en-eng", VoiceChoice.pick(listOf(voice("en-eng", "eng", "USA")), "en", "US")?.name)
+    }
+
+    @Test
+    fun aSentenceNamingTheWakeWordIsCaughtInBothLanguages() {
+        val pt = Fixtures.settings
+        val en = Fixtures.settingsEn
+        listOf("Abra o Lotties.", "Peça ao LÓTIS", "o lótus", "pede pro lotes anotar", "lote").forEach {
+            assertTrue(it, SelfWake.names(it, pt))
+        }
+        listOf("Não anotei.", "Abra o aplicativo.", "Mamadeira de 120 mililitros anotada", "").forEach {
+            assertFalse(it, SelfWake.names(it, pt))
+        }
+        listOf("Open Lotties.", "Lottie's here", "ask lottie", "a LOT EASE", "lotty", "Lotus", "Lotties’ diaper").forEach {
+            assertTrue(it, SelfWake.names(it, en))
+        }
+        listOf("I didn't log it.", "Please open the app.", "lots of milk", "a lot easier", "Bottle of 4 ounces logged.").forEach {
+            assertFalse(it, SelfWake.names(it, en))
+        }
     }
 }

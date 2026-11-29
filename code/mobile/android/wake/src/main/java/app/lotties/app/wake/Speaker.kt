@@ -13,8 +13,9 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Spoken answers and tones (docs/design/51-wake-word.md section 4.2). Speech uses only an offline voice of the
- * session's locale (a voice that does not need the network); without one the answers are tones only.
+ * Spoken answers and tones (docs/design/51-wake-word.md section 4.2). Speech uses only an installed offline voice of
+ * the session's language (VoiceChoice: the session's locale, else for English another English region, never another
+ * language); without one the answers are tones only.
  * The sentences come from the page (or the native fallback sentences) and are passed to the phone's text-to-speech
  * engine on the device; nothing is logged or kept. Main thread for `say` and `tone`; callbacks come back on `main`.
  */
@@ -58,7 +59,8 @@ class Speaker(context: Context, private val locale: Locale, private val main: Ha
                         quality = voice.quality,
                     )
                 }
-                VoiceChoice.pick(infos, locale.language, locale.country)?.let { chosen -> voices[infos.indexOf(chosen)] }
+                VoiceChoice.pick(infos, locale.language, locale.country, Locale.getDefault().country)
+                    ?.let { chosen -> voices[infos.indexOf(chosen)] }
             }.getOrNull()
         offlineVoice = voice != null && runCatching { engine.setVoice(voice) == TextToSpeech.SUCCESS }.getOrDefault(false)
         engine.setAudioAttributes(
@@ -72,66 +74,74 @@ class Speaker(context: Context, private val locale: Locale, private val main: Ha
                 override fun onStart(utteranceId: String?) = Unit
 
                 override fun onDone(utteranceId: String?) {
-                    main.post { finishSpeech(utteranceId) }
+                    main.post { finishSpeech(utteranceId, spoke = true) }
                 }
 
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) {
-                    main.post { finishSpeech(utteranceId) }
+                    main.post { finishSpeech(utteranceId, spoke = false) }
                 }
 
                 override fun onError(utteranceId: String?, errorCode: Int) {
-                    main.post { finishSpeech(utteranceId) }
+                    main.post { finishSpeech(utteranceId, spoke = false) }
                 }
             },
         )
     }
 
-    private var speechDone: (() -> Unit)? = null
+    private var speechDone: ((Boolean) -> Unit)? = null
     private var speechId: String? = null
     private var speechWatchdog: Runnable? = null
 
-    /** `before` tone, the sentence (when an offline voice exists), `after` tone, then `done` (on main). */
-    fun say(text: String?, before: Tone?, after: Tone?, done: () -> Unit) {
+    /**
+     * `before` tone, the sentence (when an offline voice exists), `after` tone, then `done` (on main) with whether the
+     * sentence was spoken to its end: false without a text, without an offline voice (or before the engine answered),
+     * on an engine error and when the watchdog cut it.
+     */
+    fun say(text: String?, before: Tone?, after: Tone?, done: (spoke: Boolean) -> Unit) {
         val ticket = sequence
-        val afterSpeech: () -> Unit = {
+        val afterSpeech: (Boolean) -> Unit = { spoke ->
             if (after != null) {
-                tone(after) { if (ticket == sequence) done() }
+                tone(after) { if (ticket == sequence) done(spoke) }
             } else {
-                done()
+                done(spoke)
             }
         }
         val sentence: () -> Unit = {
             if (ticket == sequence) {
-                if (text != null && offlineVoice == true) speakNow(text, ticket, afterSpeech) else afterSpeech()
+                if (text != null && offlineVoice == true) speakNow(text, ticket, afterSpeech) else afterSpeech(false)
             }
         }
         if (before != null) tone(before, sentence) else sentence()
     }
 
-    private fun speakNow(text: String, ticket: Int, done: () -> Unit) {
+    private fun speakNow(text: String, ticket: Int, done: (Boolean) -> Unit) {
         val engine = tts
         if (engine == null) {
-            done()
+            done(false)
             return
         }
         val id = "wake-$ticket-${System.nanoTime()}"
         speechId = id
         speechDone = done
-        val watchdog = Runnable { finishSpeech(id) }
+        // Still talking after the longest plausible time: cut, so the spotter never listens to our own voice.
+        val watchdog = Runnable {
+            runCatching { tts?.stop() }
+            finishSpeech(id, spoke = false)
+        }
         speechWatchdog = watchdog
         main.postDelayed(watchdog, SPEECH_BASE_MS + text.length * SPEECH_PER_CHAR_MS)
-        if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), id) != TextToSpeech.SUCCESS) finishSpeech(id)
+        if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), id) != TextToSpeech.SUCCESS) finishSpeech(id, spoke = false)
     }
 
-    private fun finishSpeech(id: String?) {
+    private fun finishSpeech(id: String?, spoke: Boolean) {
         if (id == null || id != speechId) return
         speechId = null
         speechWatchdog?.let { main.removeCallbacks(it) }
         speechWatchdog = null
         val done = speechDone
         speechDone = null
-        done?.invoke()
+        done?.invoke(spoke)
     }
 
     /** Plays `tone` once (blocking a worker thread), then `done` on main. */

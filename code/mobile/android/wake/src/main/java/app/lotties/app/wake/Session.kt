@@ -27,6 +27,81 @@ object SessionRules {
 }
 
 /**
+ * Who may start a session, and a stop that arrives before the service has its session (design 51 section 3.6,
+ * "Starting and stopping"). The plugin reserves a start (refused while another start is pending or a service instance
+ * is alive: two quick starts cannot both pass, nor overwrite each other's options), then starts the service; the
+ * service takes the options when Android delivers its start command. A stop, opt-out, sign-out or account switch in
+ * between cancels the reservation, so the service finds nothing and stops without opening the microphone. Main thread
+ * only (the plugin posts every call to main; the service runs there). Pure, JVM unit tests.
+ */
+class StartGate(private val staleMs: Long = STALE_MS) {
+    private var pending: StartOptions? = null
+    private var pendingSince = 0L
+    private var serviceAlive = false
+
+    /** A start is pending or a service instance (running, starting or still tearing down) exists. */
+    fun busy(now: Long): Boolean = (pending != null && now - pendingSince < staleMs) || serviceAlive
+
+    /** The page's start: true when it may go on (nothing runs or is starting), false for `busy`. */
+    fun reserve(options: StartOptions, now: Long): Boolean {
+        if (busy(now)) return false
+        pending = options
+        pendingSince = now
+        return true
+    }
+
+    /** `startService` failed: the reservation is dropped. */
+    fun startFailed() {
+        pending = null
+    }
+
+    /**
+     * A stop before the service took the options: the options it dropped, or null when none was pending (then the
+     * running service, if any, is stopped as usual). `language` non-null cancels only a start in that language.
+     */
+    fun cancel(language: String? = null): StartOptions? {
+        val options = pending ?: return null
+        if (language != null && options.language != language) return null
+        pending = null
+        return options
+    }
+
+    /** The service's start command: the options to run, once; null when cancelled or already taken. */
+    fun take(): StartOptions? = pending.also { pending = null }
+
+    fun serviceCreated() {
+        serviceAlive = true
+    }
+
+    fun serviceDestroyed() {
+        serviceAlive = false
+    }
+
+    companion object {
+        /** A reservation Android never delivered (no start command) stops blocking new starts after this. */
+        const val STALE_MS = 10_000L
+    }
+}
+
+/**
+ * Whether the service keeps the CPU awake (a partial wake lock, design 51 section 3.7 "Timers on a sleeping phone").
+ * While the microphone records, the capture itself keeps the phone awake, so the 250 ms ticker (deadlines, the session
+ * limit, battery and call checks) runs on time. During a pause by the person the microphone is closed and nothing
+ * would: the ticker (a Handler, on the uptime clock that stops in deep sleep) could resume late, end the session late
+ * or check the battery late. So the lock is held exactly while paused by the person, for at most the rest of the pause
+ * plus a margin (it ends by itself if anything goes wrong), and never otherwise.
+ */
+object CpuHold {
+    const val MARGIN_MS = 60_000L
+
+    /** The lock's timeout from `now`, or null when the lock must not be held. */
+    fun timeoutMs(phase: Phase, pauseReason: PauseReason?, pausedUntil: Long?, now: Long): Long? {
+        if (phase != Phase.PAUSED || pauseReason != PauseReason.USER || pausedUntil == null) return null
+        return (pausedUntil - now).coerceAtLeast(0L) + MARGIN_MS
+    }
+}
+
+/**
  * What the service leaves on disk about itself: times and a reason code, nothing else (no audio, no text, no account).
  * Written when a session starts, every minute while it runs (`aliveAt`), and when it stops; read at the next start of
  * the app to show "listening stopped at 03:12".

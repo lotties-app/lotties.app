@@ -12,9 +12,15 @@ on:
     paths:
       - 'code/mobile/android/**'
       - 'code/mobile/package*.json'
-      # Compiled into the wake module's BuildConfig (wake/build.gradle).
+      # Compiled into the wake module's BuildConfig (wake/build.gradle), every language of wakeLanguages.json.
+      - 'code/web/src/handsFree/wakeLanguages.json'
       - 'code/web/src/handsFree/wakeConfig.json'
+      - 'code/web/src/handsFree/wakeConfig.*.json'
       - 'code/web/src/handsFree/wakeModel.json'
+      - 'code/web/src/handsFree/wakeModel.*.json'
+      # Read by the wake module's unit tests.
+      - 'code/web/src/handsFree/commandGrammar.json'
+      - 'code/web/src/handsFree/commandGrammar.*.json'
       - '.github/workflows/android-compile-check.yml'
 
 permissions:
@@ -102,8 +108,8 @@ jobs:
           path: code/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
-      - name: Build and lint the app with the wake word service (LOTTIES_WAKE_WORD=true)
-        run: ./gradlew --no-daemon -PLOTTIES_WAKE_WORD=true :app:assembleDebug :app:lintDebug
+      - name: Build, lint and unit-test the app with the wake word service (LOTTIES_WAKE_WORD=true)
+        run: ./gradlew --no-daemon -PLOTTIES_WAKE_WORD=true :app:assembleDebug :app:lintDebug :app:testDebugUnitTest :wake:testDebugUnitTest
         working-directory: code/mobile/android
       - name: The wake word APK has the service, its permission and Vosk
         run: |
@@ -116,6 +122,10 @@ jobs:
           grep -q 'FOREGROUND_SERVICE_MICROPHONE' "$RUNNER_TEMP/wake-permissions.txt"
           grep -q 'LottiesWakeService' "$RUNNER_TEMP/wake-manifest.txt"
           grep -q 'libvosk\.so' "$RUNNER_TEMP/wake-files.txt"
+          # JNA's copies for ABIs no phone of the app runs are excluded (app/build.gradle packaging).
+          if grep -Eq 'lib/(armeabi|mips|mips64)/' "$RUNNER_TEMP/wake-files.txt"; then
+            echo "::error::The wake word APK carries armeabi, mips or mips64 native libraries"; exit 1
+          fi
           bytes="$(stat -c %s "$apk")"
           default="$(cat "$RUNNER_TEMP/default-bytes.txt")"
           {

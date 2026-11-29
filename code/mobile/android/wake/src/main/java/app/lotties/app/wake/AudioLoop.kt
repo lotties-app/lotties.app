@@ -54,7 +54,11 @@ class AudioLoop(
     }
 
     sealed interface Mode {
-        data object Spot : Mode
+        /**
+         * Stage 1. `guardMs` > 0 after the phone spoke or played a tone: audio is discarded for that long first (the
+         * echo guard), and nothing heard before the mode began reaches the spotter (no pre-roll into our own voice).
+         */
+        data class Spot(val guardMs: Long = 0) : Mode
 
         data object Muted : Mode
 
@@ -96,6 +100,7 @@ class AudioLoop(
     private var confirmWindow = ConfirmWindow(EchoGuard.BASE_MS, settings.confirmListenMs)
     private var confirmerFed = 0L
     private var windowStartSeconds = -1.0
+    private var spotGuardUntil = 0L
 
     /** Hand-off between `stop`/`close` and an audio thread that did not end in time (it then cleans up itself). */
     private val lock = Any()
@@ -332,7 +337,7 @@ class AudioLoop(
             enter(wanted.mode)
         }
         when (val mode = active) {
-            Mode.Spot -> if (!silenced) spot(frame, count, start, change)
+            is Mode.Spot -> if (!silenced) guardedSpot(frame, count, start, change)
             Mode.Muted -> if (awaiting) await()
             is Mode.Command -> command(mode, frame, count)
             is Mode.Confirm -> confirm(frame, count, loud)
@@ -343,12 +348,13 @@ class AudioLoop(
         (active as? Mode.Command)?.let { previous -> if (previous != mode) previous.feeder?.abort() }
         active = mode
         when (mode) {
-            Mode.Spot -> {
+            is Mode.Spot -> {
                 awaiting = false
                 spotter.reset()
                 debounce.reset()
                 chunkFill = 0
                 lastFedEnd = ring.written
+                spotGuardUntil = nowMs() + mode.guardMs
             }
             Mode.Muted -> Unit
             is Mode.Command -> {
@@ -371,6 +377,15 @@ class AudioLoop(
 
     /* ---- Stage 1 ---- */
 
+    /** The echo guard: until it is over nothing is fed, and the pre-roll never reaches back into it. */
+    private fun guardedSpot(frame: ShortArray, count: Int, start: Long, change: EnergyGate.Change) {
+        if (nowMs() < spotGuardUntil) {
+            lastFedEnd = ring.written
+            return
+        }
+        spot(frame, count, start, change)
+    }
+
     private fun spot(frame: ShortArray, count: Int, start: Long, change: EnergyGate.Change) {
         when {
             change == EnergyGate.Change.OPENED -> {
@@ -381,7 +396,7 @@ class AudioLoop(
             gate.isOpen -> feedSpot(frame, count, start)
             change == EnergyGate.Change.CLOSED -> {
                 feedSpot(frame, count, start)
-                if (active == Mode.Spot) flushSpot(final = true)
+                if (active is Mode.Spot) flushSpot(final = true)
             }
         }
     }
@@ -389,7 +404,7 @@ class AudioLoop(
     private fun feedSpot(samples: ShortArray, count: Int, absoluteStart: Long) {
         if (chunkFill > 0 && absoluteStart != chunkStart + chunkFill) flushSpot(final = false)
         var index = 0
-        while (index < count && active == Mode.Spot) {
+        while (index < count && active is Mode.Spot) {
             if (chunkFill == 0) chunkStart = absoluteStart + index
             val take = minOf(count - index, chunk.size - chunkFill)
             System.arraycopy(samples, index, chunk, chunkFill, take)
@@ -407,7 +422,7 @@ class AudioLoop(
             chunkFill = 0
             inspect(if (endpoint) spotter.result else spotter.partialResult, endpoint)
         }
-        if (final && active == Mode.Spot) inspect(spotter.finalResult, true)
+        if (final && active is Mode.Spot) inspect(spotter.finalResult, true)
     }
 
     private fun inspect(json: String, final: Boolean) {

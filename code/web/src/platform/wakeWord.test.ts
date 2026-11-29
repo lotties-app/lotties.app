@@ -1,14 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WAKE_LANGUAGES } from '../handsFree/wakeConfig';
+import { wakeLanguageData } from '../handsFree/wakeLanguage';
 import {
   readConfirmation,
+  readModelProgress,
   readStatus,
   readUtterance,
   setWakePluginForTests,
+  WAKE_PLATFORM_LANGUAGES,
   wakeErrorCode,
   wakeWordPlatform,
   type LottiesWakePlugin,
 } from './wakeWord';
-import type { WakeStartOptions } from './wakeWordTypes';
+import type { WakeStartOptions, WakeStatus } from './wakeWordTypes';
 
 /* The wake word contract (docs/design/51-wake-word.md "Contract (as built)"): the Android plugin only, checked input. */
 
@@ -64,6 +68,7 @@ const SESSION = { sessionId: 'session-1', accountKey: 'acct-key-0001' };
 const UTTERANCE = {
   id: '7c0e4f2e-8d1a-4a51-9a49-2f8a0f0f3b11',
   ...SESSION,
+  language: 'pt-BR',
   spokenAt: 1700000000000,
   answerBy: 1700000003000,
   alternatives: ['marque uma mamadeira de 120', 'marque uma mamadeira de 20'],
@@ -108,6 +113,7 @@ describe('wake word platform', () => {
     });
     setWakePluginForTests(plugin);
     const options: WakeStartOptions = {
+      language: 'pt-BR',
       locale: 'pt-BR',
       accountKey: 'acct-key-0001',
       limitHours: 12,
@@ -120,6 +126,48 @@ describe('wake word platform', () => {
       code: 'command_engine_unavailable',
     });
     expect(plugin.start).toHaveBeenCalledWith(options);
+  });
+
+  it('builds the start options of each language from its wake data (design 51 sections 3.6 and 15.5)', () => {
+    const english = wakeLanguageData('en', ['pt-BR', 'en-GB']);
+    const options: WakeStartOptions = {
+      language: english.language,
+      locale: english.recognizerTag,
+      accountKey: 'acct-key-0001',
+      limitHours: english.config.session.defaultLimitHours,
+      night: false,
+      listenOnly: false,
+      commandEngine: 'auto',
+      commandGrammar: english.commandGrammar,
+    };
+    expect(options).toMatchObject({ language: 'en', locale: 'en-GB' });
+    expect(options.commandGrammar).toMatchObject({ language: 'en', model: english.model.name });
+    const pt = wakeLanguageData('pt-BR', ['en-US']);
+    expect([pt.language, pt.recognizerTag, pt.commandGrammar.language]).toEqual([
+      'pt-BR',
+      'pt-BR',
+      'pt-BR',
+    ]);
+    // Never a bare "en": the phone's recogniser matches tags with a region.
+    expect(wakeLanguageData('en', []).recognizerTag).toBe('en-US');
+  });
+
+  it('downloads and deletes the model of one language, or every model', async () => {
+    inApp('android');
+    const { plugin } = fakePlugin();
+    setWakePluginForTests(plugin);
+    const platform = wakeWordPlatform();
+    await expect(platform?.prepareModel('https://lotties.app', 'en')).resolves.toMatchObject({
+      state: 'ready',
+    });
+    expect(plugin.prepareModel).toHaveBeenCalledWith({
+      origin: 'https://lotties.app',
+      language: 'en',
+    });
+    await platform?.deleteModel('pt-BR');
+    expect(plugin.deleteModel).toHaveBeenLastCalledWith({ language: 'pt-BR' });
+    await platform?.deleteModel();
+    expect(plugin.deleteModel).toHaveBeenLastCalledWith({});
   });
 
   it('claims, answers, stops with a reason and reads the last stop', async () => {
@@ -189,21 +237,88 @@ describe('wake word platform', () => {
     fire('wakeUtterance', { ...UTTERANCE, id: '' });
     fire('wakeUtterance', { ...UTTERANCE, accountKey: 'another-account' });
     fire('wakeUtterance', { ...UTTERANCE, sessionId: undefined });
-    fire('wakeConfirmation', { id: 'a', ...SESSION, token: 't', answer: 'yes', answerBy: 9000 });
-    fire('wakeConfirmation', { id: 'a', ...SESSION, token: 't', answer: 'maybe' });
+    fire('wakeUtterance', { ...UTTERANCE, language: 'es' });
+    fire('wakeUtterance', { ...UTTERANCE, language: undefined });
+    fire('wakeConfirmation', {
+      id: 'a',
+      ...SESSION,
+      language: 'en',
+      token: 't',
+      answer: 'yes',
+      answerBy: 9000,
+    });
+    fire('wakeConfirmation', { id: 'a', ...SESSION, language: 'en', token: 't', answer: 'maybe' });
+    fire('wakeConfirmation', { id: 'a', ...SESSION, token: 't', answer: 'yes' });
     fire('wakeConfirmation', {
       id: 'a',
       sessionId: 's',
       accountKey: 'other-acct',
+      language: 'en',
       token: 't',
       answer: 'yes',
     });
     expect(utterances).toHaveLength(1);
+    expect(utterances[0]).toMatchObject({ language: 'pt-BR' });
     expect(confirmations).toEqual([
-      { id: 'a', ...SESSION, token: 't', answer: 'yes', answerBy: 9000 },
+      { id: 'a', ...SESSION, language: 'en', token: 't', answer: 'yes', answerBy: 9000 },
     ]);
     await unsubscribe?.();
     expect(removed).toHaveBeenCalledTimes(2);
+  });
+
+  it("delivers only the page's own account's statuses, and statuses of no session", async () => {
+    inApp('android');
+    const { plugin, fire } = fakePlugin();
+    setWakePluginForTests(plugin);
+    const states: WakeStatus[] = [];
+    const progress: unknown[] = [];
+    await wakeWordPlatform()?.subscribe(
+      { state: (s) => states.push(s), modelProgress: (p) => progress.push(p) },
+      SESSION.accountKey,
+    );
+    const status = { available: true, phase: 'listening', language: 'en', ...SESSION };
+    fire('wakeState', status);
+    // Another account's session (an account switch that did not stop it): never shown as this page's.
+    fire('wakeState', { ...status, accountKey: 'other-account-key' });
+    fire('wakeState', {
+      ...status,
+      phase: 'stopped',
+      reason: 'signed_out',
+      accountKey: 'other-account-key',
+    });
+    // No session at all (off, nothing started): every account may see it.
+    fire('wakeState', { available: true, phase: 'off', sessionId: null, accountKey: null });
+    expect(states.map((s) => [s.phase, s.accountKey, s.language])).toEqual([
+      ['listening', SESSION.accountKey, 'en'],
+      ['off', null, null],
+    ]);
+    fire('wakeModelProgress', {
+      language: 'en',
+      state: 'downloading',
+      receivedBytes: 10,
+      totalBytes: 41205931,
+    });
+    fire('wakeModelProgress', { language: 'xx', state: 'downloading' });
+    expect(progress).toEqual([
+      {
+        language: 'en',
+        state: 'downloading',
+        problem: null,
+        receivedBytes: 10,
+        totalBytes: 41205931,
+      },
+    ]);
+  });
+
+  it('delivers no status at all to a subscription without an account key', async () => {
+    inApp('android');
+    const { plugin, fire } = fakePlugin();
+    setWakePluginForTests(plugin);
+    const states: unknown[] = [];
+    await wakeWordPlatform()?.subscribe({ state: (s) => states.push(s) }, '');
+    fire('wakeState', { available: true, phase: 'off', accountKey: null });
+    fire('wakeState', { available: true, phase: 'listening', accountKey: '' });
+    expect(states).toEqual([]);
   });
 
   it('removes what it added and rejects with a wake error when listening fails', async () => {
@@ -233,6 +348,38 @@ describe('reading native payloads', () => {
     expect(readUtterance(UTTERANCE)).toEqual({ ...UTTERANCE, confidences: [0.9, null] });
     expect(readUtterance({ ...UTTERANCE, engine: 'cloud' })).toBeNull();
     expect(readUtterance({ ...UTTERANCE, accountKey: '' })).toBeNull();
+    expect(readUtterance({ ...UTTERANCE, language: 'pt' })).toBeNull();
+    expect(readUtterance({ ...UTTERANCE, language: 'en' })?.language).toBe('en');
+  });
+
+  it('knows the same wake languages as the wake data', () => {
+    expect([...WAKE_PLATFORM_LANGUAGES]).toEqual([...WAKE_LANGUAGES]);
+    expect(readModelProgress({ state: 'ready' })).toBeNull();
+  });
+
+  it("reads every language's model and the session's language", () => {
+    const status = readStatus({
+      available: true,
+      phase: 'listening',
+      language: 'pt-BR',
+      ...SESSION,
+      models: {
+        'pt-BR': { state: 'ready', receivedBytes: 32453112, totalBytes: 32453112 },
+        en: { state: 'downloading', receivedBytes: 5, totalBytes: 41205931 },
+      },
+    });
+    expect(status.language).toBe('pt-BR');
+    expect(status.models['pt-BR'].state).toBe('ready');
+    expect(status.models.en).toEqual({
+      state: 'downloading',
+      problem: null,
+      receivedBytes: 5,
+      totalBytes: 41205931,
+    });
+    const partial = readStatus({ available: true, phase: 'off', language: 'fr', models: {} });
+    expect(partial.language).toBeNull();
+    expect(partial.models.en.state).toBe('absent');
+    expect(readStatus(null).models['pt-BR'].state).toBe('absent');
   });
 
   it('reads a stopped status with its reason and a missing word list', () => {
@@ -242,28 +389,36 @@ describe('reading native payloads', () => {
         phase: 'stopped',
         reason: 'model_problem',
         missingWords: ['lotes', 3],
-        model: { state: 'problem', problem: 'checksum' },
+        models: { 'pt-BR': { state: 'problem', problem: 'checksum' } },
       }),
     ).toMatchObject({
       phase: 'stopped',
       reason: 'model_problem',
       missingWords: ['lotes'],
-      model: { state: 'problem', problem: 'checksum' },
+      models: { 'pt-BR': { state: 'problem', problem: 'checksum' } },
     });
     expect(readStatus({ available: true, phase: 'listening', reason: 'user' }).reason).toBeNull();
     expect(readStatus(null).available).toBe(false);
   });
 
   it('gives a yes its deadline and nothing else one', () => {
-    expect(readConfirmation({ id: 'a', ...SESSION, token: '', answer: 'no', answerBy: 9 })).toEqual(
-      {
+    expect(
+      readConfirmation({
         id: 'a',
         ...SESSION,
+        language: 'pt-BR',
         token: '',
         answer: 'no',
-        answerBy: null,
-      },
-    );
+        answerBy: 9,
+      }),
+    ).toEqual({
+      id: 'a',
+      ...SESSION,
+      language: 'pt-BR',
+      token: '',
+      answer: 'no',
+      answerBy: null,
+    });
   });
 
   it('maps unknown error codes to error', () => {

@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.ServiceCompat
 import org.json.JSONObject
@@ -29,14 +30,21 @@ import java.util.concurrent.RejectedExecutionException
  *
  * Stage 1 Vosk spotter, stage 2 the on-device system recogniser fed our audio (Android 13+) or Vosk with the T1 command
  * grammar, stage 3 Vosk yes/no; the page decides and writes, native speaks its answers (offline voice) and tones.
- * Everything it sends carries the session id and the account key given at start; a call for another session or
- * account is refused. Audio and recognised text stay in memory: nothing here writes, logs or sends them.
+ * One wake language per session (pt-BR or en, from the start options): its config, model, strings, voice and
+ * recogniser tag. Everything it sends carries the session id, the account key given at start and the language; a call
+ * for another session or account is refused. Audio and recognised text stay in memory: nothing here writes, logs or
+ * sends them.
  */
 class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemCommand.Listener {
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
-    private lateinit var settings: WakeSettings
-    private lateinit var pin: ModelPin
+    /** Every wake language of the build (BuildConfig.WAKE_DATA_JSON); empty when it cannot be read (fail closed). */
+    private val languages: Map<String, WakeLanguageData> by lazy {
+        runCatching { WakeLanguages.parse(BuildConfig.WAKE_DATA_JSON) }.getOrDefault(emptyMap())
+    }
+    /** The session's language data, set by `begin`. */
+    private lateinit var data: WakeLanguageData
+    private val settings: WakeSettings get() = data.settings
     private lateinit var strings: Context
     private lateinit var notifier: WakeNotifier
     private lateinit var lastState: LastStateFile
@@ -49,7 +57,10 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
     private var systemCommand: SystemCommand? = null
     private var commandEngine: CommandEngine? = null
     private var missingWords: List<String> = emptyList()
-    private val store: ModelStore by lazy { ModelStore.shared(this, pin) }
+    /** The on-device recogniser language the probe resolved (stage 2 on the system recogniser). */
+    private var systemTag: String? = null
+    private var cpu: PowerManager.WakeLock? = null
+    private val store: ModelStore get() = ModelStore.shared(this, data.pin, WakeLanguages.pins(languages))
 
     private var startedAtWall = 0L
     private var wakeWall = 0L
@@ -76,9 +87,8 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
 
     override fun onCreate() {
         super.onCreate()
-        settings = WakeSettings.parse(BuildConfig.WAKE_CONFIG_JSON)
-        pin = ModelPin.parse(BuildConfig.WAKE_MODEL_JSON)
         lastState = LastStateFile(this)
+        WakeHub.gate.serviceCreated()
         WakeHub.session = this
     }
 
@@ -110,6 +120,7 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
         stopSession(StopReason.ERROR)
         teardown(StopReason.ERROR, fromDestroy = true)
         if (WakeHub.session === this) WakeHub.session = null
+        WakeHub.gate.serviceDestroyed()
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -117,20 +128,29 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
     /* ---- Start ---- */
 
     private fun begin() {
-        if (machine != null) return
-        val start = WakeHub.pendingStart
-        WakeHub.pendingStart = null
-        strings = localized(start?.locale ?: settings.language)
+        if (machine != null || ::data.isInitialized) return
+        // The options the plugin reserved; null when the page stopped (stop, sign-out, account switch, opt-out) before
+        // Android delivered this start: then nothing is opened and nothing is said (the plugin already published it).
+        val start = WakeHub.gate.take()
+        val chosen = start?.let { languages[it.language] }
+        if (start == null || chosen == null) {
+            if (start != null) WakeHub.state(stoppedStatus(StopReason.MODEL_PROBLEM, start))
+            teardown(StopReason.ERROR, fromDestroy = false, record = false)
+            return
+        }
+        data = chosen
+        session = SessionRef(UUID.randomUUID().toString(), start.accountKey, start.language)
+        strings = localized(start.locale)
         notifier = WakeNotifier(this, strings, settings.pauseMinutes)
         notifier.ensureChannel()
         // Started with startService (not startForegroundService): a refused promotion simply stops the service.
-        if (start == null || !promote()) {
-            WakeHub.state(stoppedStatus(if (start == null) StopReason.ERROR else StopReason.MICROPHONE_DENIED))
+        if (!promote()) {
+            WakeHub.state(stoppedStatus(StopReason.MICROPHONE_DENIED, start))
             teardown(StopReason.ERROR, fromDestroy = false, record = false)
             return
         }
         if (!notifier.visible()) {
-            WakeHub.state(stoppedStatus(StopReason.NOTIFICATIONS_DENIED))
+            WakeHub.state(stoppedStatus(StopReason.NOTIFICATIONS_DENIED, start))
             teardown(StopReason.NOTIFICATIONS_DENIED, fromDestroy = false, record = false)
             return
         }
@@ -147,20 +167,20 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
                 newId = { UUID.randomUUID().toString() },
             )
         machine = created
-        session = SessionRef(UUID.randomUUID().toString(), start.accountKey)
         startedAtWall = System.currentTimeMillis()
         lastState.write(LastState(startedAtWall, startedAtWall))
         val limit = SessionRules.limitMs(start.limitHours, settings) ?: Long.MAX_VALUE
         perform(created.start(now(), limit))
         main.postDelayed(ticker, TICK_MS)
         speaker = Speaker(this, Locale.forLanguageTag(start.locale), main).also { it.init() }
-        chooseCommandEngine(start) { chosen ->
+        chooseCommandEngine(start) { engine ->
+            // The probe answers later: a stop meanwhile (torn, or the machine stopped) wins, nothing is prepared.
             when {
-                torn -> Unit
-                chosen == null -> fail(StopReason.COMMAND_ENGINE_UNAVAILABLE)
+                torn || machine?.isRunning != true -> Unit
+                engine == null -> fail(StopReason.COMMAND_ENGINE_UNAVAILABLE)
                 else -> {
-                    commandEngine = chosen
-                    if (!submit { prepare(start, chosen) }) fail(StopReason.ERROR)
+                    commandEngine = engine
+                    if (!submit { prepare(start, engine) }) fail(StopReason.ERROR)
                 }
             }
         }
@@ -200,18 +220,16 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
     /** Stage 2: the system recogniser when it can take our audio here, else Vosk with the T1 grammar, else nothing. */
     private fun chooseCommandEngine(start: StartOptions, done: (CommandEngine?) -> Unit) {
         val grammarOk = start.commandGrammar != null
+        val probed: (String?) -> CommandEngine? = { tag ->
+            systemTag = tag
+            if (tag != null) CommandEngine.SYSTEM else null
+        }
         when (start.commandEngine) {
             "vosk" -> done(if (grammarOk) CommandEngine.VOSK else null)
-            "system" -> SystemCommand.probe(this, start.locale, main) { ok -> done(if (ok) CommandEngine.SYSTEM else null) }
+            "system" -> SystemCommand.probe(this, start.locale, main) { tag -> done(probed(tag)) }
             else ->
-                SystemCommand.probe(this, start.locale, main) { ok ->
-                    done(
-                        when {
-                            ok -> CommandEngine.SYSTEM
-                            grammarOk -> CommandEngine.VOSK
-                            else -> null
-                        },
-                    )
+                SystemCommand.probe(this, start.locale, main) { tag ->
+                    done(probed(tag) ?: if (grammarOk) CommandEngine.VOSK else null)
                 }
         }
     }
@@ -219,7 +237,7 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
     /** Worker thread: load the model, check every grammar word (fail closed), make the recognisers, open the mic. */
     private fun prepare(start: StartOptions, chosen: CommandEngine) {
         val folder = store.modelDir()
-        if (folder == null || settings.problems(pin).isNotEmpty()) {
+        if (folder == null || data.problems().isNotEmpty()) {
             main.post { fail(StopReason.MODEL_PROBLEM) }
             return
         }
@@ -260,8 +278,9 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
             }
             engine = loaded
             audio = loop
-            if (chosen == CommandEngine.SYSTEM && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                systemCommand = SystemCommand(this, start.locale, main, this)
+            val tag = systemTag
+            if (chosen == CommandEngine.SYSTEM && tag != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                systemCommand = SystemCommand(this, tag, main, this)
             }
             if (!loop.start()) {
                 fail(StopReason.AUDIO_ERROR)
@@ -289,10 +308,11 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
             if (torn) return
             when (effect) {
                 Effect.StateChanged -> publish()
-                Effect.Spot -> {
+                is Effect.Spot -> {
                     systemCommand?.cancel()
                     silencedInCommand = false
-                    audio?.setMode(AudioLoop.Mode.Spot)
+                    // After our own sentence or tone: the echo guard before the spotter listens again.
+                    audio?.setMode(AudioLoop.Mode.Spot(if (effect.echoGuard) EchoGuard.guardMs(wirelessOutput()) else 0L))
                 }
                 Effect.Mute -> audio?.setMode(AudioLoop.Mode.Muted)
                 Effect.BeginCommand -> beginCommand()
@@ -348,15 +368,15 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
     private fun say(effect: Effect.Say) {
         val voice = speaker
         if (voice == null) {
-            machine?.let { perform(it.speakingDone(now())) }
+            machine?.let { perform(it.speakingDone(now(), spoke = false)) }
             return
         }
         // Our own voice and tones reach the microphone: they never count as the person speaking.
         val tonesMs = listOfNotNull(effect.toneBefore, effect.toneAfter).sumOf { Tones.durationMs(it) }
         val speechMs = effect.text?.let { SPEECH_ESTIMATE_BASE_MS + it.length * SPEECH_ESTIMATE_PER_CHAR_MS } ?: 0L
         audio?.ignoreActivityFor(tonesMs + speechMs + ECHO_MS)
-        voice.say(effect.text, effect.toneBefore, effect.toneAfter) {
-            if (!torn) machine?.let { perform(it.speakingDone(now())) }
+        voice.say(effect.text, effect.toneBefore, effect.toneAfter) { spoke ->
+            if (!torn) machine?.let { perform(it.speakingDone(now(), spoke)) }
         }
     }
 
@@ -507,6 +527,8 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
 
     /* ---- WakeHub.Session (main thread; the plugin posts to main) ---- */
 
+    override fun language(): String? = if (::data.isInitialized) data.language else null
+
     override fun status(): JSONObject = statusJson()
 
     override fun pause(): JSONObject {
@@ -520,13 +542,15 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
     }
 
     override fun stop(reason: StopReason): JSONObject {
+        // Before this instance took its start options: the reservation is cancelled, so `begin` finds nothing.
+        if (machine == null) WakeHub.gate.cancel()
         stopSession(reason)
         return statusJson()
     }
 
     override fun claim(id: String, ref: SessionRef): Boolean {
         val current = machine ?: return false
-        if (torn || ref != session) return false
+        if (torn || !ref.matches(session)) return false
         val outcome = current.claim(now(), id)
         perform(outcome.effects)
         return outcome.accepted
@@ -534,7 +558,7 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
 
     override fun answer(answer: PageAnswer, ref: SessionRef): Boolean {
         val current = machine ?: return false
-        if (torn || ref != session) return false
+        if (torn || !ref.matches(session)) return false
         val outcome = current.answer(now(), answer)
         perform(outcome.effects)
         return outcome.accepted
@@ -545,6 +569,32 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
     private fun publish() {
         WakeHub.state(statusJson())
         showNotification(force = false)
+        holdCpu()
+    }
+
+    /**
+     * The partial wake lock of a pause by the person (CpuHold): the microphone is closed then, so nothing else keeps
+     * the phone awake for the end of the pause, the session limit and the battery check. Released on any other phase.
+     */
+    private fun holdCpu() {
+        val current = machine
+        val timeout =
+            if (torn || current == null) null else CpuHold.timeoutMs(current.phase, current.pauseReason, current.pausedUntil, now())
+        if (timeout == null) {
+            releaseCpu()
+            return
+        }
+        val lock =
+            cpu ?: runCatching {
+                (getSystemService(Context.POWER_SERVICE) as PowerManager)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, CPU_TAG)
+                    .apply { setReferenceCounted(false) }
+            }.getOrNull()?.also { cpu = it } ?: return
+        runCatching { lock.acquire(timeout) }
+    }
+
+    private fun releaseCpu() {
+        cpu?.let { lock -> runCatching { if (lock.isHeld) lock.release() } }
     }
 
     private fun showNotification(force: Boolean) {
@@ -563,7 +613,7 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
 
     private fun statusJson(): JSONObject {
         val current = machine
-        val modelStatus = store.status()
+        val modelStatus = ModelStore.statuses(this, languages)
         val speech =
             when (speaker?.offlineVoice) {
                 true -> "offline_voice"
@@ -590,26 +640,28 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
             commandEngine = commandEngine,
             noisy = audio?.noisy == true,
             missingWords = missingWords,
-            model = modelStatus,
+            models = modelStatus,
             speech = speech,
             session = session,
         )
     }
 
-    private fun stoppedStatus(reason: StopReason): JSONObject =
+    /** A start that never became a session: stopped, with the account and language it was for (no session id). */
+    private fun stoppedStatus(reason: StopReason, start: StartOptions): JSONObject =
         WakeWire.status(
             Phase.STOPPED,
             reason.wire,
             System.currentTimeMillis(),
             null,
             null,
-            false,
-            false,
+            start.listenOnly,
+            start.night,
             null,
             false,
             emptyList(),
-            store.status(),
+            ModelStore.statuses(this, languages),
             "unknown",
+            SessionRef("", start.accountKey, start.language),
         )
 
     /* ---- Stop: one teardown, run once, from a stop or from onDestroy ---- */
@@ -618,6 +670,7 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
         if (torn) return
         torn = true
         main.removeCallbacks(ticker)
+        releaseCpu()
         if (record && machine != null) recordStop(reason)
         release()
         runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
@@ -649,7 +702,10 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
 
     private fun wall(monotonic: Long): Long = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - monotonic)
 
-    /** The service speaks and shows the session's language (pt-BR), whatever the phone's language. */
+    /**
+     * The service speaks and shows the session's language, whatever the phone's: `pt-BR` reads values-pt-rBR, an
+     * English tag (`en-GB`...) reads values (English).
+     */
     private fun localized(locale: String): Context {
         val configuration = Configuration(resources.configuration)
         configuration.setLocale(Locale.forLanguageTag(locale))
@@ -668,6 +724,7 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
         private const val ECHO_MS = 250L
         private const val SPEECH_ESTIMATE_BASE_MS = 600L
         private const val SPEECH_ESTIMATE_PER_CHAR_MS = 70L
+        private const val CPU_TAG = "lotties:wake-pause"
 
         /**
          * Only LottiesWakePlugin calls this, from a tap while the app is on screen (a foreground app may start a

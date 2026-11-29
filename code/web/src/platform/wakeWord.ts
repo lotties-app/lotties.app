@@ -7,8 +7,10 @@ import {
   type WakeErrorCode,
   type WakeHandlers,
   type WakeLastStop,
+  type WakeLanguage,
   type WakeLastStopReason,
   type WakeModelProblem,
+  type WakeModelProgress,
   type WakeModelState,
   type WakeModelStatus,
   type WakeRef,
@@ -30,7 +32,8 @@ export * from './wakeWordTypes';
  * LOTTIES_WAKE_WORD=true. Outside the Android app this returns no platform at all; in an app built without the flag the
  * plugin is not registered and `status()` answers `available: false`. `@capacitor/core` loads on first use (dynamic
  * import), so the PWA never carries it. Nothing calls this module yet (task T4 builds the web host). Everything the
- * native side sends is checked here before the page sees it; recognised text is passed on and kept nowhere.
+ * native side sends is checked here before the page sees it; recognised text is passed on and kept nowhere. A
+ * subscription delivers only its own account's utterances, confirmations and statuses (and statuses of no session).
  */
 
 /* ---- The native plugin, as Capacitor exposes it (loose shapes: checked below). ---- */
@@ -45,8 +48,8 @@ export interface LottiesWakePlugin {
   status(): Promise<Loose>;
   checkPermissions(): Promise<Loose>;
   requestPermissions(): Promise<Loose>;
-  prepareModel(options: { origin: string }): Promise<Loose>;
-  deleteModel(): Promise<void>;
+  prepareModel(options: { origin: string; language: WakeLanguage }): Promise<Loose>;
+  deleteModel(options: { language?: WakeLanguage }): Promise<void>;
   start(options: WakeStartOptions): Promise<Loose>;
   pause(): Promise<Loose>;
   resume(): Promise<Loose>;
@@ -176,6 +179,9 @@ const MODEL_PROBLEM = oneOf<WakeModelProblem>([
   'load',
 ]);
 const ENGINE = oneOf<WakeCommandEngine>(['system', 'vosk']);
+/** The wake languages of the contract (handsFree/wakeConfig.ts `WAKE_LANGUAGES`; a test keeps them equal). */
+export const WAKE_PLATFORM_LANGUAGES: readonly WakeLanguage[] = ['pt-BR', 'en'];
+const LANGUAGE = oneOf<WakeLanguage>(WAKE_PLATFORM_LANGUAGES);
 const PERMISSION = oneOf<WakePermissionState>(['granted', 'denied', 'prompt']);
 const SPEECH = oneOf(['offline_voice', 'tones_only', 'unknown'] as const);
 const AUDIO_PATH = oneOf(['ours', 'own_mic', 'unknown'] as const);
@@ -203,10 +209,30 @@ export function readModelStatus(raw: unknown): WakeModelStatus {
   };
 }
 
+/** A `wakeModelProgress` event, or null when it names no known language. */
+export function readModelProgress(raw: unknown): WakeModelProgress | null {
+  const language = LANGUAGE(loose(raw).language);
+  return language ? { ...readModelStatus(raw), language } : null;
+}
+
+const ABSENT: WakeModelStatus = { state: 'absent', problem: null, receivedBytes: 0, totalBytes: 0 };
+
+/** Every language's model; a language native did not report is `absent`. */
+function readModels(raw: unknown): Record<WakeLanguage, WakeModelStatus> {
+  const m = loose(raw);
+  return Object.fromEntries(
+    WAKE_PLATFORM_LANGUAGES.map((language) => [
+      language,
+      m[language] === undefined ? ABSENT : readModelStatus(m[language]),
+    ]),
+  ) as Record<WakeLanguage, WakeModelStatus>;
+}
+
 const OFF: WakeStatus = {
   available: false,
   sessionId: null,
   accountKey: null,
+  language: null,
   phase: 'off',
   reason: null,
   since: null,
@@ -217,7 +243,7 @@ const OFF: WakeStatus = {
   commandEngine: null,
   noisy: false,
   missingWords: [],
-  model: { state: 'absent', problem: null, receivedBytes: 0, totalBytes: 0 },
+  models: { 'pt-BR': ABSENT, en: ABSENT },
   speech: 'unknown',
 };
 
@@ -235,6 +261,7 @@ export function readStatus(raw: unknown): WakeStatus {
     available: true,
     sessionId: text(s.sessionId),
     accountKey: text(s.accountKey),
+    language: LANGUAGE(s.language),
     phase,
     reason,
     since: time(s.since),
@@ -245,7 +272,7 @@ export function readStatus(raw: unknown): WakeStatus {
     commandEngine: ENGINE(s.commandEngine),
     noisy: s.noisy === true,
     missingWords: strings(s.missingWords),
-    model: readModelStatus(s.model),
+    models: readModels(s.models),
     speech: SPEECH(s.speech) ?? 'unknown',
   };
 }
@@ -256,6 +283,7 @@ export function readUtterance(raw: unknown): WakeUtterance | null {
   const id = text(u.id);
   const sessionId = text(u.sessionId);
   const accountKey = text(u.accountKey);
+  const language = LANGUAGE(u.language);
   const spokenAt = time(u.spokenAt);
   const answerBy = time(u.answerBy);
   const engine = ENGINE(u.engine);
@@ -265,6 +293,7 @@ export function readUtterance(raw: unknown): WakeUtterance | null {
     !id ||
     !sessionId ||
     !accountKey ||
+    !language ||
     spokenAt === null ||
     answerBy === null ||
     !engine ||
@@ -278,6 +307,7 @@ export function readUtterance(raw: unknown): WakeUtterance | null {
     id,
     sessionId,
     accountKey,
+    language,
     spokenAt,
     answerBy,
     alternatives,
@@ -302,13 +332,15 @@ export function readConfirmation(raw: unknown): WakeConfirmation | null {
   const id = text(c.id);
   const sessionId = text(c.sessionId);
   const accountKey = text(c.accountKey);
+  const language = LANGUAGE(c.language);
   const token = typeof c.token === 'string' ? c.token : null;
   const answer = CONFIRM_ANSWER(c.answer);
-  if (!id || !sessionId || !accountKey || token === null || !answer) return null;
+  if (!id || !sessionId || !accountKey || !language || token === null || !answer) return null;
   return {
     id,
     sessionId,
     accountKey,
+    language,
     token,
     answer,
     answerBy: answer === 'yes' ? time(c.answerBy) : null,
@@ -352,13 +384,16 @@ function androidWakeWord(): WakeWordPlatform {
         await call(async () => (await native()).requestPermissions(), DOWNLOAD_TIMEOUT_MS),
       );
     },
-    async prepareModel(origin) {
+    async prepareModel(origin, language) {
       return readModelStatus(
-        await call(async () => (await native()).prepareModel({ origin }), DOWNLOAD_TIMEOUT_MS),
+        await call(
+          async () => (await native()).prepareModel({ origin, language }),
+          DOWNLOAD_TIMEOUT_MS,
+        ),
       );
     },
-    async deleteModel() {
-      await call(async () => (await native()).deleteModel());
+    async deleteModel(language) {
+      await call(async () => (await native()).deleteModel(language ? { language } : {}));
     },
     async start(options) {
       return readStatus(await call(async () => (await native()).start(options)));
@@ -414,10 +449,18 @@ function androidWakeWord(): WakeWordPlatform {
       // Another account's (or a malformed) message never reaches the handlers.
       const ours = (value: { accountKey: string } | null) =>
         value !== null && accountKey.length > 0 && value.accountKey === accountKey;
+      // A status of another account's session or start never does either; one of no session (null) does.
+      const ourStatus = (status: WakeStatus) =>
+        accountKey.length > 0 && (status.accountKey === null || status.accountKey === accountKey);
       try {
         const n = await native();
         const { state, utterance, confirmation, modelProgress } = handlers;
-        if (state) await listen(n, 'wakeState', (event) => state(readStatus(event)));
+        if (state) {
+          await listen(n, 'wakeState', (event) => {
+            const read = readStatus(event);
+            if (ourStatus(read)) state(read);
+          });
+        }
         if (utterance) {
           await listen(n, 'wakeUtterance', (event) => {
             const read = readUtterance(event);
@@ -431,7 +474,10 @@ function androidWakeWord(): WakeWordPlatform {
           });
         }
         if (modelProgress) {
-          await listen(n, 'wakeModelProgress', (event) => modelProgress(readModelStatus(event)));
+          await listen(n, 'wakeModelProgress', (event) => {
+            const read = readModelProgress(event);
+            if (read) modelProgress(read);
+          });
         }
       } catch (error) {
         await removeAll();
