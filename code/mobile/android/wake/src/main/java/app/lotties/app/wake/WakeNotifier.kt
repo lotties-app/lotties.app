@@ -24,6 +24,12 @@ class WakeNotifier(private val service: Service, private val strings: Context, p
     private val manager = NotificationManagerCompat.from(service)
     private var shown: Pair<Kind, Long?>? = null
 
+    /**
+     * Whether the person can see the notification: notifications on for the app (POST_NOTIFICATIONS on Android 13+)
+     * and our channel not blocked. Listening never goes on unseen: the service stops when this turns false.
+     */
+    fun visible(): Boolean = visible(service)
+
     fun ensureChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel =
@@ -59,9 +65,16 @@ class WakeNotifier(private val service: Service, private val strings: Context, p
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                // Android 14+ lets the person swipe a foreground service notification away: the service posts it again.
+                .setDeleteIntent(action(LottiesWakeService.ACTION_DISMISSED, 4))
         openApp()?.let(builder::setContentIntent)
         if (kind == Kind.PAUSED_USER) {
-            builder.addAction(0, strings.getString(R.string.wake_action_resume), action(LottiesWakeService.ACTION_RESUME, 2))
+            // Resuming opens the microphone again: only on an unlocked phone (Android 12+; ignored before).
+            builder.addAction(
+                NotificationCompat.Action.Builder(0, strings.getString(R.string.wake_action_resume), action(LottiesWakeService.ACTION_RESUME, 2))
+                    .setAuthenticationRequired(true)
+                    .build(),
+            )
         } else if (kind != Kind.STARTING) {
             builder.addAction(0, strings.getString(R.string.wake_action_pause, pauseMinutes), action(LottiesWakeService.ACTION_PAUSE, 1))
         }
@@ -69,15 +82,14 @@ class WakeNotifier(private val service: Service, private val strings: Context, p
         return builder.build()
     }
 
-    /** Refreshes the notification when what it says changed. */
+    /** Refreshes the notification when what it says changed; `force` posts it again (after a swipe-away). */
     @android.annotation.SuppressLint("MissingPermission")
-    fun update(kind: Kind, pausedUntilWall: Long?) {
+    fun update(kind: Kind, pausedUntilWall: Long?, force: Boolean = false): Boolean {
         val key = kind to pausedUntilWall
-        if (key == shown) return
+        if (key == shown && !force) return true
         shown = key
-        // Without POST_NOTIFICATIONS the system still lists the foreground service (Task Manager); nothing to post.
-        if (!manager.areNotificationsEnabled()) return
-        runCatching { manager.notify(NOTIFICATION_ID, build(kind, pausedUntilWall)) }
+        if (!visible()) return false
+        return runCatching { manager.notify(NOTIFICATION_ID, build(kind, pausedUntilWall)) }.isSuccess
     }
 
     private fun action(action: String, requestCode: Int): PendingIntent =
@@ -97,5 +109,13 @@ class WakeNotifier(private val service: Service, private val strings: Context, p
     companion object {
         const val CHANNEL_ID = "lotties_wake_word"
         const val NOTIFICATION_ID = 5101
+
+        /** Also used by the plugin before a start: notifications on and the channel (once made) not blocked. */
+        fun visible(context: Context): Boolean {
+            val manager = NotificationManagerCompat.from(context)
+            if (!manager.areNotificationsEnabled()) return false
+            val channel = manager.getNotificationChannelCompat(CHANNEL_ID) ?: return true
+            return channel.importance != NotificationManagerCompat.IMPORTANCE_NONE
+        }
     }
 }

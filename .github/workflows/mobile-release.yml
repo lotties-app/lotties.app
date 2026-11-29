@@ -153,6 +153,41 @@ jobs:
           LOTTIES_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew --no-daemon bundleRelease assembleRelease
         working-directory: code/mobile/android
+      # The wake word service (docs/design/51-wake-word.md section 3.7) is in a build only with LOTTIES_WAKE_WORD=true,
+      # which this workflow never sets. A release that carries its permission, service or native libraries anyway
+      # would need a Play foreground service declaration and the privacy work first: stop before anything is uploaded.
+      - name: The release has no wake word service (no microphone foreground service, no Vosk)
+        if: env.LOTTIES_WAKE_WORD != 'true'
+        run: |
+          set -euo pipefail
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          apk=app/build/outputs/apk/release/app-release.apk
+          aab=app/build/outputs/bundle/release/app-release.aab
+          t="$RUNNER_TEMP/wake-guard"
+          mkdir -p "$t"
+          # Written to files first: a grep that stops early must not turn a match into a pipe error.
+          "$aapt2" dump permissions "$apk" > "$t/apk-permissions.txt"
+          "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$t/apk-manifest.txt"
+          unzip -l "$apk" > "$t/apk-files.txt"
+          # The bundle's manifest is protobuf: its strings are still plain UTF-8.
+          unzip -p "$aab" base/manifest/AndroidManifest.xml > "$t/aab-manifest.pb"
+          unzip -l "$aab" > "$t/aab-files.txt"
+          found=""
+          if grep -q 'FOREGROUND_SERVICE_MICROPHONE' "$t/apk-permissions.txt"; then found="$found APK permission;"; fi
+          if grep -q 'LottiesWakeService' "$t/apk-manifest.txt"; then found="$found APK service;"; fi
+          if grep -Eq 'lib/[^/]+/(libvosk|libjnidispatch)\.so' "$t/apk-files.txt"; then found="$found APK Vosk/JNA;"; fi
+          if grep -aq 'FOREGROUND_SERVICE_MICROPHONE' "$t/aab-manifest.pb"; then found="$found AAB permission;"; fi
+          if grep -aq 'LottiesWakeService' "$t/aab-manifest.pb"; then found="$found AAB service;"; fi
+          if grep -Eq 'base/lib/[^/]+/(libvosk|libjnidispatch)\.so' "$t/aab-files.txt"; then found="$found AAB Vosk/JNA;"; fi
+          # The check itself must have read something: an empty dump would pass any test.
+          grep -q 'android.permission.INTERNET' "$t/apk-permissions.txt"
+          grep -aq 'android.permission.INTERNET' "$t/aab-manifest.pb"
+          if [ -n "$found" ]; then
+            echo "::error::This release carries the wake word service without LOTTIES_WAKE_WORD=true:$found"
+            exit 1
+          fi
+          echo "No wake word service in the APK or the AAB."
+        working-directory: code/mobile/android
       - name: Collect the artifacts
         run: |
           set -euo pipefail

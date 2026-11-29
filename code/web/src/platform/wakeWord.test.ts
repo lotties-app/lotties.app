@@ -59,8 +59,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const SESSION = { sessionId: 'session-1', accountKey: 'acct-key-0001' };
+
 const UTTERANCE = {
   id: '7c0e4f2e-8d1a-4a51-9a49-2f8a0f0f3b11',
+  ...SESSION,
   spokenAt: 1700000000000,
   answerBy: 1700000003000,
   alternatives: ['marque uma mamadeira de 120', 'marque uma mamadeira de 20'],
@@ -106,6 +109,7 @@ describe('wake word platform', () => {
     setWakePluginForTests(plugin);
     const options: WakeStartOptions = {
       locale: 'pt-BR',
+      accountKey: 'acct-key-0001',
       limitHours: 12,
       night: false,
       listenOnly: false,
@@ -123,11 +127,11 @@ describe('wake word platform', () => {
     const { plugin } = fakePlugin();
     setWakePluginForTests(plugin);
     const platform = wakeWordPlatform();
-    await expect(platform?.claim('abc')).resolves.toBe(true);
-    expect(plugin.claim).toHaveBeenCalledWith({ id: 'abc' });
-    await expect(platform?.answer({ id: 'abc', kind: 'logged', speech: 'Anotado' })).resolves.toBe(
-      true,
-    );
+    await expect(platform?.claim({ id: 'abc', ...SESSION })).resolves.toBe(true);
+    expect(plugin.claim).toHaveBeenCalledWith({ id: 'abc', ...SESSION });
+    await expect(
+      platform?.answer({ id: 'abc', kind: 'logged', speech: 'Anotado', ...SESSION }),
+    ).resolves.toBe(true);
     await expect(platform?.stop('signed_out')).resolves.toMatchObject({
       phase: 'stopped',
       reason: 'user',
@@ -144,24 +148,83 @@ describe('wake word platform', () => {
     });
   });
 
-  it('delivers only well-formed events and removes its listeners', async () => {
+  it('fails closed: a claim or an answer that errors or times out is false', async () => {
+    inApp('android');
+    const { plugin } = fakePlugin({
+      claim: vi.fn(async () => Promise.reject(new Error('bridge gone'))),
+      answer: vi.fn(async () => Promise.reject(Object.assign(new Error('x'), { code: 'error' }))),
+    });
+    setWakePluginForTests(plugin);
+    const platform = wakeWordPlatform();
+    await expect(platform?.claim({ id: 'abc', ...SESSION })).resolves.toBe(false);
+    await expect(platform?.answer({ id: 'abc', kind: 'ignored', ...SESSION })).resolves.toBe(false);
+    vi.useFakeTimers();
+    try {
+      const { plugin: slow } = fakePlugin({
+        claim: vi.fn(() => new Promise<never>(() => undefined)),
+      });
+      setWakePluginForTests(slow);
+      const pending = wakeWordPlatform()?.claim({ id: 'abc', ...SESSION });
+      await vi.advanceTimersByTimeAsync(9_000);
+      await expect(pending).resolves.toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("delivers only well-formed events of the page's own account and removes its listeners", async () => {
     inApp('android');
     const { plugin, fire, removed } = fakePlugin();
     setWakePluginForTests(plugin);
     const utterances: unknown[] = [];
     const confirmations: unknown[] = [];
-    const unsubscribe = await wakeWordPlatform()?.subscribe({
-      utterance: (u) => utterances.push(u),
-      confirmation: (c) => confirmations.push(c),
-    });
+    const unsubscribe = await wakeWordPlatform()?.subscribe(
+      {
+        utterance: (u) => utterances.push(u),
+        confirmation: (c) => confirmations.push(c),
+      },
+      SESSION.accountKey,
+    );
     fire('wakeUtterance', UTTERANCE);
     fire('wakeUtterance', { ...UTTERANCE, id: '' });
-    fire('wakeConfirmation', { id: 'a', token: 't', answer: 'yes', answerBy: 9000 });
-    fire('wakeConfirmation', { id: 'a', token: 't', answer: 'maybe' });
+    fire('wakeUtterance', { ...UTTERANCE, accountKey: 'another-account' });
+    fire('wakeUtterance', { ...UTTERANCE, sessionId: undefined });
+    fire('wakeConfirmation', { id: 'a', ...SESSION, token: 't', answer: 'yes', answerBy: 9000 });
+    fire('wakeConfirmation', { id: 'a', ...SESSION, token: 't', answer: 'maybe' });
+    fire('wakeConfirmation', {
+      id: 'a',
+      sessionId: 's',
+      accountKey: 'other-acct',
+      token: 't',
+      answer: 'yes',
+    });
     expect(utterances).toHaveLength(1);
-    expect(confirmations).toEqual([{ id: 'a', token: 't', answer: 'yes', answerBy: 9000 }]);
+    expect(confirmations).toEqual([
+      { id: 'a', ...SESSION, token: 't', answer: 'yes', answerBy: 9000 },
+    ]);
     await unsubscribe?.();
     expect(removed).toHaveBeenCalledTimes(2);
+  });
+
+  it('removes what it added and rejects with a wake error when listening fails', async () => {
+    inApp('android');
+    const removed = vi.fn(async () => undefined);
+    let calls = 0;
+    const { plugin } = fakePlugin({
+      addListener: vi.fn(async () => {
+        calls += 1;
+        if (calls === 2) throw new Error('no listener');
+        return { remove: removed };
+      }),
+    });
+    setWakePluginForTests(plugin);
+    await expect(
+      wakeWordPlatform()?.subscribe(
+        { state: () => undefined, utterance: () => undefined },
+        SESSION.accountKey,
+      ),
+    ).rejects.toMatchObject({ name: 'WakeError', code: 'error' });
+    expect(removed).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -169,6 +232,7 @@ describe('reading native payloads', () => {
   it('keeps an utterance and drops a confidence outside 0-1', () => {
     expect(readUtterance(UTTERANCE)).toEqual({ ...UTTERANCE, confidences: [0.9, null] });
     expect(readUtterance({ ...UTTERANCE, engine: 'cloud' })).toBeNull();
+    expect(readUtterance({ ...UTTERANCE, accountKey: '' })).toBeNull();
   });
 
   it('reads a stopped status with its reason and a missing word list', () => {
@@ -191,12 +255,15 @@ describe('reading native payloads', () => {
   });
 
   it('gives a yes its deadline and nothing else one', () => {
-    expect(readConfirmation({ id: 'a', token: '', answer: 'no', answerBy: 9 })).toEqual({
-      id: 'a',
-      token: '',
-      answer: 'no',
-      answerBy: null,
-    });
+    expect(readConfirmation({ id: 'a', ...SESSION, token: '', answer: 'no', answerBy: 9 })).toEqual(
+      {
+        id: 'a',
+        ...SESSION,
+        token: '',
+        answer: 'no',
+        answerBy: null,
+      },
+    );
   });
 
   it('maps unknown error codes to error', () => {

@@ -9,6 +9,11 @@
  *
  * Audio never crosses this contract. The recognised alternatives and the sentences to speak exist only in memory on
  * both sides: never logged, stored or sent.
+ *
+ * Every utterance and confirmation carries the session id (made by native at start) and the opaque `accountKey` the
+ * page gave at start; claims and answers must carry both back, and native refuses any other pair. So a page after a
+ * sign-out or an account switch can neither receive (`subscribe` filters by account key) nor claim an old session's
+ * utterance.
  */
 
 /** Where the service is. `off`: not running (never started, or stopped and gone). */
@@ -103,6 +108,10 @@ export type WakeCommandEngine = 'system' | 'vosk';
 export interface WakeStatus {
   /** The service exists in this build (the `LOTTIES_WAKE_WORD` Gradle flag); false everywhere else. */
   available: boolean;
+  /** The running (or last) session, null when none started yet. */
+  sessionId: string | null;
+  /** The account key that session was started with. */
+  accountKey: string | null;
   phase: WakePhase;
   /** For `paused` a pause reason, for `stopped` a stop reason, else null. */
   reason: WakePauseReason | WakeStopReason | null;
@@ -148,6 +157,11 @@ export interface WakeCommandGrammar {
 export interface WakeStartOptions {
   /** wakeConfig.json `language`; pt-BR only (design 51 Q17). */
   locale: 'pt-BR';
+  /**
+   * Opaque key of the signed-in account on this device (8-128 of `A-Z a-z 0-9 . _ : -`, never an e-mail or a name,
+   * for example a hash of the local database name), echoed on everything the session sends.
+   */
+  accountKey: string;
   /** One of `session.limitChoicesHours`, or null for "until I stop" (`session.allowUntilStopped`). */
   limitHours: number | null;
   /** Tones only, no spoken sentences (Q4). */
@@ -160,8 +174,15 @@ export interface WakeStartOptions {
   commandGrammar: WakeCommandGrammar | null;
 }
 
+/** Which utterance of which session and account a claim or an answer is about. */
+export interface WakeRef {
+  id: string;
+  sessionId: string;
+  accountKey: string;
+}
+
 /** Native to page: a command heard after a wake word. */
-export interface WakeUtterance {
+export interface WakeUtterance extends WakeRef {
   /** UUID, made by native at the wake; becomes the event id of what the page writes (idempotent). */
   id: string;
   /** Epoch ms of the end of the wake word: the entry's clock (design 51 section 3.5). */
@@ -186,8 +207,7 @@ export interface WakeUtterance {
 }
 
 /** Native to page: what was heard after an `ask` answer. `none`: silence or anything else within `confirm.listenMs`. */
-export interface WakeConfirmation {
-  id: string;
+export interface WakeConfirmation extends WakeRef {
   /** The page's own `token` from the `ask` answer, echoed. */
   token: string;
   answer: 'yes' | 'no' | 'none';
@@ -195,8 +215,13 @@ export interface WakeConfirmation {
   answerBy: number | null;
 }
 
-/** Page to native, for an utterance or a `yes` confirmation. */
-export type WakeAnswer =
+/**
+ * Page to native, for an utterance or a `yes` confirmation, with its `sessionId` and `accountKey` (`WakeAnswer`).
+ * An `ask` sentence must not end with a confirm word (its last two words are checked against `confirm.yes` and
+ * `confirm.no`): its own echo would be the sound the yes/no stage waits for. Put the instruction first ("Diga sim
+ * para anotar a temperatura de 38 vírgula 5 graus."); native refuses "... Confirma? Diga sim." (`answer` is false).
+ */
+export type WakeAnswerBody =
   /** Written (after a granted claim): speak, then the success tone. */
   | { id: string; kind: 'logged'; speech: string }
   /** A question's answer (no write): speak. */
@@ -209,6 +234,8 @@ export type WakeAnswer =
   | { id: string; kind: 'ask'; speech: string; token: string }
   /** Session control by voice: speak, then pause (`pause.minutes` of wakeConfig) or stop. */
   | { id: string; kind: 'control'; control: 'pause' | 'stop'; speech: string };
+
+export type WakeAnswer = WakeAnswerBody & { sessionId: string; accountKey: string };
 
 export type WakeErrorCode =
   /** No native service in this build or outside the Android app. */
@@ -265,12 +292,22 @@ export interface WakeWordPlatform {
   pause(): Promise<WakeStatus>;
   resume(): Promise<WakeStatus>;
   stop(reason: WakeStopReason): Promise<WakeStatus>;
-  /** Before writing for an utterance or a `yes`: true means write now and answer; false means write nothing. */
-  claim(id: string): Promise<boolean>;
-  /** False when native no longer waits for this id (late, unknown, or a `logged` answer without a granted claim). */
+  /**
+   * Before writing for an utterance or a `yes`: true means write now and answer; false (also on any error or
+   * timeout of the call: fail closed) means write nothing.
+   */
+  claim(ref: WakeRef): Promise<boolean>;
+  /**
+   * False when native no longer waits for this id (late, unknown, another session or account, a `logged` answer
+   * without a granted claim, an `ask` ending with a confirm word) or the call failed.
+   */
   answer(answer: WakeAnswer): Promise<boolean>;
   lastStop(): Promise<WakeLastStop | null>;
   clearLastStop(): Promise<void>;
-  /** Listens to the service; the returned function removes the listeners. */
-  subscribe(handlers: WakeHandlers): Promise<() => Promise<void>>;
+  /**
+   * Listens to the service. Utterances and confirmations reach the handlers only when they carry `accountKey`; state
+   * and progress always do. The returned function removes the listeners. Rejects with a WakeError (after removing any
+   * listener it had added) when the plugin cannot be listened to.
+   */
+  subscribe(handlers: WakeHandlers, accountKey: string): Promise<() => Promise<void>>;
 }

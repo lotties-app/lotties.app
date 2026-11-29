@@ -303,12 +303,19 @@ the snapshot and the undo slot are deleted and the native listening stops; anoth
   `updatedAt`. The rules' "now" (end at most 5 minutes ahead, undo within 60 minutes) is the spoken moment too.
 - `AppOrigin.Sanitize` keeps accepting only `handsfree` from the app.
 
-### 3.6 Contract (as built, T3, 2026-11-29)
+### 3.6 Contract (as built, T3, 2026-11-29; fix round 1)
 
 The interface task T4 (the web host) consumes. TypeScript: `code/web/src/platform/wakeWordTypes.ts` (types, one comment
 per field) and `platform/wakeWord.ts` (`wakeWordPlatform()`: non-null only inside the Android app, `@capacitor/core`
 loaded lazily, every native payload checked before the page sees it; test `wakeWord.test.ts`). Native: plugin
 `LottiesWake` (`code/mobile/android/wake`, section 3.7). Nothing calls it yet.
+
+**Session and account.** At start the page gives an opaque `accountKey` (8-128 of `A-Z a-z 0-9 . _ : -`, never an
+e-mail or a name; for example a hash of the account's local database name) and native makes a `sessionId`. Every
+status, utterance and confirmation carries both (`WakeRef {id, sessionId, accountKey}`); `claim` and `answer` must
+carry them back and native refuses any other pair, and `subscribe(handlers, accountKey)` drops utterances and
+confirmations of another account. So after a sign-out or an account switch the page can neither receive nor claim an
+old session's utterance; it also stops the session (`stop('signed_out' | 'account_switch')`).
 
 **Calls (page to native).**
 
@@ -318,34 +325,44 @@ loaded lazily, every native payload checked before the page sees it; test `wakeW
 | `permissions()` / `requestPermissions()` | microphone and (Android 13+) notifications: `granted`, `denied`, `prompt` | none |
 | `prepareModel(origin)` | downloads the pinned model from `<origin>/models/wake/<name>-<12 hex>.zip` (the Lotties web origin, https only; native builds the path, the pin decides what is installed), resumable, size and SHA-256 checked, unzipped safely, moved into place in one rename; progress events | `invalid` (origin), `busy` |
 | `deleteModel()` | stops a session (`opted_out`), deletes the model, a partial download and the last-state file (opt-out, sign-out, account switch) | none |
-| `start(options)` | starts the foreground service. `WakeStartOptions`: `locale` (`pt-BR`), `limitHours` (a `session.limitChoicesHours` value or null for "until I stop"), `night` (tones only), `listenOnly` (soak), `commandEngine` (`auto`, `system`, `vosk`), `commandGrammar` (T1 data or null) | `busy`, `not_visible` (the app is not on screen: start only from a tap), `microphone_denied`, `notifications_denied`, `model_absent`, `model_problem`, `command_engine_unavailable`, `battery`, `invalid` |
+| `start(options)` | starts the foreground service. `WakeStartOptions`: `locale` (`pt-BR`), `accountKey`, `limitHours` (a `session.limitChoicesHours` value or null for "until I stop"), `night` (tones only), `listenOnly` (soak), `commandEngine` (`auto`, `system`, `vosk`), `commandGrammar` (T1 data or null) | `busy`, `not_visible` (the app is not on screen: start only from a tap), `microphone_denied`, `notifications_denied` (also when our notification channel is blocked), `model_absent`, `model_problem`, `command_engine_unavailable`, `battery`, `invalid` |
 | `pause()` / `resume()` | the person's pause (`session.pauseMinutes`, the microphone closes) and its end | none (no session: the current status) |
 | `stop(reason)` | `user`, `signed_out`, `account_switch`, `consent_required`, `role_cannot_log`, `opted_out` | `invalid` for any other reason |
-| `claim(id)` | **before writing** for an utterance or a "yes": `true` = write now, then answer; `false` = write nothing | none |
-| `answer(answer)` | `WakeAnswer` below; `false` when native no longer waits for that id | `invalid` (not an answer) |
+| `claim(ref)` | **before writing** for an utterance or a "yes" (`WakeRef`): `true` = write now, then answer; `false` = write nothing, also when the call fails or times out (fail closed) | none |
+| `answer(answer)` | `WakeAnswer` below, with `sessionId` and `accountKey`; `false` when native no longer waits for that id, for another session or account, or when the call fails | none |
 | `lastStop()` / `clearLastStop()` | how the last session ended while the app was not running (`stoppedAt`, `reason` incl. `reboot`, `killed`) | none |
-| `subscribe(handlers)` | events below; returns the unsubscribe | none |
+| `subscribe(handlers, accountKey)` | events below (utterances and confirmations of that account only); returns the unsubscribe | a `WakeError` after removing what it added |
 
 **Events (native to page).** `wakeState` (`WakeStatus` on every change), `wakeUtterance`, `wakeConfirmation`,
 `wakeModelProgress` (`WakeModelStatus`).
 
-- `wakeUtterance {id, spokenAt, answerBy, alternatives, confidences, engine, audioPath, wake: {phrase, confidence},
-  paused, noisy, listenOnly}`. `id` is a UUID made at the wake: the event id (idempotent). `spokenAt` (epoch ms, the
+- `wakeUtterance {id, sessionId, accountKey, spokenAt, answerBy, alternatives, confidences, engine, audioPath, wake:
+  {phrase, confidence}, paused, noisy, listenOnly}`. `id` is a UUID made at the wake: the event id (idempotent). `spokenAt` (epoch ms, the
   end of the wake word) is the entry's clock. `answerBy` = sent + `command.pageAnswerTimeoutMs` (3 s). `confidences`
   are 0-1 or null (Vosk n-best scores are not probabilities: always null). `audioPath: own_mic` means the system
-  recogniser ignored our pipe and opened the microphone itself (T6 measures it). `wake.phrase` is the engine spelling,
+  recogniser ignored our pipe and opened the microphone itself (T6 measures it); when our capture is still silenced
+  as stage 2 ends, another app holds the microphone and the result is dropped (`AudioPathRule`, then `paused
+  mic_taken`). `wake.phrase` is the engine spelling,
   for the guided test only, never shown as a word. `noisy`: heard while the threshold was raised: tier B (4.3).
-- `wakeConfirmation {id, token, answer: yes|no|none, answerBy}` after an `ask`: `token` is the page's own; `answerBy`
+- `wakeConfirmation {id, sessionId, accountKey, token, answer: yes|no|none, answerBy}` after an `ask`: `token` is the page's own; `answerBy`
   only for `yes`.
 
 **Answers (page to native).** `logged {speech}` (only after a granted claim: speak, then the success tone); `info
 {speech}` (a question's answer); `refused {speech}` (refusal tone, then the reason); `ignored` (silence: no command,
 listen-only); `ask {speech, token}` (tier B: speak, then the yes/no grammar for `confirm.listenMs`); `control {control:
 pause|stop, speech}` ("lótis, pare de ouvir": speak, then pause or stop). Sentences: no baby, formula or person name
-(4.2), from the page's i18n; native keeps them in memory only.
+(4.2), from the page's i18n; native keeps them in memory only. **An `ask` sentence must not end with a confirm word**
+(its last two words are checked against `confirm.yes` and `confirm.no`): its own echo would be the last sound before
+the yes/no stage. Native refuses one (`answer` is false, then the timeout sentence). The wording of section 3.4 step 5
+("... Confirma? Diga sim.") is therefore refused; proposed instead, instruction first: "Diga sim para anotar a
+temperatura de 38 vírgula 5 graus." (T4 owns the copy).
 
 **The "sim" token.** Native recognises `confirm.yes` words (`sim`, `pode`, `confirmo`) with the Vosk yes/no grammar; a
-`não` anywhere is `no`; a yes word below 0.6 confidence, or with any other word (`[unk]` included), is `none`. Only
+`não` anywhere is `no`; a yes word below 0.6 confidence, or with any other word (`[unk]` included), is `none`. The
+yes/no stage starts only after the text-to-speech engine says it finished, then discards everything for an echo guard
+(`EchoGuard`: 400 ms, 1,200 ms when a Bluetooth, BLE or hearing-aid output is connected), then listens
+`confirm.listenMs`; when speech is already going on as the window opens, a result whose first word starts within
+150 ms of the opening is rejected (`ConfirmWindow`), as a reply spoken over the question is. Only
 `yes` sends the page back to work: it plans **again** on the current data, claims, writes and answers `logged` or
 `refused`; one question per command (a second `ask` is refused). `no` and `none` are answered by native ("Não anotei.")
 and must write nothing.
@@ -372,7 +389,7 @@ answered with the refusal tone and nothing is logged.
 T1 supplies it the page passes null: `commandEngine: vosk` and `auto` on Android 12 or older (or without the phone's
 on-device language) fail with `command_engine_unavailable`.
 
-### 3.7 Android service (as built, T3, 2026-11-29)
+### 3.7 Android service (as built, T3, 2026-11-29; fix round 1)
 
 - **Module `:wake`** (`code/mobile/android/wake`, package `app.lotties.app.wake`), an Android library so its manifest
   (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `POST_NOTIFICATIONS`, `LottiesWakeService` with
@@ -386,11 +403,21 @@ on-device language) fail with `command_engine_unavailable`.
   alone triggers it is not stated on the help page [W27] (UNVERIFIED), so no release carries the entry until the
   owner files the declaration. CI compiles, lints and unit-tests `:wake` in every build, checks the default APK has no
   `FOREGROUND_SERVICE_MICROPHONE`, no wake service and no `libvosk.so`, then builds and lints the app with the flag and
-  uploads that APK (`android-debug-apk-wake-word`) for the owner's device checks. Guards: `WakeWordGateTest` (app) and
+  uploads that APK (`android-debug-apk-wake-word`) for the owner's device checks. The Mobile release workflow fails a
+  release whose APK or AAB carries the permission, the service or `libvosk.so`/`libjnidispatch.so` while the flag is
+  not `true`. Guards: `WakeWordGateTest` (app) and
   `SourceGuardTest` (`:wake`: no log, no file but the model and the last state, no network but the model download with
   no personal header, only `createOnDeviceSpeechRecognizer`, no boot or sticky restart, only the plugin starts it).
 - **Wake data**: wakeConfig.json and wakeModel.json are compiled into the module's `BuildConfig` from
   `code/web/src/handsFree` (one source; a page cannot hand native another pin).
+- **No payload in logcat**: Capacitor 8.5.3's bridge logs every plugin result and event payload in a debuggable build
+  (native-bridge `logFromNative` writes `JSON.stringify(result.data)` to the console; `BridgeWebChromeClient`
+  forwards console messages to logcat through `Logger`; `CapConfig` turns logging on for `loggingBehavior: debug`, the
+  default, when the app is debuggable), so utterance texts and spoken answers would reach logcat in the debug APK.
+  The flag-on build gives the bridge the app's own `capacitor.config.json` with `android.loggingBehavior: none`
+  (`app/src/wakeOn/.../WakeWordPlugins.quietConfig`, through `CapConfig.loadFromFile`), and registers the plugin only
+  if that configuration loaded with logging off. Default builds keep their configuration (the existing `LottiesSpeech`
+  results are logged the same way in their debug builds, release builds log nothing).
 - **Pure parts with JVM tests**: `WakeMachine` (phases, deadlines, claim, answers, "sim", listen-only, night, limits,
   pauses, calls), `RingBuffer`, `FeedTimeline` (Vosk word times are seconds of audio fed, which has gaps where the gate
   was closed; `Reset()` does not restart that clock), `FrameActivity`, `EnergyGate`, `WakeMatcher` + `WakeDebounce`
@@ -401,16 +428,35 @@ on-device language) fail with `command_engine_unavailable`.
   13+ on-device recogniser with `EXTRA_AUDIO_SOURCE` pipe, `EXTRA_PREFER_OFFLINE`), `VoskEngine` + `VoskWords` (a JNA
   mapping of `vosk_model_find_word`, which the vosk-android 0.3.75 Java binding does not expose; a missing symbol fails
   closed), `Speaker` (an offline pt-BR voice or tones only), `WakeNotifier`, `ModelStore` (no-backup storage),
-  `LottiesWakeService`, `LottiesWakePlugin`.
-- **Behaviour**: started only from `start()` while the app is resumed; foreground at once with the microphone type;
-  `START_NOT_STICKY`, no boot receiver, `onTaskRemoved` stops; heartbeat in the last-state file every minute; battery
-  under 15 % unplugged stops (checked every minute); a call (audio mode in call, communication or ringtone) or another
-  capturer pauses and resumes after; the notification shows listening, paused until, paused during a call, paused by
-  another app, with Pause 30 min or Resume, and Stop.
+  `LottiesWakeService`, `LottiesWakePlugin`. Pure and tested since round 1: `EchoGuard`, `ConfirmWindow`,
+  `AudioPathRule`, `VoiceChoice` (installed, offline voices only: never `networkTts`, `notInstalled` or one that needs
+  the network), the install manifest (`ModelInstall.verify`).
+- **Behaviour**: started only from `start()` while the app is resumed, with `startService` (allowed for a visible app);
+  the service then calls `startForeground` with the microphone type itself, so a refused promotion stops it cleanly
+  instead of the "did not call startForeground" crash of `startForegroundService`. `START_NOT_STICKY`, no boot
+  receiver, `onTaskRemoved` stops; one idempotent teardown runs from every stop and from `onDestroy` (ticker removed,
+  late posts and the model loading find it torn and open nothing); the audio thread's recognisers and the model are
+  freed only after the thread has ended (if it outlives the 1 s join it frees them itself). Heartbeat in the
+  last-state file every minute; battery under 15 % unplugged stops (checked every minute); a call (audio mode in call,
+  communication or ringtone) or another capturer pauses and resumes after. The notification shows listening, paused
+  until, paused during a call, paused by another app, with Pause 30 min or Resume (Resume requires an unlocked phone,
+  `setAuthenticationRequired`, Android 12+) and Stop. **Listening is never invisible**: a start is refused when
+  notifications are off or our channel is blocked; mid-session the service checks every second and stops
+  (`notifications_denied`) when either happens; a swipe-away of the notification (allowed for foreground services
+  since Android 14) brings it back at once through its delete intent (Android lets an app post its notification
+  again; it does not let it forbid the swipe).
+- **Model integrity after install**: the install writes `model-<12 hex>.files.json` (size and SHA-256 of every file).
+  When Vosk cannot load the model, it is deleted only if the files no longer match it; out of memory, or matching
+  files, keep it (status `problem: load`).
 - **Dependency**: `com.alphacephei:vosk-android:0.3.75` (Apache-2.0, POM and Gradle module read on Maven Central
   2026-11-29), whose module metadata adds `net.java.dev.jna:jna:5.18.1` as an aar (Apache-2.0 OR LGPL-2.1-or-later,
   used under Apache-2.0; no `NOTICE` file in JNA 5.18.1, its native part bundles libffi, MIT, "Copyright (c) 1996-2022
-  Anthony Green, Red Hat, Inc and others", in `native/libffi/LICENSE`). Credits: curated `voskEngine`. Size (compile check of
+  Anthony Green, Red Hat, Inc and others", in `native/libffi/LICENSE`). `libvosk.so` is built by vosk-android's
+  `android/lib/build-vosk.sh` (read at the 0.3.75 commit) with OpenBLAS 0.3.20 (BSD-3-Clause), CLAPACK 3.2.1 (alphacep
+  fork, BSD-3-Clause, with libf2c under its own permission notice), OpenFst 1.8.0 and Kaldi (alphacep forks,
+  Apache-2.0); none of these repositories has a `NOTICE` file. Credits: curated `voskEngine`; the license texts
+  (OpenBLAS, CLAPACK, libf2c, libffi) are in THIRD_PARTY_NOTICES.md, section "Native libraries of the Android wake word
+  builds", generated from `code/web/src/credits/native-notices.json`. Size (compile check of
   2026-11-29): the universal debug APK grows from 20,609,951 to 62,777,608 bytes (+42.2 MB: native libraries are
   stored uncompressed for every ABI); `libvosk.so` is 10.0 MB (arm64-v8a), 9.0 MB (armeabi-v7a), 10.4 MB (x86), 10.3 MB
   (x86_64), `libjnidispatch.so` 0.12-0.18 MB per ABI. A Play bundle splits by ABI, so a phone gets about +10.2 MB
@@ -427,7 +473,10 @@ on-device language) fail with `command_engine_unavailable`.
   n-best quality; offline pt-BR voice present or tones only; tones not heard as speech; the page answers within 3 s
   after 1 h and 8 h locked; a call pauses and resumes (Android 10+; below 10 only the audio mode is seen); another
   capturer pauses; Pause 30 min reopens the microphone from the background; swipe-away, battery under 15 % and the
-  limit stop; after a reboot or a kill `lastStop()` says `reboot` or `killed`; CPU and battery per hour.
+  limit stop; after a reboot or a kill `lastStop()` says `reboot` or `killed`; CPU and battery per hour. Round 1
+  adds: the echo guard against the phone's own question (speaker and a Bluetooth speaker), a reply spoken over the
+  question, the notification swiped away (re-posted) and the channel blocked (stops), Resume asking to unlock, the
+  debug APK's logcat free of plugin payloads, another app taking the microphone during stage 2.
 
 ## 4. Safety against false activations (question C)
 

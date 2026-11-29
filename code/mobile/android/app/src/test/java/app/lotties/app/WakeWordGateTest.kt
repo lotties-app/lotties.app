@@ -40,7 +40,16 @@ class WakeWordGateTest {
         val off = file("src/wakeOff/java/app/lotties/app/WakeWordPlugins.java").readText()
         assertTrue(off.contains("Collections.emptyList()"))
         assertFalse(off.contains("LottiesWake"))
-        assertTrue(file("src/wakeOn/java/app/lotties/app/WakeWordPlugins.java").readText().contains("LottiesWakePlugin.class"))
+        // The default build keeps Capacitor's own configuration.
+        assertTrue(Regex("""quietConfig\(Context context\) \{\s*return null;""").containsMatchIn(off))
+        val on = file("src/wakeOn/java/app/lotties/app/WakeWordPlugins.java").readText()
+        assertTrue(on.contains("LottiesWakePlugin.class"))
+        // The wake build registers the plugin only with the bridge's logging off (payloads never reach logcat).
+        assertTrue(on.contains("android.put(\"loggingBehavior\", \"none\")"))
+        assertTrue(on.contains("quiet.isLoggingEnabled() ? null : quiet"))
+        assertTrue(on.contains("if (!quiet) return Collections.emptyList();"))
+        val activity = file("src/main/java/app/lotties/app/MainActivity.java").readText()
+        assertTrue(activity.contains("registerPlugins(WakeWordPlugins.all(quiet != null));"))
         // The microphone service and its permission live only in the wake module's manifest.
         val wake = file("../wake/src/main/AndroidManifest.xml").readText()
         assertTrue(wake.contains("android.permission.FOREGROUND_SERVICE_MICROPHONE"))

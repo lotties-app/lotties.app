@@ -52,7 +52,9 @@ class VoskEngine private constructor(private val model: Model) : Closeable {
                 LibVosk.setLogLevel(LogLevel.WARNINGS)
                 return VoskEngine(Model(folder.absolutePath))
             } catch (error: Throwable) {
-                throw ModelException(ModelProblem.LOAD, "the model could not be loaded")
+                // The cause tells the caller whether the files may be damaged (an IOException from Vosk) or the phone
+                // was short of memory (OutOfMemoryError): only the first may lead to deleting the model.
+                throw ModelException(ModelProblem.LOAD, "the model could not be loaded", error)
             }
         }
     }

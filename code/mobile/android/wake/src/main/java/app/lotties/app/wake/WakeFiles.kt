@@ -45,10 +45,16 @@ class ModelStore private constructor(context: Context, private val pin: ModelPin
             else -> ModelStatus("absent", null, File(root, ModelInstall.PART_FILE).length(), pin.bytes)
         }
 
-    /** Marks the installed model as unusable (Vosk could not load it) so the next prepare downloads it again. */
-    fun markBroken() {
+    /**
+     * Vosk could not load the installed model. Out of memory, or files that still match the install manifest, keep
+     * the model (the problem is reported, nothing is deleted); only files that no longer match are deleted, so the
+     * next prepare downloads them again. Returns whether it deleted the model.
+     */
+    fun loadFailed(cause: Throwable?): Boolean {
         lastProblem = ModelProblem.LOAD
+        if (cause is OutOfMemoryError || ModelInstall.verify(root, pin)) return false
         ModelInstall.deleteAll(root)
+        return true
     }
 
     /** `url` from ModelPin.downloadUrl. Returns the final status; never throws. */

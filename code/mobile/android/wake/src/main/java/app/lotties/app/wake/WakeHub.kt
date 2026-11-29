@@ -29,9 +29,10 @@ object WakeHub {
 
         fun stop(reason: StopReason): JSONObject
 
-        fun claim(id: String): Boolean
+        /** False unless `ref` is the running session's and the machine grants it. */
+        fun claim(id: String, ref: SessionRef): Boolean
 
-        fun answer(answer: PageAnswer): Boolean
+        fun answer(answer: PageAnswer, ref: SessionRef): Boolean
     }
 
     @Volatile

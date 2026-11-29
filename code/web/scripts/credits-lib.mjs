@@ -339,3 +339,18 @@ export function nugetPackages({ srcDir, framework = 'net8.0' }) {
   }
   return mergePackages(out);
 }
+
+/**
+ * The section of THIRD_PARTY_NOTICES.md for native code that is not an npm or NuGet package (src/credits/
+ * native-notices.json, maintained by hand from the libraries' own license files): today the libraries of the Android
+ * wake word builds. Each item with a `text` has it reproduced; the others name their license and source.
+ */
+export function nativeNoticesMd(data) {
+  const items = data.items
+    .map((item) => {
+      const head = `### ${item.name} ${item.version}\n\nLicense: ${item.license}. Source: <${item.source}>`;
+      return item.text ? `${head}\n\n\`\`\`text\n${item.text}\n\`\`\`` : head;
+    })
+    .join('\n\n');
+  return `## ${data.title}\n\n${data.intro}\n\n${items}\n`;
+}

@@ -261,6 +261,9 @@ class WakeMachine(
                 is PageAnswer.Ask ->
                     when {
                         p.confirmed || p.claimed -> null
+                        // Its last words would be the sound the yes/no stage waits for (echo): refused, the page
+                        // must put the instruction first (contract, design 51 section 3.6).
+                        EchoGuard.endsWithConfirmWord(answer.speech, settings.yes + settings.no) -> null
                         listenOnly -> listen(now)
                         // Night: tones only, so the question cannot be heard; a tier B command is not logged.
                         night -> respond(now, null, Tone.REFUSAL, null, After.Listen)
@@ -321,7 +324,11 @@ class WakeMachine(
                 if (p != null && now >= p.deadline) expire(now, p) else emptyList()
             }
             Phase.CONFIRMING ->
-                if (now - confirmAt > settings.confirmListenMs + CONFIRM_GRACE_MS) confirmHeard(now, ConfirmAnswer.NONE) else emptyList()
+                if (now - confirmAt > settings.confirmListenMs + EchoGuard.MAX_MS + CONFIRM_GRACE_MS) {
+                    confirmHeard(now, ConfirmAnswer.NONE)
+                } else {
+                    emptyList()
+                }
             else -> emptyList()
         }
     }

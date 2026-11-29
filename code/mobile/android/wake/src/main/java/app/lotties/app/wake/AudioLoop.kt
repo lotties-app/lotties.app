@@ -61,7 +61,8 @@ class AudioLoop(
         /** Stage 2 from the end of the last wake word: into `feeder` (system recogniser) or, when null, Vosk. */
         data class Command(val feeder: PipeFeeder?) : Mode
 
-        data object Confirm : Mode
+        /** Stage 3 after our own question: discard `guardMs` after playback (echo), then the yes/no grammar. */
+        data class Confirm(val guardMs: Long) : Mode
     }
 
     private class Request(val generation: Int, val mode: Mode)
@@ -92,7 +93,16 @@ class AudioLoop(
     private var commandFrom = 0L
     private var commandPrimed = false
     private var speechSeen = false
-    private var confirmFrom = 0L
+    private var confirmWindow = ConfirmWindow(EchoGuard.BASE_MS, settings.confirmListenMs)
+    private var confirmerFed = 0L
+    private var windowStartSeconds = -1.0
+
+    /** Hand-off between `stop`/`close` and an audio thread that did not end in time (it then cleans up itself). */
+    private val lock = Any()
+    private var threadDone = true
+    private var releaseOnExit = false
+    private var closeOnExit: (() -> Unit)? = null
+    private var closed = false
 
     @Volatile
     private var request = Request(0, Mode.Muted)
@@ -105,6 +115,9 @@ class AudioLoop(
 
     @Volatile
     private var ignoreActivityUntil = 0L
+
+    /** Whether the system silences our capture right now (a call, another app). */
+    val isSilenced: Boolean get() = silenced
 
     /** The gate was open most of the last window (TV, crying): the wake threshold is raised. */
     @Volatile
@@ -129,6 +142,8 @@ class AudioLoop(
     @SuppressLint("MissingPermission")
     fun start(): Boolean {
         if (running) return true
+        // An earlier audio thread that has not ended yet still owns the recognisers: no second one.
+        synchronized(lock) { if (!threadDone || closed) return false }
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             return false
         }
@@ -166,21 +181,54 @@ class AudioLoop(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) watchSilencing(created)
         request = Request(request.generation + 1, Mode.Muted)
         applied = -1
+        synchronized(lock) {
+            threadDone = false
+            releaseOnExit = false
+        }
         running = true
         thread = Thread(::loop, "lotties-wake-audio").also { it.start() }
         return true
     }
 
-    /** Closes the microphone and forgets the audio in memory. */
+    /**
+     * Closes the microphone and forgets the audio in memory. Stopping the recording unblocks the thread's read; if it
+     * still has not ended after JOIN_MS (a slow decode), it releases the recording and the memory itself on its way out.
+     */
     fun stop() {
         running = false
-        thread?.let { runCatching { it.join(JOIN_MS) } }
-        thread = null
         recordingCallback?.let { runCatching { audioManager.unregisterAudioRecordingCallback(it) } }
         recordingCallback = null
+        record?.let { current -> runCatching { current.stop() } }
+        thread?.let { runCatching { it.join(JOIN_MS) } }
+        thread = null
+        synchronized(lock) {
+            if (threadDone) releaseRecordAndMemory() else releaseOnExit = true
+        }
+    }
+
+    /**
+     * After `stop`: frees the recognisers, then runs `after` (the owner frees the model there). Never while the audio
+     * thread may still use them: then the thread does both when it ends.
+     */
+    fun close(after: () -> Unit = {}) {
+        stop()
+        synchronized(lock) {
+            if (closed) return
+            closed = true
+            if (threadDone) {
+                freeRecognisers()
+                after()
+            } else {
+                closeOnExit = after
+            }
+        }
+    }
+
+    /** The caller holds `lock` and the audio thread is not running. */
+    private fun releaseRecordAndMemory() {
         record?.let { current ->
             runCatching { current.stop() }
-            current.release()
+            runCatching { current.release() }
         }
         record = null
         (active as? Mode.Command)?.feeder?.abort()
@@ -192,9 +240,7 @@ class AudioLoop(
         awaiting = false
     }
 
-    /** After `stop`: frees the recognisers (the model is freed by its owner). */
-    fun close() {
-        stop()
+    private fun freeRecognisers() {
         runCatching { spotter.close() }
         runCatching { confirmer.close() }
         runCatching { commander?.close() }
@@ -219,6 +265,25 @@ class AudioLoop(
     }
 
     private fun loop() {
+        try {
+            listen()
+        } finally {
+            synchronized(lock) {
+                threadDone = true
+                if (releaseOnExit) {
+                    releaseOnExit = false
+                    releaseRecordAndMemory()
+                }
+                closeOnExit?.let { after ->
+                    closeOnExit = null
+                    freeRecognisers()
+                    runCatching { after() }
+                }
+            }
+        }
+    }
+
+    private fun listen() {
         runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
         val frame = ShortArray(rate * FRAME_MS / 1000)
         while (running) {
@@ -250,13 +315,15 @@ class AudioLoop(
         val start = ring.written
         ring.write(frame, count)
         var change = EnergyGate.Change.NONE
+        var loud = false
         if (silenced) {
             gate.reset()
             activity.record(start, false)
         } else {
             val db = EnergyGate.levelDb(frame, 0, count)
             change = gate.process(db, start)
-            activity.record(start, System.nanoTime() >= ignoreActivityUntil && gate.isLoud(db))
+            loud = gate.isLoud(db)
+            activity.record(start, System.nanoTime() >= ignoreActivityUntil && loud)
         }
         noisy = gate.openShare() > settings.gateOpenShare
         val wanted = request
@@ -268,7 +335,7 @@ class AudioLoop(
             Mode.Spot -> if (!silenced) spot(frame, count, start, change)
             Mode.Muted -> if (awaiting) await()
             is Mode.Command -> command(mode, frame, count)
-            Mode.Confirm -> confirm(frame, count)
+            is Mode.Confirm -> confirm(frame, count, loud)
         }
     }
 
@@ -291,9 +358,12 @@ class AudioLoop(
                 speechSeen = false
                 commander?.reset()
             }
-            Mode.Confirm -> {
+            is Mode.Confirm -> {
                 awaiting = false
-                confirmFrom = ring.written
+                // Everything heard while the phone spoke (and before) is dropped: the window starts after the guard.
+                confirmWindow = ConfirmWindow(mode.guardMs, settings.confirmListenMs)
+                confirmWindow.begin(nowMs())
+                windowStartSeconds = -1.0
                 confirmer.reset()
             }
         }
@@ -409,16 +479,36 @@ class AudioLoop(
 
     /* ---- Stage 3 ---- */
 
-    private fun confirm(frame: ShortArray, count: Int) {
-        val endpoint = confirmer.acceptWaveForm(frame, count)
-        val elapsedMs = (ring.written - confirmFrom) * 1000 / rate
-        if (!endpoint && elapsedMs < settings.confirmListenMs) return
-        val words = VoskResults.words(if (endpoint) confirmer.result else confirmer.finalResult)
-        // An endpoint on silence before the time is up: keep listening.
-        if (endpoint && words.isEmpty() && elapsedMs < settings.confirmListenMs) return
+    private fun confirm(frame: ShortArray, count: Int, loud: Boolean) {
+        val words =
+            when (confirmWindow.frame(nowMs(), loud)) {
+                ConfirmWindow.Step.DISCARD -> return
+                ConfirmWindow.Step.FEED -> {
+                    if (windowStartSeconds < 0) windowStartSeconds = confirmerFed.toDouble() / rate
+                    feedConfirmer(frame, count) ?: return
+                }
+                ConfirmWindow.Step.END -> VoskResults.words(confirmer.finalResult)
+            }
         active = Mode.Muted
-        events.onConfirm(ConfirmRules.classify(words, settings.yes, settings.no))
+        val answer =
+            if (confirmWindow.accepts(words, windowStartSeconds)) {
+                ConfirmRules.classify(words, settings.yes, settings.no)
+            } else {
+                ConfirmAnswer.NONE
+            }
+        events.onConfirm(answer)
     }
+
+    /** Feeds one frame; the words of an endpoint with speech, or null to keep listening. */
+    private fun feedConfirmer(frame: ShortArray, count: Int): List<HeardWord>? {
+        val endpoint = confirmer.acceptWaveForm(frame, count)
+        confirmerFed += count
+        if (!endpoint) return null
+        // An endpoint on silence before the time is up: keep listening.
+        return VoskResults.words(confirmer.result).ifEmpty { null }
+    }
+
+    private fun nowMs(): Long = System.nanoTime() / 1_000_000
 
     private companion object {
         const val FRAME_MS = 20

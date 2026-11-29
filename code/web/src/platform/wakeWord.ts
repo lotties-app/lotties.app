@@ -11,6 +11,7 @@ import {
   type WakeModelProblem,
   type WakeModelState,
   type WakeModelStatus,
+  type WakeRef,
   type WakePermissionState,
   type WakePermissions,
   type WakePhase,
@@ -50,7 +51,7 @@ export interface LottiesWakePlugin {
   pause(): Promise<Loose>;
   resume(): Promise<Loose>;
   stop(options: { reason: WakeStopReason }): Promise<Loose>;
-  claim(options: { id: string }): Promise<Loose>;
+  claim(options: WakeRef): Promise<Loose>;
   answer(options: WakeAnswer): Promise<Loose>;
   lastStop(): Promise<Loose>;
   clearLastStop(): Promise<void>;
@@ -204,6 +205,8 @@ export function readModelStatus(raw: unknown): WakeModelStatus {
 
 const OFF: WakeStatus = {
   available: false,
+  sessionId: null,
+  accountKey: null,
   phase: 'off',
   reason: null,
   since: null,
@@ -230,6 +233,8 @@ export function readStatus(raw: unknown): WakeStatus {
         : null;
   return {
     available: true,
+    sessionId: text(s.sessionId),
+    accountKey: text(s.accountKey),
     phase,
     reason,
     since: time(s.since),
@@ -249,16 +254,30 @@ export function readStatus(raw: unknown): WakeStatus {
 export function readUtterance(raw: unknown): WakeUtterance | null {
   const u = loose(raw);
   const id = text(u.id);
+  const sessionId = text(u.sessionId);
+  const accountKey = text(u.accountKey);
   const spokenAt = time(u.spokenAt);
   const answerBy = time(u.answerBy);
   const engine = ENGINE(u.engine);
   const wake = loose(u.wake);
   const phrase = text(wake.phrase);
-  if (!id || spokenAt === null || answerBy === null || !engine || !phrase) return null;
+  if (
+    !id ||
+    !sessionId ||
+    !accountKey ||
+    spokenAt === null ||
+    answerBy === null ||
+    !engine ||
+    !phrase
+  ) {
+    return null;
+  }
   const alternatives = strings(u.alternatives);
   const confidences = Array.isArray(u.confidences) ? u.confidences : [];
   return {
     id,
+    sessionId,
+    accountKey,
     spokenAt,
     answerBy,
     alternatives,
@@ -281,10 +300,19 @@ export function readUtterance(raw: unknown): WakeUtterance | null {
 export function readConfirmation(raw: unknown): WakeConfirmation | null {
   const c = loose(raw);
   const id = text(c.id);
+  const sessionId = text(c.sessionId);
+  const accountKey = text(c.accountKey);
   const token = typeof c.token === 'string' ? c.token : null;
   const answer = CONFIRM_ANSWER(c.answer);
-  if (!id || token === null || !answer) return null;
-  return { id, token, answer, answerBy: answer === 'yes' ? time(c.answerBy) : null };
+  if (!id || !sessionId || !accountKey || token === null || !answer) return null;
+  return {
+    id,
+    sessionId,
+    accountKey,
+    token,
+    answer,
+    answerBy: answer === 'yes' ? time(c.answerBy) : null,
+  };
 }
 
 function readPermissions(raw: unknown): WakePermissions {
@@ -344,13 +372,25 @@ function androidWakeWord(): WakeWordPlatform {
     async stop(reason) {
       return readStatus(await call(async () => (await native()).stop({ reason })));
     },
-    async claim(id) {
-      const answer = await call(async () => (await native()).claim({ id }));
-      return answer.granted === true;
+    async claim(ref) {
+      // Fail closed: a claim that times out or fails is no claim (the page writes nothing).
+      try {
+        const { id, sessionId, accountKey } = ref;
+        const answer = await call(async () =>
+          (await native()).claim({ id, sessionId, accountKey }),
+        );
+        return answer.granted === true;
+      } catch {
+        return false;
+      }
     },
     async answer(answer) {
-      const result = await call(async () => (await native()).answer(answer));
-      return result.accepted === true;
+      try {
+        const result = await call(async () => (await native()).answer(answer));
+        return result.accepted === true;
+      } catch {
+        return false;
+      }
     },
     async lastStop() {
       return readLastStop(await call(async () => (await native()).lastStop()));
@@ -358,40 +398,46 @@ function androidWakeWord(): WakeWordPlatform {
     async clearLastStop() {
       await call(async () => (await native()).clearLastStop());
     },
-    async subscribe(handlers: WakeHandlers) {
-      const n = await native();
+    async subscribe(handlers: WakeHandlers, accountKey: string) {
       const handles: ListenerHandle[] = [];
-      if (handlers.state) {
-        const onState = handlers.state;
-        handles.push(await n.addListener('wakeState', (event) => onState(readStatus(event))));
-      }
-      if (handlers.utterance) {
-        const onUtterance = handlers.utterance;
-        handles.push(
-          await n.addListener('wakeUtterance', (event) => {
-            const utterance = readUtterance(event);
-            if (utterance) onUtterance(utterance);
-          }),
-        );
-      }
-      if (handlers.confirmation) {
-        const onConfirmation = handlers.confirmation;
-        handles.push(
-          await n.addListener('wakeConfirmation', (event) => {
-            const confirmation = readConfirmation(event);
-            if (confirmation) onConfirmation(confirmation);
-          }),
-        );
-      }
-      if (handlers.modelProgress) {
-        const onProgress = handlers.modelProgress;
-        handles.push(
-          await n.addListener('wakeModelProgress', (event) => onProgress(readModelStatus(event))),
-        );
-      }
-      return async () => {
-        await Promise.all(handles.map((handle) => handle.remove().catch(() => undefined)));
+      const removeAll = async () => {
+        const all = handles.splice(0);
+        await Promise.all(all.map((handle) => handle.remove().catch(() => undefined)));
       };
+      const listen = async (
+        n: LottiesWakePlugin,
+        eventName: 'wakeState' | 'wakeUtterance' | 'wakeConfirmation' | 'wakeModelProgress',
+        listener: (event: Loose) => void,
+      ) => {
+        handles.push(await call(() => n.addListener(eventName, listener)));
+      };
+      // Another account's (or a malformed) message never reaches the handlers.
+      const ours = (value: { accountKey: string } | null) =>
+        value !== null && accountKey.length > 0 && value.accountKey === accountKey;
+      try {
+        const n = await native();
+        const { state, utterance, confirmation, modelProgress } = handlers;
+        if (state) await listen(n, 'wakeState', (event) => state(readStatus(event)));
+        if (utterance) {
+          await listen(n, 'wakeUtterance', (event) => {
+            const read = readUtterance(event);
+            if (read && ours(read)) utterance(read);
+          });
+        }
+        if (confirmation) {
+          await listen(n, 'wakeConfirmation', (event) => {
+            const read = readConfirmation(event);
+            if (read && ours(read)) confirmation(read);
+          });
+        }
+        if (modelProgress) {
+          await listen(n, 'wakeModelProgress', (event) => modelProgress(readModelStatus(event)));
+        }
+      } catch (error) {
+        await removeAll();
+        throw new WakeError(wakeErrorCode(error));
+      }
+      return removeAll;
     },
   };
 }
