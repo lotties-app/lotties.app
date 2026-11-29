@@ -4,6 +4,8 @@ import Capacitor
 // (code/mobile/ios/WakeSpike, docs/design/51-wake-word.md section 15); a normal build compiles none of it.
 #if canImport(LottiesWakeSpike)
 import LottiesWakeSpike
+// The prototype workflow checks the build log for this line (proof that the entry below is compiled in).
+#warning("Wake word prototype build: SceneDelegate opens the wake word test")
 #endif
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {

@@ -782,7 +782,14 @@ and Accelerate); `xcodebuild -create-xcframework` (ios-arm64 only: the prototype
 iOS 15.0 minimum (CapApp-SPM's floor). Built on the `macos-26` runner with Xcode 26.5, cached by the pins, uploaded as
 the artifact `vosk-ios` (14 days), never committed.
 
-**Result:** see the PR of this section (first CI run on 2026-11-29); the numbers are added below when the run ends.
+**Result (2026-11-29): it builds.** First run, no fix needed: OpenFST 1 min 20 s, the 19 Kaldi libraries 6 min,
+Vosk 50 s, the whole job 9 min 20 s on `macos-26` (3 cores; run 46283770411); later runs take the cache (21 s).
+`libvosk.a` 45,839,024 bytes (SHA-256 `52ece7175ebdc0ca79dc7c043563e025a0a38c6903468eeeb60a753aacdf6d16`, iOS SDK
+26.5), the XCFramework 44 MB, the artifact 11.8 MB compressed; the link check passed with only `libc++` and Accelerate.
+The prototype variant then compiled unsigned for a device (run 46284759643): `check-app.sh prototype` found all six
+signals and the app is 143 MB, of which the two models are about 124 MB (pt-BR 53 MB, en 71 MB). What it does on an
+iPhone is the owner's test (docs/IPHONE-WAKE-TEST.md): nothing here has run on a device. Go/no-go of T9: **go** for
+the build; the device answers decide T10's shape (section 3.2 fallback if locked listening fails).
 
 ### 15.3 The prototype
 

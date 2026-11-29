@@ -192,7 +192,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             MARKETING_VERSION="$LOTTIES_VERSION_NAME" \
-            CURRENT_PROJECT_VERSION="$LOTTIES_VERSION_CODE"
+            CURRENT_PROJECT_VERSION="$LOTTIES_VERSION_CODE" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          # SceneDelegate's `#if canImport(LottiesWakeSpike)` block was compiled in (its #warning is in the log).
+          grep "Wake word prototype build: SceneDelegate opens the wake word test" "$RUNNER_TEMP/build.log" >/dev/null \
+            || { echo "::error::SceneDelegate did not see the LottiesWakeSpike module: the quick action would do nothing"; exit 1; }
       - name: The built app is the prototype (and the guard sees it)
         run: |
           set -euo pipefail
