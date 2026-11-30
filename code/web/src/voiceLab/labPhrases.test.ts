@@ -6,11 +6,18 @@ import { LAB_CONDITIONS, LAB_PHRASES, phrasesFor } from './labPhrases';
 
 /*
  * The phrases the lab reads aloud are design 49 section 7.3, with the parser's vectors; what each must give is what tap
- * and speak (the strict pipeline) does with it. Two vectors the strict rules refuse are phrases that must log nothing.
+ * and speak (the strict pipeline) does with it. Vectors the strict rules refuse are phrases that must log nothing.
  */
 
-/** Lab phrases whose parser vector is a command that tap and speak refuses (docs/design/49b section 3a). */
-const STRICT_NONE = ['pt-09', 'en-03'];
+/**
+ * Lab phrases whose parser vector is a command that tap and speak refuses (docs/design/49b section 3a; the statements
+ * that could be questions, section 3c).
+ */
+const STRICT_NONE = [
+  'pt-09',
+  'en-03',
+  ...['pt-08', 'pt-10', 'pt-11', 'pt-12', 'pt-13', 'pt-14', 'pt-15', 'en-06', 'en-07'],
+];
 
 describe('lab phrases', () => {
   it('are the 24 pt-BR phrases, the 10 en ones and the US one', () => {

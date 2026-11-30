@@ -1,4 +1,4 @@
-# Voice commands: what you can say to Siri, Alexa, Android and Hands-free
+# Voice commands: what you can say to Siri, Alexa, Android, Hands-free and the wake word
 
 What each voice assistant understands, what Lotties does and what you hear back. The same list is in the app:
 **Settings > Voice assistants > Voice commands** (`/settings/voice-commands`), one tab per assistant, in English and
@@ -24,6 +24,8 @@ then simply leave the name out: "Registrei uma fralda de xixi às 15:15.").
 | **Google Assistant / Gemini** | **Unverified.** `shortcuts.xml` declares the App Action `actions.intent.OPEN_APP_FEATURE` with the 12 shortcuts as inventory ("Hey Google, open wet diaper in Lotties" / "Ok Google, abrir xixi no Lotties"). It needs a Play Console release and Google's review, Google may choose not to surface it, and on phones where Gemini replaced Google Assistant it is not known whether App Actions of third-party apps still run. A log started this way asks for one tap ("Log this now?"). | Nothing beyond the Android setup; may simply not work. |
 
 | **Hands-free** (in the iPhone and Android apps) | **Experimental, unverified on real phones.** Built in the web code of the phone apps (`VITE_VOICE_LAB`, docs/design/49b-hands-free-logging.md): tap and speak inside the app, recognised on the phone (on-device only; English is asked for with the region of the phone's language list, else en-US, and the phone may serve it with another English variant it has), parsed and logged on the phone through the normal local store and outbox, so it works offline. Off by default. Not an assistant: no server, no account linking, no MCP. The native recogniser plugin was never compiled or run on a device here. | Settings > Experimental > Hands-free, read the explainer, Turn on; then the Hands-free button on Now. |
+
+| **Wake word** ("lótis" / "Lotties", Android app) | **Not in any published app; unverified on real phones.** Built behind the web flag `VITE_WAKE_WORD` (not set in `code/web/.env.native`) and the Android Gradle flag `LOTTIES_WAKE_WORD` (docs/design/51-wake-word.md): the Android service listens with the screen locked too and hands what it heard to the page, which parses it with the wake rules and logs through the same local store as hands-free. Never on the web or the iPhone. Nothing of it has run on a phone. | In a build that has it: Settings > Experimental > Hands-free > Listen for "lótis" / "Lotties", read the explainer, tick both boxes, download the speech model, allow the microphone and notifications, Start listening. |
 
 What is certain on Android: the launcher shortcuts. Everything that depends on Google is marked unverified.
 
@@ -187,20 +189,31 @@ the app does not know), a description ("ela está dormindo", "she's asleep", "ma
 on "de", "com", "e", "of", "with"... (it may have been cut), a comment ("fez muito xixi hoje", "she pooped a lot today"),
 "já" ("ela já acordou", asked without the question mark), an order to someone ("troca a fralda de cocô", "change the
 diaper"), "dei" / "gave" with "fórmula", no "mamadeira" / "leite" and 30 ml or less ("dei 30 da fórmula": say "mamadeira de
-30 de fórmula"; "deu 120 de fórmula" logs), or recogniser
+30 de fórmula"), or recogniser
 alternatives that disagree (another command, a medicine or a negation in any of them, or a number, a dose verb or more
 than one unknown word in one that names no command) all log nothing. Other phrasings with the command words of the table still work.
 
+**A sentence that could be a question logs nothing** (docs/design/49b section 3c): the phone's recogniser often writes no
+question mark (an iPhone in Portuguese wrote none for "quanto leite ela tomou hoje", "quando foi a última mamada" or "que
+horas são"), so "ela dormiu?" asked by intonation reaches Lotties as "ela dormiu". Hands-free has no spoken "yes" to ask
+with, so a command worded as a statement (a past verb such as "dormiu", "acordou", "fez", "parou", "terminou", "tomou",
+"deu", "troquei", and "acaba de dormir", "acabou de mamar"; "fell", "woke", "pooped", "peed", "had", "drank", "done",
+"finished", "changed", "over", "gone", "starts", "stops"; what the diaper is said after it, "diaper wet"; a subject such
+as "ela", "ele", "o bebê", "bebezinha", "she", "he", "baby"; or "já", "already", "just") logs nothing and the screen says to say the
+command alone. Say it as a noun or an order: "início do sono", "fim do sono", "fralda de xixi", "fim da mamada";
+"asleep", "end of sleep", "wet diaper", "stop nursing". The two questions still answer, and "undo" / "desfazer" still
+undo. The wake word mode (section 5b) asks a spoken "yes" for the same sentences instead.
+
 | Command | English | Portuguese | What it does | Answer (example) |
 | --- | --- | --- | --- | --- |
-| Bottle | "bottle of 120 ml", "120 ml bottle of formula", "she drank 90 ml", "she had 4 ounces" | "mamadeira de 120 ml", "mamadeira de 60 ml de fórmula" | A bottle now, all drunk; with "Time bottle feedings" on, a running bottle with the prepared amount (Alexa's rule). The word "bottle" / "mamadeira" (or "milk" / "leite") and the amount are required: more than 20 ml and up to 300 ml. In English, "drank", "had", "took", "fed" or "finished" with ml or ounces also logs a bottle ("she took 3 ounces", "fed 100 ml", "four ounce", "she finished a 150 ml bottle") from more than 30 ml (1 fl oz) up to 300 ml; "gave 90 ml", "she had 5 ml" log nothing. A bottle of 20 ml or less or above 300 ml (in ounces: 0.7 fl oz or less, more than 10.1 fl oz), recogniser alternatives naming two amounts, or "bottle of 1.20" (a decimal with no unit, likely "one twenty"): nothing, "add it in the app" (there is no spoken confirmation to ask first) | "Logged a bottle of 120 ml at 3:15 PM." |
-| Breastfeed | "left breast", "left boob", "start nursing on the right" ("feed her on the right", an order to someone, logs nothing) | "peito esquerdo", "começou no peito direito" | Nursing timer on the side said, else opposite to the last feed; one running already: nothing | "Started a breastfeed on the left at 3:15 PM." |
-| Stop breastfeed | "stop nursing", "done nursing" | "parou de mamar", "terminou a mamada" | Stops the running session (none or several: nothing); refused when it switched sides or is someone else's a Caregiver may not stop. A bare "parou" / "done" stops nothing and says to name what stopped | "Stopped the breastfeed at 3:30 PM, after 15 min." |
+| Bottle | "bottle of 120 ml", "120 ml bottle of formula", "4 ounce bottle" | "mamadeira de 120 ml", "mamadeira de 60 ml de fórmula" | A bottle now, all drunk; with "Time bottle feedings" on, a running bottle with the prepared amount (Alexa's rule). The word "bottle" / "mamadeira" (or "milk" / "leite") and the amount are required: more than 20 ml and up to 300 ml; "four ounce" said alone also logs. A bottle said with a past verb ("she drank 90 ml", "she had 4 ounces", "fed 100 ml", "deu 120 de fórmula", "ela tomou 120 de leite") could be a question and logs nothing; "gave 90 ml", "she had 5 ml" log nothing either. A bottle of 20 ml or less or above 300 ml (in ounces: 0.7 fl oz or less, more than 10.1 fl oz), recogniser alternatives naming two amounts, or "bottle of 1.20" (a decimal with no unit, likely "one twenty"): nothing, "add it in the app" (there is no spoken confirmation to ask first) | "Logged a bottle of 120 ml at 3:15 PM." |
+| Breastfeed | "left breast", "left boob", "start nursing on the right" ("feed her on the right", an order to someone, logs nothing) | "peito esquerdo", "começa no peito direito" ("começou no peito direito" could be a question: nothing) | Nursing timer on the side said, else opposite to the last feed; one running already: nothing | "Started a breastfeed on the left at 3:15 PM." |
+| Stop breastfeed | "stop nursing", "end nursing" ("done nursing" could be a question: nothing) | "fim da mamada", "terminar a mamada" ("parou de mamar", "terminou a mamada": nothing) | Stops the running session (none or several: nothing); refused when it switched sides or is someone else's a Caregiver may not stop. A bare "parou" / "done" stops nothing and says to name what stopped | "Stopped the breastfeed at 3:30 PM, after 15 min." |
 | Pause | "pause nursing", "pause the bottle", "pause sleep", "pause" (only one timer running) | "pausar a mamada", "pausar a mamadeira", "pausar o sono", "pausa" | Pauses the running breastfeed, timed bottle or sleep, also one someone else started, exactly as the Pause button (a bottle closes its drinking stretch, its level asked in the app). Bare "pause": only when a single timer runs at all, paused or not (a night waking included); two or more running timers (whatever their state), already paused, or none: nothing, and it asks you to say which. Same locks as the button (a Caregiver never pauses someone else's breastfeed) | "Paused the breastfeed at 3:20 PM." |
 | Resume | "resume nursing", "continue the bottle", "resume sleep", "resume" (only one timer running) | "retomar a mamada", "continuar a mamadeira", "retomar o sono", "retomar" | Resumes the paused one, also someone else's, exactly as the Resume button; never reopens a stopped entry; bare "resume": only when a single timer runs at all; two or more running, not paused, or none: nothing | "Resumed the breastfeed at 3:25 PM." |
-| Fell asleep | "fell asleep", "she dozed off" ("she's asleep" is a state: nothing, "say she fell asleep") | "dormiu", "pegou no sono" | Sleep timer (nap or night); one running already: nothing | "Nap started at 1:05 PM." |
-| Woke up | "woke up", "she woke up", "woken up" ("she's awake": nothing) | "acordou" | Stops the one running sleep and night wakings, logs the wake-up (none or several: nothing) | "Woke up at 2:20 PM, after 1 h 15 min of sleep." |
-| Diaper | "wet diaper", "dirty diaper", "wet and dirty diaper" | "fralda de xixi", "fralda de cocô", "xixi e cocô" | A diaper change now | "Logged a wet diaper at 3:15 PM." |
+| Fell asleep | "asleep", "start nap" ("fell asleep", "she dozed off" could be questions, "she's asleep" is a state: nothing) | "início do sono", "começa a soneca" ("dormiu", "pegou no sono": nothing) | Sleep timer (nap or night); one running already: nothing | "Nap started at 1:05 PM." |
+| Woke up | "end of sleep", "end nap" ("woke up", "she woke up" could be questions, "she's awake" is a state: nothing) | "fim do sono", "fim da soneca" ("acordou", "ela acordou": nothing) | Stops the one running sleep and night wakings, logs the wake-up (none or several: nothing) | "Woke up at 2:20 PM, after 1 h 15 min of sleep." |
+| Diaper | "wet diaper", "dirty diaper", "wet and dirty diaper" ("she pooped", "changed a wet diaper": nothing) | "fralda de xixi", "fralda de cocô", "xixi e cocô" ("fez xixi", "troquei a fralda de xixi": nothing) | A diaper change now | "Logged a wet diaper at 3:15 PM." |
 | Last feed | "when was the last feed" | "quando foi a última mamada" | Reads this phone's log | "Last feed: a bottle of 120 ml at 3:15 PM, 40 minutes ago." |
 | Milk today | "how much milk today" | "quanto leite hoje" | Reads today's finished bottles | "Milk today: 340 ml drunk, of 360 ml prepared." |
 | Undo | "undo", "cancel that", "scratch that" (said alone) | "desfazer" | Removes hands-free's own last entry (rules above); refused when the last thing it did was a stop, a pause or a resume | "Removed the diaper of 3:15 PM that hands-free logged." |
@@ -216,6 +229,50 @@ of an entry another origin made keeps its mark and adds `updated_via: handsfree`
 ask the two questions; a Doctor never reaches it. Unverified: every phrase above has run only against the parser, the
 pipeline tests and a scripted recogniser, never a real phone's recogniser, and how often a real recogniser's alternatives
 make the strict reading refuse a clear command is unknown.
+
+## 5b. Wake word "lótis" / "Lotties" (Android app, not published, unverified on real phones)
+
+Only in the Android app of a build with `VITE_WAKE_WORD` (and the native `LOTTIES_WAKE_WORD`), under Settings >
+Experimental > Hands-free, and only where the plugin reports the service. Say the wake word, then the command, in one
+breath or after the tone: Portuguese "lótis" (also "peça ao lótis", "lótis, marque..."), English "Lotties" (also "hey
+Lotties", "ask Lotties to log..."). The session runs in one language, chosen in its settings (the app's language by
+default); the phrases, the parser and the spoken answers are that language's. It reads as strictly as hands-free (the
+strict parser, section 5a's rules, and the wake word only at the start), and the phone **speaks** a short answer (tones
+only in night mode). Undo, a stop, pause or resume of a timer someone else started, a bottle of 20 ml or less or above
+300 ml, a bottle the recogniser heard two amounts for, or any command heard while the room is noisy is **asked first**
+("Diga sim para anotar uma mamadeira de 350 mililitros." / "Say yes to log a bottle of 350 milliliters.") and logged
+only after "sim" / "yes" (also "pode", "confirmo"; "yeah", "confirm"), on a plan made again; "não" / "no", silence or
+anything else logs nothing. Listen only (test) logs and says nothing. **A sentence that could also be a question
+asks first**: speech recognition writes no question mark (Vosk never does), so "lótis, dormiu", "lótis, ela acordou",
+"lótis, fez cocô", "lótis, já tomou mamadeira de 120", "Lotties, she woke up", "Lotties, she pooped" or "Lotties, she
+drank 90 ml" may be a question asked by intonation: each is logged only after a "sim" / "yes". Say it as a command
+("lótis, fralda de cocô", "lótis, marque que dormiu", "Lotties, log that she woke up", "Lotties, wet diaper") to log it at
+once. A question opener without its mark ("será que...", "quando ela...", "did she...", "has he...", "is she...") logs
+nothing. **An entry like one logged a moment ago asks first**: the same kind, created for the baby by
+anyone (a tap, Alexa, hands-free) within 2 minutes, with no value that differs ("mamadeira de 120" and "mamadeira de
+120 de fórmula" either way; another amount is another bottle): "Já existe uma mamadeira anotada agora há pouco. Diga
+sim para anotar de novo." / "There is already a bottle logged just now. Say yes to log it again." A repeat after a
+missed answer never logs twice without a yes. "Sleep over", "nap over", "nursing over" ask first too. **English: if someone at home is called Lottie (or
+the baby is), talk to or about them can be taken as a command; do not turn it on then** (design 51 section 16.4).
+
+| Command | English | Portuguese | What it does | Answer (example) |
+| --- | --- | --- | --- | --- |
+| Bottle | "Lotties, bottle of 120 ml", "Lotties, log a bottle of 120 ml" | "lótis, mamadeira de 120 ml", "lótis, marque uma mamadeira de 120 ml" | As hands-free; above 300 ml, 20 ml or less, or two amounts heard: asked first | "Bottle of 120 milliliters logged." / "Mamadeira de 120 mililitros anotada." |
+| Breastfeed | "Lotties, left breast", "Lotties, start nursing on the right" | "lótis, peito esquerdo", "lótis, começou no peito direito" (asked first: it could be a question) | As hands-free | "Breastfeed on the left started." |
+| Stop breastfeed | "Lotties, stop nursing" | "lótis, marque que parou de mamar", "lótis, parou de mamar" (asked first) | As hands-free; someone else's: asked first | "Breastfeed stopped, after 15 minutes." |
+| Pause / resume | "Lotties, pause nursing", "Lotties, resume sleep" | "lótis, pausa a mamada", "lótis, retoma o sono" | As hands-free; someone else's timer: asked first | "Breastfeed paused." |
+| Fell asleep / woke up | "Lotties, log that she fell asleep", "Lotties, log that she woke up"; "Lotties, fell asleep", "Lotties, woke up" (asked first) | "lótis, marque que dormiu", "lótis, marque que acordou"; "lótis, dormiu", "lótis, acordou" (asked first) | As hands-free; a statement or stopping someone else's sleep: asked first | "Nap started." / "Woke up, after 1 hour and 15 minutes of sleep." |
+| Diaper | "Lotties, wet diaper", "Lotties, dirty diaper"; "Lotties, she pooped" (asked first) | "lótis, fralda de xixi", "lótis, fralda de cocô"; "lótis, fez cocô" (asked first) | A diaper change now; the same one again within 2 minutes: asked first | "Wet diaper logged." |
+| Last feed / milk today | "Lotties, when was the last feed", "Lotties, how much milk today" | "lótis, quando foi a última mamada", "lótis, quanto leite hoje" | Reads this phone's log | "The last feed was a bottle of 120 milliliters, at 15:15, 40 minutes ago." |
+| Undo | "Lotties, undo" | "lótis, desfazer" | Asked first, then hands-free's undo | "Say yes to remove the last diaper hands-free logged." |
+| Stop listening | "Lotties, stop listening" | "lótis, pare de ouvir" | Ends the session (start it again in the app) | "Listening stopped." / "Parei de ouvir." |
+| Pause listening | "Lotties, pause listening" | "lótis, pausa a escuta" | Pauses 30 minutes (the notification can resume) | "Listening paused for 30 minutes." |
+| Medicines | (anything about a medicine or dose) | (remédio, dose, gotas...) | Nothing, by design | "Medicines are not logged by voice." |
+
+The answers never say the wake word (the phone would wake on its own voice), the baby's name, a formula's, a person's
+or a medicine's name. The Speak button of hands-free stays off while a session runs (the two would fight for the
+microphone). Unverified: every phrase above has run only against the wake parser, the host tests with a fake service
+and a real local store, and the Android service's JVM tests, never a real phone's microphone or recogniser.
 
 ## 6. What is not possible by voice
 

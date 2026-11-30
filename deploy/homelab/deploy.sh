@@ -38,8 +38,9 @@
 # App settings (see .env.example): AUTH_AUTHORITY, AUTH_AUDIENCE, VITE_OIDC_*, VITE_REPO_URL, VITE_ISSUES_URL,
 # VITE_SUPPORT_URL and VITE_PRIVACY_* (public, baked into the web image), DB_*, PUSH_VAPID_*, DEMO_SIGNING_KEY, COMMUNITY_CAP_KEY, AUTH_ADMIN_CLIENT_*, PUSH_APNS_* and PUSH_FCM_* (the Secret lotties-secrets), DB_AUTO_MIGRATE,
 # SILENT_PUSH_ENABLED (default false), CORS_ALLOWED_ORIGINS.
-# WAKE_MODEL (default false): true serves the wake word model from the web image (the build downloads it from
-# alphacephei.com and checks the pinned hash; docs/DEPLOY.md "Wake word model"); WAKE_MODEL_URL an https mirror.
+# WAKE_MODEL (default false): true serves the wake word models (pt-BR and English) from the web image (the build
+# downloads them from alphacephei.com and checks the pinned hashes; docs/DEPLOY.md "Wake word model"); WAKE_MODEL_URL
+# (pt-BR) and WAKE_MODEL_EN_URL (English) https mirrors.
 #
 # Bring your own database (docs/DEPLOY.md "Bring your own database: turning it on"; off by default). Every one of these
 # goes only to the Secret lotties-secrets (never a ConfigMap, a values file or a command line; values are never printed)
@@ -117,8 +118,9 @@ web_build_salt() {
   printf 'VITE_ISSUES_URL=%s\nVITE_SUPPORT_URL=%s\n' "$VITE_ISSUES_URL" "$VITE_SUPPORT_URL"
   printf 'VITE_TESTFLIGHT_URL=%s\nVITE_ANDROID_TESTERS_GROUP_URL=%s\nVITE_ANDROID_OPTIN_URL=%s\nVITE_PLAY_STORE_URL=%s\n' \
     "$VITE_TESTFLIGHT_URL" "$VITE_ANDROID_TESTERS_GROUP_URL" "$VITE_ANDROID_OPTIN_URL" "$VITE_PLAY_STORE_URL"
-  # Whether the image serves the wake word model. Its mirror (WAKE_MODEL_URL) is not part of the tag: the file is
-  # checked against the same pin, so the image is the same. Printed only when on, so images built before it keep their tag.
+  # Whether the image serves the wake word models. Their mirrors (WAKE_MODEL_URL, WAKE_MODEL_EN_URL) are not part of the
+  # tag: each file is checked against the same pin, so the image is the same. Printed only when on, so images built
+  # before it keep their tag.
   [ -z "${WAKE_MODEL:-}" ] || printf 'WAKE_MODEL=%s\n' "$WAKE_MODEL"
 }
 
@@ -249,11 +251,14 @@ configure() {
   DB_AUTO_MIGRATE=$(parse_bool "${DB_AUTO_MIGRATE:-false}") || die "DB_AUTO_MIGRATE must be true or false"
   # Widget silent pushes: off unless set (a deploy without it turns them off); on only once privacy policy 14 is live.
   SILENT_PUSH_ENABLED=$(parse_bool "${SILENT_PUSH_ENABLED:-false}") || die "SILENT_PUSH_ENABLED must be true or false"
-  # The wake word model in the web image: off unless true (the Dockerfile takes true or empty).
+  # The wake word models in the web image: off unless true (the Dockerfile takes true or empty).
   WAKE_MODEL=$(parse_bool "${WAKE_MODEL:-false}") || die "WAKE_MODEL must be true or false"
   [ "$WAKE_MODEL" = true ] || WAKE_MODEL=""
   WAKE_MODEL_URL=${WAKE_MODEL_URL:-}
   [[ -z "$WAKE_MODEL_URL" || "$WAKE_MODEL_URL" =~ ^https://[^[:space:]]+$ ]] || die "WAKE_MODEL_URL must be an https URL"
+  WAKE_MODEL_EN_URL=${WAKE_MODEL_EN_URL:-}
+  [[ -z "$WAKE_MODEL_EN_URL" || "$WAKE_MODEL_EN_URL" =~ ^https://[^[:space:]]+$ ]] ||
+    die "WAKE_MODEL_EN_URL must be an https URL"
   BUILT=0
   WOULD_BUILD=0
 
@@ -625,6 +630,7 @@ images() {
     --build-arg "VITE_PRIVACY_CONTROLLER_NAME=$VITE_PRIVACY_CONTROLLER_NAME" \
     --build-arg "VITE_PRIVACY_CONTACT_EMAIL=$VITE_PRIVACY_CONTACT_EMAIL" \
     --build-arg "VITE_PRIVACY_DPO=$VITE_PRIVACY_DPO" \
+    --build-arg "WAKE_MODEL_EN_URL=$WAKE_MODEL_EN_URL" \
     --build-arg "WAKE_MODEL=$WAKE_MODEL" \
     --build-arg "WAKE_MODEL_URL=$WAKE_MODEL_URL"
   dry && return 0

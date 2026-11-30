@@ -1,0 +1,78 @@
+{
+  "wakeLab": {
+    "unavailable": "Listening for the wake word is not available on this phone.",
+    "optInFirst": "First turn on Listen for “{{word}}” in Settings > Experimental > Hands-free.",
+    "intro": "Test how well the phone hears “{{word}}”, then send us the report. Nothing here logs an entry or speaks.",
+    "guided": {
+      "title": "Guided wake test",
+      "intro": "Read each prompt aloud as you would at home, then tap Next. Listening runs in listen-only mode: nothing is logged and nothing is said.",
+      "includeText": "Put what the phone understood in the report",
+      "includeTextNotice": "Only for the test's steps. People speaking nearby may be written down too.",
+      "includeTextOn": "The text stays in this phone's memory and goes only into a report you share. Read the report before you send it.",
+      "stopFirst": "Listening is on and can log entries. Stop it first: the test listens in listen-only mode.",
+      "start": "Start the guided test",
+      "clear": "Clear the test results",
+      "previous": "Step {{id}}: {{outcome}}",
+      "outcome": {
+        "hit": "woke",
+        "miss": "did not wake",
+        "false_wake": "woke, and should not have",
+        "quiet": "did not wake (correct)",
+        "skipped": "skipped"
+      },
+      "step": "Step {{n}} of {{total}}",
+      "kind": {
+        "wake": "Say only the wake word:",
+        "command": "Say the wake word and the command:",
+        "negative": "Say this. It must not wake the phone:",
+        "silence": "Stay quiet or leave the TV on for {{seconds}} seconds, then tap Next:"
+      },
+      "woke": "Woke: {{spelling}} ({{confidence}})",
+      "notYet": "Not woken yet.",
+      "done": "All steps done. Tap End test.",
+      "waiting": "Waiting for listening to start…",
+      "next": "Next",
+      "repeat": "Repeat",
+      "skip": "Skip",
+      "end": "End test",
+      "summary": "Woke on {{hits}} of {{wakeSteps}} steps that should wake; {{falseWakes}} false wakes in {{negativeSteps}} steps that should not; {{skipped}} skipped.",
+      "latency": "Median time to wake: {{ms}} ms."
+    },
+    "soak": {
+      "title": "Listen-only counters",
+      "intro": "For a night test: turn on Listen only in Settings, start listening and leave the phone as usual. The counters run while a listen-only session runs (not during the guided test). Nothing is logged or said, and no words are kept.",
+      "empty": "Nothing counted yet.",
+      "since": "Since {{time}}, {{sessions}} sessions.",
+      "listening": "Listened {{listening}}, paused {{paused}}.",
+      "wakes_one": "{{count}} wake ({{perHour}} per hour).",
+      "wakes_other": "{{count}} wakes ({{perHour}} per hour).",
+      "commands_one": "{{count}} would have been a command.",
+      "commands_other": "{{count}} would have been commands.",
+      "rejected_one": "{{count}} near miss the phone ignored.",
+      "rejected_other": "{{count}} near misses the phone ignored.",
+      "rejectedUnknown": "Near misses: not reported by this version.",
+      "events": "Pauses {{pauses}}, stops {{stops}}, errors {{errors}}.",
+      "battery": "Battery: first {{first}}, last {{last}}.",
+      "batteryValue": "{{percent}}% at {{time}}",
+      "batteryCharging": "{{percent}}% charging at {{time}}",
+      "notReported": "not reported",
+      "cpu": "Processor time of the app: {{seconds}} s.",
+      "cpuUnknown": "Processor time: not reported by this version.",
+      "reset": "Reset the counters"
+    },
+    "report": {
+      "title": "Report",
+      "intro": "A text with the test results and the counters, to send to the developers. It holds no account, baby or family data and no audio.",
+      "preview": "Preview the report",
+      "previewTitle": "Wake word report",
+      "holdsText": "This report includes what the phone understood during the test's steps. Anyone speaking nearby may be in it.",
+      "review": "Read it before you share it. It leaves the phone only where you send it.",
+      "share": "Share",
+      "copy": "Copy",
+      "close": "Close",
+      "shared": "Shared.",
+      "copied": "Copied.",
+      "failed": "That did not work. Try Copy instead."
+    }
+  }
+}

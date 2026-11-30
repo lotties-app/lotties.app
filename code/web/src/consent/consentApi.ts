@@ -3,7 +3,7 @@ import { API_PREFIX } from '../sync/contract';
 
 /*
  * The consent routes (docs/design/38-consent-and-terms.md section 4): any signed-in user of any role, open even to a person who has
- * not consented yet. `GET /me/consents`, `PUT /me/consents/core` and `PUT /me/consents/optional/{push|alexa|mcp|byo_database}`.
+ * not consented yet. `GET /me/consents`, `PUT /me/consents/core` and `PUT /me/consents/optional/{push|alexa|mcp|byo_database|wake_word}`.
  */
 
 export type ConsentCapacity = 'guardian' | 'authorised';
@@ -12,11 +12,13 @@ export const CONSENT_CAPACITIES: readonly ConsentCapacity[] = ['guardian', 'auth
 /**
  * Optional consents. `byo_database` (using one's own database, docs/design/47-bring-your-own-database.md section 10) is recorded by
  * the setup wizard before the first save; the API answers it as `optional.byoDatabase`. It is not listed in Settings > Privacy and
- * data yet (its wording and versions are a separate change).
+ * data yet (its wording and versions are a separate change). `wake_word` (listening for "lótis" / "Lotties",
+ * docs/design/51-wake-word.md section 7) is recorded when the person turns that mode on or off in its own settings, in
+ * the builds that have it (VITE_WAKE_WORD); the API answers it as `optional.wakeWord`; not listed either.
  */
-export type OptionalConsentKind = 'push' | 'alexa' | 'mcp' | 'byo_database';
+export type OptionalConsentKind = 'push' | 'alexa' | 'mcp' | 'byo_database' | 'wake_word';
 /** The optional consents Settings > Privacy and data lists. */
-export type ListedOptionalConsentKind = Exclude<OptionalConsentKind, 'byo_database'>;
+export type ListedOptionalConsentKind = Exclude<OptionalConsentKind, 'byo_database' | 'wake_word'>;
 export const OPTIONAL_CONSENT_KINDS: readonly ListedOptionalConsentKind[] = [
   'push',
   'alexa',
@@ -25,6 +27,7 @@ export const OPTIONAL_CONSENT_KINDS: readonly ListedOptionalConsentKind[] = [
 const ALL_OPTIONAL_CONSENT_KINDS: readonly OptionalConsentKind[] = [
   ...OPTIONAL_CONSENT_KINDS,
   'byo_database',
+  'wake_word',
 ];
 
 export interface ConsentState {
@@ -44,6 +47,7 @@ export interface ConsentsView {
   core: ConsentState | null;
   optional: Record<ListedOptionalConsentKind, ConsentState | null> & {
     byoDatabase?: ConsentState | null;
+    wakeWord?: ConsentState | null;
   };
   requiresAcceptance: boolean;
   /** The current version when only minor changes came since the accepted one (a notice), else `null`. */

@@ -7,6 +7,7 @@ import { readLastWrite, subscribeLastWrite } from '../handsFree/lastWrite';
 import type { SpeechErrorCode } from '../platform/speechTypes';
 import { currentUnitSystem } from '../units/state';
 import type { VoiceLab } from './useVoiceLab';
+import { useWakeMicHold } from './useWakeMicHold';
 
 /** Results shown at once (gone when the page closes; never exported). */
 const KEPT = 5;
@@ -41,6 +42,8 @@ export function useHandsFree(
   const [failed, setFailed] = useState(false);
   const counter = useRef(0);
   const last = useSyncExternalStore(subscribeLastWrite, readLastWrite, readLastWrite);
+  // A running wake word session holds the microphone: Speak stays off meanwhile (docs/design/51-wake-word.md).
+  const wakeHold = useWakeMicHold();
 
   const add = (entry: Omit<HandsFreeEntry, 'id' | 'at'>) => {
     counter.current += 1;
@@ -68,7 +71,7 @@ export function useHandsFree(
   }
 
   async function speak() {
-    if (!baby || busy) return;
+    if (!baby || busy || wakeHold.active) return;
     const heard = await lab.hearFree();
     if (!heard) return;
     if (!heard.listen) {
@@ -97,7 +100,7 @@ export function useHandsFree(
       ? last.eventId
       : null;
 
-  return { entries, speak, undo, busy, failed, undoableId };
+  return { entries, speak, undo, busy, failed, undoableId, wakeHold };
 }
 
 export type HandsFree = ReturnType<typeof useHandsFree>;

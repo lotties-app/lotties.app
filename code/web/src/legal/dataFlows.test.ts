@@ -188,7 +188,121 @@ describe('the data flows behind the privacy policy', () => {
   });
 
   it('check every on-device flow below (a new sensor flow needs its own checks)', () => {
-    expect(ON_DEVICE_FLOWS.map((flow) => flow.id)).toEqual(['cryMonitor', 'handsFree']);
+    expect(ON_DEVICE_FLOWS.map((flow) => flow.id)).toEqual(['cryMonitor', 'handsFree', 'wakeWord']);
+  });
+
+  /* The words the policy must use for listening for the wake word (docs/design/33-privacy-audit.md section 24). */
+  const WAKE_WORDS: Readonly<Record<Locale, Record<string, RegExp>>> = {
+    en: {
+      name: /Listening for “Lotties” \(in Portuguese, “lótis”\)/,
+      notPublic: /being prepared for the Android app; it is not available to the public yet/,
+      optIn: /off until you turn it on yourself under Settings > Experimental > Hands-free/,
+      boxes: /two boxes you tick/,
+      consent: /the app records that optional consent/,
+      permissions: /microphone and notification permissions/,
+      model: /downloads a speech model once from our own server/,
+      nothingSent: /nothing about you or the baby is sent with that download/,
+      locked: /screen locked included/,
+      notification: /a notification shows the whole time/,
+      onPhone: /analysed inside the Lotties app on the phone/,
+      onDevice: /in its on-device mode only/,
+      never: /The sound is never recorded, stored or sent, and the recognised text is dropped/,
+      anyone: /Anyone near the phone, and the TV, is heard and can give a command/,
+      yes: /logged only after you say “yes”/,
+      kept: /turning it off deletes the models and that record, and signing out deletes all of it/,
+      tests:
+        /a guided test, where you read fixed prompts aloud, and a listen-only mode; in both, nothing is logged and nothing is said/,
+      counters:
+        /keep counters on the phone: .* never any sound or words\. They stay until you reset them, turn it off or sign out/,
+      report:
+        /leave the phone only in a report you look at first and then share or copy yourself, to wherever you choose/,
+      reportHolds: /never your account or any baby data/,
+      textSwitch:
+        /only if you turn on a switch for that, and anyone speaking nearby may be in that text/,
+    },
+    'pt-BR': {
+      name: /Ouvir “lótis” \(em inglês, “Lotties”\)/,
+      notPublic: /preparada para o app de Android; ainda não está disponível ao público/,
+      optIn: /desligada até você ligá-la em Ajustes > Experimental > Mãos livres/,
+      boxes: /duas caixas que você marca/,
+      consent: /o app registra esse consentimento opcional/,
+      permissions: /permissões de microfone e de notificações/,
+      model: /baixa um modelo de fala uma vez do nosso próprio servidor/,
+      nothingSent: /nada sobre você ou o bebê é enviado com esse download/,
+      locked: /com a tela bloqueada também/,
+      notification: /uma notificação aparece o tempo todo/,
+      onPhone: /analisado dentro do app Lotties no celular/,
+      onDevice: /só no modo do aparelho/,
+      never: /O som nunca é gravado, guardado nem enviado, e o texto reconhecido é descartado/,
+      anyone: /Qualquer pessoa perto do celular, e a TV, é ouvida e pode dar um comando/,
+      yes: /só são registrados depois que você diz “sim”/,
+      kept: /desligar apaga os modelos e esse registro, e sair da conta apaga tudo/,
+      tests:
+        /um teste guiado, em que você lê em voz alta frases fixas, e um modo só ouvir; nos dois, nada é registrado e nada é dito/,
+      counters:
+        /guardar contadores no celular: .* nunca nenhum som nem palavra\. Eles ficam até você zerá-los, desligar ou sair da conta/,
+      report:
+        /só saem do celular em um relatório que você vê antes e depois compartilha ou copia você mesmo, para onde escolher/,
+      reportHolds: /nunca sua conta nem dados de bebê/,
+      textSwitch:
+        /só entra nele se você ligar uma opção para isso, e qualquer pessoa falando por perto pode estar nesse texto/,
+    },
+  };
+
+  describe.each(
+    ON_DEVICE_FLOWS.filter((flow) => flow.id === 'wakeWord').map(
+      (flow) => [flow.id, flow] as const,
+    ),
+  )('the wake word flow %s (docs/design/33 section 24)', (_, flow) => {
+    it('is Android only, in no published build, listens in the background and sends nothing', () => {
+      expect(flow.status).toBe('notPublic');
+      expect(flow.platforms).toEqual(['android']);
+      expect(flow.permissions).toEqual(['microphone', 'notifications']);
+      expect(flow.modelFrom).toEqual(['ownServer', 'phoneSystem']);
+      expect(flow.listening).toBe('background');
+      // Parsed and dropped, except the guided test's steps with its switch on, until exported (design 51 section 6.6).
+      expect(flow.derivedText).toBe('memoryUntilExported');
+      expect(flow.testCounters).toBe('deviceNoSpeech');
+      expect(flow.recipients).toEqual([]);
+      // "Not available to the public" stays true only while no published build turns the mode on.
+      const native = readFileSync(resolve(__dirname, '..', '..', '.env.native'), 'utf8');
+      expect(native).not.toMatch(/^\s*VITE_WAKE_WORD\s*=\s*\S/m);
+    });
+
+    it.each(Object.keys(POLICY_DOCUMENTS) as Locale[])(
+      'is described in the %s policy, in the hands-free row, as not available to the public yet',
+      (locale) => {
+        const row = JSON.stringify(dataRow(locale, flow.dataCategory));
+        for (const [key, pattern] of Object.entries(WAKE_WORDS[locale]))
+          expect(row, key).toMatch(pattern);
+        const text = JSON.stringify(POLICY_DOCUMENTS[locale]);
+        expect(text).toMatch(locale === 'en' ? /listening for “Lotties”\)/ : /ouvir “lótis”\)/);
+        expect(JSON.stringify(sectionOf(locale, 'retention'))).toMatch(
+          locale === 'en'
+            ? /Listening for “Lotties”: nothing heard is kept/
+            : /Ouvir “lótis”: nada do que é ouvido é guardado/,
+        );
+        expect(JSON.stringify(sectionOf(locale, 'retention'))).toMatch(
+          locale === 'en'
+            ? /Its listen-only counters \(no sound, no words\) stay on the phone until you reset them/
+            : /Os contadores do modo só ouvir \(sem som, sem palavras\) ficam no celular até você zerá-los/,
+        );
+        expect(JSON.stringify(sectionOf(locale, 'device-storage'))).toMatch(
+          locale === 'en'
+            ? /the counters of its listen-only test \(times, counts, codes, battery and processor readings\)/
+            : /os contadores do seu teste só ouvir \(horários, contagens, códigos, leituras de bateria e de processador\)/,
+        );
+        expect(JSON.stringify(sectionOf(locale, 'device-storage'))).toMatch(
+          locale === 'en'
+            ? /If you turn on listening for “Lotties”/
+            : /Se você ligar a escuta de “lótis”/,
+        );
+      },
+    );
+
+    it('raised the policy version with it (version 21 or later)', () => {
+      expect(Number(PRIVACY_POLICY_VERSION)).toBeGreaterThanOrEqual(21);
+    });
   });
 
   describe.each(ON_DEVICE_FLOWS.map((flow) => [flow.id, flow] as const))(

@@ -147,6 +147,14 @@
       "licenseUrl": null
     },
     {
+      "id": "voskEngine",
+      "kind": "platform",
+      "name": "Vosk speech recognition (Alpha Cephei), with Kaldi, OpenFST, OpenBLAS, CLAPACK and JNA",
+      "url": "https://alphacephei.com/vosk/",
+      "license": "Apache-2.0 (Vosk, Kaldi, OpenFST; JNA used under Apache-2.0), BSD-3-Clause (OpenBLAS, CLAPACK), f2c notice (libf2c), MIT (libffi)",
+      "licenseUrl": "https://github.com/lotties-app/lotties.app/blob/main/THIRD_PARTY_NOTICES.md#native-libraries-of-the-android-wake-word-builds"
+    },
+    {
       "id": "fraunces",
       "kind": "asset",
       "name": "Fraunces (font)",
@@ -174,6 +182,14 @@
       "id": "voskModel",
       "kind": "asset",
       "name": "Vosk small Portuguese speech model 0.3 (Alpha Cephei)",
+      "url": "https://alphacephei.com/vosk/models",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    {
+      "id": "voskModelEn",
+      "kind": "asset",
+      "name": "Vosk small US English speech model 0.15 (Alpha Cephei)",
       "url": "https://alphacephei.com/vosk/models",
       "license": "Apache-2.0",
       "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0"

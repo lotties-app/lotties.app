@@ -9,7 +9,8 @@
     "modes": {
       "label": "Modo",
       "try": "Falar",
-      "guided": "Teste guiado"
+      "guided": "Teste guiado",
+      "wake": "Ativação"
     },
     "settings": {
       "section": "Experimental",
@@ -30,7 +31,7 @@
       "turnOn": "Ligar"
     },
     "tryIt": {
-      "hint": "Toque no botão e fale o que aconteceu, como “mamadeira de 120 ml”, “dormiu” ou “fralda de xixi”. Fale só o comando: uma frase com outras palavras, ou sobre remédio, não registra nada. O Lotties registra na hora e mostra o que fez; fale “desfazer” ou toque em Desfazer para remover.",
+      "hint": "Toque no botão e fale o que aconteceu, como “mamadeira de 120 ml”, “início do sono” ou “fralda de xixi”. Fale só o comando: uma frase com outras palavras, sobre remédio ou que pode ser uma pergunta não registra nada. O Lotties registra na hora e mostra o que fez; fale “desfazer” ou toque em Desfazer para remover.",
       "speak": "Tocar para falar",
       "heard": "O celular ouviu",
       "quoted": "“{{text}}”",
@@ -201,6 +202,7 @@
       "no_intent": "sem palavras de comando",
       "negation": "uma negação",
       "question": "uma pergunta",
+      "may_be_question": "pode ser uma pergunta; para registrar, fale só o comando, como “início do sono”, “fim do sono”, “fralda de xixi” ou “fim da mamada”",
       "report": "outro momento, um plano ou um comentário",
       "time": "um horário ou uma duração",
       "conflict": "dois comandos de uma vez",
@@ -215,10 +217,10 @@
       "undo_alone": "fale só “desfazer”",
       "pause_alone": "fale só “pausar” ou “retomar” e o quê, como “pausar a mamada”",
       "unknown_word": "palavras que não fazem parte de um comando; fale só o comando, como “mamadeira de 120 ml” ou “fralda de xixi”",
-      "state": "uma descrição, não um comando; fale o que aconteceu, como “dormiu”, “acordou” ou “parou de mamar”",
+      "state": "uma descrição, não um comando; fale só o comando, como “início do sono”, “fim do sono” ou “fim da mamada”",
       "bottle_word": "uma quantidade sem a palavra “mamadeira” ou “leite”; fale com a mamadeira, como “mamadeira de 120”",
       "fragment": "só um pedaço de frase; fale o comando inteiro, como “mamadeira de 120”",
-      "bare_stop": "não diz o que parou; fale “parou de mamar” ou “acordou”",
+      "bare_stop": "não diz o que parou; fale “fim da mamada” ou “fim do sono”",
       "count": "um número de mamadeiras; fale uma mamadeira com a quantidade, como “mamadeira de 120”",
       "cut_number": "um número cortado; fale a quantidade inteira de novo",
       "side_alone": "um lado sem a mamada; fale “peito direito” ou “peito esquerdo”",
@@ -228,7 +230,7 @@
       "amounts_disagree": "o celular ouviu quantidades diferentes; fale de novo, como “mamadeira de 120”, ou registre no app",
       "cut_short": "a frase parou no meio; fale o comando inteiro de novo, como “mamadeira de 120”",
       "formula_dose": "“fórmula” com uma palavra como “dei” e sem a mamadeira; fale com a mamadeira, como “mamadeira de 90 de fórmula”",
-      "instruction": "uma instrução, não algo que foi feito; fale o que foi feito, como “troquei a fralda de xixi” ou “fralda de xixi”"
+      "instruction": "uma instrução, não algo que foi feito; fale só o que foi feito, como “fralda de xixi”"
     },
     "seconds": "{{value}} s",
     "summary": {
@@ -327,7 +329,7 @@
       "nothing": {
         "needs_amount": "Nada registrado: fale a quantidade, como “mamadeira de 120 ml”.",
         "out_of_range": "Nada registrado: {{amount}} está fora das quantidades aceitas por voz.",
-        "ambiguous": "Nada mudou: uma mamada e um sono estão em andamento. Fale “parou de mamar” ou “acordou”.",
+        "ambiguous": "Nada mudou: uma mamada e um sono estão em andamento. Fale “fim da mamada” ou “fim do sono”.",
         "low_confidence": "Nada registrado: o celular não teve certeza do que ouviu. Fale de novo, por favor.",
         "not_understood": "Nada registrado ({{reason}}).",
         "not_allowed": "Nada registrado: com o seu papel para este bebê você só pode fazer perguntas.",

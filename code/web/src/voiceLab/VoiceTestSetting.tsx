@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import {
@@ -22,6 +22,15 @@ import { SettingsSection } from '../settings/SettingsSection';
 import { SwitchRow } from '../ui/form';
 import { voiceTestOffered } from './featureFlag';
 import { useVoiceTestOptIn } from './useVoiceTestOptIn';
+
+/**
+ * Listen for "lótis" / "Lotties" under the hands-free switch (docs/design/51-wake-word.md section 9): absent, with
+ * its chunk, from builds without VITE_WAKE_WORD; in a build with it, shown only where the wake host found the service.
+ */
+const WakeWordSetting =
+  import.meta.env.VITE_WAKE_WORD === 'true'
+    ? lazy(() => import('../wakeWord/WakeWordSetting'))
+    : null;
 
 /** The points of the explainer, in order (voiceLab.optIn.points.*). */
 const POINTS = ['experimental', 'records', 'microphone', 'onPhone', 'turnOff'] as const;
@@ -96,6 +105,11 @@ export function VoiceTestSection({ expanded }: { expanded: boolean }) {
           >
             {t('voiceLab.settings.open')}
           </Button>
+        )}
+        {on && WakeWordSetting && (
+          <Suspense fallback={null}>
+            <WakeWordSetting />
+          </Suspense>
         )}
       </Stack>
       {asking && (

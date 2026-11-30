@@ -14,8 +14,22 @@ async function wipeWidgetData(): Promise<void> {
 }
 
 /**
+ * The wake word session stops and its models go (docs/design/51-wake-word.md section 3.6 step 7): first of all, so
+ * nothing heard is written while the account's data is deleted. Only builds with VITE_WAKE_WORD hold this code.
+ */
+async function stopWakeWord(): Promise<void> {
+  if (import.meta.env.VITE_WAKE_WORD !== 'true') return;
+  try {
+    const { stopWakeWordAtSignOut } = await import('../wakeWord/wakeSignOut');
+    await stopWakeWordAtSignOut();
+  } catch {
+    // Best effort, like the push release: sign out anyway.
+  }
+}
+
+/**
  * Removes everything the account left on this device, then ends the OIDC session (which removes
- * the stored OIDC user): this device's push subscription (`releaseDevice`, while the access token
+ * the stored OIDC user): the wake word session and models (in builds that have it), this device's push subscription (`releaseDevice`, while the access token
  * still works), the account's database (outbox included), and its localStorage entries.
  * A failed delete (IndexedDB unavailable) does not keep the user signed in: the data stays
  * isolated in the account's own database.
@@ -25,6 +39,7 @@ export async function endAccountSession(
   logout: () => Promise<void>,
   releaseDevice?: () => Promise<void>,
 ): Promise<void> {
+  await stopWakeWord();
   try {
     await releaseDevice?.();
   } catch {

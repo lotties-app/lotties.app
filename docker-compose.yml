@@ -68,10 +68,12 @@ services:
         VITE_PRIVACY_DPO: ${VITE_PRIVACY_DPO:-}
         # The cry monitor stays off unless this is true (docs/design/35-cry-engine.md section 9).
         VITE_CRY_MONITOR: ${VITE_CRY_MONITOR:-}
-        # The wake word model is served only when this is true; the build then downloads and verifies it (docs/DEPLOY.md
-        # "Wake word model"). WAKE_MODEL_URL: an https mirror, checked against the same pin.
+        # The wake word models (pt-BR and English) are served only when this is true; the build then downloads and
+        # verifies them (docs/DEPLOY.md "Wake word model"). WAKE_MODEL_URL (pt-BR) and WAKE_MODEL_EN_URL (English):
+        # https mirrors, each checked against its own pin.
         WAKE_MODEL: ${WAKE_MODEL:-}
         WAKE_MODEL_URL: ${WAKE_MODEL_URL:-}
+        WAKE_MODEL_EN_URL: ${WAKE_MODEL_EN_URL:-}
     # The web image is nginx-unprivileged (uid 101), listening on 8080 inside the container.
     ports:
       - "${WEB_PORT:-8080}:8080"

@@ -545,15 +545,20 @@ describe('understanding pause and resume', () => {
     });
   });
 
-  it('never reads a bare "parou" as a pause or a stop; "parou de mamar" stops', () => {
+  it('never reads a bare "parou" as a pause or a stop; "fim da mamada" stops', () => {
     const running = { ...ctx, events: [nursing()] };
     expect(understand(heard('parou'), running)).toMatchObject({
       ok: false,
       outcome: { code: 'not_understood', reason: 'bare_stop' },
     });
-    expect(understand(heard('parou de mamar'), running)).toMatchObject({
+    expect(understand(heard('fim da mamada'), running)).toMatchObject({
       ok: true,
       command: { kind: 'nursing_stop' },
+    });
+    // "parou de mamar" could be a question asked without its mark (design 49b section 3c).
+    expect(understand(heard('parou de mamar'), running)).toMatchObject({
+      ok: false,
+      outcome: { code: 'not_understood', reason: 'may_be_question' },
     });
   });
 });

@@ -3,12 +3,24 @@ name: Android compile check
 # Builds the Android app (debug, unsigned by a release key), runs Android lint and the plain-JVM unit tests, without any
 # secret: proves that the native code (code/mobile/android, edited without Android Studio on the development machine)
 # compiles. Runs only for pull requests that touch the Android project, or by hand.
+# The wake word module (:wake, docs/design/51-wake-word.md) is compiled, linted and unit-tested in the default build but
+# is part of the app only with LOTTIES_WAKE_WORD=true: the job checks that the default APK has no microphone foreground
+# service, no wake service and no Vosk, then builds and lints the app again with the flag and checks that they are there.
 on:
   workflow_dispatch:
   pull_request:
     paths:
       - 'code/mobile/android/**'
       - 'code/mobile/package*.json'
+      # Compiled into the wake module's BuildConfig (wake/build.gradle), every language of wakeLanguages.json.
+      - 'code/web/src/handsFree/wakeLanguages.json'
+      - 'code/web/src/handsFree/wakeConfig.json'
+      - 'code/web/src/handsFree/wakeConfig.*.json'
+      - 'code/web/src/handsFree/wakeModel.json'
+      - 'code/web/src/handsFree/wakeModel.*.json'
+      # Read by the wake module's unit tests.
+      - 'code/web/src/handsFree/commandGrammar.json'
+      - 'code/web/src/handsFree/commandGrammar.*.json'
       - '.github/workflows/android-compile-check.yml'
 
 permissions:
@@ -63,10 +75,96 @@ jobs:
       - name: Build, lint and unit tests
         run: ./gradlew --no-daemon assembleDebug lintDebug testDebugUnitTest
         working-directory: code/mobile/android
+      - name: The default APK has no wake word service (no microphone foreground service, no Vosk)
+        run: |
+          set -euo pipefail
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$aapt2" dump permissions "$apk" | tee "$RUNNER_TEMP/default-permissions.txt"
+          "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/default-manifest.txt"
+          unzip -l "$apk" > "$RUNNER_TEMP/default-files.txt"
+          if grep -q 'FOREGROUND_SERVICE_MICROPHONE' "$RUNNER_TEMP/default-permissions.txt"; then
+            echo "::error::The default APK declares FOREGROUND_SERVICE_MICROPHONE"; exit 1
+          fi
+          if grep -q 'LottiesWakeService' "$RUNNER_TEMP/default-manifest.txt"; then
+            echo "::error::The default APK declares the wake word service"; exit 1
+          fi
+          if grep -Eq 'libvosk\.so|libjnidispatch\.so' "$RUNNER_TEMP/default-files.txt"; then
+            echo "::error::The default APK carries Vosk or JNA"; exit 1
+          fi
+          # Its web bundle has no wake word code either (VITE_WAKE_WORD off: the storage keys and the report format).
+          # (grep -c reads to the end: a grep -q would stop unzip early, which pipefail reports as a failure.)
+          hits="$(unzip -p "$apk" 'assets/public/*' | grep -Eac 'lotties\.wake-word\.|lotties-wake-guided' || true)"
+          if [ "${hits:-0}" != "0" ]; then
+            echo "::error::The default APK's web bundle carries the wake word screens (VITE_WAKE_WORD)"; exit 1
+          fi
+          bytes="$(stat -c %s "$apk")"
+          echo "$bytes" > "$RUNNER_TEMP/default-bytes.txt"
+          {
+            echo "### Default debug APK: $bytes bytes"
+            echo '```'
+            grep -i 'permission' "$RUNNER_TEMP/default-permissions.txt" | sort
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+        working-directory: code/mobile/android
       - name: Upload the debug APK (install it on an emulator or phone, docs/ANDROID-EMULATOR.md)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android-debug-apk
+          path: code/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      # The owner's device test APK (docs/ANDROID-WAKE-TEST.md) needs the screens too: only this artifact's web bundle is
+      # built with VITE_WAKE_WORD=true. The default APK above, code/web/.env.native and the store builds
+      # (mobile-release.yml, which checks its bundle) keep it off.
+      - name: Rebuild the web app with the wake word screens (VITE_WAKE_WORD=true, wake word debug APK only)
+        env:
+          VITE_OIDC_CLIENT_ID: ${{ vars.LOTTIES_OIDC_CLIENT_ID || 'compile-check' }}
+          VITE_WAKE_WORD: 'true'
+        run: |
+          set -euo pipefail
+          npm run build:web
+          npm run sync -- android
+        working-directory: code/mobile
+      - name: Build, lint and unit-test the app with the wake word service (LOTTIES_WAKE_WORD=true)
+        run: ./gradlew --no-daemon -PLOTTIES_WAKE_WORD=true :app:assembleDebug :app:lintDebug :app:testDebugUnitTest :wake:testDebugUnitTest
+        working-directory: code/mobile/android
+      - name: The wake word APK has the service, its permission and Vosk
+        run: |
+          set -euo pipefail
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$aapt2" dump permissions "$apk" > "$RUNNER_TEMP/wake-permissions.txt"
+          "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > "$RUNNER_TEMP/wake-manifest.txt"
+          unzip -l "$apk" > "$RUNNER_TEMP/wake-files.txt"
+          grep -q 'FOREGROUND_SERVICE_MICROPHONE' "$RUNNER_TEMP/wake-permissions.txt"
+          grep -q 'LottiesWakeService' "$RUNNER_TEMP/wake-manifest.txt"
+          grep -q 'libvosk\.so' "$RUNNER_TEMP/wake-files.txt"
+          # Its web bundle has the wake word screens (the rebuild above with VITE_WAKE_WORD=true).
+          hits="$(unzip -p "$apk" 'assets/public/*' | grep -Eac 'lotties\.wake-word\.|lotties-wake-guided' || true)"
+          [ "${hits:-0}" != "0" ] || { echo "::error::The wake word APK's web bundle has no wake word screens"; exit 1; }
+          # JNA's copies for ABIs no phone of the app runs are excluded (app/build.gradle packaging).
+          if grep -Eq 'lib/(armeabi|mips|mips64)/' "$RUNNER_TEMP/wake-files.txt"; then
+            echo "::error::The wake word APK carries armeabi, mips or mips64 native libraries"; exit 1
+          fi
+          bytes="$(stat -c %s "$apk")"
+          default="$(cat "$RUNNER_TEMP/default-bytes.txt")"
+          {
+            echo "### Wake word debug APK: $bytes bytes ($((bytes - default)) more than the default)"
+            echo 'Permissions added by the flag:'
+            echo '```'
+            diff <(grep -i 'permission' "$RUNNER_TEMP/default-permissions.txt" | sort) <(grep -i 'permission' "$RUNNER_TEMP/wake-permissions.txt" | sort) || true
+            echo '```'
+            echo 'Native libraries by ABI:'
+            echo '```'
+            grep -E 'lib/.*\.so' "$RUNNER_TEMP/wake-files.txt" | awk '{print $1, $4}' | sort -k2
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+        working-directory: code/mobile/android
+      - name: Upload the wake word debug APK (owner device checks, docs/design/51-wake-word.md task T6)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: android-debug-apk-wake-word
           path: code/mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
@@ -78,5 +176,7 @@ jobs:
           path: |
             code/mobile/android/app/build/reports/
             code/mobile/android/app/build/test-results/
+            code/mobile/android/wake/build/reports/
+            code/mobile/android/wake/build/test-results/
           if-no-files-found: ignore
           retention-days: 7

@@ -109,6 +109,42 @@ describe('generated third-party credits', () => {
     }
   });
 
+  it('keeps the native notices of the Android wake word builds, with their license texts', async () => {
+    const { nativeNoticesMd } = await import('../../scripts/credits-lib.mjs');
+    const native = readJson(join(webDir, 'src', 'credits', 'native-notices.json')) as never as {
+      title: string;
+      intro: string;
+      items: {
+        name: string;
+        version: string;
+        license: string;
+        source: string;
+        text: string | null;
+      }[];
+    };
+    const notices = read(join(root, 'THIRD_PARTY_NOTICES.md')).replace(/\r\n/g, '\n');
+    expect(notices, REGENERATE).toContain(nativeNoticesMd(native));
+    // What libvosk.so and libjnidispatch.so are built from (vosk-android 0.3.75 build-vosk.sh, JNA 5.18.1).
+    const names = native.items.map((item) => item.name).join('\n');
+    for (const part of [
+      'Vosk',
+      'Kaldi',
+      'OpenFst',
+      'OpenBLAS',
+      'CLAPACK',
+      'libf2c',
+      'JNA',
+      'libffi',
+    ]) {
+      expect(names).toContain(part);
+    }
+    // Every non-Apache license has its text reproduced (Apache-2.0's is above, with the npm packages).
+    for (const item of native.items.filter((i) => !i.license.startsWith('Apache-2.0'))) {
+      expect(item.text, item.name).toBeTruthy();
+    }
+    expect(native.items.find((i) => i.name.startsWith('libffi'))?.text).toContain('Anthony Green');
+  });
+
   it('has text in both languages for every curated credit', () => {
     for (const item of CURATED_CREDITS) {
       expect(enCatalog.credits.curated, item.id).toHaveProperty(item.id);

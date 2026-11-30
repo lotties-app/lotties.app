@@ -72,8 +72,9 @@ Compose reads `.env` from the repository root.
 | `VITE_PRIVACY_CONTROLLER_NAME` | web build | before a store submission | The controller (person or company) the privacy policy names; empty = "the Lotties project maintainers". See "Privacy policy" |
 | `VITE_PRIVACY_CONTACT_EMAIL` | web build | before a store submission | Contact address for privacy requests (a plain email, shown as a `mailto:` link); empty = the GitHub issue tracker and private reports |
 | `VITE_PRIVACY_DPO` | web build | before a store submission | The encarregado (DPO) contact: a name, an email or both; empty = "the contact above" |
-| `WAKE_MODEL` | web build | no (empty) | `true` makes the web image serve the wake word mode's speech model (31 MB, downloaded and verified during the image build); empty = no model, nothing downloaded; any other value stops the build. See "Wake word model" |
-| `WAKE_MODEL_URL` | web build | no (empty) | An https mirror of the same file, used instead of alphacephei.com; checked against the same pin. See "Wake word model" |
+| `WAKE_MODEL` | web build | no (empty) | `true` makes the web image serve the wake word mode's speech models, pt-BR (31 MB) and English (39 MB), downloaded and verified during the image build; empty = no model, nothing downloaded; any other value stops the build. See "Wake word model" |
+| `WAKE_MODEL_URL` | web build | no (empty) | An https mirror of the pt-BR file, used instead of alphacephei.com; checked against the same pin. See "Wake word model" |
+| `WAKE_MODEL_EN_URL` | web build | no (empty) | An https mirror of the English file, used instead of alphacephei.com; checked against the same pin. See "Wake word model" |
 | `WEB_PORT` | compose | no (8080) | Host port of the web container |
 | `OIDC_ORIGIN` | web runtime | no | Overrides the CSP OIDC origin derived from `VITE_OIDC_AUTHORITY` |
 | `API_UPSTREAM` | web runtime | no (`api:8080`) | `host:port` nginx proxies `/api/` to; resolved per request, so nginx starts even when it does not exist |
@@ -164,41 +165,46 @@ Cry monitor files (docs/design/35-cry-engine.md section 4): the cry monitor is s
 ### Wake word model
 
 The experimental wake word mode of the phone apps (docs/design/51-wake-word.md; the app side is not built yet) listens
-for "lótis" with the Vosk speech model `vosk-model-small-pt-0.3` (Apache-2.0, 32,453,112 bytes, by Alpha Cephei). The
-apps never bundle it: they download it from the Lotties server only when someone turns the mode on (design 51 Q10), so
-the web image is what serves it.
+with a Vosk speech model by Alpha Cephei, one per language (`src/handsFree/wakeLanguages.json`): for "lótis" in pt-BR
+`vosk-model-small-pt-0.3` (Apache-2.0, 32,453,112 bytes), for "Lotties" in English `vosk-model-small-en-us-0.15`
+(Apache-2.0, 41,205,931 bytes; design 51 section 16). The apps never bundle them: they download the model of the
+person's language from the Lotties server only when someone turns the mode on (design 51 Q10), so the web image is what
+serves them.
 
 - **Off by default.** With `WAKE_MODEL` empty (compose, `--build-arg`, `deploy/homelab/.env`) the image serves no model
   and its build downloads nothing; a self-hosted server without it simply has no wake word model to offer. `WAKE_MODEL=true`
-  turns it on; any other value stops the build (the home lab script also accepts `false`).
-- **Pinned, fail closed.** `src/handsFree/wakeModel.json` holds the upstream URL, the size and MD5 that Alpha Cephei
-  publishes (`https://alphacephei.com/vosk/models/model-list.json`; they publish no SHA-256) and the SHA-256 Lotties
-  pins. The pin comes from the `Wake model check` workflow, which downloads the file, checks the published size and MD5,
-  and prints the SHA-256 it computed. With `WAKE_MODEL=true` the Dockerfile's `wake-model` stage runs
-  `node scripts/fetch-wake-model.mjs --out /out`, which refuses an unpinned model and stops the build on a download
-  failure or on any size, MD5 or SHA-256 mismatch. The file is never in the repository and never in the build context.
+  turns both on; any other value stops the build (the home lab script also accepts `false`).
+- **Pinned, fail closed.** `src/handsFree/wakeModel.json` (pt-BR) and `src/handsFree/wakeModel.en.json` (English) hold
+  the upstream URL, the size and MD5 that Alpha Cephei publishes (`https://alphacephei.com/vosk/models/model-list.json`;
+  they publish no SHA-256) and the SHA-256 Lotties pins. Each pin comes from the `Wake model check` workflow, which
+  downloads the file, checks the published size and MD5, and prints the SHA-256 it computed. With `WAKE_MODEL=true` the
+  Dockerfile's `wake-model` stage runs `node scripts/fetch-wake-model.mjs --out /out --language pt-BR` and then
+  `--language en`, which refuse an unpinned model and stop the build on a download failure or on any size, MD5 or
+  SHA-256 mismatch. The files are never in the repository and never in the build context.
 - **Outside the app bundle.** The stage is separate from the Vite build and its output is copied straight into nginx at
-  `/usr/share/nginx/html/models/wake/`, so `code/web/dist` (which the phone apps ship) never contains it and the service
-  worker never precaches it (it is not in the build output, and `models/**` is in `globIgnores` anyway).
-- **Served path and headers.** `/models/wake/vosk-model-small-pt-0.3-<first 12 hex digits of the SHA-256>.zip`
-  (`wakeModelPath` in `src/handsFree/wakeConfig.ts`; with today's pin `vosk-model-small-pt-0.3-6e1ce909032e.zip`):
-  a new pin is a new path, so nginx serves it
+  `/usr/share/nginx/html/models/wake/`, so `code/web/dist` (which the phone apps ship) never contains them and the
+  service worker never precaches them (they are not in the build output, and `models/**` is in `globIgnores` anyway).
+- **Served paths and headers.** `/models/wake/<model name>-<first 12 hex digits of its SHA-256>.zip` (`wakeModelPath`
+  in `src/handsFree/wakeConfig.ts`; with today's pins `vosk-model-small-pt-0.3-6e1ce909032e.zip` and
+  `vosk-model-small-en-us-0.15-30f26242c4eb.zip`): a new pin is a new path, so nginx serves each
   `Cache-Control: public, max-age=31536000, immutable`, as `application/zip`, with an ETag, with byte ranges (a phone
   can resume a download) and without gzip. A missing file is a 404 (the `/models/` block), never the app shell. A
   reverse proxy or CDN in front must pass `/models/` through and keep `Range` requests working.
 - **When alphacephei.com is down.** Only a build with `WAKE_MODEL=true` and a cold cache needs it (the stage is cached
-  until the script, the pin or the arguments change). The build then fails with the reason; either build again later,
+  until the script, the pins or the arguments change). The build then fails with the reason; either build again later,
   build with `WAKE_MODEL` empty (the mode then has no model to download, nothing else changes), or set `WAKE_MODEL_URL`
-  to an https mirror of the same file (it must match the same size, MD5 and SHA-256).
-- **Image size.** About 31 MB more in one layer (32,453,112 bytes; a zip does not compress further). Nothing changes
-  with `WAKE_MODEL` empty.
-- **Home lab.** `deploy/homelab/deploy.sh` passes `WAKE_MODEL` and `WAKE_MODEL_URL` from `deploy/homelab/.env`;
-  `WAKE_MODEL=true` is part of the web image tag, so turning it on rebuilds the web image once (leaving it off keeps
-  the tags images had before this setting existed).
-- **Changing the pin or the wake words.** Edit `src/handsFree/wakeModel.json` or `src/handsFree/wakeConfig.json` in a
-  pull request: the `Wake model check` workflow runs, verifies the file and fails on any wake spelling, `[unk]`
-  handling or yes/no word that is not in the model's vocabulary, printing every miss.
-- **Privacy.** Downloading the file is an ordinary static request to the web container, logged like any other (design
+  (pt-BR) and `WAKE_MODEL_EN_URL` (English) to https mirrors of the same files (each must match its size, MD5 and
+  SHA-256).
+- **Image size.** About 70 MB more in one layer (32,453,112 + 41,205,931 bytes; a zip does not compress further).
+  Nothing changes with `WAKE_MODEL` empty.
+- **Home lab.** `deploy/homelab/deploy.sh` passes `WAKE_MODEL`, `WAKE_MODEL_URL` and `WAKE_MODEL_EN_URL` from
+  `deploy/homelab/.env`; `WAKE_MODEL=true` is part of the web image tag, so turning it on rebuilds the web image once
+  (leaving it off keeps the tags images had before this setting existed); the mirrors are not part of the tag.
+- **Changing a pin or the wake words.** Edit a pin or a wake config (`src/handsFree/wakeConfig.json`,
+  `src/handsFree/wakeConfig.en.json`) in a pull request: the `Wake model check` workflow runs, verifies every file and
+  fails on any wake spelling, `[unk]` handling, distractor, yes/no or command grammar word that is not in its model's
+  vocabulary, printing every miss.
+- **Privacy.** Downloading a file is an ordinary static request to the web container, logged like any other (design
   33 row 18); no account, baby or device data goes with it, and it reaches no one but the reverse proxy every request
   already passes through (Cloudflare on lotties.app): Alpha Cephei is contacted only by the image build.
 

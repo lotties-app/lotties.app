@@ -1,0 +1,404 @@
+{
+  "_doc": "English vectors of the wake word mode (docs/design/51-wake-word.md sections 5, 6.1 and 16; parser handsFree/wakeParser.ts, run by wakeEnglish.test.ts). The person says \"Lotties\"; `prefixes` are every wake form and recogniser spelling (from wakeConfig.en.json `recognized`, the wake phrases \"lot ease\", openers, ask forms, polite forms and request verbs), stripped at the start only, each said before every entry of `commands` and giving the same result. `cases`: single phrases. `nBest`: the recogniser's alternatives, best first, the index of the one that decides and the amounts the list names (tier B when they disagree). Expectations: a command (an object with `kind`), a session control (`{\"session\": \"stop\"}`), or an outcome that does nothing (`needs_amount`, `out_of_range`, `ambiguous`, `not_understood` with an optional `reason`). Amounts are ml (storage); `units: us` reads a bare number as ounces. Synthetic text only.",
+  "prefixes": [
+    "",
+    "lotties ",
+    "Lotties, ",
+    "Lottie's, ",
+    "lottie ",
+    "Lotty, ",
+    "lotty's ",
+    "Lottys ",
+    "lotti, ",
+    "Lottis ",
+    "Lottes, ",
+    "Lotus, ",
+    "lot ease ",
+    "Lot ease, ",
+    "lotties lotties ",
+    "hey lotties, ",
+    "Hey Lottie, ",
+    "ok lotties ",
+    "Okay Lotties, ",
+    "hi lotties ",
+    "ask lotties ",
+    "ask lotties to log ",
+    "Ask Lottie to record ",
+    "ask lotties to note that ",
+    "tell lotties ",
+    "Tell Lotties, ",
+    "lotties, log ",
+    "lotties, add ",
+    "lotties, record ",
+    "lotties, mark ",
+    "lotties, note that ",
+    "Lotties, log that ",
+    "lotties, please log ",
+    "lotties, can you log ",
+    "Lotties, could you please add ",
+    "lotties would you record ",
+    "can you log ",
+    "please log ",
+    "log ",
+    "note that ",
+    "to log "
+  ],
+  "commands": [
+    {
+      "id": "we-01",
+      "text": "bottle of 120 ml",
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null }
+    },
+    {
+      "id": "we-02",
+      "text": "a bottle of 90 milliliters",
+      "expect": { "kind": "bottle", "amountMl": 90, "content": null }
+    },
+    {
+      "id": "we-03",
+      "text": "bottle of one hundred twenty",
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null }
+    },
+    {
+      "id": "we-04",
+      "text": "bottle of one hundred and twenty",
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null }
+    },
+    {
+      "id": "we-05",
+      "text": "120 ml bottle",
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null }
+    },
+    {
+      "id": "we-06",
+      "units": "us",
+      "text": "a four ounce bottle",
+      "expect": { "kind": "bottle", "amountMl": 118, "content": null }
+    },
+    {
+      "id": "we-07",
+      "units": "us",
+      "text": "bottle of 4 ounces",
+      "expect": { "kind": "bottle", "amountMl": 118, "content": null }
+    },
+    {
+      "id": "we-08",
+      "units": "us",
+      "text": "bottle of 4 and a half ounces",
+      "expect": { "kind": "bottle", "amountMl": 133, "content": null }
+    },
+    {
+      "id": "we-09",
+      "text": "bottle of 120 ml of formula",
+      "expect": { "kind": "bottle", "amountMl": 120, "content": "formula" }
+    },
+    {
+      "id": "we-10",
+      "text": "bottle of 90 ml of breast milk",
+      "expect": { "kind": "bottle", "amountMl": 90, "content": "breast_milk" }
+    },
+    {
+      "id": "we-11",
+      "text": "she drank 90 ml",
+      "expect": { "kind": "bottle", "amountMl": 90, "content": null }
+    },
+    {
+      "id": "we-12",
+      "units": "us",
+      "text": "she had 4 ounces",
+      "expect": { "kind": "bottle", "amountMl": 118, "content": null }
+    },
+    {
+      "id": "we-13",
+      "text": "she finished a 150 ml bottle",
+      "expect": { "kind": "bottle", "amountMl": 150, "content": null }
+    },
+    {
+      "id": "we-14",
+      "text": "bottle of 350 ml",
+      "expect": { "kind": "bottle", "amountMl": 350, "content": null }
+    },
+    {
+      "id": "we-15",
+      "text": "bottle of 15 ml",
+      "expect": { "kind": "bottle", "amountMl": 15, "content": null }
+    },
+    { "id": "we-16", "text": "left breast", "expect": { "kind": "nursing_start", "side": "left" } },
+    {
+      "id": "we-17",
+      "text": "right breast",
+      "expect": { "kind": "nursing_start", "side": "right" }
+    },
+    {
+      "id": "we-18",
+      "text": "start nursing on the left",
+      "expect": { "kind": "nursing_start", "side": "left" }
+    },
+    {
+      "id": "we-19",
+      "text": "started breastfeeding on the right",
+      "expect": { "kind": "nursing_start", "side": "right" }
+    },
+    { "id": "we-20", "text": "stop nursing", "expect": { "kind": "nursing_stop" } },
+    { "id": "we-21", "text": "done nursing", "expect": { "kind": "nursing_stop" } },
+    { "id": "we-22", "text": "fell asleep", "expect": { "kind": "sleep_start" } },
+    { "id": "we-23", "text": "she fell asleep", "expect": { "kind": "sleep_start" } },
+    { "id": "we-24", "text": "the baby went to sleep", "expect": { "kind": "sleep_start" } },
+    { "id": "we-25", "text": "she went down for a nap", "expect": { "kind": "sleep_start" } },
+    { "id": "we-26", "text": "woke up", "expect": { "kind": "sleep_end" } },
+    { "id": "we-27", "text": "she woke up", "expect": { "kind": "sleep_end" } },
+    { "id": "we-28", "text": "wet diaper", "expect": { "kind": "diaper", "diaper": "wet" } },
+    { "id": "we-29", "text": "dirty diaper", "expect": { "kind": "diaper", "diaper": "dirty" } },
+    {
+      "id": "we-30",
+      "text": "wet and dirty diaper",
+      "expect": { "kind": "diaper", "diaper": "both" }
+    },
+    { "id": "we-31", "text": "poopy nappy", "expect": { "kind": "diaper", "diaper": "dirty" } },
+    { "id": "we-32", "text": "she peed", "expect": { "kind": "diaper", "diaper": "wet" } },
+    { "id": "we-33", "text": "she pooped", "expect": { "kind": "diaper", "diaper": "dirty" } },
+    {
+      "id": "we-34",
+      "text": "changed a wet diaper",
+      "expect": { "kind": "diaper", "diaper": "wet" }
+    },
+    { "id": "we-35", "text": "when was the last feed", "expect": { "kind": "ask_last_feed" } },
+    { "id": "we-36", "text": "how much milk today", "expect": { "kind": "ask_milk_today" } },
+    { "id": "we-37", "text": "undo", "expect": { "kind": "undo" } },
+    { "id": "we-38", "text": "undo that", "expect": { "kind": "undo" } },
+    { "id": "we-39", "text": "cancel that", "expect": { "kind": "undo" } },
+    {
+      "id": "we-40",
+      "text": "pause the nursing",
+      "expect": { "kind": "pause", "target": "nursing" }
+    },
+    { "id": "we-41", "text": "resume the nap", "expect": { "kind": "resume", "target": "sleep" } },
+    {
+      "id": "we-42",
+      "text": "pause the bottle",
+      "expect": { "kind": "pause", "target": "bottle" }
+    },
+    { "id": "we-43", "text": "stop listening", "expect": { "session": "stop" } },
+    { "id": "we-44", "text": "pause listening", "expect": { "session": "pause" } },
+    { "id": "we-45", "text": "stop listening please", "expect": { "session": "stop" } }
+  ],
+  "cases": [
+    {
+      "id": "wec-01",
+      "text": "lotties, she is sleeping",
+      "expect": { "outcome": "not_understood", "reason": "state" }
+    },
+    {
+      "id": "wec-02",
+      "text": "lotties, log 5 ml",
+      "expect": { "outcome": "not_understood", "reason": "bottle_word" }
+    },
+    {
+      "id": "wec-03",
+      "text": "she pooped lotties",
+      "expect": { "outcome": "not_understood", "reason": "unknown_word" }
+    },
+    {
+      "id": "wec-04",
+      "text": "wet diaper, lottie",
+      "expect": { "outcome": "not_understood", "reason": "unknown_word" }
+    },
+    {
+      "id": "wec-05",
+      "text": "lotties, can you believe she pooped",
+      "expect": { "outcome": "not_understood" }
+    },
+    {
+      "id": "wec-06",
+      "text": "lotties, please, she pooped",
+      "expect": { "kind": "diaper", "diaper": "dirty" }
+    },
+    {
+      "id": "wec-07",
+      "text": "lotties, she pooped please",
+      "expect": { "kind": "diaper", "diaper": "dirty" }
+    },
+    {
+      "id": "wec-08",
+      "text": "lotties can you please log a wet diaper",
+      "expect": { "kind": "diaper", "diaper": "wet" }
+    },
+    {
+      "id": "wec-09",
+      "text": "could you log a bottle of 120 ml",
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null }
+    },
+    { "id": "wec-10", "text": "lotties, log that she woke up", "expect": { "kind": "sleep_end" } },
+    {
+      "id": "wec-11",
+      "text": "ask lottie to note that she fell asleep",
+      "expect": { "kind": "sleep_start" }
+    },
+    {
+      "id": "wec-12",
+      "text": "lotties, change the dirty diaper",
+      "expect": { "outcome": "not_understood", "reason": "instruction" }
+    },
+    {
+      "id": "wec-13",
+      "text": "lotties, she woke up right",
+      "expect": { "outcome": "not_understood", "reason": "question" }
+    },
+    {
+      "id": "wec-14",
+      "text": "lotties, bottle of 120 ml of",
+      "expect": { "outcome": "not_understood", "reason": "cut_short" }
+    },
+    {
+      "id": "wec-15",
+      "text": "lotties, gave her 30 of formula",
+      "expect": { "outcome": "not_understood", "reason": "formula_dose" }
+    },
+    {
+      "id": "wec-16",
+      "text": "lotties, 120 ml of formula left",
+      "expect": { "outcome": "not_understood", "reason": "report" }
+    },
+    {
+      "id": "wec-17",
+      "text": "lotties, bottle of 1.20",
+      "expect": { "outcome": "not_understood", "reason": "invalid_number" }
+    },
+    {
+      "id": "wec-18",
+      "text": "lotties, she took 60 ml of tylenol",
+      "expect": { "outcome": "not_understood", "reason": "medication" }
+    },
+    {
+      "id": "wec-19",
+      "text": "lotties, stop listening to music",
+      "expect": { "outcome": "not_understood" }
+    },
+    { "id": "wec-20", "text": "lot ease, she woke up", "expect": { "kind": "sleep_end" } },
+    {
+      "id": "wec-21",
+      "text": "lot ease lot ease wet diaper",
+      "expect": { "kind": "diaper", "diaper": "wet" }
+    },
+    {
+      "id": "wec-22",
+      "running": { "nursing": true },
+      "text": "lotties, stop",
+      "expect": { "outcome": "not_understood", "reason": "bare_stop" }
+    },
+    {
+      "id": "wec-23",
+      "running": { "sleep": true },
+      "text": "lotties, done",
+      "expect": { "outcome": "not_understood", "reason": "bare_stop" }
+    },
+    {
+      "id": "wec-24",
+      "text": "lotties, yes",
+      "expect": { "outcome": "not_understood", "reason": "no_intent" }
+    },
+    {
+      "id": "wec-25",
+      "text": "lotties, bottle of 120 ml, right?",
+      "expect": { "outcome": "not_understood", "reason": "question" }
+    },
+    { "id": "wec-26", "text": "lotties, a bottle", "expect": { "outcome": "needs_amount" } },
+    { "id": "wec-27", "text": "lotties, can you", "expect": { "outcome": "not_understood" } },
+    { "id": "wec-28", "text": "lotties, please", "expect": { "outcome": "not_understood" } },
+    {
+      "id": "wec-29",
+      "text": "lotties, she drank 20 ml",
+      "expect": { "outcome": "not_understood", "reason": "bottle_word" }
+    },
+    {
+      "id": "wec-30",
+      "text": "lotties, gave her 90 ml",
+      "expect": { "outcome": "not_understood", "reason": "bottle_word" }
+    },
+    {
+      "id": "wec-31",
+      "units": "us",
+      "text": "lotties, bottle of 4",
+      "expect": { "kind": "bottle", "amountMl": 118, "content": null }
+    },
+    {
+      "id": "wec-32",
+      "text": "lotties, two bottles of 120",
+      "expect": { "outcome": "not_understood", "reason": "ambiguous_amount" }
+    },
+    { "id": "wec-33", "text": "lotties, right side", "expect": { "outcome": "not_understood" } },
+    { "id": "wec-34", "text": "a lot ease wet diaper", "expect": { "outcome": "not_understood" } }
+  ],
+  "nBest": [
+    {
+      "id": "wen-01",
+      "alternatives": ["bottle of 120 ml", "bottle of 120 ml"],
+      "index": 0,
+      "amountsMl": [120],
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null }
+    },
+    {
+      "id": "wen-02",
+      "alternatives": ["bottle of 120 ml", "bottle of 220 ml"],
+      "index": 0,
+      "amountsMl": [120, 220],
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null }
+    },
+    {
+      "id": "wen-03",
+      "alternatives": ["wet diaper", "wet diaper give her tylenol"],
+      "index": 1,
+      "amountsMl": [],
+      "expect": { "outcome": "not_understood", "reason": "medication" }
+    },
+    {
+      "id": "wen-04",
+      "alternatives": ["bottle of 120 ml", "bottle of 120 ml with zorvatex"],
+      "index": 1,
+      "amountsMl": [120],
+      "expect": { "outcome": "not_understood", "reason": "alternatives_disagree" }
+    },
+    {
+      "id": "wen-05",
+      "alternatives": ["wet diaper", "hmm"],
+      "index": 0,
+      "amountsMl": [],
+      "expect": { "kind": "diaper", "diaper": "wet" }
+    },
+    {
+      "id": "wen-06",
+      "alternatives": ["wet diaper", "give her 5"],
+      "index": 1,
+      "amountsMl": [],
+      "expect": { "outcome": "not_understood", "reason": "alternatives_disagree" }
+    },
+    {
+      "id": "wen-07",
+      "alternatives": ["lotties, stop listening", "lottie stop listening"],
+      "index": 0,
+      "amountsMl": [],
+      "expect": { "session": "stop" }
+    },
+    {
+      "id": "wen-08",
+      "alternatives": ["she fell asleep", "she didn't fall asleep"],
+      "index": 1,
+      "amountsMl": [],
+      "expect": { "outcome": "not_understood", "reason": "negation" }
+    },
+    {
+      "id": "wen-09",
+      "alternatives": ["lotties, wet diaper", "lotties, dirty diaper"],
+      "index": 1,
+      "amountsMl": [],
+      "expect": { "outcome": "not_understood", "reason": "alternatives_disagree" }
+    },
+    {
+      "id": "wen-10",
+      "alternatives": ["wet diaper", "used zorvatex on her"],
+      "index": 1,
+      "amountsMl": [],
+      "expect": { "outcome": "not_understood", "reason": "alternatives_disagree" }
+    }
+  ]
+}

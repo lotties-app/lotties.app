@@ -153,4 +153,6 @@ const STRICT_CHANGES: string[] = [
   'en-run-02',
   'hf-34',
   'hf-52',
+  // "A madeira de 100 de leite materno": "madeira" is read only by tap and speak (tapParser.ts `tapHeard`).
+  'hf-81',
 ];

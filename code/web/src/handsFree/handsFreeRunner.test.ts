@@ -153,7 +153,7 @@ describe('runHeard', () => {
       },
       { now: () => at(-60), newId: () => 'person-sleep' },
     );
-    const run = await say('acordou', 0);
+    const run = await say('fim do sono', 0);
     expect(run.outcome).toMatchObject({ code: 'sleep_ended', minutes: 50 });
     const stopped = await db.events.get(started.id);
     expect(stopped?.endedAt).toBe(T0.toISOString());
@@ -208,8 +208,8 @@ describe('undo', () => {
   });
 
   it('never reverts a stop, nor the entry before it', async () => {
-    await say('dormiu', 0);
-    await say('acordou', 30);
+    await say('início do sono', 0);
+    await say('fim do sono', 30);
     expect((await undo(31)).outcome.code).toBe('undo_stop');
     expect((await live()).every((e) => e.deletedAt === null)).toBe(true);
     expect(await live()).toHaveLength(2);
@@ -252,8 +252,8 @@ describe('undo', () => {
       'undo_expired',
     );
 
-    await say('dormiu', 62);
-    await say('acordou', 90);
+    await say('início do sono', 62);
+    await say('fim do sono', 90);
     vi.resetModules();
     const afterStop = await import('./handsFreeRunner');
     expect((await afterStop.runCommand(db, { kind: 'undo' }, context(91))).outcome.code).toBe(

@@ -10,19 +10,22 @@
       "siri": "Siri",
       "alexa": "Alexa",
       "android": "Android",
-      "handsfree": "Mãos livres"
+      "handsfree": "Mãos livres",
+      "wake": "Palavra de ativação"
     },
     "status": {
       "siri": "Só no iPhone, no app Lotties: conecte a Siri antes em Configurações, Assistentes de voz. A Siri entende só as frases abaixo, terminadas em “no Lotties”; as outras ações ficam no app Atalhos.",
       "alexa": "Funciona nos aparelhos Alexa e no app Alexa quando a skill do Lotties estiver disponível para você e você vincular a sua conta do Lotties no app Alexa. O painel noturno precisa de um Echo com tela.",
       "android": "Só no Android, no app Lotties: conecte a voz antes em Configurações, Assistentes de voz. Toque e segure o ícone do Lotties para ver estes atalhos, ou adicione um à tela inicial. Dizer “Ok Google, abrir xixi no Lotties” depende do Google e não está confirmado; nos celulares em que o Gemini substituiu o Google Assistente, pode não funcionar.",
-      "handsfree": "Experimental, só nos apps de iPhone e Android: ligue em Ajustes, Experimental, Mãos livres. A fala é reconhecida no celular e funciona sem internet. Ainda não testado em celulares de verdade: o Lotties pode entender errado, então confira o que ele mostra."
+      "handsfree": "Experimental, só nos apps de iPhone e Android: ligue em Ajustes, Experimental, Mãos livres. A fala é reconhecida no celular e funciona sem internet. Ainda não testado em celulares de verdade: o Lotties pode entender errado, então confira o que ele mostra.",
+      "wake": "Experimental, só no app de Android, nas versões que o têm: ligue em Ajustes, Experimental, Mãos livres, Ouvir “lótis”. Ele ouve o tempo todo enquanto estiver ligado, com a tela bloqueada também, e funciona offline. Ainda não testado em celulares de verdade: o Lotties pode entender errado, então confira o que ele anotou."
     },
     "start": {
       "siri": "Diga “E aí, Siri” (ou segure o botão lateral) e depois a frase. A Siri pergunta os números, como ml, minutos ou temperatura, depois da frase.",
       "alexa": "Diga “Alexa, abrir lotes” e depois a frase. A frase inteira de uma vez (“Alexa, peça ao lotes: o bebê dormiu”) é reconhecida com menos frequência.",
       "android": "Toque em um atalho. Quando precisa de uma escolha (quantidade, atividade, pergunta), o Lotties mostra uma lista, depois mostra a resposta e a lê em voz alta. Pelo Google Assistente, um registro pede um toque para confirmar.",
-      "handsfree": "Em Agora, toque em Mãos livres, depois em Tocar para falar, e fale uma coisa. Ele registra na hora para o bebê da tela e mostra o que fez, com Desfazer. Nada é falado de volta."
+      "handsfree": "Em Agora, toque em Mãos livres, depois em Tocar para falar, e fale uma coisa. Ele registra na hora para o bebê da tela e mostra o que fez, com Desfazer. Nada é falado de volta.",
+      "wake": "Diga “lótis” e depois o comando, de uma vez ou depois do sinal sonoro. O celular responde com uma frase curta (ou um sinal sonoro à noite)."
     },
     "labels": {
       "say": "Diga",
@@ -34,7 +37,8 @@
       "log": "Registrar",
       "ask": "Perguntar",
       "undo": "Desfazer",
-      "medication": "Remédios"
+      "medication": "Remédios",
+      "listening": "Escuta"
     },
     "safety": {
       "title": "Bom saber",
@@ -50,7 +54,12 @@
       "handsFreeUndo": "O “desfazer” dele é o único comando de voz que remove um registro: só o último registro dele mesmo, feito neste celular nos últimos 60 minutos, e só se ninguém o mudou.",
       "handsFreeOffline": "Funciona sem internet: o que ele registra fica salvo no celular e é sincronizado depois, marcado como “Adicionado por Mãos livres”.",
       "handsFreeExperimental": "Experimental e ainda não testado em celulares de verdade: confira o que ele mostra depois de cada comando.",
-      "handsFreeStrict": "Fale só o comando, como está escrito aqui. Uma frase com outras palavras (um nome, uma história, um remédio), uma descrição como “ela está dormindo”, um comentário como “muito” ou “hoje”, um pedido como “troca a fralda”, ou só “parou” ou “acabou” não registra nada, e a tela diz o que falar no lugar."
+      "handsFreeStrict": "Fale só o comando, como está escrito aqui. Uma frase com outras palavras (um nome, uma história, um remédio), uma descrição como “ela está dormindo”, um comentário como “muito” ou “hoje”, um pedido como “troca a fralda”, só “parou” ou “acabou”, ou uma frase que pode ser uma pergunta feita sem o ponto de interrogação (“dormiu”, “ela acordou”, “fez xixi”, “parou de mamar”) não registra nada, e a tela diz o que falar no lugar.",
+      "wakeAlways": "Enquanto estiver ligado, o microfone ouve o tempo todo, com a tela bloqueada também, e uma notificação mostra isso. Pare no app, na notificação ou por voz.",
+      "wakeAnyone": "Qualquer pessoa perto do celular, e a TV, pode dar um comando: as anotações ficam marcadas “Feito pelo Mãos livres”.",
+      "wakeYes": "Desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum, uma anotação igual a uma feita por qualquer pessoa nos últimos 2 minutos, uma frase que também pode ser pergunta (“ela acordou”: o reconhecimento de fala não escreve ponto de interrogação) ou um comando ouvido em um lugar barulhento só são anotados depois que você diz “sim”.",
+      "wakeSpoken": "As respostas são faladas, curtas, no idioma que você escolheu para a escuta, e nunca dizem o nome do bebê. O que o celular ouviu não é guardado nem enviado.",
+      "wakeExperimental": "Experimental e ainda não testado em celulares de verdade: confira o que ele anotou."
     },
     "say": {
       "siriDiaper": "“Registrar fralda de xixi no Lotties” (xixi, cocô ou os dois). “Registrar fralda no Lotties” ou “Troca de fralda no Lotties” registra uma de xixi.",
@@ -120,17 +129,31 @@
       "androidAsk": "Perguntar sobre o bebê",
       "androidUndo": "Desfazer último registro",
       "handsFreeBottle": "“Mamadeira de 120 ml”, “mamadeira de 60 ml de fórmula”",
-      "handsFreeNursing": "“Peito esquerdo”, “começou no peito direito”",
-      "handsFreeNursingStop": "“Parou de mamar”, “terminou a mamada”",
+      "handsFreeNursing": "“Peito esquerdo”, “começa no peito direito”",
+      "handsFreeNursingStop": "“Fim da mamada”, “terminar a mamada”",
       "handsFreePause": "“Pausar a mamada”, “pausar a mamadeira”, “pausar o sono”, ou “pausa” quando só um cronômetro está em andamento",
       "handsFreeResume": "“Retomar a mamada”, “continuar a mamadeira”, “retomar o sono”, ou “retomar” quando só um cronômetro está em andamento",
-      "handsFreeSleepStart": "“Dormiu”, “pegou no sono”",
-      "handsFreeSleepEnd": "“Acordou”",
+      "handsFreeSleepStart": "“Início do sono”, “começa a soneca”",
+      "handsFreeSleepEnd": "“Fim do sono”, “fim da soneca”",
       "handsFreeDiaper": "“Fralda de xixi”, “fralda de cocô”, “xixi e cocô”",
       "handsFreeLastFeed": "“Quando foi a última mamada”",
       "handsFreeMilkToday": "“Quanto leite hoje”",
       "handsFreeUndo": "“Desfazer”",
-      "handsFreeNoMedication": "Nada: não existe comando de remédio"
+      "handsFreeNoMedication": "Nada: não existe comando de remédio",
+      "wakeBottle": "“Lótis, mamadeira de 120 ml”, “lótis, marque uma mamadeira de 120 ml”",
+      "wakeNursing": "“Lótis, peito esquerdo”, “lótis, começou no peito direito” (este pede um sim antes)",
+      "wakeNursingStop": "“Lótis, marque que parou de mamar”, “lótis, parou de mamar” (este pede um sim antes)",
+      "wakePause": "“Lótis, pausa a mamada”, “lótis, pausa o sono”",
+      "wakeResume": "“Lótis, retoma a mamada”, “lótis, retoma o sono”",
+      "wakeSleepStart": "“Lótis, marque que dormiu”, “lótis, dormiu” (este pede um sim antes)",
+      "wakeSleepEnd": "“Lótis, marque que acordou”, “lótis, acordou” (este pede um sim antes)",
+      "wakeDiaper": "“Lótis, fralda de xixi”, “lótis, fralda de cocô”",
+      "wakeLastFeed": "“Lótis, quando foi a última mamada”",
+      "wakeMilkToday": "“Lótis, quanto leite hoje”",
+      "wakeUndo": "“Lótis, desfazer”",
+      "wakeStopListening": "“Lótis, pare de ouvir”",
+      "wakePauseListening": "“Lótis, pausa a escuta”",
+      "wakeNoMedication": "Nada: não há comando de remédio"
     },
     "actions": {
       "sleepStart": {
@@ -388,6 +411,62 @@
       "handsFreeNoMedication": {
         "does": "Não existe comando de remédio no Mãos livres, de propósito: qualquer coisa sobre remédio ou dose não registra nada. Registre as doses no app.",
         "answer": "Nada registrado (remédios não são registrados por voz)."
+      },
+      "wakeBottle": {
+        "does": "Anota uma mamadeira agora, como o comando do Mãos livres. Uma mamadeira de 20 ml ou menos, acima de 300 ml, com duas quantidades ouvidas, uma mamadeira igual a uma anotada por qualquer pessoa nos últimos 2 minutos, ou uma afirmação como “tomou mamadeira de 120” só é anotada depois que você diz “sim”.",
+        "answer": "Mamadeira de 120 mililitros anotada."
+      },
+      "wakeNursing": {
+        "does": "Começa o cronômetro da mamada no lado dito, ou no lado oposto ao que a última mamada terminou. “Começou no peito direito”, uma afirmação que também pode ser pergunta, pede um “sim” antes.",
+        "answer": "Mamada no peito esquerdo iniciada."
+      },
+      "wakeNursingStop": {
+        "does": "Para a mamada em andamento. “Parou de mamar”, que também pode ser pergunta, ou uma mamada que outra pessoa começou, pede um “sim” antes.",
+        "answer": "Mamada encerrada, depois de 15 minutos."
+      },
+      "wakePause": {
+        "does": "Pausa a mamada, a mamadeira ou o sono em andamento, como o botão Pausar; um cronômetro que outra pessoa começou pede um “sim” antes.",
+        "answer": "Mamada pausada."
+      },
+      "wakeResume": {
+        "does": "Retoma a mamada, a mamadeira ou o sono pausado, como o botão Retomar; um cronômetro que outra pessoa começou pede um “sim” antes.",
+        "answer": "Mamada retomada."
+      },
+      "wakeSleepStart": {
+        "does": "Começa o cronômetro do sono (soneca ou noite, como o app decide). Dito como afirmação, que também pode ser pergunta (“dormiu”, “ela dormiu”), pede um “sim” antes: o reconhecimento de fala não escreve ponto de interrogação.",
+        "answer": "Soneca iniciada."
+      },
+      "wakeSleepEnd": {
+        "does": "Para o sono em andamento e anota o despertar. Dito como afirmação (“acordou”, “ela acordou”), ou para um sono que outra pessoa começou, pede um “sim” antes.",
+        "answer": "Acordou, depois de 1 hora e 15 minutos de sono."
+      },
+      "wakeDiaper": {
+        "does": "Anota uma troca de fralda agora: xixi, cocô ou os dois. “Fez cocô” ou “fez xixi” (pode ser pergunta) e uma fralda igual a uma anotada por qualquer pessoa nos últimos 2 minutos pedem um “sim” antes.",
+        "answer": "Fralda de xixi anotada."
+      },
+      "wakeLastFeed": {
+        "does": "Diz a última mamada pela cópia do registro neste celular.",
+        "answer": "A última mamada foi uma mamadeira de 120 mililitros, às 15:15, há 40 minutos."
+      },
+      "wakeMilkToday": {
+        "does": "Diz quanto leite as mamadeiras terminadas de hoje tinham.",
+        "answer": "Hoje: 340 mililitros de leite tomados, de 360 mililitros preparados."
+      },
+      "wakeUndo": {
+        "does": "Pergunta antes e depois remove a última anotação do Mãos livres neste celular, de até 60 minutos e só se ninguém a mudou.",
+        "answer": "Diga sim para remover a última fralda anotada por voz."
+      },
+      "wakeStopListening": {
+        "does": "Encerra a escuta; comece de novo no app.",
+        "answer": "Parei de ouvir."
+      },
+      "wakePauseListening": {
+        "does": "Pausa a escuta por 30 minutos (a notificação pode retomar).",
+        "answer": "Escuta pausada por 30 minutos."
+      },
+      "wakeNoMedication": {
+        "does": "Não há comando de remédio: qualquer coisa sobre remédio ou dose não anota nada.",
+        "answer": "Remédios não são anotados por voz."
       }
     }
   }

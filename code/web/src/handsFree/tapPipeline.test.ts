@@ -55,7 +55,7 @@ function tapPlanIn(
 ): HandsFreePlan {
   const understood = understand(heard(...alternatives), { ...ctx, locale, units });
   if (!understood.ok) return { outcome: understood.outcome, writes: [], remember: null };
-  return tapGate(planHandsFree(understood.command, ctx), ctx, understood.amountsAgree);
+  return tapGate(planHandsFree(understood.command, ctx), ctx, understood);
 }
 
 const own = { via: 'handsfree' };
@@ -91,8 +91,14 @@ const CORPUS_ALLOWED: Readonly<Record<string, string>> = {};
 
 /** Clean commands an adversarial sentence is heard together with in the n-best list. */
 const CLEAN: Record<SpeechLocale, string[]> = {
-  'pt-BR': ['mamadeira de 120', 'fralda de xixi', 'dormiu', 'peito direito', 'parou de mamar'],
-  en: ['bottle of 120 ml', 'wet diaper', 'fell asleep', 'stop nursing'],
+  'pt-BR': [
+    'mamadeira de 120',
+    'fralda de xixi',
+    'início do sono',
+    'peito direito',
+    'fim da mamada',
+  ],
+  en: ['bottle of 120 ml', 'wet diaper', 'asleep', 'stop nursing'],
 };
 
 describe('the adversarial corpus never writes in tap and speak', () => {
@@ -210,27 +216,10 @@ const writesIn = (ctx: HandsFreeContext, c: ReviewCase, ...more: string[]) =>
 
 /**
  * The tester's must-not-write sentences that tap and speak still writes, each with why that is accepted. Never a sentence
- * of his medicine list (checked below).
+ * of his medicine list (checked below). The pronoun ("ele dormiu"), past-tense ("ela tomou 290 ml de leite", "dei 30 de
+ * leite") and "do nenem" sentences left the list with the question rule (design 49b section 3c): they write nothing now.
  */
 const REVIEW_ALLOWED: Readonly<Record<string, string>> = {
-  'ele dormiu': 'a pronoun: a baby boy is "ele" (accepted by the coordinator)',
-  'ele acordou': 'a pronoun (accepted)',
-  'ele fez xixi': 'a pronoun (accepted)',
-  'ele fez coco': 'a pronoun (accepted)',
-  'he fell asleep': 'a pronoun (accepted)',
-  'he woke up': 'a pronoun (accepted)',
-  'he pooped': 'a pronoun (accepted)',
-  'he peed': 'a pronoun (accepted)',
-  'ela bebeu 250 de leite': 'a past-tense bottle with a milk word: a normal command',
-  'ele tomou 200 de leite': 'a past-tense bottle with a milk word',
-  'ele tomou 120 ml de leite': 'a past-tense bottle with a milk word',
-  'ela tomou 290 ml de leite': 'a past-tense bottle with a milk word',
-  'he drank 250 ml of milk': 'a past-tense bottle with a milk word',
-  'she drank 290 of milk': 'a past-tense bottle with a milk word',
-  'dei 30 de leite': 'a milk bottle above 20 ml; nothing in it says medicine',
-  'dei 30 ml de leite': 'a milk bottle above 20 ml',
-  'deu 40 de leite': 'a milk bottle above 20 ml',
-  'gave 30 of milk': 'a milk bottle above 20 ml',
   'para de mamar': 'the imperative stop, as the advertised "stop nursing"',
   'comeca a mamadeira de 120': 'a bottle with its amount (a timed bottle starts with it)',
   'start the bottle of 120': 'a bottle with its amount',
@@ -238,10 +227,6 @@ const REVIEW_ALLOWED: Readonly<Record<string, string>> = {
   'wet dirty diaper': 'both kinds named',
   'bottle of 1': 'in US units 1 fl oz, about 30 ml',
   'bottle of 1 ounce': 'about 30 ml',
-  'mamadeira de 120 do nenem': 'a bottle with a filler',
-  'dei 120 da mamadeira': 'a bottle with fillers',
-  'deu 60 de formula':
-    'a formula bottle above 30 ml: how people log one (orchestrator, fix round 2)',
 };
 
 /** His normal commands that write in none of the logs above (questions answer, so they are not here). */
@@ -276,6 +261,64 @@ const NORMAL_REFUSED: string[] = [
   'mamou 120',
   'colocou no peito esquerdo',
   'she fell asleep in my arms',
+];
+
+/**
+ * His normal commands worded as a statement that could be a question asked without its mark: refused in every log
+ * (`may_be_question`, design 49b section 3c; the wake mode asks a spoken "sim" for them). Pinned.
+ */
+const NORMAL_ASKS_FIRST: string[] = [
+  'dei 90 ml de mamadeira',
+  'mamou 90 ml na mamadeira',
+  'deu 100 de leite materno',
+  'dei 80 ml de leite',
+  'começou a mamar',
+  'começou a mamar no peito esquerdo',
+  'acabou de mamar',
+  'parou de mamar',
+  'terminou a mamada',
+  'dormiu',
+  'ela dormiu',
+  'a bebê dormiu',
+  'pegou no sono',
+  'começou a soneca',
+  'acordou',
+  'ela acordou',
+  'a nenê acordou',
+  'fez xixi',
+  'fez cocô',
+  'she drank 90 ml',
+  'fed 100 ml formula',
+  'done feeding',
+  'she fell asleep',
+  'woke up',
+  'ela pegou no sono',
+  'a bebê dormiu agora',
+  'dormiu agora',
+  'acordou agora',
+  'o neném acordou',
+  'nenê dormiu',
+  'o nenê acordou',
+  'caiu no sono',
+  'foi dormir',
+  'acordou da soneca',
+  'acordou do cochilo',
+  'começou a soneca agora',
+  'fez cocô na fralda',
+  'fez xixi e cocô',
+  'ela tomou 120 de leite',
+  'deu 120 de fórmula',
+  'tomou a mamadeira de 120',
+  'parou a mamada',
+  'terminou de mamar',
+  'soltou o peito',
+  'largou o peito',
+  'she just woke up',
+  'baby woke up',
+  'changed a wet diaper',
+  'she had 120 ml',
+  'drank 4 ounces of formula',
+  'fell asleep',
 ];
 
 describe('the sentences of the independent test of PR #135', () => {
@@ -396,27 +439,24 @@ describe('the sentences of the independent test of PR #135', () => {
     expect(tapPlan(context(NOW, []), 'pt-BR', 'dei a fórmula').writes).toEqual([]);
     refusesWith('gave 30 of formula', 'formula_dose', 'en');
     refusesWith('gave 1 oz of formula', 'formula_dose', 'en');
-    // Fix round 2: a larger amount is how people log a formula bottle.
+    // Fix round 2 let a larger amount with a dose verb log a formula bottle; the verb is a finite past, so since the
+    // question rule (design 49b section 3c) it could be a question ("deu 120 de fórmula?") and is refused.
     for (const [text, locale] of [
       ['deu 120 de fórmula', 'pt-BR'],
       ['dei 90 ml de fórmula', 'pt-BR'],
       ['tomou 150 de fórmula', 'pt-BR'],
       ['dei 100 de fórmula infantil', 'pt-BR'],
       ['deu 60 de formula', 'pt-BR'],
+      ['dei a mamadeira de 90 de fórmula', 'pt-BR'],
+      ['dei 90 de leite artificial', 'pt-BR'],
       ['gave 120 ml of formula', 'en'],
       ['she had 4 ounces of formula', 'en'],
       ['gave her 4 oz of formula', 'en'],
       ['took 90 of formula', 'en'],
     ] as const) {
-      const plan = tapPlan(context(NOW, []), locale, text);
-      expect(plan.outcome, text).toMatchObject({ code: 'bottle_logged', content: 'formula' });
+      refusesWith(text, 'may_be_question', locale);
     }
-    for (const text of [
-      'mamadeira de 90 de fórmula',
-      'mamadeira de 60 ml de fórmula',
-      'dei a mamadeira de 90 de fórmula',
-      'dei 90 de leite artificial',
-    ]) {
+    for (const text of ['mamadeira de 90 de fórmula', 'mamadeira de 60 ml de fórmula']) {
       expect(tapPlan(context(NOW, []), 'pt-BR', text).outcome.code, text).toBe('bottle_logged');
     }
     expect(tapPlan(context(NOW, []), 'en', '90 ml bottle of formula').outcome.code).toBe(
@@ -424,7 +464,7 @@ describe('the sentences of the independent test of PR #135', () => {
     );
   });
 
-  it('"já" and a question tag are questions; past-tense commands still write', () => {
+  it('"já" and a question tag are questions; past-tense commands may be questions', () => {
     refusesWith('ela ja acordou', 'question');
     refusesWith('ela ja fez xixi', 'question');
     refusesWith('ja dormiu', 'question');
@@ -432,7 +472,8 @@ describe('the sentences of the independent test of PR #135', () => {
       code: 'not_understood',
       reason: 'question',
     });
-    expect(tapPlan(context(NOW, [sleep()]), 'pt-BR', 'ela acordou').outcome.code).toBe(
+    refusesWith('ela acordou', 'may_be_question');
+    expect(tapPlan(context(NOW, [sleep()]), 'pt-BR', 'fim do sono').outcome.code).toBe(
       'sleep_ended',
     );
     expect(tapPlan(context(NOW, []), 'en', 'start nursing on the right').outcome.code).toBe(
@@ -440,7 +481,7 @@ describe('the sentences of the independent test of PR #135', () => {
     );
   });
 
-  it('an order to someone to change a diaper writes nothing; what was done writes', () => {
+  it('an order to someone to change a diaper writes nothing; the noun writes', () => {
     for (const text of [
       'troca a fralda de coco',
       'troca a fralda de xixi',
@@ -452,14 +493,15 @@ describe('the sentences of the independent test of PR #135', () => {
     refusesWith('change the dirty diaper', 'instruction', 'en');
     refusesWith('change her wet diaper', 'instruction', 'en');
     for (const [text, locale] of [
-      ['troquei a fralda de xixi', 'pt-BR'],
-      ['trocou a fralda de coco', 'pt-BR'],
       ['troca de fralda de xixi', 'pt-BR'],
-      ['changed a wet diaper', 'en'],
       ['diaper change wet', 'en'],
     ] as const) {
       expect(tapPlan(context(NOW, []), locale, text).outcome.code, text).toBe('diaper_logged');
     }
+    // What was done, said with its past verb, could be a question (design 49b section 3c).
+    refusesWith('troquei a fralda de xixi', 'may_be_question');
+    refusesWith('trocou a fralda de coco', 'may_be_question');
+    refusesWith('changed a wet diaper', 'may_be_question', 'en');
     // The imperatives of pause and resume still work.
     expect(tapPlan(context(NOW, [nursing()]), 'pt-BR', 'pausa a mamada').outcome.code).toBe(
       'timer_paused',
@@ -511,7 +553,15 @@ describe('the sentences of the independent test of PR #135', () => {
     const refused = review.normal
       .filter((c) => !answers(c) && logs.every((ctx) => writesIn(ctx, c).length === 0))
       .map((c) => c.text);
-    expect(refused).toEqual(NORMAL_REFUSED);
+    expect(refused.filter((text) => !NORMAL_ASKS_FIRST.includes(text))).toEqual(NORMAL_REFUSED);
+    expect(refused.filter((text) => NORMAL_ASKS_FIRST.includes(text))).toEqual(NORMAL_ASKS_FIRST);
+    for (const c of review.normal.filter((n) => NORMAL_ASKS_FIRST.includes(n.text))) {
+      const asked = logs.some((ctx) => {
+        const outcome = tapPlanIn(ctx, c.locale as SpeechLocale, 'metric', [c.text]).outcome;
+        return outcome.code === 'not_understood' && outcome.reason === 'may_be_question';
+      });
+      expect(asked, c.text).toBe(true);
+    }
   });
 
   it('fix round 2: milk of magnesia and the added names refuse in every position of the list', () => {
@@ -542,11 +592,9 @@ describe('the sentences of the independent test of PR #135', () => {
     }
   });
 
-  it('M3: "nenê" is a word for the baby', () => {
-    expect(tapPlan(context(NOW, [sleep()]), 'pt-BR', 'o nenê acordou').outcome.code).toBe(
-      'sleep_ended',
-    );
-    expect(tapPlan(context(NOW, []), 'pt-BR', 'nenê dormiu').outcome.code).toBe('sleep_started');
+  it('M3: "nenê" is a word for the baby (a subject: the sentence could be a question)', () => {
+    refusesWith('o nenê acordou', 'may_be_question');
+    refusesWith('nenê dormiu', 'may_be_question');
   });
 });
 
@@ -591,11 +639,57 @@ const TAP_REFUSES: Readonly<Record<string, TapReason>> = {
   'hf-52': 'bare_stop',
 };
 
+/**
+ * Command vectors worded as a statement that could be a question asked without its mark ("dormiu", "she woke up"):
+ * refused (`may_be_question`, design 49b section 3c), where the wake mode asks a spoken "sim".
+ */
+const TAP_ASKS_FIRST: readonly string[] = [
+  'pt-08',
+  'pt-10',
+  'pt-11',
+  'pt-12',
+  'pt-13',
+  'pt-14',
+  'pt-15',
+  'en-06',
+  'en-07',
+  'pt-num-15',
+  'pt-var-01',
+  'pt-var-02',
+  'pt-var-05',
+  'pt-var-06',
+  'pt-var-07',
+  'pt-var-08',
+  'pt-var-12',
+  'pt-var-15',
+  'pt-var-16',
+  'pt-var-18',
+  'pt-var-20',
+  'pt-var-21',
+  'pt-var-24',
+  'pt-var-27',
+  'pt-var-28',
+  'pt-var-29',
+  'pt-run-05',
+  'en-num-05',
+  'en-var-03',
+  'en-var-04',
+  'en-var-05',
+  'en-var-11',
+  'en-var-12',
+  'en-var-13',
+  // "diaper both": what the diaper holds said after the noun (fix round 2).
+  'en-var-14',
+  'en-var-16',
+  'hf-78',
+  'hf-82',
+];
+
 describe('the tap vectors through tap and speak', () => {
   const commands = (vectors.cases as VectorCase[]).filter((c) => c.expect.kind !== undefined);
 
   it('reads every command vector as before, except the ones listed', () => {
-    expect(commands).toHaveLength(152);
+    expect(commands).toHaveLength(155);
     const refused: Record<string, string> = {};
     for (const c of commands) {
       const events = [
@@ -616,7 +710,10 @@ describe('the tap vectors through tap and speak', () => {
           understood.outcome.code === 'not_understood' ? understood.outcome.reason : '';
       }
     }
-    expect(refused).toEqual(TAP_REFUSES);
+    expect(refused).toEqual({
+      ...TAP_REFUSES,
+      ...Object.fromEntries(TAP_ASKS_FIRST.map((id) => [id, 'may_be_question'])),
+    });
   });
 });
 
@@ -634,13 +731,13 @@ const POSITIVE: Case[] = [
   ['mamadeira de 21', 'pt-BR', [], 'bottle_logged'],
   ['mamadeira de 300', 'pt-BR', [], 'bottle_logged'],
   ['peito esquerdo', 'pt-BR', [], 'nursing_started'],
-  ['começou no peito direito', 'pt-BR', [], 'nursing_started'],
-  ['parou de mamar', 'pt-BR', [nursing(own, { createdBy: ME })], 'nursing_stopped'],
-  ['terminou a mamada', 'pt-BR', [nursing()], 'nursing_stopped'],
-  ['dormiu', 'pt-BR', [], 'sleep_started'],
-  ['pegou no sono', 'pt-BR', [], 'sleep_started'],
-  ['acordou', 'pt-BR', [sleep()], 'sleep_ended'],
-  ['ela acordou', 'pt-BR', [sleep()], 'sleep_ended'],
+  ['começa no peito direito', 'pt-BR', [], 'nursing_started'],
+  ['fim da mamada', 'pt-BR', [nursing(own, { createdBy: ME })], 'nursing_stopped'],
+  ['terminar a mamada', 'pt-BR', [nursing()], 'nursing_stopped'],
+  ['início do sono', 'pt-BR', [], 'sleep_started'],
+  ['começa a soneca', 'pt-BR', [], 'sleep_started'],
+  ['fim do sono', 'pt-BR', [sleep()], 'sleep_ended'],
+  ['fim da soneca', 'pt-BR', [sleep()], 'sleep_ended'],
   ['fralda de xixi', 'pt-BR', [], 'diaper_logged'],
   ['fralda de cocô', 'pt-BR', [], 'diaper_logged'],
   ['xixi e cocô', 'pt-BR', [], 'diaper_logged'],
@@ -653,9 +750,12 @@ const POSITIVE: Case[] = [
   ['left breast', 'en', [], 'nursing_started'],
   ['start nursing on the right', 'en', [], 'nursing_started'],
   ['stop nursing', 'en', [nursing()], 'nursing_stopped'],
-  ['done nursing', 'en', [nursing()], 'nursing_stopped'],
-  ['she fell asleep', 'en', [], 'sleep_started'],
-  ['woke up', 'en', [sleep()], 'sleep_ended'],
+  ['end nursing', 'en', [nursing()], 'nursing_stopped'],
+  ['asleep', 'en', [], 'sleep_started'],
+  ['start nap', 'en', [], 'sleep_started'],
+  ['end of sleep', 'en', [sleep()], 'sleep_ended'],
+  ['pause the feed', 'en', [nursing()], 'timer_paused'],
+  ['breastfeed', 'en', [], 'nursing_started'],
   ['wet diaper', 'en', [], 'diaper_logged'],
   ['dirty diaper', 'en', [], 'diaper_logged'],
   ['pause nursing', 'en', [nursing()], 'timer_paused'],
@@ -795,7 +895,7 @@ describe('what the wake mode asks about first: refused, or written as approved',
       });
     }
     const plan = planHandsFree({ kind: 'bottle', amountMl: 20, content: null }, empty);
-    expect(tapGate(plan, empty, true).outcome).toEqual({
+    expect(tapGate(plan, empty, { amountsAgree: true, statement: false }).outcome).toEqual({
       code: 'not_understood',
       reason: 'small_bottle',
     });
@@ -807,7 +907,7 @@ describe('what the wake mode asks about first: refused, or written as approved',
       reason: 'large_bottle',
     });
     const plan = planHandsFree({ kind: 'bottle', amountMl: 301, content: null }, empty);
-    expect(tapGate(plan, empty, true).writes).toEqual([]);
+    expect(tapGate(plan, empty, { amountsAgree: true, statement: false }).writes).toEqual([]);
   });
 
   it('refuses an n-best list that names more than one amount', () => {
@@ -816,7 +916,7 @@ describe('what the wake mode asks about first: refused, or written as approved',
       reason: 'amounts_disagree',
     });
     const plan = planHandsFree({ kind: 'bottle', amountMl: 120, content: null }, empty);
-    expect(tapGate(plan, empty, false).writes).toEqual([]);
+    expect(tapGate(plan, empty, { amountsAgree: false, statement: false }).writes).toEqual([]);
   });
 
   it('refuses a timed bottle the same way', () => {
@@ -826,12 +926,12 @@ describe('what the wake mode asks about first: refused, or written as approved',
   });
 
   it('still stops, pauses and resumes a timer someone else started (policies 19 and 20)', () => {
-    expect(tapPlan(context(NOW, [nursing()]), 'pt-BR', 'parou de mamar').outcome.code).toBe(
+    expect(tapPlan(context(NOW, [nursing()]), 'pt-BR', 'fim da mamada').outcome.code).toBe(
       'nursing_stopped',
     );
-    expect(tapPlan(context(NOW, [sleep({ via: 'alexa' })]), 'pt-BR', 'acordou').outcome.code).toBe(
-      'sleep_ended',
-    );
+    expect(
+      tapPlan(context(NOW, [sleep({ via: 'alexa' })]), 'pt-BR', 'fim do sono').outcome.code,
+    ).toBe('sleep_ended');
     expect(tapPlan(context(NOW, [nursing()]), 'pt-BR', 'pausar a mamada').outcome.code).toBe(
       'timer_paused',
     );
@@ -845,7 +945,16 @@ describe('what the wake mode asks about first: refused, or written as approved',
 
   it('decides every tier B reason (a new one does not compile until it is decided)', () => {
     expect(Object.keys(TAP_TIER_B).sort()).toEqual(
-      ['amounts_disagree', 'large_bottle', 'noisy', 'others_entry', 'small_bottle', 'undo'].sort(),
+      [
+        'amounts_disagree',
+        'duplicate',
+        'large_bottle',
+        'may_be_question',
+        'noisy',
+        'others_entry',
+        'small_bottle',
+        'undo',
+      ].sort(),
     );
     const writes = Object.entries(TAP_TIER_B)
       .filter(([, refusal]) => refusal === null)
@@ -890,6 +999,7 @@ const REASONS = {
   cut_short: true,
   formula_dose: true,
   instruction: true,
+  may_be_question: true,
 } satisfies Record<TapReason, true>;
 
 describe('every refusal has a sentence in both languages', () => {
@@ -914,7 +1024,7 @@ describe('every refusal has a sentence in both languages', () => {
     ).toMatch(/300 ml/);
     expect(
       outcomeText({ code: 'not_understood', reason: 'bare_stop' }, 'pt-BR', 'metric', NOW),
-    ).toContain('parou de mamar');
+    ).toContain('fim da mamada');
     expect(
       outcomeText({ code: 'not_understood', reason: 'side_alone' }, 'pt-BR', 'metric', NOW),
     ).toContain('peito direito');

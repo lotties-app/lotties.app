@@ -1,0 +1,82 @@
+// The wake word service of the Android app (docs/design/51-wake-word.md task T3, "Android service (as built)"). A library so
+// that its manifest (the microphone foreground service and its permission) and Vosk reach the app only when the app
+// depends on it, which app/build.gradle does only with LOTTIES_WAKE_WORD=true. CI compiles, lints and unit-tests this
+// module in every build all the same (the root `assembleDebug lintDebug testDebugUnitTest` runs in every project).
+apply plugin: 'com.android.library'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+// One source for the wake data: code/web/src/handsFree. wakeLanguages.json names each language's files (pt-BR:
+// wakeConfig.json + wakeModel.json; en: wakeConfig.en.json + wakeModel.en.json): the config (spellings, grammar words,
+// limits) and the model pin. All of them are compiled into BuildConfig.WAKE_DATA_JSON, so native reads the very values
+// and the very SHA-256 pins the web and the CI vocabulary check read; a page can never hand native another pin.
+def handsFree = file('../../../web/src/handsFree')
+def javaString = { String text ->
+    def out = new StringBuilder('"')
+    text.each { String ch ->
+        int c = (int) ch.charAt(0)
+        if (ch == '\\') out << '\\\\'
+        else if (ch == '"') out << '\\"'
+        else if (ch == '\n') out << '\\n'
+        else if (ch == '\r') out << '\\r'
+        else if (ch == '\t') out << '\\t'
+        else if (c < 0x20 || c > 0x7e) out << String.format('\\u%04x', c)
+        else out << ch
+    }
+    out << '"'
+    out.toString()
+}
+def wakeText = { String name ->
+    def source = new File(handsFree, name)
+    if (!source.isFile()) throw new GradleException("Wake data not found: ${source}")
+    source.getText('UTF-8').trim()
+}
+// {"<language>": {"config": <its wake config>, "model": <its model pin>}, ...} in the order of wakeLanguages.json.
+def wakeData = {
+    def index = new groovy.json.JsonSlurper().parseText(wakeText('wakeLanguages.json'))
+    if (!(index instanceof Map) || index.isEmpty()) throw new GradleException('wakeLanguages.json names no language')
+    def parts = index.collect { language, files ->
+        if (!(language ==~ /^[A-Za-z-]+$/)) throw new GradleException("Bad wake language: ${language}")
+        "\"${language}\":{\"config\":${wakeText(files.config as String)},\"model\":${wakeText(files.model as String)}}"
+    }
+    javaString('{' + parts.join(',') + '}')
+}
+
+android {
+    namespace = "app.lotties.app.wake"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        minSdkVersion rootProject.ext.minSdkVersion
+        consumerProguardFiles 'consumer-rules.pro'
+        buildConfigField 'String', 'WAKE_DATA_JSON', wakeData()
+    }
+    buildFeatures {
+        buildConfig = true
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    lint {
+        // Same rule as the app: lint errors fail the compile check.
+        abortOnError = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+    }
+}
+
+dependencies {
+    implementation project(':capacitor-android')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.core:core:$androidxCoreVersion"
+    // Vosk (Apache-2.0): the offline keyword spotter and the fallback command recogniser. Pinned exactly; its Gradle
+    // module metadata adds net.java.dev.jna:jna:5.18.1 (aar; Apache-2.0 OR LGPL-2.1-or-later, used under Apache-2.0).
+    // Notices: design 51 section 6.2 and the credits (curated.json `voskEngine`).
+    implementation 'com.alphacephei:vosk-android:0.3.75'
+    testImplementation "junit:junit:$junitVersion"
+    // The real org.json for plain-JVM unit tests (android.jar only has stubs that throw).
+    testImplementation "org.json:json:20240303"
+}

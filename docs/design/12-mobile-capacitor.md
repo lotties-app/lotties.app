@@ -265,6 +265,12 @@ app can register; PKCE already blocks code interception).
   `en.lproj` / `pt-BR.lproj` `InfoPlist.strings`). The web code reaches it only behind `VITE_VOICE_LAB` (set in
   `code/web/.env.native` only), `isNativeApp()` and the person's opt-in in Settings > Experimental; the permissions are
   asked at the first tap to speak. On-device recognition only. Store notes: design 20 section 3 ("Hands-free voice test").
+- **Wake word service (experimental, docs/design/51-wake-word.md sections 3.6 and 3.7)**: the Android library
+  `code/mobile/android/wake` (a microphone foreground service, Vosk 0.3.75 + JNA, the `LottiesWake` plugin) is part of
+  the app only in a build with the Gradle flag `LOTTIES_WAKE_WORD=true`. Default builds and every release so far have
+  none of it: no `FOREGROUND_SERVICE_MICROPHONE`, no service, no Vosk (the Android compile check verifies the APK).
+  Before a release with the flag: the Play foreground service declaration (microphone, video) and the privacy work
+  of design 51 task T7.
 - Icons and splash: generated from the brand icons (docs/design/icons, concept B) by `npm --prefix code/mobile run assets` (`code/mobile/scripts/generate-native-assets.mjs`, uses `sharp` from code/web; no new dependency). Android: legacy, round, adaptive foreground (background colour `#F5EFE4`) and monochrome (themed icons) mipmaps, pre-Android 12 `splash.png` per density, Android 12+ splash from `values/styles.xml` (`windowSplashScreenBackground` + the foreground icon; dark `#1B1814` in `values-night`). iOS: 1024 px opaque app icon, `Splash.imageset` with light and dark 2732 px images. Splash colours: light `#f5efe4`, dark `#1b1814` (the web first-paint colours). Not checked on a device: the glyph sits in the adaptive icon safe zone by construction (0.78 of the canvas, as the maskable art), look at it on a launcher first.
 
 ## 11. AGPL-3.0 and the App Store

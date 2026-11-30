@@ -10,19 +10,22 @@
       "siri": "Siri",
       "alexa": "Alexa",
       "android": "Android",
-      "handsfree": "Hands-free"
+      "handsfree": "Hands-free",
+      "wake": "Wake word"
     },
     "status": {
       "siri": "iPhone only, in the Lotties app: connect Siri first in Settings, Voice assistants. Siri understands only the phrases below, ending in “in Lotties”; every other action is in the Shortcuts app.",
       "alexa": "Works on Alexa devices and the Alexa app once the Lotties skill is available to you and you link your Lotties account in the Alexa app. The night panel needs an Echo with a screen.",
       "android": "Android only, in the Lotties app: connect voice first in Settings, Voice assistants. Touch and hold the Lotties icon to see these shortcuts, or add one to your home screen. Saying “Hey Google, open wet diaper in Lotties” depends on Google and is not confirmed to work; on phones where Gemini replaced Google Assistant it may not work at all.",
-      "handsfree": "Experimental, in the iPhone and Android apps only: turn it on in Settings, Experimental, Hands-free. Speech is recognised on the phone and it works offline. Not yet tried on real phones: Lotties can mishear you, so check what it shows."
+      "handsfree": "Experimental, in the iPhone and Android apps only: turn it on in Settings, Experimental, Hands-free. Speech is recognised on the phone and it works offline. Not yet tried on real phones: Lotties can mishear you, so check what it shows.",
+      "wake": "Experimental, in the Android app only, in versions that have it: turn it on in Settings, Experimental, Hands-free, Listen for “Lotties”. It listens all the time while it is on, screen locked included, and works offline. Not yet tried on real phones: Lotties can mishear you, so check what it logged."
     },
     "start": {
       "siri": "Say “Hey Siri” (or hold the side button), then the phrase. Siri asks for numbers, such as ml, minutes or a temperature, after the phrase.",
       "alexa": "Say “Alexa, open lotties” and then the phrase, or all at once: “Alexa, tell lotties the baby fell asleep”.",
       "android": "Tap a shortcut. When it needs a choice (amount, activity, question), Lotties shows a list, then shows the answer and reads it aloud. Started from Google Assistant, a log asks you to confirm with one tap.",
-      "handsfree": "On Now, tap Hands-free, then Tap to speak and say one thing. It logs at once for the baby on screen and shows what it did, with Undo. Nothing is spoken back."
+      "handsfree": "On Now, tap Hands-free, then Tap to speak and say one thing. It logs at once for the baby on screen and shows what it did, with Undo. Nothing is spoken back.",
+      "wake": "Say “Lotties”, then the command, in one breath or after the tone. The phone answers with a short sentence (or a tone at night). In English, if someone at home is called Lottie, do not turn it on."
     },
     "labels": {
       "say": "Say",
@@ -34,7 +37,8 @@
       "log": "Log",
       "ask": "Ask",
       "undo": "Undo",
-      "medication": "Medicines"
+      "medication": "Medicines",
+      "listening": "Listening"
     },
     "safety": {
       "title": "Good to know",
@@ -50,7 +54,12 @@
       "handsFreeUndo": "Its “undo” is the only voice command that removes an entry: only its own last entry, made on this phone in the last 60 minutes, and only if nobody changed it.",
       "handsFreeOffline": "It works offline: what it logs is saved on the phone and synced later, marked “Added by Hands-free”.",
       "handsFreeExperimental": "Experimental and not yet tried on real phones: check what it shows after each command.",
-      "handsFreeStrict": "Say only the command, as written here. A sentence with other words (a name, a story, a medicine), a description such as “she is sleeping”, a comment such as “a lot” or “today”, an order such as “change the diaper”, or a bare “stop” or “done” logs nothing, and the screen says what to say instead."
+      "handsFreeStrict": "Say only the command, as written here. A sentence with other words (a name, a story, a medicine), a description such as “she is sleeping”, a comment such as “a lot” or “today”, an order such as “change the diaper”, a bare “stop” or “done”, or a sentence that could be a question asked without its question mark (“she fell asleep”, “woke up”, “she pooped”, “done nursing”) logs nothing, and the screen says what to say instead.",
+      "wakeAlways": "While it is on, the microphone listens all the time, screen locked included, and a notification shows it. Stop it in the app, in the notification or by voice.",
+      "wakeAnyone": "Anyone near the phone, and the TV, can give a command: entries are marked “Added by Hands-free”.",
+      "wakeYes": "Undo, a timer someone else started, an unusual amount, an entry like one logged by anyone in the last 2 minutes, a sentence that could also be a question (“she woke up”: speech recognition writes no question mark), or a command heard in a noisy room is logged only after you say “yes”.",
+      "wakeSpoken": "Answers are spoken, short, in the language you chose for the listening, and never say the baby's name. What the phone heard is not saved or sent.",
+      "wakeExperimental": "Experimental and not yet tried on real phones: check what it logged."
     },
     "say": {
       "siriDiaper": "“Log a wet diaper in Lotties” (wet, dirty or both). “Log a diaper in Lotties” or “Diaper change in Lotties” logs a wet one.",
@@ -119,18 +128,32 @@
       "androidAskLastFeed": "When was the last feed?",
       "androidAsk": "Ask about the baby",
       "androidUndo": "Undo the last entry",
-      "handsFreeBottle": "“Bottle of 120 ml”, “120 ml bottle of formula”, “she drank 90 ml”, “she had 4 ounces”",
+      "handsFreeBottle": "“Bottle of 120 ml”, “120 ml bottle of formula”, “4 ounce bottle”",
       "handsFreeNursing": "“Left breast”, “left boob”, “start nursing on the right”",
-      "handsFreeNursingStop": "“Stop nursing”, “done nursing”",
+      "handsFreeNursingStop": "“Stop nursing”, “end nursing”",
       "handsFreePause": "“Pause nursing”, “pause the bottle”, “pause sleep”, or “pause” while only one timer runs",
       "handsFreeResume": "“Resume nursing”, “resume the bottle”, “continue the bottle”, “resume sleep”, or “resume” while only one timer runs",
-      "handsFreeSleepStart": "“Fell asleep”, “she dozed off”",
-      "handsFreeSleepEnd": "“Woke up”, “she woke up”",
+      "handsFreeSleepStart": "“Asleep”, “start nap”",
+      "handsFreeSleepEnd": "“End of sleep”, “end nap”",
       "handsFreeDiaper": "“Wet diaper”, “dirty diaper”, “wet and dirty diaper”",
       "handsFreeLastFeed": "“When was the last feed”",
       "handsFreeMilkToday": "“How much milk today”",
       "handsFreeUndo": "“Undo”, “cancel that”, “scratch that”",
-      "handsFreeNoMedication": "Nothing: there is no medicine command"
+      "handsFreeNoMedication": "Nothing: there is no medicine command",
+      "wakeBottle": "“Lotties, bottle of 120 ml”, “Lotties, log a bottle of 120 ml”",
+      "wakeNursing": "“Lotties, left breast”, “Lotties, start nursing on the right”",
+      "wakeNursingStop": "“Lotties, stop nursing”",
+      "wakePause": "“Lotties, pause nursing”, “Lotties, pause sleep”",
+      "wakeResume": "“Lotties, resume nursing”, “Lotties, resume sleep”",
+      "wakeSleepStart": "“Lotties, log that she fell asleep”, “Lotties, fell asleep” (this one asks for a yes first)",
+      "wakeSleepEnd": "“Lotties, log that she woke up”, “Lotties, woke up” (this one asks for a yes first)",
+      "wakeDiaper": "“Lotties, wet diaper”, “Lotties, dirty diaper”",
+      "wakeLastFeed": "“Lotties, when was the last feed”",
+      "wakeMilkToday": "“Lotties, how much milk today”",
+      "wakeUndo": "“Lotties, undo”",
+      "wakeStopListening": "“Lotties, stop listening”",
+      "wakePauseListening": "“Lotties, pause listening”",
+      "wakeNoMedication": "Nothing: there is no medicine command"
     },
     "actions": {
       "sleepStart": {
@@ -342,7 +365,7 @@
         "answer": "Nothing: no medicine command exists."
       },
       "handsFreeBottle": {
-        "does": "Logs a bottle given now, all of it drunk, or starts a bottle timer when “Time bottle feedings” is on. Say the word “bottle” and the amount (ml, or fl oz in US units): more than 20 ml and up to 300 ml. In English “drank”, “had”, “took”, “fed” or “finished” with ml or ounces also logs a bottle (“she had 4 ounces”), from more than 30 ml (1 fl oz) to 300 ml. A smaller or larger bottle, or a sentence with an amount and anything else, logs nothing: add it in the app.",
+        "does": "Logs a bottle given now, all of it drunk, or starts a bottle timer when “Time bottle feedings” is on. Say the word “bottle” and the amount (ml, or fl oz in US units): more than 20 ml and up to 300 ml. A smaller or larger bottle, a sentence with an amount and anything else, or one that could be a question (“she drank 90 ml”, “she had 4 ounces”), logs nothing: add it in the app.",
         "answer": "Logged a bottle of 120 ml at 3:15 PM."
       },
       "handsFreeNursing": {
@@ -388,6 +411,62 @@
       "handsFreeNoMedication": {
         "does": "There is no medicine command in hands-free, by design: anything about a medicine or a dose logs nothing. Log doses in the app.",
         "answer": "Nothing logged (medicines are not logged by voice)."
+      },
+      "wakeBottle": {
+        "does": "Logs a bottle now, as the hands-free command does. A bottle of 20 ml or less, above 300 ml, one the phone heard two amounts for, a bottle like one logged by anyone in the last 2 minutes, or a statement such as “she drank 90 ml” is logged only after you say “yes”.",
+        "answer": "Bottle of 120 milliliters logged."
+      },
+      "wakeNursing": {
+        "does": "Starts a breastfeed timer on the side said, else opposite to where the last feed ended.",
+        "answer": "Breastfeed on the left started."
+      },
+      "wakeNursingStop": {
+        "does": "Stops the breastfeed that is running; one someone else started asks for a “yes” first.",
+        "answer": "Breastfeed stopped, after 15 minutes."
+      },
+      "wakePause": {
+        "does": "Pauses the running breastfeed, bottle or sleep, as the Pause button does; a timer someone else started asks for a “yes” first.",
+        "answer": "Breastfeed paused."
+      },
+      "wakeResume": {
+        "does": "Resumes the paused breastfeed, bottle or sleep, as the Resume button does; a timer someone else started asks for a “yes” first.",
+        "answer": "Breastfeed resumed."
+      },
+      "wakeSleepStart": {
+        "does": "Starts a sleep timer (a nap or the night, as the app decides). Said as a statement, which could also be a question (“fell asleep”, “she fell asleep”), it asks for a “yes” first: speech recognition writes no question mark.",
+        "answer": "Nap started."
+      },
+      "wakeSleepEnd": {
+        "does": "Stops the sleep that is running and logs the wake-up. Said as a statement (“woke up”, “she woke up”), or for a sleep someone else started, it asks for a “yes” first.",
+        "answer": "Woke up, after 1 hour and 15 minutes of sleep."
+      },
+      "wakeDiaper": {
+        "does": "Logs a diaper change now: wet, dirty, or both. “She pooped” or “she peed” (it could be a question) and a diaper like one logged by anyone in the last 2 minutes ask for a “yes” first.",
+        "answer": "Wet diaper logged."
+      },
+      "wakeLastFeed": {
+        "does": "Tells the last feed from this phone's copy of the log.",
+        "answer": "The last feed was a bottle of 120 milliliters, at 15:15, 40 minutes ago."
+      },
+      "wakeMilkToday": {
+        "does": "Tells how much milk the finished bottles of today held.",
+        "answer": "Today: 340 milliliters of milk drunk, of 360 milliliters prepared."
+      },
+      "wakeUndo": {
+        "does": "Asks first, then removes the last entry hands-free logged on this phone, within 60 minutes and only if nobody changed it.",
+        "answer": "Say yes to remove the last diaper hands-free logged."
+      },
+      "wakeStopListening": {
+        "does": "Ends the listening session; start it again in the app.",
+        "answer": "Listening stopped."
+      },
+      "wakePauseListening": {
+        "does": "Pauses listening for 30 minutes (the notification can resume it).",
+        "answer": "Listening paused for 30 minutes."
+      },
+      "wakeNoMedication": {
+        "does": "There is no medicine command: anything about a medicine or a dose logs nothing.",
+        "answer": "Medicines are not logged by voice."
       }
     }
   }
