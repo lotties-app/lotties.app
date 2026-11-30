@@ -1413,8 +1413,11 @@ the build; the device answers decide T10's shape (section 3.2 fallback if locked
   and bundled into the prototype only (about 70 MB unpacked). Not the opt-in download of section 2.5 (prototype only).
 - **What is kept:** audio never; recognised text in memory only: the text of the last 50 commands on the screen, and,
   only while the tester has turned on "Include recognised text in the report", the text stage 2 recognised during
-  guided test steps (and after false wakes during a guided test). Turning the switch off forgets the text the guided
-  tests kept; closing the screen forgets the lists, the guided tests and their text and turns the switch off (before
+  guided test steps (and after false wakes during a guided test), plus, for those steps, each stage 2 segment's raw
+  text (`[unk]` kept), per-word times and confidences and the partial text changes (at most 40 per command); without
+  the switch a guided test keeps only numbers about stage 2 (segment offsets, replay or live, end reason, `[unk]` and
+  other token counts, the wake's clocks, the endpointer mode `current` or `patient` of that test). Turning the switch
+  off forgets all the text the guided tests kept; closing the screen forgets the lists, the guided tests and their text and turns the switch off (before
   this change the screen's list stayed in memory after the screen closed, until the next successful start: fixed). On
   disk only `Application Support/LottiesWakeSpike/log.jsonl`: time, code,
   language, a spelling from the configured wake list (checked against it before writing), a confidence, a yes/no, a

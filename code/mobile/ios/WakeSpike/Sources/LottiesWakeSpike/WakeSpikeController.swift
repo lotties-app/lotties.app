@@ -52,10 +52,17 @@ final class WakeSpikeController: ObservableObject {
     @Published private(set) var commandMode = "?"
     @Published private(set) var commandWordsMissing: [String] = []
     /// The guided test on the screen, and the ones ended during this visit of the screen (memory only).
-    @Published private(set) var guided: GuidedSession?
+    @Published private(set) var guided: GuidedSession? {
+        didSet { pushGuidedOptions() }
+    }
     @Published private(set) var guidedRuns: [GuidedSession] = []
     /// Off by default; only the guided test's steps ever keep text, in memory, and only while this is on.
-    @Published private(set) var includeRecognisedText = false
+    @Published private(set) var includeRecognisedText = false {
+        didSet { pushGuidedOptions() }
+    }
+    /// Stage 2's endpointer for the next guided test (each test keeps the mode it started with; free listening always
+    /// uses `current`). It cannot change while a guided test is on the screen.
+    @Published private(set) var guidedEndpointMode: CommandEndpointMode = .current
 
     let log = WakeLog()
 
@@ -76,6 +83,8 @@ final class WakeSpikeController: ObservableObject {
     /// Start the guided test's step as soon as listening begins (the test was started while stopped).
     private var guidedWanted = false
     private var guidedTimer: Timer?
+    /// The options last handed to the engine (nil: none yet for this engine).
+    private var pushedOptions: (mode: CommandEndpointMode, captureText: Bool)?
 
     private init() {
         UIDevice.current.isBatteryMonitoringEnabled = true
@@ -192,6 +201,9 @@ final class WakeSpikeController: ObservableObject {
         guard state == .loading else { return }
         self.language = language
         wakeEngine = engine
+        // Before the audio starts: the engine queue gets the options ahead of the first samples.
+        pushedOptions = nil
+        pushGuidedOptions()
         commandMode = engine.commandMode
         commandWordsMissing = engine.commandWordsMissing
         listenedSeconds = 0
@@ -381,8 +393,11 @@ final class WakeSpikeController: ObservableObject {
         record("command_end", lang: language?.code, ok: !command.text.isEmpty,
                detail: "\(command.reason) \(command.durationMs) ms")
         if state == .command { state = .listening }
-        // The guided test keeps the text only when the tester turned it on (GuidedSession.commandEnded).
-        guided?.commandEnded(reason: command.reason, durationMs: command.durationMs, text: command.text)
+        // The guided test keeps the text (and the diagnostics' raw text, words and partials) only when the tester turned
+        // it on (GuidedSession.commandEnded); outside a guided test the diagnostics are dropped here.
+        guided?.commandEnded(
+            reason: command.reason, durationMs: command.durationMs, text: command.text,
+            diagnostics: command.diagnostics)
     }
 
     // MARK: - Guided test (docs/design/51-wake-word.md section 15.3)
@@ -396,8 +411,12 @@ final class WakeSpikeController: ObservableObject {
         endGuided()
         let code = sessionActive ? (language?.code ?? languageCode) : languageCode
         let prompts = GuidedScript.prompts(code)
-        guided = GuidedSession(language: code, prompts: prompts, startedAt: Date(), includeText: includeRecognisedText)
-        record("guided_start", lang: code, detail: "steps \(prompts.count) text \(includeRecognisedText ? 1 : 0)")
+        guided = GuidedSession(
+            language: code, prompts: prompts, startedAt: Date(), includeText: includeRecognisedText,
+            endpointMode: guidedEndpointMode)
+        record(
+            "guided_start", lang: code,
+            detail: "steps \(prompts.count) text \(includeRecognisedText ? 1 : 0) endpoint \(guidedEndpointMode.rawValue)")
         if sessionActive {
             beginGuidedStep()
         } else {
@@ -461,6 +480,26 @@ final class WakeSpikeController: ObservableObject {
         }
     }
 
+    /// Only between guided tests: a running (or paused) test keeps the mode it started with.
+    func setGuidedEndpointMode(_ mode: CommandEndpointMode) {
+        guard guided == nil else { return }
+        guidedEndpointMode = mode
+    }
+
+    /// Hands the engine the guided test's options: the test's endpointer mode (`current` with no test on the screen,
+    /// so free listening is unchanged) and whether stage 2 may keep raw text, words and partials (a test on the screen
+    /// with "include recognised text" on; GuidedSession keeps them only for wakes during a step). Turning either off
+    /// reaches the engine at once; the mode is applied at the next stage 2.
+    private func pushGuidedOptions() {
+        guard let wakeEngine else { return }
+        let options = (mode: guided?.endpointMode ?? .current, captureText: includeRecognisedText && guided != nil)
+        if let pushed = pushedOptions, pushed.mode == options.mode, pushed.captureText == options.captureText { return }
+        pushedOptions = options
+        wakeEngine.queue.async { [weak wakeEngine] in
+            wakeEngine?.setGuidedOptions(endpointMode: options.mode, captureText: options.captureText)
+        }
+    }
+
     func setGuidedNote(_ note: String) {
         guided?.setNote(note)
     }
@@ -478,8 +517,9 @@ final class WakeSpikeController: ObservableObject {
         guided?.endNote ?? guidedRuns.last?.endNote ?? ""
     }
 
-    /// Closing the screen: everything heard is forgotten (the lists, the guided tests and their text), the switch goes
-    /// back to off, and any report file left for the share sheet is deleted.
+    /// Closing the screen: everything heard is forgotten (the lists, the guided tests with their text and stage 2
+    /// details), the switch goes back to off, the endpointer mode back to current, and any report file left for the
+    /// share sheet is deleted.
     func forgetScreen() {
         guidedTimer?.invalidate()
         guidedTimer = nil
@@ -487,6 +527,7 @@ final class WakeSpikeController: ObservableObject {
         guided = nil
         guidedRuns = []
         includeRecognisedText = false
+        guidedEndpointMode = .current
         wakes = []
         commands = []
         WakeShareFile.delete()

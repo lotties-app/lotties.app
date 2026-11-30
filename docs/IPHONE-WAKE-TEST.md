@@ -56,6 +56,40 @@ English, com a tela aberta, em silêncio, a meio metro do celular.
 7. No fim aparece o resumo (quantas ativou, ativações falsas, puladas). Se quiser, escreva uma observação do teste todo.
 8. Pare, troque o idioma e repita do passo 2. Os dois testes ficam no mesmo relatório até você fechar a tela.
 
+### Comparar o fim do comando (Atual e Paciente)
+
+Alguns comandos saíram cortados ("mamadeira de quatro" em vez de "mamadeira de quatro onças", "quanto leite" em vez de
+"quanto leite hoje") ou vazios ("fralda de xixi" não deu nada). Este teste mostra por quê: o reconhecedor pode estar
+fechando o comando numa pausa curta. Faça o teste guiado **duas vezes seguidas, em Português**, uma com o fim do
+comando **Atual** e outra com **Paciente**, e mande **um** relatório com os dois.
+
+1. Abra a tela de teste e escolha **Português** no alto.
+2. Ligue **"Incluir no relatório o texto reconhecido"**. Sem ela o relatório mostra só números (quantos pedaços o
+   reconhecedor fechou, quantas palavras desconhecidas e conhecidas, quando), sem o que foi ouvido.
+3. Em **Fim do comando**, escolha **Atual**.
+4. Toque em **Começar o teste guiado**. **Não** use "Começar a ouvir" para isso: a escuta sozinha não faz o teste
+   guiado, e fora do teste guiado o fim do comando é sempre o Atual.
+5. Faça todas as frases como no roteiro acima. Depois de dizer um comando, espere aparecer na tela a linha "Depois da
+   palavra: ..." antes de tocar em **Próxima** (enquanto o celular ouve o comando, ele não ouve a palavra da frase
+   seguinte).
+6. No fim (ou em **Encerrar o teste guiado**), o resumo aparece como "Português, atual: ...".
+7. **Sem fechar a tela**, em **Fim do comando** escolha **Paciente** (só dá para trocar entre um teste e outro, nunca no
+   meio) e toque de novo em **Começar o teste guiado**. Fale do mesmo jeito e na mesma distância. No Paciente o
+   reconhecedor espera uma pausa mais longa antes de fechar o comando, então a linha "Depois da palavra" demora mais a
+   aparecer (até uns 8 segundos): espere por ela.
+8. No fim aparecem os dois resumos, "Português, atual" e "Português, paciente". Toque em **Ver e compartilhar o
+   relatório** e confira que ele tem **dois** "guided test pt-BR", um com "command endpoint mode current" e outro com
+   "command endpoint mode patient". Compartilhe esse relatório.
+9. Se a escuta parar no meio (ligação, por exemplo), toque em **Continuar**: o teste segue no mesmo modo. Fechar a tela
+   apaga os dois testes: só feche depois de compartilhar.
+
+Para cada comando o relatório mostra, logo abaixo da etapa, uma linha "stage 2 detail" (o modo, quanto áudio foi
+repassado de antes da palavra, onde a palavra terminou e quanto áudio o reconhecedor da palavra tinha recebido) e cada
+pedaço que o reconhecedor fechou: em que momento (ms desde o início do comando), se veio do áudio repassado ou do vivo,
+por que fechou (pausa ou tempo máximo) e quantas palavras desconhecidas (`[unk]`) e conhecidas tinha, inclusive os
+pedaços vazios. Com o texto ligado ele mostra também o texto de cada pedaço com os `[unk]`, o tempo e a confiança de
+cada palavra e o texto conforme ele mudava enquanto você falava. Desligar a opção apaga tudo isso dos testes já feitos.
+
 ### Enviar o relatório
 
 1. Toque em **Ver e compartilhar o relatório**. Aparece o relatório inteiro na tela: leia antes de enviar

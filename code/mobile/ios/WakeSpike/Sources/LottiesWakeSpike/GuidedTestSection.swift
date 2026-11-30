@@ -24,11 +24,26 @@ struct GuidedTestSection: View {
                     get: { controller.includeRecognisedText },
                     set: { controller.setIncludeRecognisedText($0) }))
             Text(SpikeText.t(
-                "Off: the report has only times, codes, the recogniser's spellings and confidences. On: during guided test steps only, it also keeps what the recogniser heard after the wake word. Anyone speaking near the phone during a step may be transcribed. The text stays in this iPhone's memory, never goes into the event log and is sent nowhere: it leaves the phone only if you share the report. Read the report before you share it. Closing this screen forgets it.",
-                "Desligado: o relatório tem só horários, códigos, as grafias do reconhecedor e as confianças. Ligado: só durante as etapas do teste guiado, ele guarda também o que o reconhecedor ouviu depois da palavra. Qualquer pessoa falando perto do celular durante uma etapa pode ser transcrita. O texto fica só na memória deste iPhone, nunca vai para o registro de eventos e não é enviado a lugar nenhum: ele só sai do celular se você compartilhar o relatório. Leia o relatório antes de compartilhar. Fechar esta tela apaga o texto."))
+                "Off: the report has only times, codes, the recogniser's spellings and confidences, and numbers about what happened after the wake word (how many pieces, how many unknown and known words, when). On: during guided test steps only, it also keeps what the recogniser heard after the wake word: the final text, each piece with the unknown words marked [unk], each word's times and confidence, and the text as it changed while you spoke. Anyone speaking near the phone during a step may be transcribed. The text stays in this iPhone's memory, never goes into the event log and is sent nowhere: it leaves the phone only if you share the report. Read the report before you share it. Turning this off, or closing this screen, forgets all of it.",
+                "Desligado: o relatório tem só horários, códigos, as grafias do reconhecedor e as confianças, e números sobre o que aconteceu depois da palavra (quantos pedaços, quantas palavras desconhecidas e conhecidas, quando). Ligado: só durante as etapas do teste guiado, ele guarda também o que o reconhecedor ouviu depois da palavra: o texto final, cada pedaço com as palavras desconhecidas marcadas [unk], os tempos e a confiança de cada palavra, e o texto conforme ele mudava enquanto você falava. Qualquer pessoa falando perto do celular durante uma etapa pode ser transcrita. O texto fica só na memória deste iPhone, nunca vai para o registro de eventos e não é enviado a lugar nenhum: ele só sai do celular se você compartilhar o relatório. Leia o relatório antes de compartilhar. Desligar esta opção, ou fechar esta tela, apaga tudo isso."))
                 .font(.footnote)
                 .foregroundColor(.secondary)
             if controller.guided == nil {
+                Picker(
+                    SpikeText.t("End of the command", "Fim do comando"),
+                    selection: Binding(
+                        get: { controller.guidedEndpointMode },
+                        set: { controller.setGuidedEndpointMode($0) })
+                ) {
+                    Text(SpikeText.t("Current", "Atual")).tag(CommandEndpointMode.current)
+                    Text(SpikeText.t("Patient", "Paciente")).tag(CommandEndpointMode.patient)
+                }
+                .pickerStyle(.segmented)
+                Text(SpikeText.t(
+                    "Guided test only. Current: the command ends as it does today. Patient: after the wake word the recogniser waits for a longer pause (4 times longer) before it closes what it heard; the test still stops at the first thing recognised or at the time limit. Chosen before the test starts; it cannot change during a test. Listening outside the guided test always uses Current.",
+                    "Só no teste guiado. Atual: o comando termina como hoje. Paciente: depois da palavra, o reconhecedor espera uma pausa mais longa (4 vezes) antes de fechar o que ouviu; o teste continua parando na primeira coisa reconhecida ou no tempo máximo. Escolha antes de começar o teste; não muda durante o teste. A escuta fora do teste guiado usa sempre Atual."))
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
                 Button(SpikeText.t("Start guided test", "Começar o teste guiado") + " (\(Self.languageName(controller.languageCode)))",
                        action: controller.startGuided)
                     .disabled(controller.state == .loading)
@@ -130,7 +145,8 @@ struct GuidedTestSection: View {
 
     static func summary(_ run: GuidedSession) -> String {
         let summary = run.summary
-        return "\(languageName(run.language)): " + String(
+        let mode = run.endpointMode == .patient ? SpikeText.t("patient", "paciente") : SpikeText.t("current", "atual")
+        return "\(languageName(run.language)), \(mode): " + String(
             format: SpikeText.t(
                 "woke %ld of %ld, false wakes %ld, skipped %ld", "ativou %ld de %ld, ativações falsas %ld, puladas %ld"),
             summary.hits, summary.wakeSteps, summary.falseWakes, summary.skipped)

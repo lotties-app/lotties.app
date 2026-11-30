@@ -49,6 +49,18 @@ public enum VoskResults {
         return text.split(separator: " ").filter { $0 != unk }.joined(separator: " ")
     }
 
+    /// The text of a final answer as Vosk gave it, `[unk]` kept (diagnostics only). Kept in memory only.
+    public static func rawText(_ json: String) -> String {
+        guard let root = object(json) else { return "" }
+        return root["text"] as? String ?? ""
+    }
+
+    /// The text of a partial answer as Vosk gave it, `[unk]` kept; empty when none (diagnostics only).
+    public static func partialText(_ json: String) -> String {
+        guard let root = object(json) else { return "" }
+        return root["partial"] as? String ?? ""
+    }
+
     /// A JSON number as a Double (an NSNumber on Apple platforms; possibly a Swift number on Linux, where the tests run).
     private static func number(_ value: Any?) -> Double {
         if let number = value as? NSNumber { return number.doubleValue }

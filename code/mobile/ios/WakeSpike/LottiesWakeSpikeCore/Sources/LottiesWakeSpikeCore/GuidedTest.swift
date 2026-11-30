@@ -128,9 +128,18 @@ public struct GuidedCommand: Equatable {
     public let durationMs: Int
     /// What stage 2 recognised: only when the tester turned "include recognised text" on.
     public internal(set) var text: String?
+    /// The segments, counts and clocks of stage 2 (CommandDiagnostics); its raw text, words and partials only when the
+    /// tester turned "include recognised text" on and the wake happened during a step.
+    public internal(set) var diagnostics: CommandDiagnostics?
 
     /// Whether stage 2 recognised anything (known without the text).
     public var recognisedSomething: Bool { reason == "final" || reason == "timeout" }
+
+    /// Drops every recognised text (the command text, and the diagnostics' raw text, words and partials).
+    mutating func forgetText() {
+        text = nil
+        diagnostics?.forgetText()
+    }
 }
 
 public enum GuidedOutcome: String, Codable {
@@ -203,6 +212,8 @@ public struct GuidedSession: Equatable {
     public let prompts: [GuidedPrompt]
     public let startedAt: Date
     public private(set) var includeText: Bool
+    /// Stage 2's endpointer during this test, fixed when it starts.
+    public let endpointMode: CommandEndpointMode
     /// The prompt the running step shows, or the next one to start.
     public private(set) var index = 0
     public private(set) var current: GuidedStep?
@@ -218,11 +229,15 @@ public struct GuidedSession: Equatable {
     private var commandStepSeq: Int?
     private var commandFalseWake: Int?
 
-    public init(language: String, prompts: [GuidedPrompt], startedAt: Date, includeText: Bool) {
+    public init(
+        language: String, prompts: [GuidedPrompt], startedAt: Date, includeText: Bool,
+        endpointMode: CommandEndpointMode = .current
+    ) {
         self.language = language
         self.prompts = prompts
         self.startedAt = startedAt
         self.includeText = includeText
+        self.endpointMode = endpointMode
     }
 
     public var currentPrompt: GuidedPrompt? { index < prompts.count ? prompts[index] : nil }
@@ -310,10 +325,17 @@ public struct GuidedSession: Equatable {
     }
 
     /// The end of stage 2 after the last wake: goes to the step (and false wake) that wake belonged to, even when the
-    /// tester already moved on. The text is kept only when `includeText` is on.
-    public mutating func commandEnded(reason: String, durationMs: Int, text: String) {
+    /// tester already moved on. The text is kept only when `includeText` is on; the diagnostics' raw text, words and
+    /// partials only when `includeText` is on and the wake happened during a step (never between steps).
+    public mutating func commandEnded(
+        reason: String, durationMs: Int, text: String, diagnostics: CommandDiagnostics? = nil
+    ) {
         let kept: String? = includeText && !text.isEmpty ? text : nil
-        let command = GuidedCommand(reason: reason, durationMs: durationMs, text: kept)
+        let duringStep = commandStepSeq != nil
+            || commandFalseWake.map { falseWakes.indices.contains($0) && falseWakes[$0].promptId != nil } == true
+        var keptDiagnostics = diagnostics
+        if !(includeText && duringStep) { keptDiagnostics?.forgetText() }
+        let command = GuidedCommand(reason: reason, durationMs: durationMs, text: kept, diagnostics: keptDiagnostics)
         if let seq = commandStepSeq {
             if current?.seq == seq, current?.command == nil {
                 current?.command = command
@@ -339,13 +361,14 @@ public struct GuidedSession: Equatable {
         endNote = String(note.prefix(Self.maxNoteLength))
     }
 
-    /// Turning it off forgets every recognised text this test kept.
+    /// Turning it off forgets every recognised text this test kept: the command text and the diagnostics' raw text,
+    /// words and partials. Turning it on never adds text to what was already kept.
     public mutating func setIncludeText(_ on: Bool) {
         includeText = on
         guard !on else { return }
-        current?.command?.text = nil
-        for index in steps.indices { steps[index].command?.text = nil }
-        for index in falseWakes.indices { falseWakes[index].command?.text = nil }
+        current?.command?.forgetText()
+        for index in steps.indices { steps[index].command?.forgetText() }
+        for index in falseWakes.indices { falseWakes[index].command?.forgetText() }
     }
 
     /// The finished steps and the running one.
@@ -389,7 +412,8 @@ public enum GuidedReport {
             lines.append(
                 "guided test \(run.language): started \(time(run.startedAt)), "
                     + (run.endedAt.map { "ended \(time($0))" } ?? "not ended")
-                    + ", recognised text included: \(run.includeText ? "yes" : "no")")
+                    + ", recognised text included: \(run.includeText ? "yes" : "no")"
+                    + ", command endpoint mode \(run.endpointMode.rawValue)")
             let rate = summary.wakeSteps == 0 ? "" : " (\(summary.hits * 100 / summary.wakeSteps)%)"
             let latency = summary.medianLatencyMs.map { "; median latency from step start \($0) ms" } ?? ""
             lines.append(
@@ -401,7 +425,12 @@ public enum GuidedReport {
             let misses = run.steps.filter { $0.outcome == .miss }.map { "\($0.promptId) \"\($0.expected)\"" }
             if !misses.isEmpty { lines.append("  misses: " + misses.joined(separator: ", ")) }
             lines.append("  steps (n id kind attempt: outcome | spelling conf final/partial latency | stage 2 | screen | note):")
-            for step in run.allSteps { lines.append("  " + line(step)) }
+            for step in run.allSteps {
+                lines.append("  " + line(step))
+                if let diagnostics = step.command?.diagnostics {
+                    lines.append(contentsOf: diagnosticLines(diagnostics, indent: "      "))
+                }
+            }
             if !run.falseWakes.isEmpty {
                 lines.append("  false wakes:")
                 for wake in run.falseWakes {
@@ -409,6 +438,9 @@ public enum GuidedReport {
                         + "\(format(wake.confidence)) \(wake.partial ? "partial" : "final")"
                     if let command = wake.command { text += " | " + describe(command) }
                     lines.append(text)
+                    if let diagnostics = wake.command?.diagnostics {
+                        lines.append(contentsOf: diagnosticLines(diagnostics, indent: "      "))
+                    }
                 }
             }
             if !run.endNote.isEmpty { lines.append("  note: \"\(run.endNote)\"") }
@@ -447,6 +479,41 @@ public enum GuidedReport {
         String(format: "%.2f", value)
     }
 
+    /// Stage 2 in detail: the mode, the clocks of the wake (the replay should hold `fed - end`), every segment with its
+    /// offset in the stage's audio, source and counts; the raw text, words and partials only when they were kept.
+    static func diagnosticLines(_ diagnostics: CommandDiagnostics, indent: String) -> [String] {
+        var lines = [
+            indent + "stage 2 detail: mode \(diagnostics.endpointMode.rawValue), replay \(diagnostics.replayMs) ms, "
+                + "wake end \(diagnostics.wakeEndMs) ms / stage 1 fed \(diagnostics.wakeFedMs) ms, "
+                + "audio \(diagnostics.audioMs) ms, segments \(diagnostics.segmentCount) "
+                + "([unk] \(diagnostics.unkTokens), other words \(diagnostics.otherTokens))"
+        ]
+        for (number, segment) in diagnostics.segments.enumerated() {
+            let ended = segment.endedStage ? " (ended stage 2)" : ""
+            var text = indent + "  segment \(number + 1): \(segment.offsetMs) ms \(segment.source.rawValue) "
+                + "\(segment.end.rawValue)\(ended), [unk] \(segment.unkTokens), other \(segment.otherTokens)"
+            if let raw = segment.raw { text += " \"\(raw)\"" }
+            lines.append(text)
+            if let words = segment.words, !words.isEmpty {
+                let list: [String] = words.map { word in
+                    "\(word.word) \(word.startMs)-\(word.endMs) ms \(format(word.conf))"
+                }
+                lines.append(indent + "    words: " + list.joined(separator: ", "))
+            }
+        }
+        if diagnostics.segmentCount > diagnostics.segments.count {
+            lines.append(indent + "  (\(diagnostics.segmentCount - diagnostics.segments.count) more segments not listed)")
+        }
+        if !diagnostics.partials.isEmpty {
+            let list: [String] = diagnostics.partials.map { partial in
+                "\(partial.offsetMs) ms \(partial.source.rawValue) \"\(partial.text)\""
+            }
+            let more = diagnostics.partialsDropped > 0 ? " (+\(diagnostics.partialsDropped) more)" : ""
+            lines.append(indent + "  partials: " + list.joined(separator: ", ") + more)
+        }
+        return lines
+    }
+
     /// The machine-readable copy: the runs, plus whatever the caller adds about the build, device and state.
     public static func json(_ runs: [GuidedSession], meta: [String: String], codes: [String]) -> String {
         let file = ExportFile(meta: meta, codes: codes, runs: runs.map(ExportRun.init))
@@ -470,6 +537,7 @@ public enum GuidedReport {
         let startedAt: Date
         let endedAt: Date?
         let includeText: Bool
+        let endpointMode: String
         let endNote: String?
         let summary: ExportSummary
         let steps: [ExportStep]
@@ -480,6 +548,7 @@ public enum GuidedReport {
             startedAt = run.startedAt
             endedAt = run.endedAt
             includeText = run.includeText
+            endpointMode = run.endpointMode.rawValue
             endNote = run.endNote.isEmpty ? nil : run.endNote
             summary = ExportSummary(run.summary)
             steps = run.allSteps.map(ExportStep.init)
@@ -509,12 +578,85 @@ public enum GuidedReport {
         let durationMs: Int
         let recognisedSomething: Bool
         let text: String?
+        let diagnostics: ExportDiagnostics?
 
         init(_ command: GuidedCommand) {
             reason = command.reason
             durationMs = command.durationMs
             recognisedSomething = command.recognisedSomething
             text = command.text
+            diagnostics = command.diagnostics.map(ExportDiagnostics.init)
+        }
+    }
+
+    /// Absent keys (`raw`, `words`, `partials`, `partialsDropped`) mean the text was not kept.
+    struct ExportDiagnostics: Encodable {
+        let endpointMode: String
+        let replayMs, wakeEndMs, wakeFedMs, recogniserClockStartMs, audioMs: Int
+        let segmentCount, unkTokens, otherTokens: Int
+        let segments: [ExportSegment]
+        let partials: [ExportPartial]?
+        let partialsDropped: Int?
+
+        init(_ diagnostics: CommandDiagnostics) {
+            endpointMode = diagnostics.endpointMode.rawValue
+            replayMs = diagnostics.replayMs
+            wakeEndMs = diagnostics.wakeEndMs
+            wakeFedMs = diagnostics.wakeFedMs
+            recogniserClockStartMs = diagnostics.recogniserClockStartMs
+            audioMs = diagnostics.audioMs
+            segmentCount = diagnostics.segmentCount
+            unkTokens = diagnostics.unkTokens
+            otherTokens = diagnostics.otherTokens
+            segments = diagnostics.segments.map(ExportSegment.init)
+            partials = diagnostics.partials.isEmpty ? nil : diagnostics.partials.map(ExportPartial.init)
+            partialsDropped = diagnostics.partialsDropped > 0 ? diagnostics.partialsDropped : nil
+        }
+    }
+
+    struct ExportSegment: Encodable {
+        let offsetMs: Int
+        let source: String
+        let end: String
+        let endedStage: Bool
+        let unkTokens, otherTokens: Int
+        let raw: String?
+        let words: [ExportWord]?
+
+        init(_ segment: CommandSegment) {
+            offsetMs = segment.offsetMs
+            source = segment.source.rawValue
+            end = segment.end.rawValue
+            endedStage = segment.endedStage
+            unkTokens = segment.unkTokens
+            otherTokens = segment.otherTokens
+            raw = segment.raw
+            words = segment.words.map { $0.map(ExportWord.init) }
+        }
+    }
+
+    struct ExportWord: Encodable {
+        let word: String
+        let startMs, endMs: Int
+        let conf: Double
+
+        init(_ word: CommandWord) {
+            self.word = word.word
+            startMs = word.startMs
+            endMs = word.endMs
+            conf = word.conf
+        }
+    }
+
+    struct ExportPartial: Encodable {
+        let offsetMs: Int
+        let source: String
+        let text: String
+
+        init(_ partial: CommandPartial) {
+            offsetMs = partial.offsetMs
+            source = partial.source.rawValue
+            text = partial.text
         }
     }
 

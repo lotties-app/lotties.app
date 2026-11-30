@@ -3,10 +3,11 @@ import UIKit
 
 /// The report ("Copy report", and the file of "Preview and share"): the build, the phone model and iOS version, the
 /// app version, the state and its problem codes (missing vocabulary words included), the guided tests (per step: the
-/// prompt, woke or not, the configured spelling, confidence, latency, what stage 2 did), counts, and the times-and-codes
-/// log. Never audio, no account, no member, no baby data, no device name. What was recognised after a wake is in it
-/// only for guided test steps (and false wakes during a guided test) while the tester had "include recognised text"
-/// on; the free listening mode never puts it in.
+/// prompt, woke or not, the configured spelling, confidence, latency, what stage 2 did, and its details: endpointer
+/// mode, segments with offsets, source and token counts, the wake's clocks), counts, and the times-and-codes log. Never
+/// audio, no account, no member, no baby data, no device name. What was recognised after a wake (and the details' raw
+/// text, words and partials) is in it only for guided test steps (and false wakes during a guided test) while the
+/// tester had "include recognised text" on; the free listening mode never puts it in.
 extension WakeSpikeController {
     func report() -> String {
         let runs = allGuidedRuns
