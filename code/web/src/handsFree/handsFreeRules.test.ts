@@ -520,6 +520,7 @@ describe('understanding: ambiguous, incomplete, low-confidence or unsupported in
       command: { kind: 'diaper', diaper: 'wet' },
       index: 0,
       amountsAgree: true,
+      statement: false,
     });
     expect(understand(heard('fralda de xixi', 0), base).ok).toBe(true);
     expect(understand(heard('fralda de xixi'), base).ok).toBe(true);
@@ -550,9 +551,14 @@ describe('understanding: ambiguous, incomplete, low-confidence or unsupported in
       ok: false,
       outcome: { code: 'not_understood', reason: 'no_running' },
     });
-    expect(understand(heard('parou de mamar'), { ...base, events: [both[1]] })).toMatchObject({
+    expect(understand(heard('fim da mamada'), { ...base, events: [both[1]] })).toMatchObject({
       ok: true,
       command: { kind: 'nursing_stop' },
+    });
+    // Worded as a statement it could be a question asked without its mark (design 49b section 3c).
+    expect(understand(heard('parou de mamar'), { ...base, events: [both[1]] })).toMatchObject({
+      ok: false,
+      outcome: { code: 'not_understood', reason: 'may_be_question' },
     });
     expect(understand(heard('dei o remédio'), base)).toMatchObject({
       ok: false,

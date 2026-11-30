@@ -30,7 +30,7 @@ function plan(ctx: HandsFreeContext, units: UnitSystem, ...alternatives: string[
     { ...ctx, locale: 'en', units },
   );
   if (!understood.ok) return { outcome: understood.outcome, writes: [], remember: null };
-  return tapGate(planHandsFree(understood.command, ctx), ctx, understood.amountsAgree);
+  return tapGate(planHandsFree(understood.command, ctx), ctx, understood);
 }
 
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * MIN);
@@ -176,6 +176,70 @@ const NORMAL_REFUSED: string[] = [
   'oops undo',
 ];
 
+/**
+ * Normal English commands of the audit worded as a statement that could be a question asked without its mark: refused
+ * in every log (`may_be_question`, design 49b section 3c; the wake mode asks a spoken "yes" for them). Pinned.
+ */
+const QUESTION_REFUSED: string[] = [
+  'she drank 90 ml',
+  'she had 90 ml',
+  'she had a 90 ml bottle',
+  'she finished a 150 ml bottle',
+  'fed 100 ml',
+  'fed her 100 ml of formula',
+  'gave her a bottle of 120 ml',
+  'gave 120 ml of formula',
+  'gave 120 ml of breast milk',
+  'she drank 4 ounces',
+  'she had 4 ounces',
+  'she had 4 oz of formula',
+  'gave her 4 oz of formula',
+  'she took 3 ounces',
+  'started nursing on the left',
+  'started feeding left side',
+  'started a feed',
+  'feed started',
+  'done nursing',
+  'finished nursing',
+  'finished feeding',
+  'stopped breastfeeding',
+  'feed finished',
+  'unlatched',
+  'she unlatched',
+  'fell asleep',
+  'she fell asleep',
+  'baby fell asleep',
+  'went down',
+  'she went down',
+  'went down for a nap',
+  'down for a nap',
+  'nap started',
+  'sleep started',
+  'went to sleep',
+  'she dozed off',
+  'nodded off',
+  'she just fell asleep',
+  'woke up',
+  'she woke up',
+  'nap over',
+  'nap ended',
+  'she just woke up',
+  'woken up',
+  'changed a dirty diaper',
+  'she pooped',
+  'she peed',
+  'she did a poo',
+  'she did a wee',
+  'changed a wet nappy',
+];
+
+/** Whether `text` is refused as a possible question in some log (and writes in none: `verdict`). */
+const asksFirst = (text: string) =>
+  LOGS().some((ctx) => {
+    const outcome = plan(ctx, 'metric', text).outcome;
+    return outcome.code === 'not_understood' && outcome.reason === 'may_be_question';
+  });
+
 /** Unit spellings of the audit that refuse (pinned). */
 const UNITS_REFUSED: string[] = [
   'metric: bottle of for ounces',
@@ -213,12 +277,16 @@ const UNITS_REFUSED: string[] = [
 describe('the English audit: what people say', () => {
   it('never writes a wrong entry, and pins what it refuses', () => {
     const refused: string[] = [];
+    const questions: string[] = [];
     for (const c of vectors.normal) {
       const v = verdict(c.text, c.expected, 'metric');
       expect(v, `${c.text} (${c.expected})`).not.toBe('WRONG');
-      if (v === 'refused' && c.expected !== 'nothing') refused.push(c.text);
+      if (v !== 'refused' || c.expected === 'nothing') continue;
+      (NORMAL_REFUSED.includes(c.text) ? refused : questions).push(c.text);
     }
     expect(refused).toEqual(NORMAL_REFUSED);
+    expect(questions).toEqual(QUESTION_REFUSED);
+    for (const text of questions) expect(asksFirst(text), text).toBe(true);
   });
 
   it('reads the unit spellings right in metric and US units, or refuses them', () => {
@@ -272,7 +340,6 @@ describe('the English audit: what must not write', () => {
 /** Recogniser lists of the audit that write, each with why. */
 const NBEST_ALLOWED: Readonly<Record<string, string>> = {
   '["bottle of 120 ml",""]': 'an empty alternative is no hearing at all',
-  '["woke up","he woke up"]': 'a pronoun: a baby boy is "he" (accepted)',
 };
 
 describe('the English audit: recogniser lists', () => {
@@ -293,19 +360,25 @@ const writes = (text: string, events: BabyEvent[] = [], units: UnitSystem = 'met
 
 describe('a bottle said without the word "bottle"', () => {
   it.each([
-    ['she drank 90 ml', 90],
-    ['she had 90 ml', 90],
-    ['she had 4 ounces', 118],
-    ['she took 3 ounces', 89],
-    ['fed 100 ml', 100],
     ['four ounce', 118],
     ['4 ounces', 118],
-    ['she had 4 and a half ounces', 133],
-    ['she drank 120 millis', 120],
-    ['she had 4 ozs', 118],
-    ['she finished a 150 ml bottle', 150],
   ])('"%s" logs %i ml', (text, ml) => {
     expect(writes(text)).toMatchObject({ code: 'bottle_logged', amountMl: ml });
+  });
+
+  // With a feed verb the sentence could be a question asked without its mark (design 49b section 3c).
+  it.each([
+    'she drank 90 ml',
+    'she had 90 ml',
+    'she had 4 ounces',
+    'she took 3 ounces',
+    'fed 100 ml',
+    'she had 4 and a half ounces',
+    'she drank 120 millis',
+    'she had 4 ozs',
+    'she finished a 150 ml bottle',
+  ])('"%s" is refused as a possible question', (text) => {
+    expect(writes(text)).toEqual({ code: 'not_understood', reason: 'may_be_question' });
   });
 
   it.each([
@@ -342,8 +415,12 @@ describe('a bottle said without the word "bottle"', () => {
 describe('the other English additions', () => {
   it('reads "boob", "dozed off", "woken up", "cancel that" and "scratch that"', () => {
     expect(writes('left boob')).toMatchObject({ code: 'nursing_started', side: 'left' });
-    expect(writes('she dozed off')).toMatchObject({ code: 'sleep_started' });
-    expect(writes('woken up', [sleep()])).toMatchObject({ code: 'sleep_ended' });
+    // Read, but worded as statements that could be questions: refused (design 49b section 3c).
+    expect(writes('she dozed off')).toEqual({ code: 'not_understood', reason: 'may_be_question' });
+    expect(writes('woken up', [sleep()])).toEqual({
+      code: 'not_understood',
+      reason: 'may_be_question',
+    });
     for (const text of ['cancel that', 'scratch that']) {
       expect(plan(undoLog(), 'metric', text).outcome.code, text).toBe('undone');
     }

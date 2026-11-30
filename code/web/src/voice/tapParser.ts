@@ -19,6 +19,7 @@ import {
   type StrictParseResult,
   type StrictReason,
 } from './strictParser';
+import { statementShaped } from './statementShape';
 import { strictWords } from './strictLexicon';
 import { FORMULA } from './tokens';
 import { mlToFlOz } from '../units/convert';
@@ -28,7 +29,8 @@ import type { UnitSystem } from '../units/system';
  * How tap and speak reads what the phone heard (docs/design/49b-hands-free-logging.md section 3a): the strict parser
  * (voice/strictParser.ts, the wake word mode's rules without the wake form) over the n-best list, plus what the wake
  * mode would only write after a spoken "sim" (design 51 section 4.3, tier B). Tap and speak has no spoken confirmation,
- * so it refuses those instead: a bottle of 20 ml or less or above 300 ml, and a list that names more than one amount.
+ * so it refuses those instead: a bottle of 20 ml or less or above 300 ml, a list that names more than one amount, and a
+ * command that writes worded as a statement that could be a question (`may_be_question`, section 3c).
  * The runner (`understand`, handsFree/handsFreeRules.ts) and the guided test (voiceLab/labModel.ts) both read it, so
  * the test shows what the real mode would do. Pure, no I/O.
  *
@@ -56,8 +58,15 @@ export type TapBottleReason = 'small_bottle' | 'large_bottle' | 'amounts_disagre
 /** The reasons only tap and speak gives (`tapRefusal`). */
 export type TapWordReason = 'cut_short' | 'formula_dose' | 'instruction';
 
+/**
+ * A command that writes, worded as a statement that could be a question asked by intonation ("ela dormiu", "she woke
+ * up"): the wake mode asks for a spoken "sim" first (tier B `may_be_question`), tap and speak refuses (section 3c).
+ */
+export type TapQuestionReason = 'may_be_question';
+
 /** Every reason tap and speak gives for writing nothing (each has a sentence in `voiceLab.reason.*`). */
-export type TapReason = NotUnderstoodReason | StrictReason | TapBottleReason | TapWordReason;
+export type TapReason =
+  NotUnderstoodReason | StrictReason | TapBottleReason | TapWordReason | TapQuestionReason;
 
 export type TapParseResult =
   | Exclude<ParseResult, { outcome: 'not_understood' }>
@@ -69,6 +78,12 @@ export interface TapReading {
   index: number | null;
   /** Every alternative named the same bottle amount, or none (tap reading). */
   amountsAgree: boolean;
+  /**
+   * Some alternative of the list is worded as a statement that could be a question by intonation
+   * (voice/statementShape.ts): a command that writes is then refused (`may_be_question`), and the plan check
+   * (handsFree/tapRules.ts `tapGate`) reads it again.
+   */
+  statement: boolean;
 }
 
 /** An alternative without command words is noise with at most this many words outside the closed vocabulary. */
@@ -115,6 +130,9 @@ const TAP_WORDS: Readonly<Record<SpeechLocale, TapWords>> = {
     milk: /\bmilk\b/,
   },
 };
+
+/** The commands that only read: worded as a statement they still answer ("quanto leite ela tomou hoje"). */
+const READS_ONLY: ReadonlySet<string> = new Set(['ask_last_feed', 'ask_milk_today']);
 
 const LOGGING = new Set([
   'bottle',
@@ -366,15 +384,40 @@ export function decideTapAlternatives<R extends Decidable>(
   return decided;
 }
 
+/** The first word of `text` reads as a number ("120", "cento e vinte", "210ml"). */
+const startsWithNumber = (text: string) => tokenized(text, 'pt-BR').tokens[0]?.value !== undefined;
+
+/**
+ * An iPhone mishearing of a bottle (pt-BR, docs/design/49b section 3c, owner approved): "madeira de" right before a
+ * number is "mamadeira de" ("Madeira de 210", "A madeira de 100 de leite materno"); "madeira" anywhere else stays a word
+ * no command has ("cadeira de 120", "comprei madeira de 2 metros", "a madeira de 100 reais" log nothing). Tap and speak
+ * only (fix round 1): the wake mode's n-best rule lets an alternative with an unexplained word agree when the parser v0
+ * reads the same command in it, so there ["madeira de 120", "comprei madeira de 120"] would write; its Vosk grammar
+ * never holds "madeira" anyway. Every rule of tap and speak reads the result.
+ */
+export function tapHeard(text: string, locale: SpeechLocale): string {
+  if (locale !== 'pt-BR') return text;
+  return text.replace(
+    /(^|[^\p{L}])(madeira)(?=\s+de\s+(\S+))/giu,
+    (whole: string, before: string, _word: string, next: string) =>
+      startsWithNumber(next) ? `${before}mamadeira` : whole,
+  );
+}
+
 /**
  * The n-best list, best first, to one result: the strict rules and the rules of tap and speak on every alternative
  * (a medicine, a negation or a disagreeing alternative anywhere refuses, the best alternative is never skipped), the
- * noise rule above, then the bottle rules.
+ * noise rule above, the question rule, then the bottle rules.
+ *
+ * The question rule (docs/design/49b section 3c): recognisers often write no "?" (an iPhone in pt-BR wrote none for
+ * three questions), so a command that writes is refused (`may_be_question`) when any alternative of the list is worded
+ * as a statement (voice/statementShape.ts `statementShaped`, the wake mode's rule: a finite past verb, a subject, "já" /
+ * "already" / "just"). Tap and speak has no spoken "sim" to ask with, so where the wake mode asks it refuses; noun
+ * forms and imperatives ("fralda de xixi", "fim do sono", "stop nursing", "asleep") still write. Only the two
+ * questions, which write nothing, answer.
  */
-export function parseTapAlternatives(
-  alternatives: readonly string[],
-  context: ParseContext,
-): TapReading {
+export function parseTapAlternatives(heard: readonly string[], context: ParseContext): TapReading {
+  const alternatives = heard.map((text) => tapHeard(text, context.locale));
   const read = alternatives.map((text) => ({
     text,
     result: tapReadingOf(text, parseCommandStrict(text, context), context),
@@ -384,8 +427,10 @@ export function parseTapAlternatives(
   const { index } = decided;
   const result: TapParseResult = decided.result;
   const amountsAgree = decided.amountsMl.length <= 1;
-  const answer = (r: TapParseResult): TapReading => ({ result: r, index, amountsAgree });
+  const statement = alternatives.some((text) => statementShaped(text, context.locale, false));
+  const answer = (r: TapParseResult): TapReading => ({ result: r, index, amountsAgree, statement });
   if (result.outcome !== 'command') return answer(result);
+  if (statement && !READS_ONLY.has(result.command.kind)) return answer(refuse('may_be_question'));
   if (result.command.kind !== 'bottle') return answer(result);
   if (!amountsAgree) return answer(refuse('amounts_disagree'));
   // In ounces (said, or a bare number in US units) the limits are compared as the screen says them in fluid ounces.

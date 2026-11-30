@@ -8,6 +8,7 @@ import { LEXICONS } from '../voice/lexicon';
 import type { SpeechLocale } from '../voice/numberWords';
 import {
   decideAlternatives,
+  holdsNumberOrDoseVerb,
   parseCommandStrict,
   type StrictParseResult,
   type StrictReason,
@@ -15,7 +16,7 @@ import {
 import { decideTapAlternatives, tapReadingOf, type TapWordReason } from '../voice/tapParser';
 import { tokenize } from '../voice/tokens';
 import { committedWakeWords, wakeKey, type WakeLexicon, type WakeWords } from './wakeLexicon';
-import { statementShaped } from './wakePhrasing';
+import { statementShaped } from '../voice/statementShape';
 
 /*
  * The parser of the wake word mode (docs/design/51-wake-word.md sections 4.1, 4.4, 5.1 and 16): what the command
@@ -144,7 +145,7 @@ interface Detailed {
   tap: ParseResult;
   /** What follows the wake form (the noise rule of the English n-best list reads it). */
   text: string;
-  /** Worded as a statement that could be a question without its mark (wakePhrasing.ts). */
+  /** Worded as a statement that could be a question without its mark (voice/statementShape.ts). */
   statement: boolean;
 }
 
@@ -191,9 +192,28 @@ export interface WakeAlternativesResult {
   amountsMl: number[];
   /**
    * Some alternative is worded as a statement that could be a question by intonation ("ela dormiu", "she woke up"):
-   * a write then needs a spoken "sim" (tier B `may_be_question`, wakePhrasing.ts).
+   * a write then needs a spoken "sim" (tier B `may_be_question`, voice/statementShape.ts).
    */
   statement: boolean;
+}
+
+const junk = (result: ParseResult) =>
+  result.outcome === 'not_understood' &&
+  (result.reason === 'no_intent' || result.reason === 'empty');
+
+/**
+ * pt-BR: the strict n-best rule, then (fix round 2 of docs/design/49b section 3c) a later alternative the parser v0
+ * reads no command in but that holds a number or a dose verb is a sentence of its own, not noise, and refuses a command
+ * (["mamadeira de 120", "madeira de 2 metros"] wrote the bottle at tier A): tap and speak's noise rule, its number part.
+ */
+function withoutNumberNoise(read: readonly Detailed[]) {
+  const decided = decideAlternatives(read);
+  if (decided.result.outcome !== 'command') return decided;
+  const sentence = read.findIndex(
+    (alt, i) => i > 0 && junk(alt.tap) && holdsNumberOrDoseVerb(alt.text, 'pt-BR'),
+  );
+  if (sentence < 0) return decided;
+  return { ...decided, result: refuse('alternatives_disagree'), index: sentence };
 }
 
 /**
@@ -209,7 +229,7 @@ export function parseWakeAlternatives(
 ): WakeAlternativesResult {
   const read = alternatives.map((text) => parseDetailed(text, context, words));
   const decided =
-    context.locale === 'en' ? decideTapAlternatives(read, 'en') : decideAlternatives(read);
+    context.locale === 'en' ? decideTapAlternatives(read, 'en') : withoutNumberNoise(read);
   return {
     ...decided,
     result: decided.result as WakeParseResult,

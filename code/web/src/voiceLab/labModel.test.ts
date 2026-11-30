@@ -46,8 +46,8 @@ describe('evaluate', () => {
   });
 
   it('counts a different command as wrong, "not understood" as a plain failure', () => {
-    expect(attempt(pt(14), ['dormiu'])).toMatchObject({ pass: false, wrongAction: true });
-    expect(attempt(pt(14), ['a cordou'])).toMatchObject({ pass: false, wrongAction: false });
+    expect(attempt(pt(16), ['fralda de cocô'])).toMatchObject({ pass: false, wrongAction: true });
+    expect(attempt(pt(16), ['fralda de bixi'])).toMatchObject({ pass: false, wrongAction: false });
   });
 
   it('passes phrases 22 to 24 only when nothing would be logged', () => {
@@ -94,9 +94,14 @@ describe('evaluate', () => {
   });
 
   it('judges a free try against nothing', () => {
-    const a = evaluate(pt(1), null, { listen: heard(['dormiu']), error: null }, AT);
+    const a = evaluate(pt(1), null, { listen: heard(['início do sono']), error: null }, AT);
     expect(a).toMatchObject({ pass: false, wrongAction: false });
     expect(a.result).toEqual({ outcome: 'command', command: { kind: 'sleep_start' } });
+    // Worded as a statement it could be a question, as the real mode reads it (design 49b section 3c).
+    expect(evaluate(pt(1), null, { listen: heard(['dormiu']), error: null }, AT).result).toEqual({
+      outcome: 'not_understood',
+      reason: 'may_be_question',
+    });
   });
 });
 
@@ -149,7 +154,7 @@ describe('summary', () => {
       passed: 23,
       wrongActions: 1,
       wrongAmounts: 1,
-      nonePhrases: 4,
+      nonePhrases: 11,
       noneLogged: 0,
       producedText: 24,
     });

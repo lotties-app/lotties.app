@@ -1,5 +1,5 @@
 {
-  "_doc": "Shared vectors of the hands-free command parser v0 (code/web/src/voice/commandParser.ts; docs/design/49-hands-free.md sections 4 and 7.3; undo, medicines, delete requests, pause and resume: docs/design/49b-hands-free-logging.md section 3). Each case: the recognised text, the speech locale, the unit system (default metric), what is running (default nothing) and the expected result: a command (an object with `kind`) or an outcome that logs nothing (`needs_amount`, `out_of_range`, `ambiguous`, `not_understood`; `reason` is checked only when given). `spec` names the phrase of design 49 section 7.3 the lab reads aloud. Amounts are ml (storage); a US amount is converted with units/convert.ts flOzToMl. `nBest` cases give the recogniser's alternatives, best first, and the index of the alternative the result comes from.",
+  "_doc": "Shared vectors of the hands-free command parser v0 (code/web/src/voice/commandParser.ts; docs/design/49-hands-free.md sections 4 and 7.3; undo, medicines, delete requests, pause and resume: docs/design/49b-hands-free-logging.md section 3; the three iPhone mishearings hf-80 to hf-86: section 3c; 'madeira de' + a number is read by tap and speak only, voice/tapParser.ts `tapHeard`, so the parser v0 refuses hf-80; it reads hf-81 by its milk word and amount, and the strict parser refuses the unexplained 'madeira' there). Each case: the recognised text, the speech locale, the unit system (default metric), what is running (default nothing) and the expected result: a command (an object with `kind`) or an outcome that logs nothing (`needs_amount`, `out_of_range`, `ambiguous`, `not_understood`; `reason` is checked only when given). `spec` names the phrase of design 49 section 7.3 the lab reads aloud. Amounts are ml (storage); a US amount is converted with units/convert.ts flOzToMl. `nBest` cases give the recogniser's alternatives, best first, and the index of the alternative the result comes from.",
   "cases": [
     {
       "id": "pt-01",
@@ -1948,6 +1948,48 @@
       "locale": "pt-BR",
       "text": "pausa a mamada, por favor",
       "expect": { "kind": "pause", "target": "nursing" }
+    },
+    {
+      "id": "hf-80",
+      "locale": "pt-BR",
+      "text": "Madeira de 210",
+      "expect": { "outcome": "not_understood" }
+    },
+    {
+      "id": "hf-81",
+      "locale": "pt-BR",
+      "text": "A madeira de 100 de leite materno",
+      "expect": { "kind": "bottle", "amountMl": 100, "content": "breast_milk" }
+    },
+    {
+      "id": "hf-82",
+      "locale": "pt-BR",
+      "text": "o bebê pegou um sono",
+      "expect": { "kind": "sleep_start" }
+    },
+    {
+      "id": "hf-83",
+      "locale": "pt-BR",
+      "text": "mamadeira de 60 ml de forma",
+      "expect": { "kind": "bottle", "amountMl": 60, "content": "formula" }
+    },
+    {
+      "id": "hf-84",
+      "locale": "pt-BR",
+      "text": "cadeira de 120",
+      "expect": { "outcome": "not_understood" }
+    },
+    {
+      "id": "hf-85",
+      "locale": "pt-BR",
+      "text": "madeira",
+      "expect": { "outcome": "not_understood" }
+    },
+    {
+      "id": "hf-86",
+      "locale": "pt-BR",
+      "text": "madeira de leite",
+      "expect": { "outcome": "not_understood" }
     }
   ],
   "nBest": [

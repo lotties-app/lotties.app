@@ -4,7 +4,7 @@ import type { SpeechLocale } from '../voice/numberWords';
 import ptVectors from './wakeCommandVectors.json';
 import enVectors from './wakeEnglishVectors.json';
 import { parseWakeAlternatives } from './wakeParser';
-import { statementShaped } from './wakePhrasing';
+import { statementShaped } from '../voice/statementShape';
 import {
   LIVE_SPOKEN_MAX_AGE_MS,
   TWIN_WINDOW_MS,
@@ -87,6 +87,10 @@ const CLEAR: Readonly<Record<SpeechLocale, string[]>> = {
     'stop nursing',
     'pause nursing',
     'resume sleep',
+    // "feed" ends in -ed but is no past form (design 49b section 3c).
+    'pause the feed',
+    'resume the feed',
+    'breastfeed',
     'undo',
     'log a wet diaper',
     'record that she woke up',

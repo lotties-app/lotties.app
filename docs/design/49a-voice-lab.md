@@ -84,7 +84,9 @@ engines: removed (above).
   `recognizer_error` (no text, a failed attempt). Setup problems do not create an attempt: `denied`,
   `language_unavailable`, `on_device_unavailable`, `not_available`, `busy`, `cancelled`, `interrupted`.
 - **Pass**: a command phrase passes when the parsed command and every slot equal the expected one; phrases 22 to 24
-  pass when nothing would be logged. **Wrong action**: a logging command that is not the expected one (the two
+  pass when nothing would be logged (so do pt 9 and en 3 under the strict rules, and pt 8, 10 to 15 and en 6 and 7,
+  worded as statements that could be questions, since docs/design/49b section 3c: the guided test reads them as tap
+  and speak does). **Wrong action**: a logging command that is not the expected one (the two
   questions do not log). **Wrong amount**: a wrong action that logs a bottle with an amount that was not said.
 - **Latency**: the recogniser's end of speech to the parsed result (parser time added). Android: `onEndOfSpeech`
   (after the system endpointer's silence) to `onResults`. iOS: buffer requests have no end-of-speech event, so the

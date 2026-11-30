@@ -31,7 +31,7 @@
       "turnOn": "Turn on"
     },
     "tryIt": {
-      "hint": "Tap the button and say what happened, such as “bottle of 120 ml”, “fell asleep” or “wet diaper”. Say only the command: a sentence with other words, or about a medicine, logs nothing. Lotties logs it at once and shows what it did; say “undo” or tap Undo to remove it.",
+      "hint": "Tap the button and say what happened, such as “bottle of 120 ml”, “asleep” or “wet diaper”. Say only the command: a sentence with other words, one about a medicine, or one that could be a question logs nothing. Lotties logs it at once and shows what it did; say “undo” or tap Undo to remove it.",
       "speak": "Tap to speak",
       "heard": "The phone heard",
       "quoted": "“{{text}}”",
@@ -202,6 +202,7 @@
       "no_intent": "no command words",
       "negation": "a negation",
       "question": "a question",
+      "may_be_question": "it could be a question; to log it, say only the command, such as “asleep”, “end of sleep”, “wet diaper” or “stop nursing”",
       "report": "another time, a plan or a comment",
       "time": "a time or a duration",
       "conflict": "two commands at once",
@@ -216,10 +217,10 @@
       "undo_alone": "say only “undo”",
       "pause_alone": "say only “pause” or “resume” and what, such as “pause nursing”",
       "unknown_word": "words that are not part of a command; say only the command, such as “bottle of 120 ml” or “wet diaper”",
-      "state": "a description, not a command; say what happened, such as “she fell asleep”, “she woke up” or “stop nursing”",
+      "state": "a description, not a command; say only the command, such as “asleep”, “end of sleep” or “stop nursing”",
       "bottle_word": "an amount without the word “bottle” or “milk”; say it with the bottle, such as “bottle of 120 ml”",
       "fragment": "only part of a sentence; say the whole command, such as “bottle of 120 ml”",
-      "bare_stop": "it does not say what stopped; say “stop nursing” or “woke up”",
+      "bare_stop": "it does not say what stopped; say “stop nursing” or “end of sleep”",
       "count": "a number of bottles; say one bottle with its amount, such as “bottle of 120 ml”",
       "cut_number": "a number cut short; say the whole amount again",
       "side_alone": "a side without a breastfeed; say “left breast” or “start nursing on the right”",
@@ -229,7 +230,7 @@
       "amounts_disagree": "the phone heard different amounts; say it again, such as “bottle of 120 ml”, or add it in the app",
       "cut_short": "the sentence stopped in the middle; say the whole command again, such as “bottle of 120 ml”",
       "formula_dose": "“formula” with a word like “gave” and no bottle; say it with the bottle, such as “bottle of 90 ml of formula”",
-      "instruction": "an instruction, not something that was done; say what was done, such as “changed a wet diaper” or “wet diaper”"
+      "instruction": "an instruction, not something that was done; say only what was done, such as “wet diaper”"
     },
     "seconds": "{{value}} s",
     "summary": {
@@ -328,7 +329,7 @@
       "nothing": {
         "needs_amount": "Nothing logged: say the amount, such as “bottle of 120 ml”.",
         "out_of_range": "Nothing logged: {{amount}} is outside the amounts accepted by voice.",
-        "ambiguous": "Nothing changed: a feed and a sleep are both running. Say “stop nursing” or “woke up”.",
+        "ambiguous": "Nothing changed: a feed and a sleep are both running. Say “stop nursing” or “end of sleep”.",
         "low_confidence": "Nothing logged: the phone was not sure what it heard. Please say it again.",
         "not_understood": "Nothing logged ({{reason}}).",
         "not_allowed": "Nothing logged: with your role for this baby you can only ask questions.",

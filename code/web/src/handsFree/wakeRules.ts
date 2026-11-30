@@ -52,7 +52,7 @@ export type WakeUnderstood =
       index: number | null;
       /** Every alternative of the n-best list named the same bottle amount (or none). */
       amountsAgree: boolean;
-      /** Worded as a statement that could be a question by intonation (wakePhrasing.ts): tier B. */
+      /** Worded as a statement that could be a question by intonation (voice/statementShape.ts): tier B. */
       statement: boolean;
     }
   | { ok: true; session: SessionControl; index: number | null }

@@ -158,12 +158,19 @@ describe('the English wake form', () => {
 
 /**
  * The wake reading of `text` says what tap and speak says of the words after the wake form, but where tap and speak
- * refuses a bottle limit (tier B here).
+ * refuses a bottle limit or a write that could be a question (tier B here).
  */
 function sameAsTap(text: string, ctx: ParseContext) {
   const rest = stripWakeForm(text, 'en', committedWakeWords('en').wake).rest;
   const tap = parseTapAlternatives([rest], ctx).result;
-  const wake = parseWakeAlternatives([text], ctx).result;
+  const read = parseWakeAlternatives([text], ctx);
+  const wake = read.result;
+  // A write that could be a question: tap and speak refuses it, the wake mode asks first (tier B, design 49b 3c).
+  if (tap.outcome === 'not_understood' && tap.reason === 'may_be_question') {
+    expect(wake.outcome, text).toBe('command');
+    expect(read.statement, text).toBe(true);
+    return;
+  }
   const limit =
     tap.outcome === 'not_understood' &&
     (tap.reason === 'small_bottle' ||
