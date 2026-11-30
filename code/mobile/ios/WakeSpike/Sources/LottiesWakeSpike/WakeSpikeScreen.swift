@@ -3,11 +3,13 @@ import UIKit
 
 /// The prototype's diagnostic screen: plain system list, no Lotties design (it is a test tool, never shipped to users).
 /// Shows start/stop, the state, the time listening, the battery, the wakes (time, configured spelling, confidence),
-/// what was recognised after each wake (memory only), the times-and-codes events, "Copy report" and the build.
+/// what was recognised after each wake (memory only), the guided test, the times-and-codes events, the report (preview,
+/// share, copy) and the build.
 struct WakeSpikeScreen: View {
     @ObservedObject var controller: WakeSpikeController
     let onClose: () -> Void
     @State private var copied = false
+    @State private var preview: ReportPreview?
 
     init(controller: WakeSpikeController, onClose: @escaping () -> Void) {
         self.controller = controller
@@ -23,8 +25,8 @@ struct WakeSpikeScreen: View {
             List {
                 Section {
                     Text(SpikeText.t(
-                        "Test build only. It writes nothing: no entry, no baby data, nothing sent. The sound is analysed on this iPhone and never recorded; what is heard after the wake word is shown here only and forgotten when you close this screen. Start it here, then lock the phone. Closing this screen stops listening.",
-                        "Só para teste. Não registra nada: nenhuma entrada, nenhum dado do bebê, nada é enviado. O som é analisado neste iPhone e nunca gravado; o que é ouvido depois da palavra aparece só aqui e é esquecido ao fechar esta tela. Inicie aqui e depois bloqueie o celular. Fechar esta tela para a escuta."))
+                        "Test build only. It writes nothing: no entry, no baby data, nothing sent. The sound is analysed on this iPhone and never recorded; what is heard after the wake word is shown here only (and in the guided test's report only if you turn that on) and forgotten when you close this screen. Start it here, then lock the phone. Closing this screen stops listening.",
+                        "Só para teste. Não registra nada: nenhuma entrada, nenhum dado do bebê, nada é enviado. O som é analisado neste iPhone e nunca gravado; o que é ouvido depois da palavra aparece só aqui (e no relatório do teste guiado só se você ligar essa opção) e é esquecido ao fechar esta tela. Inicie aqui e depois bloqueie o celular. Fechar esta tela para a escuta."))
                         .font(.footnote)
                 }
                 Section(header: Text(SpikeText.t("Setup", "Ajustes"))) {
@@ -64,6 +66,7 @@ struct WakeSpikeScreen: View {
                             .font(.footnote)
                     }
                 }
+                GuidedTestSection(controller: controller)
                 Section(header: Text(SpikeText.t("Wake word heard", "Palavra ouvida") + " (\(controller.wakes.count))")) {
                     if controller.wakes.isEmpty {
                         Text(SpikeText.t("None yet", "Nenhuma ainda")).foregroundColor(.secondary)
@@ -105,6 +108,9 @@ struct WakeSpikeScreen: View {
                     }
                 }
                 Section {
+                    Button(SpikeText.t("Preview and share the report", "Ver e compartilhar o relatório")) {
+                        preview = ReportPreview(text: controller.report())
+                    }
                     Button(copied ? SpikeText.t("Report copied", "Relatório copiado") : SpikeText.t("Copy report", "Copiar relatório")) {
                         UIPasteboard.general.string = controller.report()
                         copied = true
@@ -132,6 +138,9 @@ struct WakeSpikeScreen: View {
             }
         }
         .navigationViewStyle(.stack)
+        .sheet(item: $preview, onDismiss: { WakeShareFile.delete() }) { item in
+            ReportPreviewView(preview: item) { preview = nil }
+        }
     }
 
     private func row(_ label: String, _ value: String) -> some View {

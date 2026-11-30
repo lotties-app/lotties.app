@@ -5,3 +5,5 @@
 /Sources/LottiesWakeSpike/Bundle/
 /.build/
 /.swiftpm/
+/LottiesWakeSpikeCore/.build/
+/LottiesWakeSpikeCore/.swiftpm/

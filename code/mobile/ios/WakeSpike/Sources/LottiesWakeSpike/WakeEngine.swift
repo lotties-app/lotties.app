@@ -1,11 +1,16 @@
 import CVosk
 import Foundation
+import LottiesWakeSpikeCore
 
 /// The two Vosk stages of docs/design/51-wake-word.md section 2.5, on one serial queue: stage 1 listens with the wake
 /// grammar (the configured spellings plus `[unk]` and distractors); after a wake, stage 2 (the command grammar, or the
 /// model's free-form recogniser) gets the audio from the end of the wake word (replayed from the ring buffer) plus the
 /// live audio until its first non-empty final answer or `commandMaxMs`. Audio and text stay in memory: nothing here
-/// writes a file, logs, or sends anything; the command text goes to the screen only.
+/// writes a file, logs, or sends anything; the command text goes to the screen only. Each stage 2 also reports its
+/// diagnostics (CommandDiagnostics: every segment, counts, clocks); raw text, words and partials only while the
+/// controller asks for them (a guided test step with "include recognised text" on). During a guided test the
+/// controller may set the command recogniser's endpointer mode; it is applied at the start of a stage 2, never to the
+/// wake recogniser, and free listening always runs with the model's default.
 final class WakeEngine {
     struct Wake {
         let phrase: String
@@ -21,6 +26,8 @@ final class WakeEngine {
         /// final, timeout or timeout_empty.
         let reason: String
         let durationMs: Int
+        /// Segments, counts and clocks of this stage 2 (memory only; text in it only when it was asked for).
+        let diagnostics: CommandDiagnostics?
     }
 
     enum LoadError: Error {
@@ -57,6 +64,16 @@ final class WakeEngine {
     private var inCommand = false
     private var commandStartGlobal: Int64 = 0
     private var commandWakeAt = Date()
+
+    // Diagnostics of stage 2 (read and written on `queue`).
+    /// Audio fed to the command recogniser in this stage 2 (replayed plus live), and since it was made (its clock).
+    private var stageFed: Int64 = 0
+    private var commandClockFed: Int64 = 0
+    private var recorder: CommandRecorder?
+    /// What the controller asks for (a guided test), and the mode the command recogniser has now.
+    private var wantedEndpointMode: CommandEndpointMode = .current
+    private var appliedEndpointMode: CommandEndpointMode = .current
+    private var captureText = false
 
     /// Samples received since start (read on `queue`).
     private(set) var samplesReceived: Int64 = 0
@@ -104,6 +121,16 @@ final class WakeEngine {
     /// Set by `load()`: grammar or free-form, and the command grammar words the model lacks (config words, not speech).
     private(set) var commandMode = "?"
     private(set) var commandWordsMissing: [String] = []
+
+    /// The guided test's options: stage 2's endpointer mode (`current` outside a guided test) and whether the next
+    /// stage 2 keeps its raw text, words and partials (only during a guided step with "include recognised text" on).
+    /// Both take effect at the start of the next stage 2, so one stage never mixes two settings. Call on `queue`.
+    func setGuidedOptions(endpointMode: CommandEndpointMode, captureText: Bool) {
+        wantedEndpointMode = endpointMode
+        self.captureText = captureText
+        // Turned off in the middle of a stage 2: what it kept so far goes too.
+        if !captureText { recorder?.stopKeepingText() }
+    }
 
     /// 16 kHz mono samples from the microphone. Call on `queue`.
     func feed(_ samples: [Int16]) {
@@ -153,36 +180,75 @@ final class WakeEngine {
         if let wakeRecognizer { vosk_recognizer_reset(wakeRecognizer) }
         debounce.reset()
         guard let commandRecognizer else { return }
+        applyEndpointMode(commandRecognizer)
         vosk_recognizer_reset(commandRecognizer)
         inCommand = true
         commandStartGlobal = ring.end
         commandWakeAt = now
         let replay = ring.samples(from: endGlobal)
+        stageFed = 0
+        recorder = CommandRecorder(
+            diagnostics: CommandDiagnostics(
+                endpointMode: appliedEndpointMode, replayMs: Self.ms(Int64(replay.count)),
+                wakeEndMs: Int((hit.endSeconds * 1000).rounded()), wakeFedMs: Self.ms(wakeFed),
+                recogniserClockStartMs: Self.ms(commandClockFed)),
+            keepText: captureText)
         if !replay.isEmpty { feedCommand(replay, live: false) }
+    }
+
+    /// The guided test's endpointer mode, set on the command recogniser only (it persists across
+    /// `vosk_recognizer_reset`, so going back to `current` sets the model's default again). Never the wake recogniser.
+    private func applyEndpointMode(_ recognizer: OpaquePointer) {
+        guard wantedEndpointMode != appliedEndpointMode else { return }
+        switch wantedEndpointMode {
+        case .current: vosk_recognizer_set_endpointer_mode(recognizer, VOSK_EP_ANSWER_DEFAULT)
+        case .patient: vosk_recognizer_set_endpointer_mode(recognizer, VOSK_EP_ANSWER_VERY_LONG)
+        }
+        appliedEndpointMode = wantedEndpointMode
     }
 
     private func feedCommand(_ samples: [Int16], live: Bool = true) {
         guard let commandRecognizer, inCommand else { return }
-        if accept(commandRecognizer, samples) == 1 {
-            let text = VoskResults.text(String(cString: vosk_recognizer_result(commandRecognizer)))
+        let state = accept(commandRecognizer, samples)
+        stageFed += Int64(samples.count)
+        commandClockFed += Int64(samples.count)
+        let source: CommandAudioSource = live ? .live : .replay
+        if state == 1 {
+            let json = String(cString: vosk_recognizer_result(commandRecognizer))
+            recorder?.segment(json, offsetMs: Self.ms(stageFed), source: source, end: .endpoint)
+            let text = VoskResults.text(json)
             if !text.isEmpty {
                 finishCommand(text: text, reason: "final")
                 return
             }
+        } else if state == 0, recorder?.keepText == true {
+            // Only while text is kept (a guided test with the switch on): Vosk's partial answer is a read of the
+            // decoder's best path (const in Kaldi), so asking does not change what is recognised.
+            let json = String(cString: vosk_recognizer_partial_result(commandRecognizer))
+            recorder?.partial(json, offsetMs: Self.ms(stageFed), source: source)
         }
         let elapsedMs = Int((ring.end - commandStartGlobal) * 1000 / Int64(Self.sampleRate))
         guard live, elapsedMs >= language.commandMaxMs else { return }
-        let text = VoskResults.text(String(cString: vosk_recognizer_final_result(commandRecognizer)))
+        let json = String(cString: vosk_recognizer_final_result(commandRecognizer))
+        recorder?.segment(json, offsetMs: Self.ms(stageFed), source: source, end: .maxTime)
+        let text = VoskResults.text(json)
         finishCommand(text: text, reason: text.isEmpty ? "timeout_empty" : "timeout")
     }
 
     private func finishCommand(text: String, reason: String) {
         inCommand = false
         let durationMs = Int(Date().timeIntervalSince(commandWakeAt) * 1000)
-        onCommand?(Command(at: commandWakeAt, text: text, reason: reason, durationMs: durationMs))
+        let diagnostics = recorder?.finish(audioMs: Self.ms(stageFed))
+        recorder = nil
+        onCommand?(Command(
+            at: commandWakeAt, text: text, reason: reason, durationMs: durationMs, diagnostics: diagnostics))
         if let commandRecognizer { vosk_recognizer_reset(commandRecognizer) }
         segmentFed = wakeFed
         segmentGlobal = ring.end
+    }
+
+    private static func ms(_ samples: Int64) -> Int {
+        Int(samples * 1000 / Int64(sampleRate))
     }
 
     private func accept(_ recognizer: OpaquePointer, _ samples: [Int16]) -> Int32 {

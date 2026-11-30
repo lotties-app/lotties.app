@@ -1323,7 +1323,7 @@ of this section are [I1]-[I13] at its end.
 
 | It shows | It does not show |
 | --- | --- |
-| The Vosk library built from source links into the app, loads `vosk-model-small-pt-0.3` and `vosk-model-small-en-us-0.15`, and finds every wake grammar word with `vosk_model_find_word` (else "model problem", no listening) | Accuracy figures: there is no guided protocol with fixed phrases or a scored soak here (T5); the owner's counts are indicative |
+| The Vosk library built from source links into the app, loads `vosk-model-small-pt-0.3` and `vosk-model-small-en-us-0.15`, and finds every wake grammar word with `vosk_model_find_word` (else "model problem", no listening) | Accuracy figures: the guided test (15.3) scores fixed prompts, but with one phone, one voice and one attempt per prompt; its numbers are indicative, not the protocol of 6.3/6.7 (T5), and there is no scored soak |
 | Wakes: time, which configured spelling fired, its lowest word confidence, final or partial | False writes: nothing is parsed or planned (no JavaScriptCore core, no queue: T10) |
 | What stage 2 heard after a wake (command grammar, else free-form), on the screen only | Spoken answers while locked: only a 150 ms tone through our own engine |
 | Listening with the screen locked: a heartbeat (`alive`) every 5 minutes with the audio seconds received, `screen_locked`, `app_background`, wakes while locked, whether the tone plays | App Review's answer to background recording for voice commands (2.5.4, section 3.2) |
@@ -1376,15 +1376,50 @@ the build; the device answers decide T10's shape (section 3.2 fallback if locked
 - **Stage 2:** the audio from the wake word's end (a 10 s ring buffer, memory only, replayed) plus live audio, into the
   command grammar (`commandGrammar.json`; English: the copy below), or the free-form recogniser when a grammar word is
   missing from the model (logged as `command_words_missing`); the first non-empty final result or 8 s.
-- **English:** branch `feat/wake-en` (commit f86c5d5, not merged) holds `wakeConfig.en.json` ("lottie's", "hey lottie's",
-  "ask lottie's", `[unk]`, distractors), `commandGrammar.en.json` and the model pin without a SHA-256; the prototype keeps
-  copies in `WakeSpike/data/` and prefers the repository's files once they exist. The prototype pinned the SHA-256 of
-  `vosk-model-small-en-us-0.15`: `30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498` (computed on the CI
-  runner after the size, 41,205,931 bytes, and Alpha Cephei's published MD5 matched, as T2 did for pt-BR).
+- **English:** branch `feat/wake-en` (PR #138, not merged; head ed147e2) holds the final `wakeConfig.en.json` (wake
+  phrases `lottie`, `lot ease`, `hey lottie`, `ask lottie`; `[unk]` and 17 distractors; "lottie's" is not in the
+  model's vocabulary, so it is no wake phrase), `commandGrammar.en.json` (1,721 phrases, starting with the four wake
+  phrases) and the model pin; the prototype keeps byte copies in `WakeSpike/data/` and prefers the repository's files
+  once they exist. The SHA-256 of `vosk-model-small-en-us-0.15` is
+  `30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498` (computed on the CI runner after the size,
+  41,205,931 bytes, and Alpha Cephei's published MD5 matched, as T2 did for pt-BR). **Build 62.1 (run 46287244120, main
+  365d2a98) carried the earlier copy** (`lottie's`, `hey lottie's`, `ask lottie's`): by the code its English start
+  must stop at "model problem" with "Not in the model: lottie's" and never listen; build 62.2 carries the final copy.
+  `WakeMatcher` matches a phrase of several words only as consecutive words each at least `confidenceMin` sure, and
+  the vocabulary check splits phrases into words (`lot ease` needs `lot` and `ease`); both are tested on the bundled
+  data (`LottiesWakeSpikeCore` tests, workflow job `core`).
+- **Guided test (2026-11-29, owner request):** on the screen, per language, fixed prompts one at a time
+  (`GuidedScript`: the wake word alone six times, ten commands with the wake word (diapers, a bottle of 120 ml and of
+  4 ounces, sleep, waking up, breastfeeding start and stop, two questions), five phrases that must not wake ("lotes de
+  terreno", "loteria", "olha o pote", "a flor de lótus", "comprei um lote"; "lots of fun", "that's a lot easier", "a
+  lottery ticket", "the lot is full", "a latte, please") and one minute of silence or TV that moves on by itself), with
+  Next, Repeat and Skip, a note per step and for the whole test. Per step: the prompt, should wake or not, woke or not,
+  the configured spelling, confidence, final or partial, latency from the step's start (the tester's reaction
+  included), stage 2's reason and duration (and its text only with the switch below), the command mode, the
+  listening state, locked or not (`isProtectedDataAvailable`: known only with a passcode) and the app state. Wakes
+  during must-not-wake steps or between steps are listed as false wakes with their time. The scoring is pure
+  (`LottiesWakeSpikeCore/GuidedTest.swift`, tested); the log gets `guided_start`, `guided_step` (prompt id, attempt,
+  outcome) and `guided_end`, never text. "lótus" is a pt-BR wake spelling, so "a flor de lótus" is expected to wake: the
+  prompt measures how often (as section 6.3 planned).
+- **Report export:** "Preview and share the report" shows the whole report on screen, then Share writes it to a file
+  in the app's temporary folder (complete file protection), opens the iOS share sheet and deletes the file when the
+  sheet closes (also when the screen closes and at the next launch); "Copy report" stays. The report: summary per
+  guided test (hits, misses, false wakes, skipped, median latency), every step, the false wakes, the state and
+  problem codes (stage 2 mode, wake and command words missing from the model, the last problem logged), the build
+  lines (commit, Vosk pins, model SHA-256 and the wake config source per language), the app version and build number,
+  the phone model and iOS version (no device name), the counts and the whole times-and-codes log, then the guided
+  tests again as JSON (`lotties-wake-guided` version 1).
 - **Models:** downloaded by the CI (`fetch_models.py`: size, published MD5, pinned SHA-256, unpacked with a path check)
   and bundled into the prototype only (about 70 MB unpacked). Not the opt-in download of section 2.5 (prototype only).
-- **What is kept:** recognised text and audio in memory only (the text of the last 50 commands on the screen, gone when
-  the screen closes or the app ends). On disk only `Application Support/LottiesWakeSpike/log.jsonl`: time, code,
+- **What is kept:** audio never; recognised text in memory only: the text of the last 50 commands on the screen, and,
+  only while the tester has turned on "Include recognised text in the report", the text stage 2 recognised during
+  guided test steps (and after false wakes during a guided test), plus, for those steps, each stage 2 segment's raw
+  text (`[unk]` kept), per-word times and confidences and the partial text changes (at most 40 per command); without
+  the switch a guided test keeps only numbers about stage 2 (segment offsets, replay or live, end reason, `[unk]` and
+  other token counts, the wake's clocks, the endpointer mode `current` or `patient` of that test). Turning the switch
+  off forgets all the text the guided tests kept; closing the screen forgets the lists, the guided tests and their text and turns the switch off (before
+  this change the screen's list stayed in memory after the screen closed, until the next successful start: fixed). On
+  disk only `Application Support/LottiesWakeSpike/log.jsonl`: time, code,
   language, a spelling from the configured wake list (checked against it before writing), a confidence, a yes/no, a
   system code, battery, app state; `completeUntilFirstUserAuthentication` (writable while locked), excluded from
   backup, at most 5,000 entries, "Clear the event log" deletes it.
@@ -1393,10 +1428,21 @@ the build; the device answers decide T10's shape (section 3.2 fallback if locked
   OSStatus), `route_change`, `media_services_lost`/`media_services_reset`, `engine_config_change`, `session_note` (any
   other session notification), `app_background`/`app_foreground`, `screen_locked`/`screen_unlocked`, `memory_warning`,
   `app_terminating`, `thermal_state`, `alive`, `mic_denied`, `model_words_missing`, `command_words_missing`,
-  `model_load_failed`, `audio_start_failed`.
-- **Copy report:** the build (pins, sizes, checksums), phone model and iOS version, settings, counts per spelling with
-  confidences, after-wake counts, interruption and resume counts, and the log above. Never the command text, audio, an
-  account, a member or a baby.
+  `model_load_failed`, `audio_start_failed`, `bundle_missing`, `guided_start`, `guided_step`, `guided_end`.
+- **The privacy promise, as changed by the guided test:** before, the report never held what was said; now it holds
+  the text stage 2 recognised **only for guided test steps and false wakes during a guided test, only when the tester
+  turned the switch on** (off by default, next to the Start button with a notice that anyone speaking nearby during a
+  step may be transcribed and that the file should be read before sharing). The text is never written to the event
+  log or any file except the report file the tester shares (deleted when the share sheet closes), and nothing is sent
+  by the app: the report leaves the phone only through the tester's own share or copy. The free listening mode is as
+  before (its report has no text). Still no audio, no account, member, baby data or device name; the prototype still
+  writes no baby data and calls no server. The tester's notes are free text she types (the screen asks for no names).
+- **Privacy policy:** CLAUDE.md's policy rule covers the app the policy describes; the prototype is a build-switch
+  variant that no normal build can contain (15.4), for the owner's internal TestFlight only, and nothing leaves the
+  phone unless the tester shares it. So the policy, `legal/dataFlows.ts`, the audit and the policy version are not
+  changed here. The closest flow the policy already describes is the phone apps' voice test (policy 18,
+  `derivedText: 'memoryUntilExported'`). If a guided test with recognised text ships in a normal build (6.3, T5), it
+  needs its own `ON_DEVICE_FLOWS` entry and a policy update then.
 
 ### 15.4 Isolation
 
@@ -1453,8 +1499,13 @@ the build; the device answers decide T10's shape (section 3.2 fallback if locked
 
 - The screen is a plain system list and the entry a quick action: chosen here because it is a test tool; the
   orchestrator may change both.
-- The English wake list and grammar are a copy of an unmerged branch whose CI vocabulary check had not passed; the
-  prototype refuses to listen if a wake word is missing and falls back to free-form for a missing grammar word.
+- The English wake list and grammar are a copy of an unmerged branch (PR #138, whose CI vocabulary check passed on
+  2026-11-29); the prototype refuses to listen if a wake word is missing and falls back to free-form for a missing
+  grammar word. PR #138 adds its own section 15 (English) to this design: one of the two needs renumbering at merge.
+- The owner reported English text on build 62.1 ("ladies", "blue cheese"). By the code, 62.1 could not listen in
+  English (above); nothing in the prototype produces free English text with its data (pt-BR stage 2 is the command
+  grammar of Portuguese phrases, whose words the CI model check finds, so it can only answer with those phrases). Not proven where it came from: the app's own tap-and-speak (Apple's recogniser, free-form) is
+  the likeliest source. Build 62.2's report shows the state, the stage 2 mode and the missing words of each start.
 - Built with Xcode 26.5 (the release toolchain); an `xcode-27` runner image exists as a preview [I12].
 - No simulator slice of the library; no energy gate; one iPhone, one iOS version.
 - Memory: Alpha Cephei says a small model "requires about 300Mb of memory in runtime" [W1]; iOS may end a background app

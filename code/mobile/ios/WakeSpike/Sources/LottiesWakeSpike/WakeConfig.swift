@@ -1,4 +1,5 @@
 import Foundation
+import LottiesWakeSpikeCore
 
 /// One language of the prototype, read from the bundle that scripts/prepare_variant.py assembles from the repository's
 /// wake data (code/web/src/handsFree/wakeConfig*.json, commandGrammar*.json) and the checked models.
@@ -19,20 +20,11 @@ struct WakeLanguage {
 
     /// Every word of the wake grammar: each must be in the model's vocabulary, else the prototype refuses to listen
     /// (Vosk silently drops a missing word from a grammar).
-    var wakeWords: [String] { Self.words(wakeGrammar) }
+    var wakeWords: [String] { GrammarWords.of(wakeGrammar) }
 
     /// Every word of the command grammar; when one is missing, stage 2 uses the free-form recogniser instead (and says
     /// so), since stage 2 only shows text here.
-    var commandWords: [String] { Self.words(commandGrammar ?? []) }
-
-    private static func words(_ phrases: [String]) -> [String] {
-        var words = Set<String>()
-        for phrase in phrases {
-            if phrase == VoskResults.unk { words.insert(phrase); continue }
-            for word in phrase.split(separator: " ") where !word.isEmpty { words.insert(String(word)) }
-        }
-        return words.sorted()
-    }
+    var commandWords: [String] { GrammarWords.of(commandGrammar ?? []) }
 
     var wakeGrammar: [String] { wakePhrases + distractors + [garbageWord].compactMap { $0 } }
 }
