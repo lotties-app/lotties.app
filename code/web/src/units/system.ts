@@ -29,6 +29,11 @@ export function resolveUnitSystem(setting: UnitSetting, localeTag: string): Unit
   return region !== null && US_REGIONS.has(region) ? 'us' : 'metric';
 }
 
+/**
+ * The browser's language tag, '' outside a browser. Read through `globalThis` so this module type-checks without the
+ * DOM library: the wake word core bundles the rest of it (docs/design/51-wake-word.md section 17, D3).
+ */
 export function deviceLocaleTag(): string {
-  return typeof navigator === 'undefined' ? '' : (navigator.language ?? '');
+  const browser = (globalThis as { navigator?: { language?: string } }).navigator;
+  return browser?.language ?? '';
 }

@@ -946,6 +946,7 @@ describe('what the wake mode asks about first: refused, or written as approved',
   it('decides every tier B reason (a new one does not compile until it is decided)', () => {
     expect(Object.keys(TAP_TIER_B).sort()).toEqual(
       [
+        'always_ask',
         'amounts_disagree',
         'duplicate',
         'large_bottle',

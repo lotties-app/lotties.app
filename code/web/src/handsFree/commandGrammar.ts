@@ -28,13 +28,16 @@ import {
  * to a command, a session control or "say the amount" (the tests), so the grammar never drifts from the lexicon.
  * pt-BR version 2 (fix round 1): no bare stop ("parou") and no side alone ("lado esquerdo"): the strict parser refuses
  * both. English version 1: the same commands in English, words the English model has (design 51 section 16).
+ * T10 (design 51 section 17, D2): pt-BR version 3 adds "acaba de dormir", "ela acaba de dormir", "acaba de acordar",
+ * "acaba de mamar"; English version 2 adds "just fell asleep", "she just fell asleep", "just woke up", "she just woke
+ * up". Each is worded as a statement, so it always asks first (tier B `may_be_question`), whatever the policy.
  */
 
 /** The pt-BR grammar's version. */
-export const COMMAND_GRAMMAR_VERSION = 2;
+export const COMMAND_GRAMMAR_VERSION = 3;
 export const COMMAND_GRAMMAR_VERSIONS: Readonly<Record<WakeLanguage, number>> = {
   'pt-BR': COMMAND_GRAMMAR_VERSION,
-  en: 1,
+  en: 2,
 };
 export const COMMAND_GRAMMAR_MAX_PHRASES = 20_000;
 export const UNK = '[unk]';
@@ -126,6 +129,7 @@ const NURSING = [
   'terminou de mamar',
   'terminou a mamada',
   'acabou de mamar',
+  'acaba de mamar',
   'largou o peito',
 ];
 
@@ -137,11 +141,14 @@ const SLEEP = [
   'pegou no sono',
   'caiu no sono',
   'acabou de dormir',
+  'acaba de dormir',
+  'ela acaba de dormir',
   'começou a soneca',
   'acordou',
   'ela acordou',
   'ele acordou',
   'acabou de acordar',
+  'acaba de acordar',
   'terminou a soneca',
   'despertou',
 ];
@@ -269,6 +276,8 @@ const EN_SLEEP = [
   'fell asleep',
   'she fell asleep',
   'he fell asleep',
+  'just fell asleep',
+  'she just fell asleep',
   'went to sleep',
   'she went to sleep',
   'dozed off',
@@ -276,6 +285,8 @@ const EN_SLEEP = [
   'woke up',
   'she woke up',
   'he woke up',
+  'just woke up',
+  'she just woke up',
 ];
 
 const EN_DIAPER = [

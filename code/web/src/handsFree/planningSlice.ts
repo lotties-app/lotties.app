@@ -1,7 +1,7 @@
 import type { BabyEvent, EventPayload, EventType, Formula } from '../db/models';
 import { currentFormula } from '../formulas/formulaModel';
 import { DAY_MS, HOUR_MS, pastLiveEvents, typeForKey } from '../now/eventFacts';
-import { isNursingEvent } from '../now/nursing';
+import { isNursingEvent } from '../now/nursingFacts';
 import { PAUSE_KEYS } from '../timers/pauseMath';
 import type { UnitSystem } from '../units/system';
 import { getOwn } from '../util/ownProperty';
@@ -13,7 +13,8 @@ import type { HandsFreeContext } from './handsFreeRules';
  * Pure. Kept: the baby's id, role and the person's id; the built-in kinds the rules use (feeding, sleep, diaper); the
  * running events (a timer the rules do not touch keeps only its pause state); the last feed; today's finished
  * bottles; feeds and sleeps dated after now (another phone's clock); the last finished breastfeed of the last 7 days;
- * the bed-time markers of the last 3 hours (the sleep kind reads them); the undo slot and the entry it names; the
+ * the bed-time markers of the last 3 hours (the sleep kind reads them); entries of those kinds created in the last 2
+ * minutes (the repeat check reads them); the undo slot and the entry it names; the
  * current formula (its id and name go into a bottle); "Time bottle feedings"; the unit system and whether the core
  * consent is current. Never a note or the family's words (`FREE_TEXT_KEYS`: a plan on the slice equals the real one
  * apart from them), another kind of entry, an older entry, another formula or anything about other members. The guard
@@ -26,6 +27,11 @@ export const PLANNING_SLICE_VERSION = 1;
 const BEDTIME_WINDOW_MS = 3 * HOUR_MS;
 /** The side look-back of a nursing start (handsFreeRules.ts planNursingStart). */
 const NURSING_SIDE_WINDOW_MS = 7 * DAY_MS;
+/**
+ * Entries of the rules' kinds created this recently before now are kept: the repeat check (wakeRules.ts `recentTwin`,
+ * `TWIN_WINDOW_MS`, at most this long) reads them; planningSlice.test.ts keeps the two equal.
+ */
+export const RECENT_CREATED_MS = 2 * 60_000;
 /** The kinds the rules plan on. */
 const RULE_KINDS: ReadonlySet<string> = new Set(['feeding', 'sleep', 'diaper']);
 
@@ -66,6 +72,7 @@ function eventsTheRulesRead(context: HandsFreeContext): BabyEvent[] {
   const now = context.now.getTime();
   const feedingId = typeForKey(context.types, 'feeding')?.id;
   const sleepId = typeForKey(context.types, 'sleep')?.id;
+  const diaperId = typeForKey(context.types, 'diaper')?.id;
   const latestStart = (events: readonly BabyEvent[]) =>
     events.reduce<string | null>(
       (max, e) => (max === null || e.startedAt > max ? e.startedAt : max),
@@ -107,7 +114,11 @@ function eventsTheRulesRead(context: HandsFreeContext): BabyEvent[] {
     // Dated after now (another phone's clock): the rules read it once the spoken moment reaches it.
     (e.deletedAt === null &&
       (e.typeId === feedingId || e.typeId === sleepId) &&
-      Date.parse(e.startedAt) > now);
+      Date.parse(e.startedAt) > now) ||
+    // Created a moment ago (or later, by another phone's clock): a repeat of it asks first (T10).
+    (e.deletedAt === null &&
+      (e.typeId === feedingId || e.typeId === sleepId || e.typeId === diaperId) &&
+      Date.parse(e.createdAt) >= now - RECENT_CREATED_MS);
   return context.events.filter(keep);
 }
 
