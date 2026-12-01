@@ -1762,7 +1762,8 @@ notification's layout, the last-state file).
 
 ## 17. T10: hands-free logging on a locked iPhone (design, 2026-12-01)
 
-Status: **design only; nothing of T10 is built.** The owner approved building T10 on 2026-12-01 (goal: with the iPhone
+Status: **built on `feat/ios-wake-t10` (P0 to P4, as built in 17.6 to 17.9); no Swift of it has compiled or run, nothing
+verified on a device.** The owner approved building T10 on 2026-12-01 (goal: with the iPhone
 locked, "lótis, acaba de dormir" logs the sleep start). Building and testing only: no merge, deploy, store or TestFlight
 upload without a separate approval. Branch `feat/ios-wake-t10`, on the unmerged prototype branch `feat/ios-spike-en`
 (PR #141). UI and visual design stay the orchestrator's: this section names states, data and the rules of spoken
@@ -2368,6 +2369,79 @@ Shared TypeScript of 17.4 P1, on `feat/ios-wake-p1`. What differs from or adds t
   `units/system.ts` reads `navigator` through `globalThis`; `session/sha256.ts` encodes UTF-8 itself; `tapRules.ts`
   decides `always_ask` (never reached) and `tapPipeline.test.ts` lists it; `eslint.config.js` ignores
   `dist-wake-core`.
+
+### 17.7 As built (P2, iOS native, 2026-12-01)
+
+On `feat/ios-wake-p2`, merged into `feat/ios-wake-t10`. **No Swift of T10 has compiled or run yet**: every line below is
+the code as written and its tests as written, UNVERIFIED until `ios-wake.yml` runs green and the device checklist (17.4,
+items 7 to 18) runs.
+
+- **Packages.** `code/mobile/ios/Wake/Package.swift`: library `LottiesWake` (iOS 15). `Wake/LottiesWakeCore/`
+  (Foundation only, Linux-tested: the state machine, guards, `ConfirmSequence`, `ReWake`, the queue file rules, the last
+  state, the status JSON). `Wake/LottiesWakeJS/`: the JavaScriptCore host, a separate local package (macOS and iOS
+  tests). `Wake/Sources/LottiesWake/`: `WakeService` (a session's owner), `WakeBridge` (17.3.2 and its events),
+  `AudioPipeline`, `VoskStages`, `Speaker`, `Interruptions`, `Meters`, `WakeFiles`, `WakeBundle`; `Sources/CVosk` as
+  the prototype. `Wake/scripts/prepare_wake_variant.py` adds the package to the app on a CI runner;
+  `.github/workflows/ios-wake.yml` (jobs `vosk`, `models`, `core`, `js`, `variant`; the TestFlight upload stays by hand
+  with the owner's approval); `WakeSpike/scripts/check-app.sh` gained the `wake` mode.
+- **D7 changed: the "answer now" cue.** The question is spoken to its end (`.dataPlayedBack`), then the echo guard (400
+  ms), then a short cue (two 60 ms blips at 1,320 Hz) played through the recording engine; once the cue is reported
+  played back, 150 ms more audio is discarded, then the 4 s yes/no window opens. A result whose first word starts within
+  150 ms of the opening counts as `none` (nobody answers a cue that fast; no sound level is used). The cue and its guard
+  never reach the yes/no recogniser or the spotter. The 0.6 yes threshold is unchanged. The whole confirming phase times
+  out at 10,820 ms. The person therefore hears: the question, a double beep, and answers after it (the owner's guide and
+  the screens say "answer after the beep").
+- **Wake and command timing.** Stage 2 starts at once on the ring buffer from the wake's end; 1 s without a partial gives
+  the wake tone and then 5 s for the command; the command's deadline is its speech start plus `commandMaxMs`, then a
+  forced final with 2 s of grace. A re-wake (D2) at most twice per wake, and the restart point must move forward at least
+  200 ms.
+- **Pause and interruptions.** A pause is honoured in any running phase, `starting` included. A resume that fails stays
+  paused `interrupted` with `resumeTries` counted in the status (the page ignores `resumeTries`).
+- **Core host.** One `JSContext` per session on its own queue; `console` is deleted before the bundle loads; a call over 2
+  s or an exception stops the session with `core_problem` (fail closed).
+- **Queue.** The core's entry is appended as the raw JSON text it returned, never re-encoded; at most 100 entries; the
+  in-flight set (17.6, undo against the drain) is kept under the same lock as the queue file; a queue file that cannot be
+  read is never taken for an empty queue (no append, refusal); last-state writes, deletes and reads go through the same
+  file queue; the account clean-up deletes only account folders.
+- **Files.** Atomic writes, `completeUntilFirstUserAuthentication`, excluded from backup, under `Application
+  Support/LottiesWake`. `wakeClearAccount` stops that key's session with `signed_out`; `wakeClearOthers` stops another
+  key's session with `account_switch`.
+- **Purpose string.** The variant's microphone purpose strings (en, pt-BR) say what the code does (P2 fix 4).
+
+### 17.8 As built (P3, page side, 2026-12-01)
+
+On `feat/ios-wake-p3`, merged into `feat/ios-wake-t10`. Lint, tests and build ran on the page; nothing on a device.
+
+- **Platform.** `platform/wakeWordIos.ts` implements 17.3.1 over the WebKit handler (error codes mapped, events of
+  other accounts dropped).
+- **Queue host.** `wakeWord/iosQueueHost.ts`, owned by `wakeController.ts`: the snapshot (300 ms debounce; at once when
+  hidden), the drain on a `queue` event while visible, on `visibilitychange`, `pageshow` and app resume, only with a
+  current core consent. `settleWakeQueue()` at sign-out stops listening first, waits for a drain in flight, drains
+  afresh, and only then are the unsynced changes counted. `closeWakeAccount` / `reopenWakeAccount` block a snapshot
+  write that would land after `wakeClearAccount`.
+- **Decisions taken in P3.** (M3) `clearOthers` runs at **every** mount, not only at an account switch. Sign-out and the
+  sign-out dialog stop listening (`settleWakeQueue('signed_out')` path), so nothing is queued after the last drain. A
+  lost consent and an expired token stop listening: `HandsFreeWakeHost` stops with `consent_required` or `signed_out`
+  when the shell goes away for those reasons; the files stay until the same account signs in again (17.2 D4 "Consent
+  lost"). `consent/consentStatusStore.ts` and two layout effects in `ConsentProvider.tsx` were added **outside P3's
+  row** so the host can read the consent state when the shell unmounts.
+- **Screens.** The list `wakeWord/LockedResultsList.tsx` (17.4 called it `LockedResults.tsx`), titled "Comandos de voz
+  não anotados" / "Voice commands not logged"; the policy switch "Perguntar antes de anotar" / "Ask before logging"
+  (both platforms, default on; on iOS its description says to answer after the beep; with night tones and the switch
+  on, a warning says nothing is logged); `WakeLab` and the listen-only switch hidden on iOS; the explainer's iPhone
+  points (`wakeWord.explainer.pointsIos.*`).
+
+### 17.9 As built (P4, privacy and docs, 2026-12-01)
+
+- **Policy 22, minor** (consent entry `2026-12-01.1`, in `consentVersions.json` and `ConsentVersions.cs`): the hands-free
+  row, the microphone note, retention and device storage describe the iPhone mode; the sentence on which commands ask
+  now names "Ask before logging" (both platforms). The owner may want this entry material (design 33 section 24.1).
+- **`dataFlows.ts`**: a separate on-device flow `wakeWordIphone` (`platforms: ['ios']`, microphone only, `modelFrom:
+  'insideApp'`, `derivedText: 'memoryOnly'`, `queuedCommands: 'deviceUntilApplied'`) rather than `platforms: ['android',
+  'ios']` on `wakeWord` as 17.1.4 planned: the two differ in permissions, model source, stored data and tests, and one
+  entry could not state both truthfully. `dataFlows.test.ts` pins its words in both languages.
+- **Audit**: design 33 section 24.1. **Voice guide**: the Wake word tab names the iPhone, unverified, and the "acaba de
+  dormir" / "she just fell asleep" phrasings, asked first. **Owner guide**: `docs/IPHONE-WAKE-LOGGING-TEST.md`.
 
 ### 17.5 Risks and owner question
 
