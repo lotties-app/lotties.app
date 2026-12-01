@@ -977,5 +977,69 @@ section 7; the legal-basis bullet of section 21 is not changed here (open, as de
   `dataFlows.ts` `wakeWord`: `derivedText: 'memoryUntilExported'`, `testCounters: 'deviceNoSpeech'`. Policy 21 was
   extended in place (not yet published: main is at 20) with the digest of consent entry `2026-11-29.1` updated.
 
-Open points: the iOS mode (queue and snapshot on the phone) is not built and not in the policy; Play foreground-service
-and Data safety texts (owner).
+Open points: Play foreground-service and Data safety texts (owner). The iOS mode: section 24.1.
+
+### 24.1 The wake word mode on the iPhone (2026-12-01, policy 22, design 51 section 17, T10)
+
+Status: **built behind the wake variant only** (the web app with `VITE_WAKE_WORD=true` and the Swift package
+`code/mobile/ios/Wake`, added to the app by `Wake/scripts/prepare_wake_variant.py` on a CI runner; display name "Lotties
+Wake"; internal TestFlight at most, uploaded by hand with the owner's approval). The normal iOS build has neither
+(`check-app.sh default` fails on any wake signal). **No Swift of it has compiled or run yet**: what this section says
+about native behaviour is the contract (design 51 sections 17.2, 17.3, 17.7) and its Linux tests, UNVERIFIED on a device
+until the T10 checklist (design 51 section 17.4, items 7 to 18; owner guide `docs/IPHONE-WAKE-LOGGING-TEST.md`) runs.
+
+What changed for privacy (policy 22, both languages: data row `handsFree`, microphone note, retention, device storage;
+`dataFlows.ts` `wakeWordIphone`, a separate on-device flow because its permissions, model and stored data differ from
+Android's):
+
+- **Permissions and signal.** Microphone only (no notification: iOS shows its own microphone indicator while the
+  `.playAndRecord` session runs); the purpose string is written by the prepare script only. Both Vosk models (wake word
+  and command) are bundled in the variant: no download, no request to our server or anyone's. No Apple recogniser: the
+  sound is analysed only by Vosk inside the app (D2). Never recorded, stored or sent; the recognised alternatives stay in
+  native memory and the JavaScriptCore context (one per session, `console` deleted before the bundle loads), are parsed
+  by the core and dropped; they never enter the WebView, a file or a log (no `print`, `NSLog`, `os_log`, `Logger` or
+  `URLSession` in the package, a source test). `derivedText: 'memoryOnly'`. No guided test and no listen-only counters
+  on the iPhone (D10).
+- **Spoken answers.** `AVSpeechSynthesizer` with the phone's offline voice of the session language, played on the
+  recording engine; built from the catalog in the core, never with a baby, formula, person or medicine name. After a
+  question: the echo guard, a short "answer now" cue (two blips), then the 4 s yes/no window (D7 as built, design 51
+  section 17.7). Speaker only: AirPods and other Bluetooth routes are not supported in T10.
+- **New stored data on the phone (no new kind on the server).** Under `Application Support/LottiesWake/` (the app
+  container, never the widgets' App Group), atomic writes, `completeUntilFirstUserAuthentication`, excluded from backup:
+  - `<accountKey>/snapshot.json`, written by the page (`handsFree/wakeSnapshot.ts`, 300 ms debounce): the planning slice
+    of the selected baby (its id, the role, the person's id, the built-in kinds the rules use, running timers, the last
+    feed, today's finished bottles, the last breastfeed side of 7 days, bed-time markers of 3 h, entries of those kinds
+    created in the last 2 minutes, the undo slot, the current formula's id and name, "Time bottle feedings", the unit
+    system, whether the core consent is current, the "Ask before logging" choice). Never a note or the family's words
+    (`FREE_TEXT_KEYS`), another baby, another kind of entry, an older entry or anything about other members.
+  - `<accountKey>/queue.json`, written by native only: parsed commands the core accepted (`id`, account key, baby id,
+    spoken moment, `command` kind and slots, tier, `asked`, `confirmedAt`, `preOutcome`, `target` event id, `told` (a
+    SHA-256 of codes, numbers, ids and times, never words)), at most 100. Never recognised text or audio.
+  - `last-state.json`: times and a reason code.
+  - In the page's storage, per account: the "Voice commands not logged" rows (`lotties.wake-word.locked`, at most 50,
+    `{id, spokenAt, command, verdict}`), and the choices (`lotties.wake-word.settings`, now with `confirmEveryWrite`).
+  The account key is the opaque `wakeAccountKey` (a hash of the device database name), never an e-mail or user id.
+- **Lifecycle (verified in the page code: `wakeWord/iosQueueHost.ts`, `wakeSignOut.ts`, `HandsFreeWakeHost.tsx`).**
+  Opt-out: drain, stop, delete the account folder, clear the choices and the rows. Sign-out (the button and its dialog):
+  stop listening, drain afresh, count the unsynced changes (`settleWakeQueue`), then delete the folder and the last state
+  (`stopWakeWordAtSignOut`). An expired session (token) or a lost consent stops listening; the files stay until the
+  same account signs in again (then drained, with a current consent only) or another account mounts (`wakeClearOthers`
+  deletes every other folder unread; design 51 section 17.5 names this risk). The decline path of the consent screen
+  deletes without a drain (no current consent).
+- **The entries it writes** are the hands-free ones (`via: handsfree`, `updated_via: handsfree`), written only by the page
+  through the single writer (`handsFreeRunner.ts` `drainWakeEntry`, called only from `wakeWord/queueDrain.ts`), with the
+  spoken moment as the clock and the utterance id as the event id, synced like any entry. A command whose plan on the
+  real data differs from what the phone said (outcome, target or `told`), needs a yes it did not get, is older than 48 h
+  or failed three times is not written and is listed. Native never writes an event and never calls the network.
+- **"Ask before logging"** (`confirmEveryWrite`, per account and device, default on, both platforms): every write is asked
+  first; with tones only (night) or without an offline voice, nothing is logged. The Android row's sentence about which
+  commands ask was rewritten for both platforms.
+- **Consent:** the same optional `wake_word` consent and explainer (with the iPhone's points). **Recipients:** none.
+
+Version: **minor, policy 22, consent entry `2026-12-01.1`**, in both `consentVersions.json` and
+`Lotties.Domain.Consents.ConsentVersions` (main was at 21). Nobody re-accepts. The owner may prefer a material entry:
+the mode adds files of a baby's entries kept on the phone, though only in a build nobody outside the owner's TestFlight
+has. This is the recommended default, not a legal review.
+
+Open points: everything native is unverified on a device; App Review 2.5.4 (background audio) unanswered (TestFlight
+internal only); the App Store privacy labels are unchanged (no data collected by the variant beyond the normal app's).
