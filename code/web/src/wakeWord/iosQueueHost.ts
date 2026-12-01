@@ -137,13 +137,17 @@ export class IosQueueHost {
       window.removeEventListener('pagehide', onHide);
     });
     if (shell) {
-      const resume = shell.onResume(() => {
-        this.o.onResume?.();
-        void this.drain();
-      });
-      const pause = shell.onPause(() => void this.writeSnapshotNow());
-      this.stops.push(() => void resume.then((stop) => stop()).catch(() => undefined));
-      this.stops.push(() => void pause.then((stop) => stop()).catch(() => undefined));
+      // A shell whose plugin cannot be listened to gives no trigger; visibility and pageshow still work.
+      const none = () => () => undefined;
+      const resume = shell
+        .onResume(() => {
+          this.o.onResume?.();
+          void this.drain();
+        })
+        .catch(none);
+      const pause = shell.onPause(() => void this.writeSnapshotNow()).catch(none);
+      this.stops.push(() => void resume.then((stop) => stop()));
+      this.stops.push(() => void pause.then((stop) => stop()));
     }
   }
 

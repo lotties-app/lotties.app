@@ -1,0 +1,373 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import axe from 'axe-core';
+import { Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConsentContext, SIGNED_OUT_CONSENT, type ConsentApi } from '../consent/ConsentContext';
+import type { BabyRoutineDb } from '../db/database';
+import { writeVoiceTestOptIn } from '../settings/voiceTestOptIn';
+import { DIAPER_TYPE, FEEDING_TYPE, SLEEP_TYPE } from '../test/builtInTypes';
+import { BABY_ID, testDatabase } from '../test/fakeApi';
+import { useTestLocale } from '../test/locale';
+import { renderWithDb, settleSync } from '../test/renderApp';
+import { nightPeriodKey } from '../theme/nightFeed';
+import { NIGHT_FEED_STATE_STORAGE_KEY } from '../theme/nightFeedStorage';
+import { THEME_STORAGE_KEY } from '../theme/themeStorage';
+import { FakeIosWakePlatform, FakeWakePlatform } from './fakeWakePlatform';
+import HandsFreeWakeHost from './HandsFreeWakeHost';
+import { addLockedResults, readLockedResults } from './lockedResults';
+import { resetDrainFailures } from './queueDrain';
+import { wakeAccountKey } from './wakeHost';
+import { stopWakeWordAtSignOut } from './wakeSignOut';
+import {
+  clearWakeSettings,
+  DEFAULT_WAKE_SETTINGS,
+  readWakeSettings,
+  writeWakeSettings,
+} from './wakeSettings';
+import WakeWordSetting from './WakeWordSetting';
+
+/*
+ * The wake word screens inside the iOS app (docs/design/51-wake-word.md section 17, P3) with a fake iOS service: the
+ * iOS explainer, no notifications row, model or battery guide, "Ask before logging" (D6, default on, both platforms),
+ * the night warning, the tones-only line, "Said while the phone was locked" and its notice, the start that writes the
+ * snapshot first, opt-out and sign-out on iOS, and axe in light, dark and night, en and pt-BR.
+ */
+
+let fake: FakeWakePlatform;
+vi.mock('../platform/wakeWord', async (original) => ({
+  ...(await original<typeof import('../platform/wakeWord')>()),
+  wakeWordPlatform: () => fake,
+}));
+vi.mock('../platform/nativeShell', async (original) => ({
+  ...(await original<typeof import('../platform/nativeShell')>()),
+  capacitorShell: {
+    onResume: async () => () => undefined,
+    onPause: async () => () => undefined,
+  },
+}));
+
+let db: BabyRoutineDb;
+let key: string;
+let recordOptional: ReturnType<typeof vi.fn>;
+
+const consent = (): ConsentApi => ({
+  ...SIGNED_OUT_CONSENT,
+  status: 'accepted',
+  recordOptional: recordOptional as unknown as ConsentApi['recordOptional'],
+});
+
+const ios = () => fake as FakeIosWakePlatform;
+
+beforeEach(async () => {
+  vi.stubGlobal('Capacitor', { isNativePlatform: () => true, getPlatform: () => 'ios' });
+  db = testDatabase();
+  key = wakeAccountKey(db.name);
+  await db.babies.put({
+    id: BABY_ID,
+    name: 'Lia',
+    birthDate: '2026-08-01',
+    role: 'Owner',
+    userId: 'me',
+  });
+  await db.eventTypes.bulkPut([FEEDING_TYPE, SLEEP_TYPE, DIAPER_TYPE]);
+  fake = new FakeIosWakePlatform();
+  recordOptional = vi.fn();
+  resetDrainFailures();
+  clearWakeSettings();
+  writeVoiceTestOptIn(true);
+});
+
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  writeVoiceTestOptIn(false);
+  clearWakeSettings();
+  await settleSync();
+  await db.delete();
+});
+
+function renderScreens() {
+  return renderWithDb(
+    db,
+    <ConsentContext value={consent()}>
+      <HandsFreeWakeHost />
+      <Routes>
+        <Route path="/" element={<WakeWordSetting />} />
+        <Route path="/settings" element={<p>Settings page</p>} />
+      </Routes>
+    </ConsentContext>,
+  );
+}
+
+function optedIn(patch: Partial<typeof DEFAULT_WAKE_SETTINGS> = {}) {
+  writeWakeSettings(key, { ...DEFAULT_WAKE_SETTINGS, optedIn: true, ...patch });
+}
+
+const ROWS = (spokenAt: number) => [
+  {
+    id: 'r1',
+    spokenAt,
+    command: { kind: 'diaper', diaper: 'wet' } as const,
+    verdict: 'changed' as const,
+  },
+  {
+    id: 'r2',
+    spokenAt: spokenAt - 60_000,
+    command: { kind: 'bottle', amountMl: 120, content: 'formula' } as const,
+    verdict: 'needs_confirmation' as const,
+  },
+];
+
+describe('Listen for “Lotties” on the iPhone', () => {
+  it('explains what differs on iOS before it turns on', async () => {
+    renderScreens();
+    const toggle = await screen.findByRole('switch', { name: /Listen for “Lotties”/ });
+    expect(toggle.textContent).not.toContain('Android only');
+    fireEvent.click(toggle);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('microphone indicator');
+    expect(dialog.textContent).toContain('answer after the beep');
+    expect(dialog.textContent).toContain('nothing is downloaded');
+    expect(dialog.textContent).not.toContain('notification');
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /listens all the time/ }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /tell the people at home/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Turn on' }));
+    await screen.findByTestId('wake-word-settings');
+    expect(recordOptional).toHaveBeenCalledWith('wake_word', true);
+    // The snapshot exists before the first start.
+    await waitFor(() => expect(ios().snapshots.length).toBeGreaterThan(0));
+  });
+
+  it('shows no notifications row, no model download, no battery guide and no listen-only', async () => {
+    optedIn();
+    renderScreens();
+    await screen.findByTestId('wake-word-settings');
+    expect(screen.getByText(/Microphone/)).toBeTruthy();
+    expect(screen.queryByText(/Notifications/)).toBeNull();
+    expect(screen.queryByText(/Speech model/)).toBeNull();
+    expect(screen.queryByText('Battery')).toBeNull();
+    expect(screen.queryByRole('switch', { name: /Listen only/ })).toBeNull();
+    expect(screen.getByText(/deletes what it kept on this phone/)).toBeTruthy();
+  });
+
+  it('asks before logging by default, says to answer after the beep, and saves the choice', async () => {
+    optedIn();
+    renderScreens();
+    const policy = await screen.findByRole('switch', { name: /^Ask before logging/ });
+    expect(policy.getAttribute('aria-checked')).toBe('true');
+    expect(policy.textContent).toContain('Answer after the beep.');
+    // Placed just before the night tones row.
+    const night = screen.getByRole('switch', { name: /^Night: tones only/ });
+    expect(policy.compareDocumentPosition(night) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(policy);
+    expect(readWakeSettings(key).confirmEveryWrite).toBe(false);
+    expect(policy.textContent).toContain('Clear commands are logged right away');
+    // The snapshot carries the policy (native reads it at the next command).
+    await waitFor(() =>
+      expect(ios().snapshots[ios().snapshots.length - 1]?.snapshot.confirmEveryWrite).toBe(false),
+    );
+  });
+
+  it('warns that tones only logs nothing while the policy is on', async () => {
+    optedIn({ night: true });
+    renderScreens();
+    expect(await screen.findByText(/tones-only mode logs nothing/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: /^Ask before logging/ }));
+    await waitFor(() => expect(screen.queryByText(/tones-only mode logs nothing/)).toBeNull());
+  });
+
+  it('says nothing is logged in the state line when the phone has no offline voice and the policy is on', async () => {
+    optedIn();
+    renderScreens();
+    await screen.findByTestId('wake-word-settings');
+    act(() => fake.running(key, 'en', { speech: 'tones_only' }));
+    expect((await screen.findByTestId('wake-status')).textContent).toContain(
+      'with “Ask before logging” on nothing is logged',
+    );
+  });
+
+  it('shows the iOS pause and stop texts', async () => {
+    optedIn();
+    renderScreens();
+    await screen.findByTestId('wake-word-settings');
+    act(() => fake.running(key, 'en', { phase: 'paused', reason: 'interrupted' }));
+    expect((await screen.findByTestId('wake-status')).textContent).toContain('Siri');
+    act(() =>
+      fake.emitState({ phase: 'paused', reason: 'user', pausedUntil: Date.now() + 60_000 }),
+    );
+    expect(screen.getByTestId('wake-status').textContent).toContain('when you open the app');
+    act(() => fake.emitState({ phase: 'confirming', reason: null }));
+    expect(screen.getByTestId('wake-status').textContent).toContain('after the beep');
+    act(() => fake.emitState({ phase: 'stopped', reason: 'core_problem' }));
+    expect((await screen.findByTestId('wake-stop-notice')).textContent).toContain(
+      'understands commands',
+    );
+  });
+
+  it('writes the snapshot before it starts, with the core grammar', async () => {
+    optedIn();
+    renderScreens();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start listening' }));
+    await waitFor(() => expect(fake.starts).toHaveLength(1));
+    const calls = fake.calls.filter((call) => call === 'writeSnapshot' || call === 'start');
+    expect(calls.slice(-2)).toEqual(['writeSnapshot', 'start']);
+    expect(fake.starts[0]).toMatchObject({
+      accountKey: key,
+      listenOnly: false,
+      commandEngine: 'auto',
+    });
+  });
+
+  it('turns off: drains first, stops, deletes this account folder and the choices', async () => {
+    optedIn();
+    addLockedResults(key, ROWS(Date.now()));
+    renderScreens();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Turn listening off on this phone' }),
+    );
+    await waitFor(() => expect(ios().cleared).toEqual([key]));
+    expect(ios().reads).toBeGreaterThan(0);
+    const order = fake.calls.filter((c) => c === 'deleteModel' || c.startsWith('clearAccount'));
+    expect(order).toEqual(['deleteModel', `clearAccount ${key}`]);
+    expect(recordOptional).toHaveBeenCalledWith('wake_word', false);
+    expect(readLockedResults(key)).toEqual([]);
+    expect(readWakeSettings(key).optedIn).toBe(false);
+  });
+});
+
+describe('Said while the phone was locked', () => {
+  it('renders nothing without rows', async () => {
+    optedIn();
+    renderScreens();
+    await screen.findByTestId('wake-word-settings');
+    expect(screen.queryByTestId('wake-locked')).toBeNull();
+  });
+
+  it('lists what was said from the parsed command, when and why, and dismisses one or all', async () => {
+    optedIn();
+    addLockedResults(key, ROWS(new Date(2026, 10, 30, 3, 12).getTime()));
+    renderScreens();
+    const list = await screen.findByTestId('wake-locked');
+    expect(within(list).getByText('Said while the phone was locked')).toBeTruthy();
+    expect(within(list).getByText(/not written to the log/)).toBeTruthy();
+    expect(within(list).getByText('Diaper, wet')).toBeTruthy();
+    expect(within(list).getByText('Bottle 120 ml, formula')).toBeTruthy();
+    expect(within(list).getByText(/03:12: the log changed after it was said\./)).toBeTruthy();
+    expect(within(list).getByText(/it needed a confirmation first\./)).toBeTruthy();
+    fireEvent.click(within(list).getByRole('button', { name: 'Dismiss: Diaper, wet' }));
+    await waitFor(() => expect(within(list).queryByText('Diaper, wet')).toBeNull());
+    fireEvent.click(within(list).getByRole('button', { name: 'Dismiss all' }));
+    await waitFor(() => expect(screen.queryByTestId('wake-locked')).toBeNull());
+    expect(readLockedResults(key)).toEqual([]);
+  });
+
+  it('says how many commands a drain did not log, and View opens the wake word settings', async () => {
+    optedIn();
+    renderScreens();
+    await screen.findByTestId('wake-word-settings');
+    const now = Date.now();
+    // Two entries of an unreadable account are never listed; one spoken 49 hours ago is (expired).
+    const { buildWakeSnapshot } = await import('../handsFree/wakeSnapshot');
+    const { withTold } = await import('../test/handsFreeContexts');
+    const file = await buildWakeSnapshot(db, {
+      accountKey: key,
+      baby: { id: BABY_ID, role: 'Owner', userId: 'me' },
+      consentOk: true,
+      units: 'metric',
+      confirmEveryWrite: false,
+      nowMs: now,
+    });
+    const entries = withTold(file.slice!, [
+      {
+        id: '00000000-0000-4000-8000-000000000001',
+        account: key,
+        babyId: BABY_ID,
+        spokenAt: now - 49 * 3_600_000,
+        command: { kind: 'diaper', diaper: 'wet' },
+        tier: 'A',
+        confirmedAt: null,
+        preOutcome: 'diaper_logged',
+        asked: [],
+        target: null,
+        told: '',
+      },
+    ]);
+    act(() => ios().enqueue(key, entries));
+    expect(await screen.findByText('1 command was not logged')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'View' }));
+    expect(await screen.findByText('Settings page')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('1 command was not logged')).toBeNull());
+  });
+});
+
+describe('sign-out on iOS', () => {
+  it('stops, deletes this account folder, then the last state', async () => {
+    await stopWakeWordAtSignOut(db.name);
+    expect(fake.calls).toEqual(['stop signed_out', `clearAccount ${key}`, 'deleteModel']);
+  });
+});
+
+describe('Ask before logging on Android', () => {
+  it('is on by default and never mentions a beep', async () => {
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true, getPlatform: () => 'android' });
+    fake = new FakeWakePlatform();
+    optedIn();
+    renderScreens();
+    const policy = await screen.findByRole('switch', { name: /^Ask before logging/ });
+    expect(policy.getAttribute('aria-checked')).toBe('true');
+    expect(policy.textContent).toContain('logs only after your “yes”');
+    expect(policy.textContent).not.toContain('beep');
+    expect(screen.queryByTestId('wake-locked')).toBeNull();
+  });
+});
+
+describe('accessibility (axe)', () => {
+  async function violations() {
+    const result = await axe.run(document.body, {
+      runOnly: ['wcag2a', 'wcag2aa'],
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    return result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`);
+  }
+
+  const cases = [
+    ['light', 'en'],
+    ['dark', 'en'],
+    ['night', 'en'],
+    ['light', 'pt-BR'],
+    ['dark', 'pt-BR'],
+    ['night', 'pt-BR'],
+  ] as const;
+
+  it.each(cases)(
+    'the iOS settings, the list and the warning have none (%s, %s)',
+    async (mode, locale) => {
+      if (locale === 'pt-BR') await useTestLocale('pt-BR');
+      if (mode === 'night') {
+        window.localStorage.setItem(
+          NIGHT_FEED_STATE_STORAGE_KEY,
+          JSON.stringify({ override: { on: true, key: nightPeriodKey(new Date()) } }),
+        );
+      } else {
+        window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+      }
+      try {
+        optedIn({ night: true });
+        addLockedResults(key, ROWS(Date.now()));
+        renderScreens();
+        await screen.findByTestId('wake-locked');
+        expect(
+          screen.getByText(
+            locale === 'pt-BR'
+              ? 'Ditos com o telefone bloqueado'
+              : 'Said while the phone was locked',
+          ),
+        ).toBeTruthy();
+        expect(await violations()).toEqual([]);
+      } finally {
+        window.localStorage.removeItem(NIGHT_FEED_STATE_STORAGE_KEY);
+        window.localStorage.removeItem(THEME_STORAGE_KEY);
+        if (locale === 'pt-BR') await useTestLocale('en');
+      }
+    },
+  );
+});
