@@ -18,7 +18,7 @@ import {
   type WakeQueueEntry,
   type WakeSnapshotFile,
 } from '../../handsFree/wakeQueue';
-import { ACCOUNT, allContexts, BABY, MIN } from '../../test/handsFreeContexts';
+import { ACCOUNT, allContexts, BABY, MIN, withTold } from '../../test/handsFreeContexts';
 import type { HandsFreeContext } from '../../handsFree/handsFreeRules';
 import type { CoreDecision, Lang } from './coreContract';
 import { call } from './wakeCore';
@@ -50,6 +50,25 @@ let core: Core;
 const GUARDS = `
   delete globalThis.Intl;
   delete globalThis.console;
+  // What iOS 16's JavaScriptCore does not have (Safari 17 and later): gone, so a use throws.
+  if (globalThis.Iterator) {
+    for (const name of ['map', 'filter', 'take', 'drop', 'flatMap', 'reduce', 'toArray', 'forEach', 'some', 'every', 'find']) {
+      delete globalThis.Iterator.prototype[name];
+    }
+    delete globalThis.Iterator.from;
+  }
+  delete globalThis.Iterator;
+  delete Object.groupBy;
+  delete Map.groupBy;
+  delete Promise.withResolvers;
+  delete Array.fromAsync;
+  delete String.prototype.isWellFormed;
+  delete String.prototype.toWellFormed;
+  for (const name of ['union', 'intersection', 'difference', 'symmetricDifference', 'isSubsetOf', 'isSupersetOf', 'isDisjointFrom']) {
+    delete Set.prototype[name];
+  }
+  delete ArrayBuffer.prototype.transfer;
+  delete Atomics.waitAsync;
   const forbidden = (name) => function () { throw new Error('forbidden: ' + name); };
   Date.now = forbidden('Date.now');
   Math.random = forbidden('Math.random');
@@ -114,6 +133,10 @@ const FORBIDDEN: readonly [string, RegExp][] = [
   ['Promise.withResolvers', /\bwithResolvers\b/],
   ['isWellFormed', /\bisWellFormed\b|\btoWellFormed\b/],
   ['Array.fromAsync', /\bfromAsync\b/],
+  [
+    'iterator helpers',
+    /\.(keys|values|entries)\(\)\s*\.(map|filter|take|drop|flatMap|reduce|toArray|forEach|some|every|find)\(|\bIterator\b/,
+  ],
   [
     'Set algebra',
     /\.(union|intersection|difference|symmetricDifference|isSubsetOf|isSupersetOf|isDisjointFrom)\(/,
@@ -200,7 +223,7 @@ const BLOCKED = (['no_baby', 'role_cannot_log', 'consent_required'] as const).ma
 }));
 
 /** The queue states of wakeQueue.test.ts, at a log's moment. */
-function queues(now: Date): unknown[] {
+function queues(now: Date, slice: WakeSnapshotFile['slice']): unknown[] {
   const at = (minutes: number) => now.getTime() - minutes * MIN;
   const entry = (n: number, minutes: number, extra: Partial<WakeQueueEntry>): WakeQueueEntry => ({
     id: `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`,
@@ -213,13 +236,17 @@ function queues(now: Date): unknown[] {
     preOutcome: 'sleep_started',
     asked: [],
     target: null,
+    told: '',
     ...extra,
   });
+  // `told` as the core fills it on this log (an entry another account's or broken keeps what it has).
   const envelope = (entries: unknown[]) => ({
     format: WAKE_QUEUE_FORMAT,
     version: WAKE_FILE_VERSION,
     accountKey: ACCOUNT,
-    entries,
+    entries: entries.map((e) =>
+      slice && (e as WakeQueueEntry).command ? withTold(slice, [e as WakeQueueEntry])[0] : e,
+    ),
   });
   return [
     null,
@@ -237,14 +264,19 @@ function queues(now: Date): unknown[] {
         confirmedAt: at(5) + 4000,
       }),
     ]),
-    envelope([
-      entry(4, 30, {}),
-      entry(5, 10, {
-        command: { kind: 'sleep_end' },
-        preOutcome: 'sleep_ended',
-        target: entry(4, 30, {}).id,
-      }),
-    ]),
+    {
+      ...envelope([]),
+      entries: slice
+        ? withTold(slice, [
+            entry(4, 30, {}),
+            entry(5, 10, {
+              command: { kind: 'sleep_end' },
+              preOutcome: 'sleep_ended',
+              target: entry(4, 30, {}).id,
+            }),
+          ])
+        : [],
+    },
     envelope([{ text: 'ela dormiu' }, entry(6, 5, { account: 'another-account' })]),
     { format: WAKE_QUEUE_FORMAT, version: 2, accountKey: ACCOUNT, entries: [] },
   ];
@@ -344,7 +376,7 @@ function decideCases(): Case[] {
   // Every queue state, on every log, with the phrases that read or change it.
   for (const [, context] of LOGS) {
     const snapshot = snapshotOf(context, 'metric', false);
-    for (const queue of queues(context.now)) {
+    for (const queue of queues(context.now, snapshot.slice)) {
       for (const [language, phrase] of QUEUE_PHRASES) {
         cases.push(decideCase(language, [phrase], context, snapshot, queue));
       }
@@ -443,6 +475,8 @@ describe('the wake core bundle (design 51 D3)', () => {
     expect(() => vm.runInContext('"a".localeCompare("b")', context)).toThrow(/forbidden/);
     expect(() => vm.runInContext('window', context)).toThrow();
     expect(() => vm.runInContext('console.log(1)', context)).toThrow();
+    expect(() => vm.runInContext('[1].values().map((x) => x)', context)).toThrow();
+    expect(() => vm.runInContext('new Set([1]).union(new Set())', context)).toThrow();
     expect(vm.runInContext('new Date(0).toISOString()', context)).toBe('1970-01-01T00:00:00.000Z');
     expect(JSON.parse(core.call('selfCheck', '{}'))).toEqual({
       ok: true,
@@ -465,6 +499,8 @@ describe('the wake core bundle (design 51 D3)', () => {
       ['Math.random();', 'Math.random'],
       ['window.name;', 'window'],
       ['document.title;', 'document'],
+      ['[1].values().map((x) => x).toArray();', 'iterator helpers'],
+      ['Object.groupBy([1], (x) => x);', 'Object.groupBy'],
     ] as const) {
       const tainted = bundle.replace(entry, `${entry} ${use}`);
       expect(scan(tainted), name).toContain(name);

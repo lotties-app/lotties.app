@@ -15,6 +15,7 @@ import {
   queuedCommandOf,
   queuedUndoTarget,
   queueEntryOf,
+  toldOf,
   wakeQueueFileOf,
   wakeSnapshotOf,
   type WakeQueueEntry,
@@ -259,6 +260,15 @@ function utteranceOf(value: unknown) {
   };
 }
 
+/** The ids native handed to the page's drain and has not had acknowledged yet (design 51 D5); absent: none. */
+function inFlightOf(input: Loose): string[] {
+  if (!Object.hasOwn(input, 'inFlight') || input.inFlight === undefined) return [];
+  const value = input.inFlight;
+  need(Array.isArray(value) && value.length <= 100);
+  need((value as unknown[]).every((id) => typeof id === 'string'));
+  return (value as string[]).map((id) => id.toLowerCase());
+}
+
 function accountOf(value: unknown): string {
   need(typeof value === 'string' && ACCOUNT_KEY.test(value));
   return value as string;
@@ -279,6 +289,7 @@ export function decide(input: unknown): CoreDecision {
   const nowMs = input.nowMs as number;
   const accountKey = accountOf(input.accountKey);
   const utterance = utteranceOf(input.utterance);
+  const inFlight = inFlightOf(input);
   need(Object.hasOwn(input, 'snapshot') && Object.hasOwn(input, 'queue'));
   if (utterance.alternatives.every((text) => text.trim() === '')) return { kind: 'ignored' };
 
@@ -343,7 +354,7 @@ export function decide(input: unknown): CoreDecision {
       : { kind: 'info', code: plan.outcome.code, speech: checked };
   }
 
-  const undoQueued = queuedUndoTarget(plan, entries, slice);
+  const undoQueued = queuedUndoTarget(plan, entries, slice, inFlight);
   if (tier.tier === 'B' || undoQueued !== null) {
     const reasons = tier.tier === 'B' ? tier.reasons : (['undo'] as TierReason[]);
     const asked = question(plan, reasons, speech);
@@ -385,6 +396,7 @@ export function decide(input: unknown): CoreDecision {
         preOutcome: (plan.outcome as HandsFreeOutcome).code,
         asked: [],
         target: planTarget(plan),
+        told: toldOf(plan),
       },
     },
     speech: checked,
@@ -427,6 +439,7 @@ export function confirm(input: unknown): CoreDecision {
   const nowMs = input.nowMs as number;
   const accountKey = accountOf(input.accountKey);
   const pending = pendingOf(input.pending, language);
+  const inFlight = inFlightOf(input);
   need(Object.hasOwn(input, 'snapshot') && Object.hasOwn(input, 'queue'));
 
   const files = filesOf(accountKey, input.snapshot, input.queue, language);
@@ -463,9 +476,10 @@ export function confirm(input: unknown): CoreDecision {
   const checked = said === null ? null : safe(said, language, false);
   if (checked === null) return openApp(again.outcome.code, language);
 
-  const undoQueued = queuedUndoTarget(again, entries, slice);
+  const undoQueued = queuedUndoTarget(again, entries, slice, inFlight);
   if (pending.undoQueued !== null) {
-    // What the undo would remove was written meanwhile: the app shows it; nothing is queued or removed here.
+    // What the undo would remove was written meanwhile, or the page's drain holds it now (it may be writing it): the
+    // app shows it; nothing is queued or removed here.
     if (undoQueued !== pending.undoQueued) {
       return refused('drained', coreSpeech('checkInApp', words(language)), language);
     }
@@ -493,6 +507,7 @@ export function confirm(input: unknown): CoreDecision {
         preOutcome: (again.outcome as HandsFreeOutcome).code,
         asked: [...pending.asked],
         target: planTarget(again),
+        told: toldOf(again),
       },
     },
     speech: checked,

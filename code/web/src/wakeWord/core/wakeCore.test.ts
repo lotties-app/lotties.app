@@ -12,7 +12,7 @@ import {
   type WakeSnapshotFile,
 } from '../../handsFree/wakeQueue';
 import { DIAPER_TYPE, SLEEP_TYPE } from '../../test/builtInTypes';
-import { ACCOUNT, BABY, context, entry, MIN } from '../../test/handsFreeContexts';
+import { ACCOUNT, BABY, context, entry, MIN, withTold } from '../../test/handsFreeContexts';
 import type { CoreDecision, CorePending, Lang } from './coreContract';
 import { call, confirm, decide, selfCheck, STALE_SNAPSHOT_MS, wakeData } from './wakeCore';
 
@@ -103,6 +103,7 @@ describe('decide: the policy (D6)', () => {
       preOutcome: 'bottle_logged',
       asked: [],
       target: null,
+      told: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
     expect(queueEntryOf(JSON.parse(JSON.stringify(e)))).toEqual(e);
     expect((d as { speech: string }).speech).toBe('Mamadeira de 120 mililitros anotada.');
@@ -165,10 +166,11 @@ describe('decide: on the snapshot plus the queue', () => {
     preOutcome: 'sleep_started',
     asked: [],
     target: null,
+    told: '',
   });
 
   it('"acordou" stops the sleep a queued "dormiu" started (asked: a past form), naming it as the target', () => {
-    const queue = queueFile([queuedSleep(40)]);
+    const queue = queueFile(withTold(snapshot().slice!, [queuedSleep(40)]));
     const d = say('lótis, acordou', { queue });
     if (d.kind !== 'ask') throw new Error(d.kind);
     expect(d.pending.asked).toEqual(['may_be_question']);
@@ -186,7 +188,7 @@ describe('decide: on the snapshot plus the queue', () => {
       command: { kind: 'diaper', diaper: 'wet' } as const,
       preOutcome: 'diaper_logged' as const,
     };
-    const queue = queueFile([diaper]);
+    const queue = queueFile(withTold(snapshot().slice!, [diaper]));
     const d = say('lótis, desfazer', { queue });
     if (d.kind !== 'ask') throw new Error(d.kind);
     expect(d.pending.undoQueued).toBe(diaper.id);
@@ -226,6 +228,66 @@ describe('decide: on the snapshot plus the queue', () => {
         speech: 'Confira no aplicativo se foi anotado.',
       },
     );
+  });
+
+  it('D5 race: a queued entry the drain holds (in flight) is never removed; it is undone as a written entry', () => {
+    const diaper = withTold(snapshot().slice!, [
+      {
+        ...queuedSleep(10),
+        command: { kind: 'diaper', diaper: 'wet' } as const,
+        preOutcome: 'diaper_logged' as const,
+      },
+    ])[0];
+    const queue = queueFile([diaper]);
+    const asked = decide({
+      language: 'pt-BR',
+      nowMs: NOW.getTime() + 2500,
+      accountKey: ACCOUNT,
+      utterance: {
+        id: nextId(),
+        spokenAt: NOW.getTime() + 1000,
+        alternatives: ['lótis, desfazer'],
+        confidences: [null],
+      },
+      snapshot: snapshot(),
+      queue,
+      inFlight: [diaper.id.toUpperCase()],
+    });
+    if (asked.kind !== 'ask') throw new Error(asked.kind);
+    expect(asked.pending.undoQueued).toBeNull();
+    const undo = confirm({
+      language: 'pt-BR',
+      nowMs: NOW.getTime() + 5000,
+      accountKey: ACCOUNT,
+      pending: asked.pending,
+      snapshot: snapshot(),
+      queue,
+      inFlight: [diaper.id],
+    });
+    expect(appended(undo)).toMatchObject({
+      command: { kind: 'undo' },
+      target: diaper.id,
+      tier: 'B',
+    });
+    // Asked while not in flight, confirmed while the drain holds it: nothing removed, the app shows it.
+    const d = say('lótis, desfazer', { queue });
+    if (d.kind !== 'ask') throw new Error(d.kind);
+    expect(d.pending.undoQueued).toBe(diaper.id);
+    expect(
+      confirm({
+        language: 'pt-BR',
+        nowMs: d.nowMs + 2000,
+        accountKey: ACCOUNT,
+        pending: d.pending,
+        snapshot: snapshot(),
+        queue,
+        inFlight: [diaper.id],
+      }),
+    ).toMatchObject({
+      kind: 'refused',
+      code: 'drained',
+      speech: 'Confira no aplicativo se foi anotado.',
+    });
   });
 
   it('a "sim" after the plan changed, after a repeat appeared, or later than a minute writes nothing', () => {

@@ -13,7 +13,13 @@ import type {
   HandsFreePlan,
   LastWrite,
 } from './handsFreeRules';
-import { contextFromSlice, planningSliceOf, type PlanningSlice } from './planningSlice';
+import { sha256Hex } from '../session/sha256';
+import {
+  contextFromSlice,
+  FREE_TEXT_KEYS,
+  planningSliceOf,
+  type PlanningSlice,
+} from './planningSlice';
 import {
   EARLIEST_SPOKEN_AT,
   planOnSlice,
@@ -50,6 +56,13 @@ export interface WakeQueueEntry {
   asked: TierReason[];
   /** The event the plan stops, pauses, resumes or deletes; null for a create. Another target at the drain: `changed`. */
   target: string | null;
+  /**
+   * The fingerprint of what the phone said and planned to write (`toldOf`: SHA-256 hex of the plan's outcome and writes,
+   * the family's words and the formula's name left out): every value told or derived (side, sleep kind, amount,
+   * content, formula, timed or finished, the entries reached, the pause counts) must be the same at the drain, else
+   * `changed`. Never words: 64 hex digits.
+   */
+  told: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -119,6 +132,7 @@ const ENTRY_KEYS = [
   'preOutcome',
   'asked',
   'target',
+  'told',
 ];
 
 /** Every outcome code the phone may have said (`satisfies` keeps the list equal to the type). */
@@ -209,9 +223,11 @@ export function queueEntryOf(value: unknown): WakeQueueEntry | null {
   if (typeof preOutcome !== 'string' || !Object.hasOwn(OUTCOME_CODES, preOutcome)) return null;
   const asked = askedOf(member(value, 'asked'));
   const target = member(value, 'target');
+  const told = member(value, 'told');
   if (asked === null || !(target === null || (typeof target === 'string' && target !== ''))) {
     return null;
   }
+  if (typeof told !== 'string' || !TOLD.test(told)) return null;
   // A tier B entry carries what it asked about and its "sim"; a tier A entry asked nothing.
   if (
     tier === 'A'
@@ -231,7 +247,38 @@ export function queueEntryOf(value: unknown): WakeQueueEntry | null {
     preOutcome: preOutcome as HandsFreeCode,
     asked,
     target,
+    told,
   };
+}
+
+const TOLD = /^[0-9a-f]{64}$/;
+
+/** Payload members never put into the fingerprint: the family's words and the formula's name (the id stays). */
+const UNTOLD_KEYS: ReadonlySet<string> = new Set([...FREE_TEXT_KEYS, 'formula_name']);
+
+/** A canonical JSON text: object members sorted by code point, undefined members left out, names left out. */
+function canonical(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return value === undefined ? 'null' : JSON.stringify(value);
+  }
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record)
+    .filter((key) => record[key] !== undefined && !UNTOLD_KEYS.has(key))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonical(record[key])}`).join(',')}}`;
+}
+
+/**
+ * The fingerprint of a plan (design 51 section 17.3.4 `told`): the SHA-256 hex of its outcome, its writes and what it
+ * remembers, in canonical JSON without the family's words or the formula's name. The plan on the snapshot and the
+ * plan on the real data give the same fingerprint exactly when they say and write the same thing (planningSlice.ts
+ * keeps everything else the rules read), so the drain writes only what the person was told.
+ */
+export function toldOf(plan: WakePlan): string {
+  return sha256Hex(
+    canonical({ outcome: plan.outcome, writes: plan.writes, remember: plan.remember }),
+  );
 }
 
 /** The stored reasons of a question: known reasons, each once; null for anything else. */
@@ -289,7 +336,8 @@ export type DrainCheck = 'written' | 'changed' | 'needs_confirmation' | 'duplica
  * Whether the drain writes `entry` when its command, planned again at its spoken moment, gives `plan` on `context` (the
  * one pure predicate of design 51 D5, shared by the runner's drain and `projectQueue`, so the core projects exactly
  * what the drain will write on the same data). `changed`: the plan writes nothing, gives another outcome code than the
- * one the phone said, or reaches another entry. `duplicate`: a like entry was created a moment ago and the question
+ * one the phone said, reaches another entry, or would say or write anything else than what the phone said and planned
+ * (`told`: another side, sleep kind, formula, pause count...). `duplicate`: a like entry was created a moment ago and the question
  * did not say so (a "sim" to "log a bottle" never covers "there is one already"). `needs_confirmation`: the tier on
  * these data is B (or the file says B) and the entry has no "sim". The person's policy "ask before every write" is
  * never applied here: it decided what was asked at speak time, and turning it on later never holds back an entry
@@ -301,7 +349,7 @@ export function drainCheck(
   context: Pick<HandsFreeContext, 'baby' | 'events'>,
 ): DrainCheck {
   if (plan.writes.length === 0 || plan.outcome.code !== entry.preOutcome) return 'changed';
-  if (planTarget(plan) !== entry.target) return 'changed';
+  if (planTarget(plan) !== entry.target || toldOf(plan) !== entry.told) return 'changed';
   const tier = wakeTier(plan, context, { noisy: false, amountsAgree: true, checkTwins: true });
   if (
     tier.tier === 'B' &&
@@ -414,18 +462,23 @@ export function projectQueue(
  * "Desfazer" on a command still in the queue (design 51 section 3.4): when the undo's plan (made on the projected
  * slice, so the undo rules apply: own, last, 60 minutes, unedited) deletes what a queued entry would create, and that
  * entry is not written yet (`written`: the slice before projection), the entry is removed from the queue instead and
- * nothing is written. Returns its id, else null (a written entry is undone by the runner, as any other).
+ * nothing is written. Returns its id, else null (a written entry, or one the drain holds (`inFlight`), is undone by the
+ * runner, as any other).
  */
 export function queuedUndoTarget(
   plan: WakePlan,
   entries: readonly WakeQueueEntry[],
   written: PlanningSlice,
+  inFlight: readonly string[] = [],
 ): string | null {
   if (plan.writes.length !== 1) return null;
   const [write] = plan.writes;
   if (write.op !== 'delete') return null;
   const entry = entries.find((e) => e.id === write.id);
   if (!entry || alreadyWritten(written, entry)) return null;
+  // Handed to the page's drain and not acknowledged yet: it may be written right now, so it is undone as a written
+  // entry (an undo entry the next drain applies), never removed from under the drain (design 51 D5).
+  if (inFlight.includes(entry.id)) return null;
   return entry.id;
 }
 

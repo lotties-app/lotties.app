@@ -4,6 +4,7 @@ import { queueEntryOf, wakeQueueFileOf, type WakeQueueEntry } from '../handsFree
 import type { UnitSystem } from '../units/system';
 import {
   addLockedResults,
+  forgetLockedResults,
   readDrainedIds,
   rememberDrained,
   type LockedResult,
@@ -88,6 +89,7 @@ async function drainOnce(
 
   const acknowledged: string[] = [];
   const rows: LockedResult[] = [];
+  const done: string[] = [];
   // Each readable entry with the id as the file spells it (native removes by that spelling).
   const readable: { entry: WakeQueueEntry; fileId: string }[] = [];
   for (const raw of file.entries) {
@@ -122,6 +124,7 @@ async function drainOnce(
         verdict = 'failed';
       }
     }
+    if (verdict === 'written' || verdict === 'replayed') done.push(entry.id);
     if (verdict === 'written') {
       written += 1;
       rememberDrained(accountKey, entry.id);
@@ -137,7 +140,8 @@ async function drainOnce(
     }
     acknowledged.push(fileId);
   }
-  // The rows are kept before native forgets the entries.
+  // The rows are kept before native forgets the entries; a written entry keeps no row of an earlier drain.
+  forgetLockedResults(accountKey, done);
   addLockedResults(accountKey, rows);
   const left = file.entries.length - acknowledged.length;
   const remaining = acknowledged.length > 0 ? await io.ackQueue(accountKey, acknowledged) : left;

@@ -83,6 +83,11 @@ export interface CoreDecideInput {
   snapshot: unknown;
   /** The queue file as parsed JSON, or null (an empty queue). */
   queue: unknown;
+  /**
+   * The entry ids the last `wakeReadQueue` handed to the page and that are not acknowledged yet (the drain may be
+   * writing them). An undo never removes one of them: it is undone as a written entry. Absent: none.
+   */
+  inFlight?: string[];
 }
 
 /** What native does with the queue after a `write`: append the entry the core made, or remove a queued one. */
@@ -134,6 +139,8 @@ export interface CoreConfirmInput {
   pending: CorePending;
   snapshot: unknown;
   queue: unknown;
+  /** As in `decide`: a queued entry in flight is never removed (the answer is `refused`, `checkInApp`). */
+  inFlight?: string[];
 }
 
 /** The entry points of `call`. */

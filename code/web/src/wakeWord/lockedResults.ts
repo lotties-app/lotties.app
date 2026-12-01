@@ -122,6 +122,16 @@ export function addLockedResults(owner: string, rows: readonly LockedResult[]): 
   notify();
 }
 
+/** Entries the drain wrote or found written: no "not written" row of theirs may stay (an earlier drain's ack failed). */
+export function forgetLockedResults(owner: string, ids: readonly string[]): void {
+  if (ids.length === 0) return;
+  const rows = readLockedResults(owner);
+  const kept = rows.filter((row) => !ids.includes(row.id));
+  if (kept.length === rows.length) return;
+  writeStored(LOCKED_KEY, owner, kept);
+  notify();
+}
+
 /** The person dismissed one row (`id`), or all of them (no id). */
 export function dismissLockedResults(owner: string, id?: string): void {
   const kept = id === undefined ? [] : readLockedResults(owner).filter((row) => row.id !== id);

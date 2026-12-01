@@ -369,6 +369,8 @@ export async function writeWake(
 export type DrainVerdict =
   'written' | 'replayed' | 'changed' | 'needs_confirmation' | 'duplicate' | 'not_allowed';
 
+const spokenIso = (spokenAt: number) => new Date(spokenAt).toISOString();
+
 class DrainStop extends Error {
   constructor(readonly verdict: Exclude<DrainVerdict, 'written'>) {
     super(verdict);
@@ -393,6 +395,13 @@ export async function drainWakeEntry(
 ): Promise<{ verdict: DrainVerdict; outcome: HandsFreeOutcome | null }> {
   if (entry.account !== context.accountKey) return { verdict: 'not_allowed', outcome: null };
   if (await db.events.get(entry.id)) return { verdict: 'replayed', outcome: null };
+  // A plan that creates nothing (a stop, a pause, a resume, an undo) leaves its target edited at the spoken moment, to
+  // the millisecond (the edit's client clock is the spoken moment): found so, it was written before a crash cut the
+  // record. Another phone's edit carries that phone's clock and never looks like it.
+  const reached = entry.target === null ? undefined : await db.events.get(entry.target);
+  if (reached && (reached.clientUpdatedAt ?? reached.updatedAt) === spokenIso(entry.spokenAt)) {
+    return { verdict: 'replayed', outcome: null };
+  }
   const moment = spokenMoment(entry.spokenAt, context.nowMs ?? Date.now());
   if (!moment) return { verdict: 'changed', outcome: null };
   const baby = await db.babies.get(entry.babyId);

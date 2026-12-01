@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BabyEvent } from '../db/models';
 import { DIAPER_TYPE, SLEEP_TYPE } from '../test/builtInTypes';
-import { ACCOUNT, BABY, context, entry, ME, MIN } from '../test/handsFreeContexts';
+import { ACCOUNT, BABY, context, entry, ME, MIN, withTold } from '../test/handsFreeContexts';
 import type { HandsFreeCommand } from '../voice/commandParser';
 import { planHandsFree, type HandsFreeCode } from './handsFreeRules';
 import { contextFromSlice, planningSlice, type PlanningSlice } from './planningSlice';
@@ -15,8 +15,10 @@ import {
   queuedCommandOf,
   queuedUndoTarget,
   queueEntryOf,
+  toldOf,
   type WakeQueueEntry,
 } from './wakeQueue';
+import { sha256Hex, utf8Bytes } from '../session/sha256';
 
 /* The native queue of parsed commands (design 51 sections 3.3 and 3.4): reading it back, the projection, the undo. */
 
@@ -53,6 +55,7 @@ function queued(
     preOutcome: SAID[command.kind] ?? 'sleep_started',
     asked: [],
     target: null,
+    told: '',
     ...extra,
   };
 }
@@ -61,9 +64,15 @@ const sliceOf = (events: BabyEvent[] = []): PlanningSlice =>
   planningSlice(context(NOW, events), { units: 'metric', consentOk: true });
 const planOn = (slice: PlanningSlice, command: HandsFreeCommand, at = NOW) =>
   planHandsFree(command, contextFromSlice(slice, at));
+/** `projectQueue` with each entry's `told` filled in as the core fills it at speak time. */
+const project = (slice: PlanningSlice, entries: WakeQueueEntry[]) =>
+  projectQueue(slice, withTold(slice, entries));
+/** An entry told on `events` (what the phone saw when it was spoken). */
+const toldOn = (queuedEntry: WakeQueueEntry, events: BabyEvent[] = []) =>
+  withTold(sliceOf(events), [queuedEntry])[0];
 
 describe('queueEntryOf: native data is read strictly', () => {
-  const valid = queued(1, 40, { kind: 'sleep_start' });
+  const valid = queued(1, 40, { kind: 'sleep_start' }, { told: 'ab'.repeat(32) });
   const raw = JSON.parse(JSON.stringify(valid)) as Record<string, unknown>;
 
   it('reads a valid entry', () => {
@@ -159,20 +168,20 @@ describe('pendingEntries', () => {
 
 describe('projectQueue: the next command is planned as if the queue were written', () => {
   it('"acordou" stops the sleep a queued "dormiu" started 40 minutes ago', () => {
-    const projected = projectQueue(sliceOf(), [queued(1, 40, { kind: 'sleep_start' })]);
+    const projected = project(sliceOf(), [queued(1, 40, { kind: 'sleep_start' })]);
     const plan = planOn(projected, { kind: 'sleep_end' });
     expect(plan.outcome).toMatchObject({ code: 'sleep_ended', minutes: 40 });
     expect(plan.writes[0]).toMatchObject({ op: 'stop', id: ID(1) });
   });
 
   it('a second "dormiu" finds the queued sleep running', () => {
-    const projected = projectQueue(sliceOf(), [queued(1, 40, { kind: 'sleep_start' })]);
+    const projected = project(sliceOf(), [queued(1, 40, { kind: 'sleep_start' })]);
     expect(planOn(projected, { kind: 'sleep_start' }).outcome.code).toBe('sleep_already_running');
   });
 
   it('skips an entry that would write nothing, and plans each one at its own spoken moment', () => {
     const running = entry(SLEEP_TYPE.id, new Date(NOW.getTime() - 90 * MIN), {}, { kind: 'night' });
-    const projected = projectQueue(sliceOf([running]), [
+    const projected = project(sliceOf([running]), [
       queued(1, 60, { kind: 'sleep_start' }),
       // Someone else's sleep: tier B whatever the file says, so it needs its "sim".
       queued(
@@ -195,7 +204,7 @@ describe('projectQueue: the next command is planned as if the queue were written
 
   it('never projects another account, another baby or an unconfirmed tier B entry', () => {
     const slice = sliceOf();
-    const projected = projectQueue(slice, [
+    const projected = project(slice, [
       queued(1, 10, { kind: 'sleep_start' }, { account: 'someone-else' }),
       queued(2, 10, { kind: 'sleep_start' }, { babyId: 'baby-2' }),
       queued(3, 10, { kind: 'sleep_start' }, { tier: 'B' }),
@@ -206,7 +215,7 @@ describe('projectQueue: the next command is planned as if the queue were written
   it('leaves the slice it was given unchanged', () => {
     const slice = sliceOf();
     const copy = structuredClone(slice);
-    projectQueue(slice, [queued(1, 10, { kind: 'diaper', diaper: 'wet' })]);
+    project(slice, [queued(1, 10, { kind: 'diaper', diaper: 'wet' })]);
     expect(slice).toEqual(copy);
   });
 });
@@ -216,14 +225,14 @@ describe('"desfazer" on a command still in the queue', () => {
     const entries = [
       queued(1, 10, { kind: 'diaper', diaper: 'wet' }, { preOutcome: 'diaper_logged' }),
     ];
-    const plan = planOn(projectQueue(sliceOf(), entries), { kind: 'undo' });
+    const plan = planOn(project(sliceOf(), entries), { kind: 'undo' });
     expect(plan.outcome.code).toBe('undone');
     expect(queuedUndoTarget(plan, entries, sliceOf())).toBe(ID(1));
   });
 
   it('follows the undo rules: past 60 minutes, or after a stop, nothing is removed', () => {
     const old = [queued(1, 61, { kind: 'diaper', diaper: 'wet' })];
-    const expired = planOn(projectQueue(sliceOf(), old), { kind: 'undo' });
+    const expired = planOn(project(sliceOf(), old), { kind: 'undo' });
     expect(expired.outcome.code).toBe('undo_expired');
     expect(queuedUndoTarget(expired, old, sliceOf())).toBeNull();
 
@@ -231,7 +240,7 @@ describe('"desfazer" on a command still in the queue', () => {
       queued(1, 30, { kind: 'sleep_start' }),
       queued(2, 10, { kind: 'sleep_end' }, { target: ID(1) }),
     ];
-    const afterStop = planOn(projectQueue(sliceOf(), stopped), { kind: 'undo' });
+    const afterStop = planOn(project(sliceOf(), stopped), { kind: 'undo' });
     expect(afterStop.outcome.code).toBe('undo_stop');
     expect(queuedUndoTarget(afterStop, stopped, sliceOf())).toBeNull();
   });
@@ -261,18 +270,18 @@ describe('fix round 1: the stored tier is never trusted alone', () => {
     const slice = sliceOf([running]);
     const wakeUp = queued(1, 10, { kind: 'sleep_end' }, { tier: 'A', target: running.id });
     expect(needsConfirmation(wakeUp, planOn(slice, wakeUp.command), slice)).toBe(true);
-    const stopped = projectQueue(slice, [wakeUp]).events.find((e) => e.id === running.id);
+    const stopped = project(slice, [wakeUp]).events.find((e) => e.id === running.id);
     expect(stopped?.endedAt).toBeNull();
     const big = queued(2, 10, { kind: 'bottle', amountMl: 400, content: null }, { tier: 'A' });
     expect(needsConfirmation(big, planOn(slice, big.command), slice)).toBe(true);
-    expect(projectQueue(slice, [big]).events.some((e) => e.id === ID(2))).toBe(false);
+    expect(project(slice, [big]).events.some((e) => e.id === ID(2))).toBe(false);
     const fine = queued(3, 10, { kind: 'bottle', amountMl: 120, content: null });
     expect(needsConfirmation(fine, planOn(slice, fine.command), slice)).toBe(false);
   });
 
   it('keeps a stored tier B (noisy, amounts disagreeing) even when the plan alone is tier A', () => {
     const noisy = queued(1, 10, { kind: 'diaper', diaper: 'wet' }, { tier: 'B' });
-    expect(projectQueue(sliceOf(), [noisy]).events).toEqual([]);
+    expect(project(sliceOf(), [noisy]).events).toEqual([]);
   });
 });
 
@@ -285,8 +294,8 @@ describe('fix round 1: drained, not yet acknowledged; consent', () => {
   );
 
   it('projects an entry the drain already wrote only once', () => {
-    const drained = projectQueue(sliceOf(), [bottle]);
-    const again = projectQueue(drained, [bottle]);
+    const drained = project(sliceOf(), [bottle]);
+    const again = project(drained, [bottle]);
     expect(again.events.filter((e) => e.id === ID(8))).toHaveLength(1);
     expect(planOn(again, { kind: 'ask_milk_today' }).outcome).toEqual({
       code: 'milk_today',
@@ -296,8 +305,8 @@ describe('fix round 1: drained, not yet acknowledged; consent', () => {
   });
 
   it('never removes a queue entry whose event is already written: the runner undoes it', () => {
-    const written = projectQueue(sliceOf(), [bottle]);
-    const plan = planOn(projectQueue(written, [bottle]), { kind: 'undo' });
+    const written = project(sliceOf(), [bottle]);
+    const plan = planOn(project(written, [bottle]), { kind: 'undo' });
     expect(plan.outcome.code).toBe('undone');
     expect(queuedUndoTarget(plan, [bottle], written)).toBeNull();
     expect(queuedUndoTarget(plan, [bottle], sliceOf())).toBe(ID(8));
@@ -305,7 +314,7 @@ describe('fix round 1: drained, not yet acknowledged; consent', () => {
 
   it('projects nothing without a current consent', () => {
     const slice = { ...sliceOf(), consentOk: false };
-    expect(projectQueue(slice, [bottle])).toEqual(slice);
+    expect(project(slice, [bottle])).toEqual(slice);
   });
 });
 
@@ -315,7 +324,7 @@ describe('T10 D5: drainCheck, the one predicate the drain and the projection sha
     planHandsFree(entry.command, contextFromSlice(sliceOf(events), new Date(entry.spokenAt)));
 
   it('writes the plan the phone said: same outcome code, same target, no "sim" missing', () => {
-    const diaper = queued(1, 1, { kind: 'diaper', diaper: 'wet' });
+    const diaper = toldOn(queued(1, 1, { kind: 'diaper', diaper: 'wet' }));
     expect(drainCheck(diaper, planFor(diaper), ctxOf())).toBe('written');
   });
 
@@ -329,7 +338,7 @@ describe('T10 D5: drainCheck, the one predicate the drain and the projection sha
         via: 'handsfree',
       },
     );
-    const stop = queued(1, 1, { kind: 'sleep_end' }, { target: running.id });
+    const stop = toldOn(queued(1, 1, { kind: 'sleep_end' }, { target: running.id }), [running]);
     expect(drainCheck(stop, planFor(stop, [running]), ctxOf([running]))).toBe('written');
     expect(
       drainCheck({ ...stop, target: 'e-other' }, planFor(stop, [running]), ctxOf([running])),
@@ -347,7 +356,7 @@ describe('T10 D5: drainCheck, the one predicate the drain and the projection sha
 
   it('needs the "sim" for a tier B plan on these data, or a stored tier B', () => {
     const others = entry(SLEEP_TYPE.id, new Date(NOW.getTime() - 90 * MIN), {}, { kind: 'nap' });
-    const stop = queued(1, 1, { kind: 'sleep_end' }, { target: others.id });
+    const stop = toldOn(queued(1, 1, { kind: 'sleep_end' }, { target: others.id }), [others]);
     expect(drainCheck(stop, planFor(stop, [others]), ctxOf([others]))).toBe('needs_confirmation');
     const confirmed = {
       ...stop,
@@ -360,7 +369,7 @@ describe('T10 D5: drainCheck, the one predicate the drain and the projection sha
 
   it('never writes a repeat the question did not name, whatever "sim" it carries', () => {
     const twin = entry(DIAPER_TYPE.id, new Date(NOW.getTime() - 2 * MIN), {}, { content: 'WET' });
-    const plain = queued(1, 1, { kind: 'diaper', diaper: 'wet' });
+    const plain = toldOn(queued(1, 1, { kind: 'diaper', diaper: 'wet' }), [twin]);
     expect(drainCheck(plain, planFor(plain, [twin]), ctxOf([twin]))).toBe('duplicate');
     const askedOther = {
       ...plain,
@@ -375,24 +384,22 @@ describe('T10 D5: drainCheck, the one predicate the drain and the projection sha
 
   it('never applies the policy: a tier A entry spoken with it off is written after it was turned on', () => {
     // drainCheck has no policy input at all; the entry's tier A and empty `asked` are all it reads.
-    const bottle = queued(1, 1, { kind: 'bottle', amountMl: 120, content: null });
+    const bottle = toldOn(queued(1, 1, { kind: 'bottle', amountMl: 120, content: null }));
     expect(drainCheck(bottle, planFor(bottle), ctxOf())).toBe('written');
   });
 
   it('projects only what the drain would write', () => {
     const twin = entry(DIAPER_TYPE.id, new Date(NOW.getTime() - 2 * MIN), {}, { content: 'WET' });
-    const projected = projectQueue(sliceOf([twin]), [
-      queued(1, 1, { kind: 'diaper', diaper: 'wet' }),
-    ]);
+    const projected = project(sliceOf([twin]), [queued(1, 1, { kind: 'diaper', diaper: 'wet' })]);
     expect(projected.events.some((e) => e.id === ID(1))).toBe(false);
-    const wrongCode = projectQueue(sliceOf(), [
+    const wrongCode = project(sliceOf(), [
       queued(2, 1, { kind: 'diaper', diaper: 'wet' }, { preOutcome: 'bottle_logged' }),
     ]);
     expect(wrongCode.events.some((e) => e.id === ID(2))).toBe(false);
   });
 
   it('gives the one entry a plan creates the entry id, as the drain does (a wake-up marker too)', () => {
-    const projected = projectQueue(sliceOf(), [
+    const projected = project(sliceOf(), [
       queued(1, 40, { kind: 'sleep_start' }),
       queued(2, 10, { kind: 'sleep_end' }, { target: ID(1) }),
     ]);
@@ -425,5 +432,50 @@ describe('T10 D5: drainCheck, the one predicate the drain and the projection sha
         ],
       }),
     ).toBe('s');
+  });
+});
+
+describe('fix round 1: toldOf, the fingerprint of what the phone said and planned', () => {
+  it('hashes UTF-8 as TextEncoder does, without TextEncoder (the core has none)', () => {
+    for (const text of ['', 'abc', 'lótis, fralda de cocô', '€😀', '\ud800x', 'x\udc00', '日本']) {
+      expect([...utf8Bytes(text)]).toEqual([...new TextEncoder().encode(text)]);
+    }
+    expect(sha256Hex('abc')).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+  });
+
+  it('leaves the family words and the formula name out, keeps every value told or derived', () => {
+    const plan = (payload: Record<string, unknown>) => ({
+      outcome: {
+        code: 'bottle_logged' as const,
+        at: 'x',
+        amountMl: 120,
+        content: 'formula' as const,
+      },
+      writes: [
+        {
+          op: 'create' as const,
+          typeId: 't',
+          startedAt: 'x',
+          endedAt: 'x',
+          payload,
+          undoable: 'bottle' as const,
+        },
+      ],
+      remember: 'created' as const,
+    });
+    const base = toldOf(
+      plan({ method: 'bottle', amount_ml: 120, formula_id: 'f1', formula_name: 'A' }),
+    );
+    expect(base).toMatch(/^[0-9a-f]{64}$/);
+    expect(
+      toldOf(
+        plan({ formula_name: 'B', amount_ml: 120, method: 'bottle', formula_id: 'f1', mood: 'x' }),
+      ),
+    ).toBe(base);
+    expect(
+      toldOf(plan({ method: 'bottle', amount_ml: 120, formula_id: 'f2', formula_name: 'A' })),
+    ).not.toBe(base);
   });
 });
