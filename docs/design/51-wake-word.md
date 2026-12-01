@@ -2420,7 +2420,8 @@ On `feat/ios-wake-p3`, merged into `feat/ios-wake-t10`. Lint, tests and build ra
   afresh, and only then are the unsynced changes counted. `closeWakeAccount` / `reopenWakeAccount` block a snapshot
   write that would land after `wakeClearAccount`.
 - **Decisions taken in P3.** (M3) `clearOthers` runs at **every** mount, not only at an account switch. Sign-out and the
-  sign-out dialog stop listening (`settleWakeQueue('signed_out')` path), so nothing is queued after the last drain. A
+  sign-out dialog stop listening (`settleWakeQueue()` stops the session with `user`, a quiet stop, before its drain), so
+  nothing is queued after the last drain. A
   lost consent and an expired token stop listening: `HandsFreeWakeHost` stops with `consent_required` or `signed_out`
   when the shell goes away for those reasons; the files stay until the same account signs in again (17.2 D4 "Consent
   lost"). `consent/consentStatusStore.ts` and two layout effects in `ConsentProvider.tsx` were added **outside P3's
