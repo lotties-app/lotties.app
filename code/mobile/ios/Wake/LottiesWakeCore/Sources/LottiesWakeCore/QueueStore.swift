@@ -108,11 +108,18 @@ public enum AccountKey {
     }
 }
 
+/// What reading the queue file gave. Only `missing` is an empty queue: a file that exists but cannot be read is never
+/// taken for one (nothing is appended to it or written over it).
+public enum QueueRead {
+    case missing
+    case data(Data)
+    case failed
+}
+
 /// Where the queue file lives: one per account key (WakeFiles on the phone, memory in the tests). `write` replaces the
 /// file atomically (a temporary file, then a rename).
 public protocol QueueStorage: AnyObject {
-    /// The file's bytes, or nil when there is none.
-    func readQueue(accountKey: String) -> Data?
+    func readQueue(accountKey: String) -> QueueRead
     func writeQueue(accountKey: String, data: Data) throws
     func deleteQueue(accountKey: String)
 }
@@ -169,7 +176,12 @@ public final class QueueStore {
     }
 
     private func stored(_ accountKey: String) -> Stored {
-        guard let data = storage.readQueue(accountKey: accountKey) else { return .none }
+        let data: Data
+        switch storage.readQueue(accountKey: accountKey) {
+        case .missing: return .none
+        case .failed: return .unreadable
+        case .data(let bytes): data = bytes
+        }
         guard let file = QueueFileModel.decode(String(decoding: data, as: UTF8.self)), file.accountKey == accountKey
         else { return .unreadable }
         return .file(file)
@@ -188,13 +200,20 @@ public final class QueueStore {
         }
     }
 
-    /// `wakeReadQueue`: the file's text for the page (an empty envelope when there is none; an unreadable file as it
-    /// is, which the page's strict reader leaves alone). Its ids become the ids in flight.
-    public func readForPage(accountKey: String) -> String {
-        locked { () -> String in
-            guard let data = storage.readQueue(accountKey: accountKey) else {
+    /// `wakeReadQueue`: the file's text for the page (an empty envelope when there is none; a file that is not this
+    /// account's queue as it is, which the page's strict reader leaves alone); nil when the file exists but cannot be
+    /// read (the ids in flight stay as they were). Its ids become the ids in flight.
+    public func readForPage(accountKey: String) -> String? {
+        locked { () -> String? in
+            let data: Data
+            switch storage.readQueue(accountKey: accountKey) {
+            case .missing:
                 inFlight[accountKey] = []
                 return QueueFileModel(accountKey: accountKey).encode()
+            case .failed:
+                return nil
+            case .data(let bytes):
+                data = bytes
             }
             let text = String(decoding: data, as: UTF8.self)
             if let file = QueueFileModel.decode(text), file.accountKey == accountKey {

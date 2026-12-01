@@ -47,9 +47,16 @@ final class WakeFiles: QueueStorage {
 
     // MARK: - Queue (QueueStore holds the lock)
 
-    func readQueue(accountKey: String) -> Data? {
-        guard let url = file(accountKey, "queue.json") else { return nil }
-        return try? Data(contentsOf: url)
+    /// Only a file that does not exist is an empty queue; any other read error is `failed` (never taken for empty).
+    func readQueue(accountKey: String) -> QueueRead {
+        guard let url = file(accountKey, "queue.json") else { return .failed }
+        do {
+            return .data(try Data(contentsOf: url))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return .missing
+        } catch {
+            return .failed
+        }
     }
 
     func writeQueue(accountKey: String, data: Data) throws {

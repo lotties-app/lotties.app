@@ -5,9 +5,14 @@ import XCTest
 final class MemoryQueueStorage: QueueStorage {
     var files: [String: Data] = [:]
     var failWrites = false
+    /// The file exists but cannot be read (data protection, an I/O error).
+    var failReads = false
     var writes = 0
 
-    func readQueue(accountKey: String) -> Data? { files[accountKey] }
+    func readQueue(accountKey: String) -> QueueRead {
+        guard let data = files[accountKey] else { return .missing }
+        return failReads ? .failed : .data(data)
+    }
 
     func writeQueue(accountKey: String, data: Data) throws {
         if failWrites { throw CocoaError(.fileWriteUnknown) }
@@ -103,10 +108,10 @@ final class QueueStoreTests: XCTestCase {
     }
 
     /// 17.6: a read hands the ids out; native never removes one of them; an acknowledgement removes them.
-    func testTheIdsInFlight() {
+    func testTheIdsInFlight() throws {
         _ = store.append(accountKey: Self.key, utteranceId: Self.id(1), raw: Self.entry(1))
         _ = store.append(accountKey: Self.key, utteranceId: Self.id(2), raw: Self.entry(2))
-        let read = store.readForPage(accountKey: Self.key)
+        let read = try XCTUnwrap(store.readForPage(accountKey: Self.key))
         XCTAssertEqual(QueueFileModel.decode(read)?.ids, [Self.id(1), Self.id(2)])
         XCTAssertEqual(store.forCore(accountKey: Self.key), .ok(
             queueText: read, inFlight: [Self.id(1), Self.id(2)]))
@@ -119,10 +124,30 @@ final class QueueStoreTests: XCTestCase {
         XCTAssertEqual(store.remove(accountKey: Self.key, id: Self.id(2)), .inFlight)
         // A new read replaces the set.
         storage.files[Self.key] = nil
-        XCTAssertTrue(store.readForPage(accountKey: Self.key).contains("\"entries\":[]"))
+        XCTAssertEqual(store.readForPage(accountKey: Self.key)?.contains("\"entries\":[]"), true)
         guard case .ok(_, let inFlight) = store.forCore(accountKey: Self.key) else { return XCTFail() }
         XCTAssertEqual(inFlight, [])
         XCTAssertEqual(store.remove(accountKey: Self.key, id: "NOT-AN-ID"), .refused)
+    }
+
+    /// Fix round 1, item 8: only a missing file is an empty queue. A file that exists but cannot be read refuses
+    /// everything (the core is not asked, nothing is appended, removed or acknowledged, nothing is written over it).
+    func testAFailedReadIsNeverAnEmptyQueue() throws {
+        XCTAssertEqual(store.append(accountKey: Self.key, utteranceId: Self.id(1), raw: Self.entry(1)), .appended(count: 1))
+        let before = try XCTUnwrap(storage.files[Self.key])
+        storage.failReads = true
+        XCTAssertEqual(store.forCore(accountKey: Self.key), .unreadable)
+        XCTAssertEqual(store.append(accountKey: Self.key, utteranceId: Self.id(2), raw: Self.entry(2)), .failed)
+        XCTAssertEqual(store.remove(accountKey: Self.key, id: Self.id(1)), .failed)
+        XCTAssertNil(store.acknowledge(accountKey: Self.key, ids: [Self.id(1)]))
+        XCTAssertNil(store.readForPage(accountKey: Self.key))
+        XCTAssertNil(store.summary(accountKey: Self.key))
+        XCTAssertEqual(storage.writes, 1, "nothing written over it")
+        XCTAssertEqual(storage.files[Self.key], before, "the file is intact")
+        // A missing file is an empty queue.
+        XCTAssertEqual(store.forCore(accountKey: Self.other), .ok(queueText: nil, inFlight: []))
+        storage.failReads = false
+        XCTAssertEqual(store.summary(accountKey: Self.key)?.count, 1)
     }
 
     func testAcknowledgingTheLastEntryDeletesTheFile() {
