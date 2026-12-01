@@ -65,3 +65,18 @@ final class RawJSONTests: XCTestCase {
         XCTAssertFalse(JSONValue.isLowerUUID("0f8fad5bd9cb469fa16570867728950e"))
     }
 }
+
+/// The envelope check of `wakeWriteSnapshot`.
+final class SnapshotTextTests: XCTestCase {
+    func testOnlyASnapshotOfThatAccountIsStored() {
+        let key = QueueStoreTests.key
+        let good = #"{"format":"lotties-wake-snapshot","version":1,"accountKey":"\#(key)","writtenAt":1,"confirmEveryWrite":true,"blocked":"no_baby","slice":null}"#
+        XCTAssertTrue(SnapshotText.isSnapshot(good, of: key))
+        XCTAssertFalse(SnapshotText.isSnapshot(good, of: QueueStoreTests.other))
+        XCTAssertFalse(SnapshotText.isSnapshot(good.replacingOccurrences(of: "\"version\":1", with: "\"version\":2"), of: key))
+        XCTAssertFalse(SnapshotText.isSnapshot(good.replacingOccurrences(of: "lotties-wake-snapshot", with: "lotties-wake-queue"), of: key))
+        XCTAssertFalse(SnapshotText.isSnapshot(good + ", 1", of: key))
+        XCTAssertFalse(SnapshotText.isSnapshot("[]", of: key))
+        XCTAssertFalse(SnapshotText.isSnapshot(good, of: "bad key"))
+    }
+}

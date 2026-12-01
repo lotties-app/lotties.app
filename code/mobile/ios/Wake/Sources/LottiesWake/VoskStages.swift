@@ -70,6 +70,8 @@ final class VoskStages {
     var onCommandEnded: (() -> Void)?
     var onPlayCue: (() -> Void)?
     var onConfirm: ((ConfirmReport) -> Void)?
+    /// The count of rejected wake candidates changed (the meters).
+    var onRejectedWake: ((Int) -> Void)?
 
     private var model: OpaquePointer?
     private var wakeRecognizer: OpaquePointer?
@@ -270,6 +272,8 @@ final class VoskStages {
                 wake(hit, partial: false)
             } else if matcher.rejected(words, threshold: data.confidenceMin) {
                 rejectedWakes += 1
+                let count = rejectedWakes
+                post { $0.onRejectedWake?(count) }
             }
         } else if state == 0, chunks % Self.partialEvery == 0 {
             let words = VoskResults.words(String(cString: vosk_recognizer_partial_result(wakeRecognizer)))

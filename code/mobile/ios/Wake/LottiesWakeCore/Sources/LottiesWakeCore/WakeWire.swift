@@ -277,3 +277,21 @@ public enum WakeWire {
         ["microphone": microphone, "notifications": "granted"]
     }
 }
+
+/// `wakeWriteSnapshot` (17.3.2): native stores the page's text as it is, but only a snapshot of that account key, so a
+/// wrong or foreign file never reaches the core under this account's name. The core reads it strictly
+/// (`wakeSnapshotOf`); this is the envelope check: one JSON object, `format` `lotties-wake-snapshot`, `version` 1,
+/// `accountKey` the call's.
+public enum SnapshotText {
+    public static let format = "lotties-wake-snapshot"
+
+    public static func isSnapshot(_ text: String, of accountKey: String) -> Bool {
+        guard AccountKey.isValid(accountKey), let members = RawJSON.members(text) else { return false }
+        var values: [String: String] = [:]
+        for member in members { values[member.key] = member.raw }
+        guard values["format"] == JSONText.string(format), values["version"] == "1",
+              let key = values["accountKey"], RawJSON.JSONScanner.decodeString(key) == accountKey
+        else { return false }
+        return true
+    }
+}

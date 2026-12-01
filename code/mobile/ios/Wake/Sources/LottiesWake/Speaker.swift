@@ -19,7 +19,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
 
     private let pipeline: AudioPipeline
     private let synthesizer = AVSpeechSynthesizer()
-    private(set) var voice: AVSpeechSynthesisVoice?
+    /// The session's voice; nil: tones only.
+    var voice: AVSpeechSynthesisVoice?
     private var run: Run?
 
     private final class Run {
@@ -52,26 +53,21 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         synthesizer.delegate = self
     }
 
-    /// Picks the voice of the session (D7): the locale's, for English the phone's region, US, GB, then the best other
-    /// English voice; never a voice of another language (pt-BR never falls back to another Portuguese). False: tones
-    /// only (`speech: tones_only`).
-    @discardableResult
-    func chooseVoice(language: WakeLanguageCode, locale: String) -> Bool {
+    /// The voice of a session (D7): the locale's, for English the phone's region, US, GB, then the best other English
+    /// voice; never a voice of another language (pt-BR never falls back to another Portuguese). Nil: tones only
+    /// (`speech: tones_only`).
+    static func pickVoice(language: WakeLanguageCode, locale: String) -> AVSpeechSynthesisVoice? {
         let region = (Locale.current as NSLocale).object(forKey: .countryCode) as? String
-        voice = nil
         for tag in VoiceTags.candidates(language: language.rawValue, locale: locale, region: region) {
             if let found = AVSpeechSynthesisVoice(language: tag),
                VoiceTags.belongs(voiceLanguage: found.language, to: language.rawValue) {
-                voice = found
-                return true
+                return found
             }
         }
-        if VoiceTags.allowsAnyVariant(language.rawValue) {
-            voice = AVSpeechSynthesisVoice.speechVoices()
-                .filter { VoiceTags.belongs(voiceLanguage: $0.language, to: language.rawValue) }
-                .max { $0.quality.rawValue < $1.quality.rawValue }
-        }
-        return voice != nil
+        guard VoiceTags.allowsAnyVariant(language.rawValue) else { return nil }
+        return AVSpeechSynthesisVoice.speechVoices()
+            .filter { VoiceTags.belongs(voiceLanguage: $0.language, to: language.rawValue) }
+            .max { $0.quality.rawValue < $1.quality.rawValue }
     }
 
     /// Plays `toneBefore`, speaks `text` (nil or no voice: tones only), plays `toneAfter`; `done(spoke)` once, on the
