@@ -13,7 +13,12 @@ import {
   type WakeWordPlatform,
 } from '../platform/wakeWordTypes';
 import { wakeErrorCode } from '../platform/wakeWord';
-import { IosQueueHost } from './iosQueueHost';
+import {
+  closeWakeAccount,
+  IosQueueHost,
+  reopenWakeAccount,
+  writeConsentBlockedSnapshot,
+} from './iosQueueHost';
 import { phaseHoldsMicrophone } from './wakeActivity';
 import { WakeHost, wakeAccountKey, type WakeAppState } from './wakeHost';
 import { WakeMeasure, type WakeMeasureOptions } from './wakeMeasure';
@@ -108,6 +113,10 @@ export class WakeController {
   private readonly queue: IosQueueHost | null;
   private view: WakeView = EMPTY;
   private readonly listeners = new Set<() => void>();
+  /** Disposed: never mounted or armed again (a mount still running stops where it is). */
+  private disposed = false;
+  /** Turning the mode off: the rows a last drain lists are deleted with it, so no notice for them. */
+  private leaving = false;
 
   constructor(options: WakeControllerOptions) {
     this.o = options;
@@ -123,9 +132,12 @@ export class WakeController {
           shell: options.shell,
           ...options.queue,
           onDrained: ({ listed }) => {
-            if (listed > 0) this.set({ lockedNotice: this.view.lockedNotice + listed });
+            if (listed > 0 && !this.leaving) {
+              this.set({ lockedNotice: this.view.lockedNotice + listed });
+            }
           },
           onResume: () => void this.resumeIfPauseOver(),
+          stopSession: (reason) => this.stopRunning(reason),
         })
       : null;
     this.measure = new WakeMeasure({ ...options.measure, owner: this.accountKey });
@@ -184,18 +196,48 @@ export class WakeController {
   }
 
   async mount(): Promise<void> {
+    if (this.disposed) return;
     const status = await this.o.platform.status();
-    if (!status.available) return;
+    if (!status.available || this.disposed) return;
     this.set({ available: true, models: { ...status.models } });
     // A report file a share left behind when the app ended (wakeReportShare.ts).
     void deleteWakeReportFiles();
     await this.host.mount();
+    if (this.disposed) return;
     await this.refreshPermissions();
+    if (this.disposed) return;
     // iOS (D4): other accounts' folders go, then the queue is drained and the snapshot written.
     await this.queue?.mount();
   }
 
+  /**
+   * Stops this account's session if native says one holds the microphone (a fresh status, not the last event: the
+   * page may not have heard of a session started before it mounted). Never rejects.
+   */
+  private async stopRunning(reason: WakeStopReason): Promise<void> {
+    const status = await this.o.platform.status().catch(() => null);
+    if (!status || status.accountKey !== this.accountKey) return;
+    if (!phaseHoldsMicrophone(status.phase)) return;
+    await this.o.platform.stop(reason).catch(() => undefined);
+  }
+
+  /**
+   * The shell went away for good and the session must not go on (design 51 G1 and M5), called after `dispose`:
+   * - `consent_required`: listening stops and, on iOS, the snapshot on disk becomes the blocked one; queued entries
+   *   stay and wait until the consent is current and the shell mounts again (D4);
+   * - `signed_out` (the session ended, a token was refused): listening stops; the folder, the queue and the models stay
+   *   for the next sign-in of the same account.
+   * Never rejects.
+   */
+  async leave(reason: 'consent_required' | 'signed_out'): Promise<void> {
+    await this.stopRunning(reason);
+    if (reason === 'consent_required' && isWakeQueuePlatform(this.o.platform)) {
+      await writeConsentBlockedSnapshot(this.o.platform, this.o.db, this.accountKey);
+    }
+  }
+
   async dispose(): Promise<void> {
+    this.disposed = true;
     this.queue?.dispose();
     await this.host.dispose();
     this.measure.dispose();
@@ -215,6 +257,7 @@ export class WakeController {
   /** The explainer was accepted (both boxes ticked): record the consent, then ask for the permissions. */
   async optIn(): Promise<void> {
     this.saveSettings({ optedIn: true });
+    reopenWakeAccount(this.accountKey);
     this.o.recordConsent(true);
     await this.requestPermissions();
     // iOS: the snapshot exists before the first start.
@@ -222,20 +265,29 @@ export class WakeController {
   }
 
   /**
-   * Stops listening and deletes every model on this phone; records the consent as off. iOS (D4): the queue is drained
-   * first, then the session stops (`opted_out`), this account's folder and the choices on this phone go.
+   * Stops listening and deletes every model on this phone; records the consent as off. iOS (D4): the session stops
+   * first (`opted_out`: nothing can be queued after), then the queue is drained (with a current consent), then no
+   * snapshot can be written any more, this account's folder goes and the choices on this phone with it. The rows that
+   * drain lists go too, so they raise no notice.
    */
   async optOut(): Promise<void> {
     const wasIn = this.settings().optedIn;
-    await this.queue?.settle();
-    this.saveSettings({ optedIn: false });
-    if (wasIn) this.o.recordConsent(false);
-    // Leaving the mode forgets its measurements on this phone (the guided runs and the soak counters).
-    this.measure.forgetAll();
-    await this.o.platform.deleteModel().catch(() => undefined);
-    if (isWakeQueuePlatform(this.o.platform)) {
-      await this.o.platform.clearAccount(this.accountKey).catch(() => undefined);
-      clearWakeSettings();
+    this.leaving = true;
+    try {
+      await this.queue?.settle('opted_out');
+      this.saveSettings({ optedIn: false });
+      if (wasIn) this.o.recordConsent(false);
+      // Leaving the mode forgets its measurements on this phone (the guided runs and the soak counters).
+      this.measure.forgetAll();
+      await this.o.platform.deleteModel().catch(() => undefined);
+      if (isWakeQueuePlatform(this.o.platform)) {
+        await closeWakeAccount(this.accountKey);
+        await this.o.platform.clearAccount(this.accountKey).catch(() => undefined);
+        clearWakeSettings();
+        this.set({ lockedNotice: 0 });
+      }
+    } finally {
+      this.leaving = false;
     }
   }
 

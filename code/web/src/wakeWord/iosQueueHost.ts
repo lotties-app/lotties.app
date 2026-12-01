@@ -3,7 +3,8 @@ import type { BabyRoutineDb } from '../db/database';
 import { subscribeLastWrite } from '../handsFree/lastWrite';
 import { buildWakeSnapshot } from '../handsFree/wakeSnapshot';
 import type { NativeShell } from '../platform/nativeShell';
-import type { WakeQueuePlatform } from '../platform/wakeWordTypes';
+import type { WakeQueuePlatform, WakeStopReason } from '../platform/wakeWordTypes';
+import { subscribeTimeBottles } from '../presets/timeBottlesStorage';
 import { drainWakeQueue, type DrainResult } from './queueDrain';
 import type { WakeAppState } from './wakeHost';
 import { readWakeSettings, subscribeWakeSettings } from './wakeSettings';
@@ -13,13 +14,17 @@ import { readWakeSettings, subscribeWakeSettings } from './wakeSettings';
  * the shell is mounted (WakeController makes it when the platform is the iOS one):
  * - the snapshot file native plans on (handsFree/wakeSnapshot.ts, read-only): written at mount, before a start, when the
  *   page is hidden (at once), and 300 ms after the selected baby's events, types or formulas, the baby, the units, the
- *   consent, the role, the undo slot or the policy change; only while the mode is on for this account;
+ *   consent, the role, the undo slot, "Time bottle feedings" or the policy change; only while the mode is on for this
+ *   account, and never once the account's folder is being deleted (`closeWakeAccount`): a write is checked again after
+ *   it is built, so none can follow `wakeClearAccount`;
  * - the drain (queueDrain.ts, the runner's only iOS caller): at mount, on a queue event while the page is visible, when
  *   the page becomes visible, on `pageshow` and when the app resumes; only with a current core consent; each drain is
  *   followed by a snapshot (the log changed);
  * - at mount, every other account's folder goes (`clearOthers`: an account switch);
- * - `settleWakeQueue()` for sign-out: drains first (with a current consent), else waits for a drain in flight, so the
- *   unsynced count includes what the drain wrote.
+ * - `settleWakeQueue()` for sign-out (and `settle()` for opt-out): nothing may be queued after the last drain, so the
+ *   session of this account stops first, then a drain in flight is awaited, then a fresh drain runs (with a current
+ *   consent); only then are the unsynced changes counted or the folder deleted.
+ * A disposed host never comes back: a mount still running when it is disposed stops where it is.
  * Nothing heard reaches the page: the queue holds parsed commands only.
  */
 
@@ -37,6 +42,8 @@ export interface IosQueueHostOptions {
   onDrained?: (result: DrainResult) => void;
   /** The app came back to the foreground (the controller resumes a `user` pause that is over). */
   onResume?: () => void;
+  /** Stops this account's running session (settle: nothing is queued after the last drain). */
+  stopSession?: (reason: WakeStopReason) => Promise<void>;
   /** Tests: the clock, the debounce and the page's visibility. */
   now?: () => number;
   debounceMs?: number;
@@ -46,28 +53,77 @@ export interface IosQueueHostOptions {
 /** The mounted host's settle (one account at a time), and whose options it belongs to. */
 interface ActiveHost {
   owner: IosQueueHostOptions;
-  settle: () => Promise<void>;
+  accountKey: string;
+  settle: (reason: WakeStopReason) => Promise<void>;
+  writes: () => Promise<void>;
 }
 
 let active: ActiveHost | null = null;
 let lastSettle: Promise<unknown> = Promise.resolve();
+/** Accounts whose folder is being (or was) deleted: no snapshot is written for them until they open again. */
+const closed = new Set<string>();
 
 /**
  * Sign-out (session/useSignOut.ts) and an ended session (auth/useEndedSessionUnsynced.ts) call this before counting
- * the unsynced changes: the mounted host drains now (only with a current consent), else a drain in flight is awaited.
- * Never rejects.
+ * the unsynced changes: the mounted host stops its account's session (`reason`, default `user`: the person's own tap
+ * stopped it, a quiet stop with no notice), waits for a drain in flight and drains again (only with a current consent);
+ * without a mounted host a drain in flight is awaited. Never rejects.
  */
-export async function settleWakeQueue(): Promise<void> {
+export async function settleWakeQueue(reason: WakeStopReason = 'user'): Promise<void> {
   try {
-    await (active ? active.settle() : lastSettle);
+    await (active ? active.settle(reason) : lastSettle);
   } catch {
     // Nothing is lost: the entries stay queued for the next drain.
   }
 }
 
+/**
+ * Before `wakeClearAccount(accountKey)` (opt-out, sign-out): no snapshot of that account is written any more, and a
+ * write already under way finishes (or gives up) first. Never rejects.
+ */
+export async function closeWakeAccount(accountKey: string): Promise<void> {
+  closed.add(accountKey);
+  if (active?.accountKey === accountKey) await active.writes().catch(() => undefined);
+}
+
+/**
+ * The core consent is no longer current (design 51 D4, G1): the snapshot on disk becomes the blocked one
+ * (`consent_required`, no slice), so nothing of the baby stays there for the core. Only while the mode is on and the
+ * folder is not being deleted. Never rejects.
+ */
+export async function writeConsentBlockedSnapshot(
+  platform: WakeQueuePlatform,
+  db: BabyRoutineDb,
+  accountKey: string,
+  nowMs: number = Date.now(),
+): Promise<void> {
+  const settings = readWakeSettings(accountKey);
+  if (!settings.optedIn || closed.has(accountKey)) return;
+  try {
+    const snapshot = await buildWakeSnapshot(db, {
+      accountKey,
+      baby: null,
+      consentOk: false,
+      units: 'metric',
+      confirmEveryWrite: settings.confirmEveryWrite,
+      nowMs,
+    });
+    if (closed.has(accountKey)) return;
+    await platform.writeSnapshot(accountKey, snapshot);
+  } catch {
+    // Best effort: the session is stopped anyway.
+  }
+}
+
+/** The account opted in again, or mounted again after a sign-in: its snapshot may be written again. */
+export function reopenWakeAccount(accountKey: string): void {
+  closed.delete(accountKey);
+}
+
 export class IosQueueHost {
   private readonly o: IosQueueHostOptions;
   private alive = false;
+  private disposed = false;
   private readonly stops: (() => void)[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
   private draining: Promise<DrainResult | null> | null = null;
@@ -91,14 +147,22 @@ export class IosQueueHost {
     return readWakeSettings(this.o.accountKey).optedIn;
   }
 
-  /** Mount (D4): other accounts' folders go, then drain and write the snapshot; the triggers start. */
+  /** Mount (D4): other accounts' folders go, then drain and write the snapshot; the triggers start. Once only. */
   async mount(): Promise<void> {
-    if (this.alive) return;
+    if (this.alive || this.disposed) return;
     this.alive = true;
-    active = { owner: this.o, settle: () => this.settle() };
     const { platform, accountKey, db } = this.o;
+    reopenWakeAccount(accountKey);
     await platform.clearOthers(accountKey).catch(() => undefined);
+    // Disposed meanwhile (StrictMode, the shell left): nothing is armed.
+    if (!this.alive) return;
     this.listen(db);
+    active = {
+      owner: this.o,
+      accountKey,
+      settle: (reason) => this.settle(reason),
+      writes: () => this.writing,
+    };
     await this.drain();
     await this.writeSnapshotNow();
   }
@@ -122,6 +186,7 @@ export class IosQueueHost {
     this.stops.push(() => subscription.unsubscribe());
     this.stops.push(subscribeLastWrite(() => this.changed()));
     this.stops.push(subscribeWakeSettings(() => this.changed()));
+    this.stops.push(subscribeTimeBottles(() => this.changed()));
     const onVisibility = () => {
       if (document.visibilityState === 'visible') void this.drain();
       else void this.writeSnapshotNow();
@@ -151,8 +216,10 @@ export class IosQueueHost {
     }
   }
 
+  /** For good: a disposed host is never mounted or armed again. */
   dispose(): void {
     this.alive = false;
+    this.disposed = true;
     if (active?.owner === this.o) active = null;
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
@@ -170,12 +237,17 @@ export class IosQueueHost {
     }, this.o.debounceMs ?? WAKE_SNAPSHOT_DEBOUNCE_MS);
   }
 
+  /** Whether a snapshot of this account may be written now. */
+  private mayWrite(): boolean {
+    return this.alive && this.optedIn() && !closed.has(this.o.accountKey);
+  }
+
   /** Writes this account's snapshot now (only while the mode is on); writes never overlap. Never rejects. */
   writeSnapshotNow(): Promise<void> {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
     const next = this.writing.then(async () => {
-      if (!this.alive || !this.optedIn()) return;
+      if (!this.mayWrite()) return;
       const { db, platform, accountKey } = this.o;
       const app = this.o.app();
       const snapshot = await buildWakeSnapshot(db, {
@@ -186,8 +258,8 @@ export class IosQueueHost {
         confirmEveryWrite: readWakeSettings(accountKey).confirmEveryWrite,
         nowMs: this.now(),
       });
-      // Signed out or unmounted meanwhile: the folder is (being) deleted, never write it back.
-      if (!this.alive) return;
+      // Checked again after the build: signed out, turned off, unmounted or the folder being deleted meanwhile.
+      if (!this.mayWrite()) return;
       await platform.writeSnapshot(accountKey, snapshot);
     });
     this.writing = next.catch(() => undefined);
@@ -227,9 +299,18 @@ export class IosQueueHost {
     return run;
   }
 
-  /** Sign-out: drain now (with a current consent), else wait for a drain in flight. */
-  async settle(): Promise<void> {
+  /**
+   * Sign-out and opt-out (design 51 D4): the session stops first (nothing can be queued after this), a drain in flight
+   * finishes, then a fresh drain reads the whole queue (only with a current consent).
+   */
+  async settle(reason: WakeStopReason = 'user'): Promise<void> {
+    await this.o.stopSession?.(reason).catch(() => undefined);
+    await (this.draining ?? Promise.resolve());
     if (this.o.app().consentOk) await this.drain();
-    else await (this.draining ?? Promise.resolve());
+  }
+
+  /** The snapshot writes under way have finished. */
+  writes(): Promise<void> {
+    return this.writing;
   }
 }

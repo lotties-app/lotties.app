@@ -334,6 +334,16 @@ export class FakeIosWakePlatform extends FakeWakePlatform implements WakeQueuePl
     };
   }
 
+  /** Queue listeners still registered. */
+  queueListenerCount(): number {
+    return this.queueListeners.size;
+  }
+
+  /** Native appended entries to an account's queue without an event (the page was hidden, or it was lost). */
+  appendQuietly(accountKey: string, entries: unknown[]): void {
+    this.queues.set(accountKey, [...(this.queues.get(accountKey) ?? []), ...entries]);
+  }
+
   /** Native appended entries to an account's queue and sent the `queue` event. */
   enqueue(accountKey: string, entries: unknown[]): void {
     const all = [...(this.queues.get(accountKey) ?? []), ...entries];
