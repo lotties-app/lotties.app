@@ -31,10 +31,12 @@ SHORTCUT_TITLE = "Wake word test"
 MIC_TEXT = {
     "en": "Test build: the microphone is used by the wake word test, which keeps listening for the wake word with the "
     "screen locked until you stop it, and by hands-free after you tap to speak. The sound is analysed on this iPhone "
-    "and never recorded or sent.",
+    "and never sent. Only the wake word test's guided test v2 records a short clip of each of its attempts, kept on "
+    "this iPhone until you delete it or share it yourself.",
     "pt-BR": "Versão de teste: o microfone é usado pelo teste da palavra de ativação, que continua ouvindo a palavra com "
     "a tela bloqueada até você parar, e pelo Mãos livres depois que você toca para falar. O som é analisado neste "
-    "iPhone e nunca gravado nem enviado.",
+    "iPhone e nunca enviado. Só o teste guiado v2 do teste da palavra grava um áudio curto de cada tentativa, que fica "
+    "neste iPhone até você apagar ou compartilhar.",
 }
 SHORTCUT_TITLE_PT = "Teste da palavra de ativação"
 

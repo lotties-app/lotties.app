@@ -3,16 +3,18 @@ import UIKit
 
 /// The prototype's diagnostic screen: plain system list, no Lotties design (it is a test tool, never shipped to users).
 /// Shows start/stop, the state, the time listening, the battery, the wakes (time, configured spelling, confidence),
-/// what was recognised after each wake (memory only), the guided test, the times-and-codes events, the report (preview,
-/// share, copy) and the build.
+/// what was recognised after each wake (memory only), the guided test v2 (its clips and text stay on the phone until
+/// deleted), the first guided test, the times-and-codes events, the report (preview, share, copy) and the build.
 struct WakeSpikeScreen: View {
     @ObservedObject var controller: WakeSpikeController
+    @ObservedObject var runner: GuidedV2Runner
     let onClose: () -> Void
     @State private var copied = false
     @State private var preview: ReportPreview?
 
     init(controller: WakeSpikeController, onClose: @escaping () -> Void) {
         self.controller = controller
+        _runner = ObservedObject(wrappedValue: controller.guidedV2)
         self.onClose = onClose
     }
 
@@ -25,8 +27,8 @@ struct WakeSpikeScreen: View {
             List {
                 Section {
                     Text(SpikeText.t(
-                        "Test build only. It writes nothing: no entry, no baby data, nothing sent. The sound is analysed on this iPhone and never recorded; what is heard after the wake word is shown here only (and in the guided test's report only if you turn that on) and forgotten when you close this screen. Start it here, then lock the phone. Closing this screen stops listening.",
-                        "Só para teste. Não registra nada: nenhuma entrada, nenhum dado do bebê, nada é enviado. O som é analisado neste iPhone e nunca gravado; o que é ouvido depois da palavra aparece só aqui (e no relatório do teste guiado só se você ligar essa opção) e é esquecido ao fechar esta tela. Inicie aqui e depois bloqueie o celular. Fechar esta tela para a escuta."))
+                        "Test build only. It writes nothing: no entry, no baby data, nothing sent. The sound is analysed on this iPhone; what is heard after the wake word is shown here only (and in the first guided test's report only if you turn that on) and forgotten when you close this screen. Only the guided test v2 records audio: a short clip of each of its attempts and what was recognised stay in this app on this iPhone until you delete them, and leave it only if you share them. Start it here, then lock the phone. Closing this screen stops listening.",
+                        "Só para teste. Não registra nada: nenhuma entrada, nenhum dado do bebê, nada é enviado. O som é analisado neste iPhone; o que é ouvido depois da palavra aparece só aqui (e no relatório do primeiro teste guiado só se você ligar essa opção) e é esquecido ao fechar esta tela. Só o teste guiado v2 grava áudio: um áudio curto de cada tentativa e o que foi reconhecido ficam neste app, neste iPhone, até você apagar, e só saem se você compartilhar. Inicie aqui e depois bloqueie o celular. Fechar esta tela para a escuta."))
                         .font(.footnote)
                 }
                 Section(header: Text(SpikeText.t("Setup", "Ajustes"))) {
@@ -77,6 +79,7 @@ struct WakeSpikeScreen: View {
                             .font(.footnote)
                     }
                 }
+                GuidedV2Section(controller: controller, runner: runner)
                 GuidedTestSection(controller: controller)
                 Section(header: Text(SpikeText.t("Wake word heard", "Palavra ouvida") + " (\(controller.wakes.count))")) {
                     if controller.wakes.isEmpty {
@@ -139,6 +142,11 @@ struct WakeSpikeScreen: View {
                         Text(SpikeText.t("Licences (Vosk, Kaldi, OpenFST, models)", "Licenças (Vosk, Kaldi, OpenFST, modelos)"))
                     }
                 }
+            }
+            // The guided test v2's clips, only on the tester's tap (a zip in the temporary folder, deleted when the sheet
+            // closes).
+            .sheet(item: $runner.audioShare, onDismiss: { runner.audioShareDismissed() }) { share in
+                AudioShareSheet(items: share.urls) { completed in runner.audioShareCompleted(completed) }
             }
             .navigationTitle(SpikeText.t("Wake word test", "Teste da palavra de ativação"))
             .navigationBarTitleDisplayMode(.inline)

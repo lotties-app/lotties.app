@@ -4,16 +4,21 @@ A diagnostic build of the iPhone app that answers three questions before the iOS
 (docs/design/51-wake-word.md section 15): does Vosk, built from source for iOS, hear "lótis" / "lotties" and short
 commands; does it keep listening with the screen locked; what happens after a call, Siri, an alarm or another app.
 
-It writes nothing (no entry, no baby data, no outbox, no server call), does not touch the web app, never stores audio
-or recognised text. Its guided test puts recognised text into the report only when the tester turns that on (memory
-only; it leaves the phone only through the tester's own share or copy). It is opened from the Home Screen quick action
-"Wake word test" of the prototype build only.
+It writes nothing (no entry, no baby data, no outbox, no server call) and does not touch the web app. Its first guided
+test puts recognised text into the report only when the tester turns that on (memory only; it leaves the phone only
+through the tester's own share or copy). The guided test v2 (build 63.4) is the one exception to "no audio": it records
+a short clip of each attempt (16 kHz mono WAV, the tester's voice only) and always keeps what was recognised, in
+`Application Support/LottiesWakeSpike/guided-v2/` on the phone (excluded from backup, writable while locked), until the
+tester deletes it, starts a new v2 test or removes the app; the clips leave the phone only through "Share the audio".
+It is opened from the Home Screen quick action "Wake word test" of the prototype build only.
 
 - `vosk/` the from-source build of the engine (pinned commits, `build-vosk-ios.sh`).
-- `Sources/` the Swift package `LottiesWakeSpike` (engine, session, log, screen, guided test and report export) and
-  the `CVosk` header target.
+- `Sources/` the Swift package `LottiesWakeSpike` (engine, session, log, screen, guided test and report export; the
+  guided test v2: `GuidedV2Runner` (the hands-free script), `GuidedV2Store` (its files, the audio share, the clip
+  player), `GuidedV2Section` (its screen section and review)) and the `CVosk` header target.
 - `LottiesWakeSpikeCore/` the pure logic (Vosk answers, wake matcher, ring buffer, grammar words, guided test prompts,
-  scoring and report), Foundation only, with tests against the bundled wake data:
+  scoring and report; the guided test v2's script and plan, attempt records, review marks, verdicts, report table and
+  JSON, clip buffer and WAV writer), Foundation only, with tests against the bundled wake data:
   `swift test --package-path code/mobile/ios/WakeSpike/LottiesWakeSpikeCore` (the workflow's `core` job, on Linux).
 - `scripts/fetch_models.py` downloads and checks the models; `scripts/prepare_variant.py` turns a CI checkout into the
   prototype variant; `scripts/check-app.sh` is the guard (normal builds fail if they contain any of this).

@@ -303,18 +303,20 @@ final class GuidedV2Runner: ObservableObject {
         draft?.command = V2Command.make(
             reason: command.reason, durationMs: command.durationMs, text: command.text,
             diagnostics: command.diagnostics, alternatives: command.alternatives)
+        // An audio gap without a system interruption (the engine restarted after a configuration change) cuts stage 2:
+        // the attempt ends and the test goes on. A real interruption ended the attempt already (`audioPaused`).
         let interrupted = command.reason == "interrupted"
         draft?.listenEnd = interrupted ? "interrupted" : "wake"
         if let answer = draft?.answerExpected, !interrupted {
             ask(answer)
         } else {
-            endAttempt(listenEnd: interrupted ? "interrupted" : "wake", advanceAfter: !interrupted)
+            endAttempt(listenEnd: interrupted ? "interrupted" : "wake", advanceAfter: true)
         }
     }
 
     func engineListenEnded(seq: Int, reason: String) {
         guard phase == .listening, draft?.seq == seq else { return }
-        endAttempt(listenEnd: reason, advanceAfter: reason != "interrupted")
+        endAttempt(listenEnd: reason, advanceAfter: true)
     }
 
     func engineConfirm(_ outcome: ConfirmOutcome) {
@@ -550,10 +552,13 @@ final class GuidedV2Runner: ObservableObject {
         store.saveAttempt(record, clip: samples) { [weak self] saved in
             guard let self, self.testID == id else { return }
             self.attempts.append(saved)
+            // Codes only (the prompt id, how the listening ended, whether a clip and which answer code).
+            let end = saved.listenEnd ?? "-"
+            let clipped = saved.clip == nil ? 0 : 1
+            let answer = saved.confirm?.answer ?? "-"
             self.host?.v2Record(
                 "guided2_attempt", ok: saved.woke,
-                detail: "\(saved.seq) \(saved.promptId) #\(saved.attempt) \(saved.listenEnd ?? "-") "
-                    + "clip \(saved.clip == nil ? 0 : 1) answer \(saved.confirm?.answer ?? "-")")
+                detail: "\(saved.seq) \(saved.promptId) #\(saved.attempt) \(end) clip \(clipped) answer \(answer)")
             guard advanceAfter, self.step == token, self.phase == .saving else { return }
             self.phase = .between
             let next = self.newStep()

@@ -73,7 +73,13 @@ public enum GuidedV2Report {
         for pause in test.pauses {
             var text = "  pause \(pause.pause.rawValue) \(pause.pause.seconds) s: spoken \(spoken(pause.spoken))"
             if pause.pause == .lock {
-                text += ", screen locked at its end " + (pause.lockedAtEnd.map { $0 ? "yes" : "no (or no passcode)" } ?? "?")
+                let locked: String
+                switch pause.lockedAtEnd {
+                case true?: locked = "yes"
+                case false?: locked = "no (or no passcode)"
+                case nil: locked = "?"
+                }
+                text += ", screen locked at its end \(locked)"
             }
             if pause.endedAt == nil { text += ", not finished" }
             lines.append(text)
@@ -107,41 +113,50 @@ public enum GuidedV2Report {
     static func summaryLine(_ summary: V2Summary) -> String {
         let matches = ["exact", "contains", "differs", "nothing"]
             .map { "\($0) \(summary.commandMatches[$0] ?? 0)" }.joined(separator: ", ")
-        return "summary: \(summary.attempts) attempts (retries \(summary.retries)); should wake \(summary.shouldWake): "
-            + "woke \(summary.woke), missed \(summary.shouldWake - summary.woke); commands that woke \(summary.commandsWoke): "
-            + "\(matches); must not wake \(summary.negatives): woke on \(summary.falseWakes); yes/no rounds "
-            + "\(summary.rounds): right \(summary.answersRight), wrong \(summary.answersWrong), none \(summary.answersNone); "
-            + "reviewed \(summary.reviewed) of \(summary.attempts) (as asked \(summary.reviewedAsAsked), other "
-            + "\(summary.reviewedOther), not said \(summary.reviewedNotSaid))"
+        let missed = summary.shouldWake - summary.woke
+        var text = "summary: \(summary.attempts) attempts (retries \(summary.retries)); "
+        text += "should wake \(summary.shouldWake): woke \(summary.woke), missed \(missed); "
+        text += "commands that woke \(summary.commandsWoke): \(matches); "
+        text += "must not wake \(summary.negatives): woke on \(summary.falseWakes); "
+        text += "yes/no rounds \(summary.rounds): right \(summary.answersRight), wrong \(summary.answersWrong), "
+        text += "none \(summary.answersNone); "
+        text += "reviewed \(summary.reviewed) of \(summary.attempts) (as asked \(summary.reviewedAsAsked), "
+        text += "other \(summary.reviewedOther), not said \(summary.reviewedNotSaid))"
+        return text
     }
 
     /// The attempt's row of the table.
     static func line(_ attempt: V2Attempt) -> String {
-        let locked = (attempt.wake?.locked ?? attempt.lockedAtCue).map { $0 ? "locked" : "unlocked" } ?? "lock unknown"
+        let locked: String
+        switch attempt.wake?.locked ?? attempt.lockedAtCue {
+        case true?: locked = "locked"
+        case false?: locked = "unlocked"
+        case nil: locked = "lock unknown"
+        }
         var parts = [
             "\(attempt.seq)", attempt.block.rawValue, locked,
             "\(attempt.promptId)#\(attempt.attempt) \"\(attempt.asked)\"", said(attempt),
         ]
         if let wake = attempt.wake {
-            parts.append(
-                "\(wake.spelling) \(format(wake.conf)) \(wake.partial ? "partial" : "final") "
-                    + (wake.msFromBeep.map { "\($0) ms" } ?? "? ms"))
+            let kind = wake.partial ? "partial" : "final"
+            let ms = wake.msFromBeep.map(String.init) ?? "?"
+            parts.append("\(wake.spelling) \(format(wake.conf)) \(kind) \(ms) ms")
         } else {
             parts.append("no wake (\(attempt.listenEnd ?? "-"))")
         }
         if let command = attempt.command {
-            parts.append(
-                "\(command.reason) \(command.durationMs) ms \"\(command.text)\" "
-                    + (command.conf.map(format) ?? "-")
-                    + (command.alternatives.isEmpty ? "" : " (+\(command.alternatives.count) alt)"))
+            var text = "\(command.reason) \(command.durationMs) ms \"\(command.text)\" "
+            if let conf = command.conf { text += format(conf) } else { text += "-" }
+            if !command.alternatives.isEmpty { text += " (+\(command.alternatives.count) alt)" }
+            parts.append(text)
         } else {
             parts.append("-")
         }
         if let confirm = attempt.confirm {
             let heard = confirm.words.map(\.word).joined(separator: " ")
+            let taken = confirm.accepted ? "accepted" : "rejected"
             parts.append(
-                "\"\(heard)\" \(confirm.accepted ? "accepted" : "rejected") \(confirm.answer) (\(confirm.why)), "
-                    + "expected \(confirm.expected.rawValue)")
+                "\"\(heard)\" \(taken) \(confirm.answer) (\(confirm.why)), expected \(confirm.expected.rawValue)")
         } else if let answer = attempt.answerExpected {
             parts.append("not asked (expected \(answer.rawValue))")
         } else {
@@ -149,8 +164,10 @@ public enum GuidedV2Report {
         }
         if let clip = attempt.clip {
             parts.append("\(clip.file) \(seconds(clip.ms)) s")
+        } else if let note = attempt.clipNote {
+            parts.append("no clip (\(note))")
         } else {
-            parts.append("no clip" + (attempt.clipNote.map { " (\($0))" } ?? ""))
+            parts.append("no clip")
         }
         parts.append(V2Verdict.of(attempt))
         return parts.joined(separator: " | ")
@@ -169,9 +186,11 @@ public enum GuidedV2Report {
     /// The lines under an attempt's row.
     static func details(_ attempt: V2Attempt) -> [String] {
         var lines: [String] = []
-        var cue = "cue: \"\(attempt.cueText ?? "")\" \(spoken(attempt.cue)); beep "
-            + (attempt.beepPlayed.map { $0 ? "played" : "not reported played" } ?? "-")
-        if let output = attempt.output { cue += "; out \(output)\(attempt.wireless == true ? " (wireless)" : "")" }
+        var cue = "cue: \"\(attempt.cueText ?? "")\" \(spoken(attempt.cue)); beep \(played(attempt.beepPlayed))"
+        if let output = attempt.output {
+            cue += "; out \(output)"
+            if attempt.wireless == true { cue += " (wireless)" }
+        }
         if let app = attempt.appAtCue { cue += "; app \(app)" }
         lines.append(cue)
         if let command = attempt.command {
@@ -179,32 +198,34 @@ public enum GuidedV2Report {
                 lines.append("words: " + command.words.map(describe).joined(separator: ", "))
             }
             if !command.alternatives.isEmpty {
-                lines.append(
-                    "alternatives: "
-                        + command.alternatives.map { "\"\($0.raw)\" \(String(format: "%.1f", $0.score))" }
-                        .joined(separator: ", "))
+                let list = command.alternatives.map { alternative -> String in
+                    "\"\(alternative.raw)\" " + String(format: "%.1f", alternative.score)
+                }
+                lines.append("alternatives: " + list.joined(separator: ", "))
             }
             if !command.partials.isEmpty {
-                let more = command.partialsDropped > 0 ? " (+\(command.partialsDropped) more)" : ""
-                lines.append(
-                    "partials: " + command.partials.map { "\($0.ms) ms \"\($0.text)\"" }.joined(separator: ", ") + more)
+                let list = command.partials.map { partial -> String in "\(partial.ms) ms \"\(partial.text)\"" }
+                var text = "partials: " + list.joined(separator: ", ")
+                if command.partialsDropped > 0 { text += " (+\(command.partialsDropped) more)" }
+                lines.append(text)
             }
-            var stage = "stage 2: mode \(command.endpointMode ?? "?"), replay \(command.replayMs.map(String.init) ?? "?") ms, "
-                + "audio \(command.audioMs.map(String.init) ?? "?") ms, segments \(command.segmentCount)"
+            let mode = command.endpointMode ?? "?"
+            let replay = command.replayMs.map(String.init) ?? "?"
+            let audio = command.audioMs.map(String.init) ?? "?"
+            var stage = "stage 2: mode \(mode), replay \(replay) ms, audio \(audio) ms, segments \(command.segmentCount)"
             if let raw = command.raw { stage += ", deciding \"\(raw)\"" }
             lines.append(stage)
             for (number, segment) in command.segments.enumerated() {
-                lines.append(
-                    "  segment \(number + 1): \(segment.offsetMs) ms \(segment.source) \(segment.end)"
-                        + (segment.endedStage ? " (ended stage 2)" : "")
-                        + ", [unk] \(segment.unk), other \(segment.other)"
-                        + (segment.raw.map { " \"\($0)\"" } ?? ""))
+                var text = "  segment \(number + 1): \(segment.offsetMs) ms \(segment.source) \(segment.end)"
+                if segment.endedStage { text += " (ended stage 2)" }
+                text += ", [unk] \(segment.unk), other \(segment.other)"
+                if let raw = segment.raw { text += " \"\(raw)\"" }
+                lines.append(text)
             }
         }
         if let confirm = attempt.confirm {
-            var text = "yes/no: question \(spoken(confirm.question)), beep "
-                + (confirm.beepPlayed.map { $0 ? "played" : "not reported played" } ?? "-")
-                + ", window \(confirm.reason), guard \(confirm.guardMs) ms, listen \(confirm.listenMs) ms"
+            var text = "yes/no: question \(spoken(confirm.question)), beep \(played(confirm.beepPlayed))"
+            text += ", window \(confirm.reason), guard \(confirm.guardMs) ms, listen \(confirm.listenMs) ms"
             if let first = confirm.firstWordMs { text += ", first word \(first) ms" }
             text += "; answer \(confirm.answer) (raw \(confirm.raw), why \(confirm.why), level rule "
                 + "\(confirm.levelRuleAnswer)), expected \(confirm.expected.rawValue)"
@@ -221,6 +242,14 @@ public enum GuidedV2Report {
             lines.append(text)
         }
         return lines
+    }
+
+    static func played(_ played: Bool?) -> String {
+        switch played {
+        case true?: return "played"
+        case false?: return "not reported played"
+        case nil: return "-"
+        }
     }
 
     static func describe(_ word: V2Word) -> String {

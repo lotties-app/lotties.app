@@ -46,7 +46,7 @@ struct GuidedTestSection: View {
                     .foregroundColor(.secondary)
                 Button(SpikeText.t("Start guided test", "Começar o teste guiado") + " (\(Self.languageName(controller.languageCode)))",
                        action: controller.startGuided)
-                    .disabled(controller.state == .loading)
+                    .disabled(controller.state == .loading || controller.guidedV2.isRunning)
             } else {
                 Button(SpikeText.t("End guided test", "Encerrar o teste guiado"), role: .destructive,
                        action: controller.endGuided)
@@ -184,8 +184,8 @@ struct ReportPreviewView: View {
             List {
                 Section {
                     Text(SpikeText.t(
-                        "This is the whole report. Check it before you share it: it has no audio, no account and no baby data, and recognised text only if you turned that on.",
-                        "Este é o relatório inteiro. Confira antes de compartilhar: ele não tem áudio, conta nem dados do bebê, e só tem texto reconhecido se você ligou essa opção."))
+                        "This is the whole report. Check it before you share it: it has no audio (the guided test v2 clips stay on this iPhone; Share the audio sends them), no account and no baby data; recognised text of the first guided test only if you turned that on, and always the guided test v2's.",
+                        "Este é o relatório inteiro. Confira antes de compartilhar: ele não tem áudio (os áudios do teste guiado v2 ficam neste iPhone; Compartilhar os áudios envia), conta nem dados do bebê; texto reconhecido do primeiro teste guiado só se você ligou essa opção, e sempre o do teste guiado v2."))
                         .font(.footnote)
                     if failed {
                         Text(SpikeText.t("Could not create the file; use Copy.", "Não foi possível criar o arquivo; use Copiar."))

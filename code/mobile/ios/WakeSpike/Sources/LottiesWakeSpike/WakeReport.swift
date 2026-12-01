@@ -4,10 +4,13 @@ import UIKit
 /// The report ("Copy report", and the file of "Preview and share"): the build, the phone model and iOS version, the
 /// app version, the state and its problem codes (missing vocabulary words included), the guided tests (per step: the
 /// prompt, woke or not, the configured spelling, confidence, latency, what stage 2 did, and its details: endpointer
-/// mode, segments with offsets, source and token counts, the wake's clocks), counts, and the times-and-codes log. Never
-/// audio, no account, no member, no baby data, no device name. What was recognised after a wake (and the details' raw
-/// text, words and partials) is in it only for guided test steps (and false wakes during a guided test) while the
-/// tester had "include recognised text" on; the free listening mode never puts it in.
+/// mode, segments with offsets, source and token counts, the wake's clocks), the guided test v2 (a table per attempt:
+/// what was asked, what the tester says she said, the wake, what stage 2 understood with words, confidences and
+/// alternatives, the yes/no round, the clip's file name, the verdict; whether its clips stay on the phone and were
+/// shared), counts, and the times-and-codes log. Never audio (the guided test v2's clips leave the phone only through
+/// "Share the audio"), no account, no member, no baby data, no device name. What was recognised after a wake is in it
+/// for the guided test v2 always, for the first guided test's steps (and false wakes during it) only while the tester
+/// had "include recognised text" on; the free listening mode never puts it in.
 extension WakeSpikeController {
     func report() -> String {
         let runs = allGuidedRuns
@@ -34,6 +37,16 @@ extension WakeSpikeController {
                 "NOTE: this report includes text recognised during guided test steps (the tester turned it on); "
                     + "anyone speaking nearby may be in it.")
         }
+        let v2Test = guidedV2.test
+        let v2Attempts = guidedV2.attempts
+        if v2Test != nil || !v2Attempts.isEmpty {
+            lines.append(
+                "NOTE: the guided test v2 always keeps what was recognised (anyone speaking nearby may be in it); its "
+                    + "audio clips are not in this report.")
+        }
+
+        lines.append("")
+        lines.append(contentsOf: GuidedV2Report.lines(v2Test, v2Attempts, time: Self.isoTime))
 
         lines.append("")
         lines.append(contentsOf: GuidedReport.lines(runs, time: Self.isoTime))
@@ -74,15 +87,13 @@ extension WakeSpikeController {
 
         lines.append("")
         lines.append("---- guided test as JSON (lotties-wake-guided 1) ----")
-        let meta: [String: String] = [
-            "device": Self.deviceModel,
-            "ios": UIDevice.current.systemVersion,
-            "app": Self.appVersion,
-            "build": WakeBundle.buildLines.joined(separator: "; "),
-            "language": languageCode,
-            "generated": Self.isoTime(Date()),
-        ]
+        let meta = reportMeta
         lines.append(GuidedReport.json(runs, meta: meta, codes: codes))
+        if v2Test != nil || !v2Attempts.isEmpty {
+            lines.append("")
+            lines.append("---- guided test v2 as JSON (\(V2Test.formatName) \(V2Test.formatVersion)) ----")
+            lines.append(GuidedV2Report.json(v2Test, v2Attempts, meta: meta))
+        }
         return lines.joined(separator: "\n")
     }
 
