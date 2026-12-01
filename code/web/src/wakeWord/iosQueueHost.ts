@@ -43,7 +43,13 @@ export interface IosQueueHostOptions {
   visible?: () => boolean;
 }
 
-let active: IosQueueHost | null = null;
+/** The mounted host's settle (one account at a time), and whose options it belongs to. */
+interface ActiveHost {
+  owner: IosQueueHostOptions;
+  settle: () => Promise<void>;
+}
+
+let active: ActiveHost | null = null;
 let lastSettle: Promise<unknown> = Promise.resolve();
 
 /**
@@ -89,7 +95,7 @@ export class IosQueueHost {
   async mount(): Promise<void> {
     if (this.alive) return;
     this.alive = true;
-    active = this;
+    active = { owner: this.o, settle: () => this.settle() };
     const { platform, accountKey, db } = this.o;
     await platform.clearOthers(accountKey).catch(() => undefined);
     this.listen(db);
@@ -143,7 +149,7 @@ export class IosQueueHost {
 
   dispose(): void {
     this.alive = false;
-    if (active === this) active = null;
+    if (active?.owner === this.o) active = null;
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
     for (const stop of this.stops.splice(0)) stop();

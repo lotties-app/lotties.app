@@ -426,7 +426,8 @@ export default function WakeLab({ share, copy }: WakeLabProps) {
     controller?.measure.snapshot ?? zero,
     zero,
   );
-  if (!controller || !view?.available) {
+  // Not on iOS (design 51 section 17, D10): the guided test and the soak are Android's; /lab/voice hides the mode too.
+  if (!controller || !view?.available || controller.ios) {
     return <Alert severity="info">{t('wakeLab.unavailable')}</Alert>;
   }
   const word = wakePhrases(controller.sessionLanguage() ?? 'pt-BR').word;

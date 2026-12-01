@@ -33,10 +33,16 @@ export function WakeStatusLine({
       status.night ? t('wakeWord.state.night') : null,
       status.noisy ? t('wakeWord.state.noisy', { yes: phrases.yes }) : null,
       status.speech === 'tones_only'
-        ? t('wakeWord.state.tonesOnly', {
-            yes: phrases.yes,
-            language: t(`wakeWord.settings.languageNames.${language}`),
-          })
+        ? // With "Ask before logging" on (design 51 D6) no question can be heard: nothing is logged at all.
+          t(
+            controller.settings().confirmEveryWrite
+              ? 'wakeWord.state.tonesOnlyAsk'
+              : 'wakeWord.state.tonesOnly',
+            {
+              yes: phrases.yes,
+              language: t(`wakeWord.settings.languageNames.${language}`),
+            },
+          )
         : null,
       status.sessionEndsAt !== null
         ? t('wakeWord.state.endsAt', { time: formatTime(status.sessionEndsAt, locale) })

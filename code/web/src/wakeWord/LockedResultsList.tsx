@@ -1,15 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import {
-  Button,
-  IconButton,
-  List,
-  ListItem,
-  ListItemText,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Button, IconButton, List, ListItem, ListItemText, Stack, Typography } from '@mui/material';
 import type { Locale } from '../i18n/config';
 import { formatDate, formatTime } from '../i18n/format';
 import { t as translate } from '../i18n/i18n';
@@ -39,11 +31,7 @@ import type { WakeController } from './wakeController';
 const PAUSE_TARGET = { nursing: 'Nursing', bottle: 'Bottle', sleep: 'Sleep', none: '' } as const;
 
 /** What the command was, in the app's words and the person's units. */
-export function lockedCommandText(
-  command: HandsFreeCommand,
-  units: UnitSystem,
-  locale: Locale,
-): string {
+function lockedCommandText(command: HandsFreeCommand, units: UnitSystem, locale: Locale): string {
   const lng = { lng: locale };
   switch (command.kind) {
     case 'bottle': {
@@ -83,13 +71,28 @@ export function lockedCommandText(
   }
 }
 
+/* The rows as an external store: one stable array per change (useSyncExternalStore needs a stable snapshot). */
+let version = 0;
+subscribeLockedResults(() => {
+  version += 1;
+});
+let cache: { owner: string; version: number; rows: LockedResult[] } | null = null;
+
+function rowsOf(owner: string): LockedResult[] {
+  if (!cache || cache.owner !== owner || cache.version !== version) {
+    cache = { owner, version, rows: readLockedResults(owner) };
+  }
+  return cache.rows;
+}
+
+const noRows: LockedResult[] = [];
+
 function useLockedRows(accountKey: string): LockedResult[] {
-  const [rows, setRows] = useState(() => readLockedResults(accountKey));
-  useEffect(() => {
-    setRows(readLockedResults(accountKey));
-    return subscribeLockedResults(() => setRows(readLockedResults(accountKey)));
-  }, [accountKey]);
-  return rows;
+  return useSyncExternalStore(
+    subscribeLockedResults,
+    () => rowsOf(accountKey),
+    () => noRows,
+  );
 }
 
 function Row({ owner, row, units }: { owner: string; row: LockedResult; units: UnitSystem }) {

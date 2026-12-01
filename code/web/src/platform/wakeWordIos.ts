@@ -67,7 +67,11 @@ export function iosWakeErrorCode(error: unknown): WakeErrorCode {
   return code && KNOWN.has(code) ? (code as WakeErrorCode) : 'error';
 }
 
-async function post(method: string, body: object = {}, timeoutMs = CALL_TIMEOUT_MS): Promise<unknown> {
+async function post(
+  method: string,
+  body: object = {},
+  timeoutMs = CALL_TIMEOUT_MS,
+): Promise<unknown> {
   const lotties = handler();
   if (!lotties) throw new WakeError('unavailable');
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -174,7 +178,10 @@ export function iosWakeWord(readers: WakeReaders): IosWakeWordPlatform {
             if (d.type !== 'state') return;
             const read = readStatus(d.status);
             // Another account's session never reaches the page; one of no session (null) does.
-            if (accountKey.length > 0 && (read.accountKey === null || read.accountKey === accountKey)) {
+            if (
+              accountKey.length > 0 &&
+              (read.accountKey === null || read.accountKey === accountKey)
+            ) {
               state(read);
             }
           })

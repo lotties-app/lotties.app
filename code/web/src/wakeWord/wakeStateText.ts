@@ -1,13 +1,20 @@
 import { t } from '../i18n/i18n';
 import type { Locale } from '../i18n/config';
 import { formatTime } from '../i18n/format';
+import { nativePlatform } from '../platform/nativeApp';
 import type { WakeLastStopReason, WakeStatus } from '../platform/wakeWordTypes';
 import { wakePhrases } from './wakePhrases';
 
 /*
  * The state line of the wake word mode (docs/design/51-wake-word.md section 9, catalog wakeWord.state.*), in the app's
- * language, quoting the session language's words: every phase and reason the Android contract reports.
+ * language, quoting the session language's words: every phase and reason the contract reports. On iOS (section 17) the
+ * "yes" is answered after the beep, a `user` pause ends only when the app is opened after its time, and a session the
+ * system ended is "the app was closed".
  */
+
+const ios = () => nativePlatform() === 'ios';
+
+const PAUSE_REASONS = ['call', 'mic_taken', 'interrupted'] as const;
 
 export function phaseText(status: WakeStatus, locale: Locale): string {
   const phrases = wakePhrases(status.language ?? (locale === 'pt-BR' ? 'pt-BR' : 'en'));
@@ -19,13 +26,17 @@ export function phaseText(status: WakeStatus, locale: Locale): string {
       return status.listenOnly
         ? t('wakeWord.state.listenOnly', values)
         : t('wakeWord.state.listening', values);
+    case 'confirming':
+      return ios()
+        ? t('wakeWord.state.confirmingIos', values)
+        : t('wakeWord.state.confirming', values);
     case 'paused': {
-      const reason =
-        status.reason === 'call' || status.reason === 'mic_taken' ? status.reason : 'user';
-      return t(`wakeWord.state.paused.${reason}`, {
-        ...values,
-        time: status.pausedUntil === null ? '' : formatTime(status.pausedUntil, locale),
-      });
+      const reason = PAUSE_REASONS.find((known) => known === status.reason);
+      if (reason) return t(`wakeWord.state.paused.${reason}`, values);
+      const time = status.pausedUntil === null ? '' : formatTime(status.pausedUntil, locale);
+      return ios()
+        ? t('wakeWord.state.pausedIos.user', { ...values, time })
+        : t('wakeWord.state.paused.user', { ...values, time });
     }
     case 'stopped':
       return t('wakeWord.state.stopped', {
@@ -38,5 +49,6 @@ export function phaseText(status: WakeStatus, locale: Locale): string {
 }
 
 export function stopReasonText(reason: WakeLastStopReason, locale: Locale): string {
+  if (reason === 'killed' && ios()) return t('wakeWord.stopReason.killedIos', { lng: locale });
   return t(`wakeWord.stopReason.${reason}`, { lng: locale });
 }
