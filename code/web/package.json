@@ -5,6 +5,7 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.sw.json --noEmit && vite build",
     "build:native": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.sw.json --noEmit && vite build --mode native",
+    "build:wake-core": "tsc -p tsconfig.wake-core.json && vite build --config vite.wake-core.config.ts",
     "preview": "vite preview",
     "test": "vitest",
     "lint": "eslint .",
