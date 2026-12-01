@@ -13,7 +13,7 @@ import type {
   HandsFreePlan,
   LastWrite,
 } from './handsFreeRules';
-import { contextFromSlice, type PlanningSlice } from './planningSlice';
+import { contextFromSlice, planningSliceOf, type PlanningSlice } from './planningSlice';
 import {
   EARLIEST_SPOKEN_AT,
   planOnSlice,
@@ -427,4 +427,92 @@ export function queuedUndoTarget(
   const entry = entries.find((e) => e.id === write.id);
   if (!entry || alreadyWritten(written, entry)) return null;
   return entry.id;
+}
+
+/* ---------- the two files of design 51 section 17.3.4 ---------- */
+
+/** What an account key may be (design 51 section 3.6): 8-128 of `A-Z a-z 0-9 . _ : -`, never an e-mail or a name. */
+export const ACCOUNT_KEY = /^[A-Za-z0-9._:-]{8,128}$/;
+
+export const WAKE_SNAPSHOT_FORMAT = 'lotties-wake-snapshot';
+export const WAKE_QUEUE_FORMAT = 'lotties-wake-queue';
+export const WAKE_FILE_VERSION = 1;
+
+/** Why the core may not write for this account now (the page's reasons to stop on Android, design 51 D4). */
+export type WakeBlocked = 'no_baby' | 'role_cannot_log' | 'consent_required';
+const BLOCKED: readonly WakeBlocked[] = ['no_baby', 'role_cannot_log', 'consent_required'];
+
+/** `snapshot.json`: written by the page (`wakeWriteSnapshot`), read by the core. */
+export interface WakeSnapshotFile {
+  format: typeof WAKE_SNAPSHOT_FORMAT;
+  version: typeof WAKE_FILE_VERSION;
+  accountKey: string;
+  /** Epoch ms, the page's clock when it wrote the file (the questions' answers say "as far as this phone knows" when old). */
+  writtenAt: number;
+  /** The person's policy "ask before every write" (design 51 D6). */
+  confirmEveryWrite: boolean;
+  /** Null, or why nothing may be written (then `slice` is null). */
+  blocked: WakeBlocked | null;
+  /** The selected baby's planning slice, `account` and `last.account` = the account key; null when blocked. */
+  slice: PlanningSlice | null;
+}
+
+const SNAPSHOT_KEYS = [
+  'format',
+  'version',
+  'accountKey',
+  'writtenAt',
+  'confirmEveryWrite',
+  'blocked',
+  'slice',
+];
+
+/**
+ * The snapshot file read back strictly (design 51 section 17.3.4), else null: exactly its members, a slice of this
+ * account key (its `account` and the undo slot's) when nothing blocks, no slice when something does.
+ */
+export function wakeSnapshotOf(value: unknown): WakeSnapshotFile | null {
+  if (!isRecord(value) || !hasOnly(value, SNAPSHOT_KEYS)) return null;
+  if (!SNAPSHOT_KEYS.every((key) => Object.hasOwn(value, key))) return null;
+  const { format, version, accountKey, writtenAt, confirmEveryWrite, blocked } = value;
+  if (format !== WAKE_SNAPSHOT_FORMAT || version !== WAKE_FILE_VERSION) return null;
+  if (typeof accountKey !== 'string' || !ACCOUNT_KEY.test(accountKey)) return null;
+  if (!epoch(writtenAt) || typeof confirmEveryWrite !== 'boolean') return null;
+  if (blocked !== null && !BLOCKED.includes(blocked as WakeBlocked)) return null;
+  if (blocked !== null) {
+    if (value.slice !== null) return null;
+    return {
+      format,
+      version,
+      accountKey,
+      writtenAt,
+      confirmEveryWrite,
+      blocked: blocked as WakeBlocked,
+      slice: null,
+    };
+  }
+  const slice = planningSliceOf(value.slice);
+  if (!slice || slice.account !== accountKey) return null;
+  if (slice.last && slice.last.account !== accountKey) return null;
+  return { format, version, accountKey, writtenAt, confirmEveryWrite, blocked: null, slice };
+}
+
+/** `queue.json`, written by native only: the envelope, its entries still unread (`queueEntryOf` reads each). */
+export interface WakeQueueFile {
+  format: typeof WAKE_QUEUE_FORMAT;
+  version: typeof WAKE_FILE_VERSION;
+  accountKey: string;
+  entries: unknown[];
+}
+
+/** The queue file's envelope read strictly, else null (then nothing in it is read, written or acknowledged). */
+export function wakeQueueFileOf(value: unknown): WakeQueueFile | null {
+  if (!isRecord(value) || !hasOnly(value, ['format', 'version', 'accountKey', 'entries'])) {
+    return null;
+  }
+  const { format, version, accountKey, entries } = value;
+  if (format !== WAKE_QUEUE_FORMAT || version !== WAKE_FILE_VERSION) return null;
+  if (typeof accountKey !== 'string' || !ACCOUNT_KEY.test(accountKey)) return null;
+  if (!Array.isArray(entries)) return null;
+  return { format, version, accountKey, entries: [...entries] };
 }

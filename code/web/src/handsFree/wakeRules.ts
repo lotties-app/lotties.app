@@ -233,9 +233,9 @@ export function recentTwin(
 ): BabyEvent | null {
   for (const write of plan.writes) {
     if (write.op !== 'create') continue;
-    const window = TWIN_WINDOW_MS[write.undoable ?? 'other'];
+    const windowMs = TWIN_WINDOW_MS[write.undoable ?? 'other'];
     const at = Date.parse(write.startedAt);
-    const near = (iso: string) => Math.abs(Date.parse(iso) - at) <= window;
+    const near = (iso: string) => Math.abs(Date.parse(iso) - at) <= windowMs;
     const values = entryValues(write.payload);
     const twin = context.events.find((event) => {
       if (event.deletedAt !== null || event.typeId !== write.typeId) return false;

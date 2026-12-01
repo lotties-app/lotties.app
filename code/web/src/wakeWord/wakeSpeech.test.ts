@@ -1,14 +1,22 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import enCoreCatalog from '../i18n/locales/en/wakeCore.json';
 import enCatalog from '../i18n/locales/en/wakeWord.json';
+import ptCoreCatalog from '../i18n/locales/pt-BR/wakeCore.json';
 import ptCatalog from '../i18n/locales/pt-BR/wakeWord.json';
 import { loadLocale } from '../i18n/i18n';
 import type { HandsFreeOutcome } from '../handsFree/handsFreeRules';
 import { WAKE_CONFIGS, WAKE_LANGUAGES, type WakeLanguage } from '../handsFree/wakeConfig';
 import type { UnitSystem } from '../units/system';
+import { coreSpeechText } from './core/coreSpeechText';
+import { pageSpeechText } from './pageSpeechText';
 import {
+  CORE_SENTENCES,
   WAKE_REASONS,
   askSpeech,
   controlSpeech,
+  coreSpeech,
   endsWithConfirmWord,
   infoSpeech,
   loggedSpeech,
@@ -19,6 +27,7 @@ import {
   temperatureAsk,
   twinAskSpeech,
   type SpeechContext,
+  type SpeechText,
 } from './wakeSpeech';
 
 /*
@@ -106,8 +115,13 @@ const NOTHING: HandsFreeOutcome[] = [
 
 const HOST = ['changed', 'noBaby', 'notReady', 'clock', 'consent_required'] as const;
 
-function sentences(language: WakeLanguage, units: UnitSystem): { kind: string; text: string }[] {
-  const context: SpeechContext = { language, units, now: NOW };
+function sentences(
+  language: WakeLanguage,
+  units: UnitSystem,
+  text: SpeechText = pageSpeechText,
+  now: Date = NOW,
+): { kind: string; text: string }[] {
+  const context: SpeechContext = { language, units, now, text };
   const all: { kind: string; text: string }[] = [];
   for (const outcome of WRITTEN) {
     all.push({ kind: 'logged', text: loggedSpeech(outcome, context) as string });
@@ -127,10 +141,13 @@ function sentences(language: WakeLanguage, units: UnitSystem): { kind: string; t
     all.push({ kind: 'refused', text: refusedSpeech({ code: 'not_understood', reason }, context) });
   }
   for (const code of HOST) all.push({ kind: 'refused', text: refusedSpeech({ code }, context) });
-  all.push({ kind: 'refused', text: safeRefusal(language) });
-  all.push({ kind: 'control', text: controlSpeech('pause', 30, language) });
-  all.push({ kind: 'control', text: controlSpeech('stop', 30, language) });
-  all.push({ kind: 'ask', text: temperatureAsk(38.5, language) });
+  all.push({ kind: 'refused', text: safeRefusal(context) });
+  all.push({ kind: 'control', text: controlSpeech('pause', 30, context) });
+  all.push({ kind: 'control', text: controlSpeech('stop', 30, context) });
+  all.push({ kind: 'ask', text: temperatureAsk(38.5, context) });
+  for (const sentence of CORE_SENTENCES) {
+    all.push({ kind: `core.${sentence}`, text: coreSpeech(sentence, context, { minutes: 30 }) });
+  }
   return all;
 }
 
@@ -180,13 +197,15 @@ describe.each(
   });
 });
 
+const page = (language: WakeLanguage) => ({ language, text: pageSpeechText });
+
 describe('wake sentence helpers', () => {
   it('say the temperature confirmation as the design asks', () => {
-    expect(temperatureAsk(38.5, 'pt-BR')).toBe(
+    expect(temperatureAsk(38.5, page('pt-BR'))).toBe(
       'Diga sim para anotar a temperatura de 38 vírgula 5 graus.',
     );
-    expect(temperatureAsk(38.5, 'en')).toBe('Say yes to log a temperature of 38.5 degrees.');
-    expect(spokenNumber(1200, 'pt-BR')).toBe('1200');
+    expect(temperatureAsk(38.5, page('en'))).toBe('Say yes to log a temperature of 38.5 degrees.');
+    expect(spokenNumber(1200, page('pt-BR'))).toBe('1200');
   });
 
   it('match the native checks: the wake word and a confirm word at the end are caught', () => {
@@ -201,10 +220,105 @@ describe('wake sentence helpers', () => {
     expect(endsWithConfirmWord('Log 38.5 degrees? Say yes.', WAKE_CONFIGS.en)).toBe(true);
   });
 
+  it("say the iPhone's own sentences as the design gives them (wakeCore.speech)", () => {
+    expect(coreSpeech('notConfirmed', page('pt-BR'))).toBe('Não anotei.');
+    expect(coreSpeech('notConfirmed', page('en'))).toBe("Okay, I didn't log it.");
+    expect(coreSpeech('openApp', page('pt-BR'))).toBe(
+      'Não consegui anotar agora. Abra o aplicativo.',
+    );
+    expect(coreSpeech('openApp', page('en'))).toBe(
+      "Sorry, I couldn't log that right now. Please open the app.",
+    );
+    expect(Object.keys(enCoreCatalog.wakeCore.speech).sort()).toEqual([...CORE_SENTENCES].sort());
+    expect(Object.keys(ptCoreCatalog.wakeCore.speech).sort()).toEqual([...CORE_SENTENCES].sort());
+  });
+
   it('give a sentence to every reason of the parser in the catalogs', () => {
     const reasons = (catalog: typeof enCatalog) =>
       Object.keys(catalog.wakeWord.speech.refused.reason).sort();
     expect(reasons(enCatalog)).toEqual(reasons(ptCatalog as typeof enCatalog));
     for (const reason of WAKE_REASONS) expect(reasons(enCatalog)).toContain(reason);
+  });
+});
+
+describe("T10 D3: the core's words equal the page's (Android's sentences unchanged)", () => {
+  // Several clocks: a morning, an evening, the turn of a day and of a year, a feed days and minutes away.
+  const CLOCKS = [
+    NOW,
+    new Date('2026-11-28T23:59:00.000Z'),
+    new Date('2026-12-31T23:30:00.000Z'),
+    new Date('2027-01-01T00:10:00.000Z'),
+    new Date('2026-11-28T09:30:30.000Z'),
+    new Date('2026-12-05T09:30:00.000Z'),
+  ];
+
+  it.each(
+    WAKE_LANGUAGES.flatMap((language) =>
+      (['metric', 'us'] as const).map((units) => [language, units] as const),
+    ),
+  )('renders every sentence the same with both backends (%s, %s units)', (language, units) => {
+    for (const now of CLOCKS) {
+      expect(sentences(language, units, coreSpeechText, now)).toEqual(
+        sentences(language, units, pageSpeechText, now),
+      );
+    }
+  });
+
+  it('writes relative times, times and numbers as Intl does, in both languages', () => {
+    const base = Date.parse('2026-11-28T12:00:00.000Z');
+    const deltas = [
+      ...Array.from({ length: 240 }, (_, i) => (i - 120) * 60_000),
+      ...Array.from({ length: 100 }, (_, i) => (i - 50) * 3_600_000),
+      ...Array.from({ length: 80 }, (_, i) => (i - 40) * 86_400_000),
+      29_999,
+      30_000,
+      -30_000,
+      -29_999,
+      59.5 * 60_000,
+      -59.5 * 60_000,
+      23.5 * 3_600_000,
+      -1500 * 86_400_000,
+      -15_000 * 86_400_000,
+    ];
+    for (const language of WAKE_LANGUAGES) {
+      for (const delta of deltas) {
+        expect(coreSpeechText.relative(base + delta, base, language), `${language} ${delta}`).toBe(
+          pageSpeechText.relative(base + delta, base, language),
+        );
+      }
+      for (let minute = 0; minute < 24 * 60; minute += 7) {
+        const iso = new Date(2026, 10, 28, 0, minute).toISOString();
+        expect(coreSpeechText.time(iso, language)).toBe(pageSpeechText.time(iso, language));
+      }
+      for (const value of [
+        0, 1, 1.25, 1.35, 2.5, 4.05, 37.95, 38.45, 38.5, 99.99, 120, 1200, 0.05, 0.95, 9.95, 99.95,
+        1.005, 2.675, 37.25,
+      ]) {
+        for (const digits of [0, 1, 2]) {
+          expect(coreSpeechText.number(value, language, digits), `${value} ${digits}`).toBe(
+            pageSpeechText.number(value, language, digits),
+          );
+        }
+      }
+      for (const count of [0, 1, 2, 5, 11, 21, 100, 101]) {
+        for (const key of [
+          'wakeWord.speech.ml',
+          'wakeWord.speech.minutes',
+          'wakeWord.speech.hours',
+        ]) {
+          expect(coreSpeechText.t(key, { count, lng: language })).toBe(
+            pageSpeechText.t(key, { count, lng: language }),
+          );
+        }
+      }
+    }
+  });
+});
+
+describe('the text backend is injected (design 51 D3)', () => {
+  it('keeps wakeSpeech.ts free of the app i18n and of Intl, so the core can bundle it', () => {
+    const source = readFileSync(path.resolve(__dirname, 'wakeSpeech.ts'), 'utf8');
+    expect(source).not.toMatch(/from '\.\.\/i18n\//);
+    expect(source).not.toMatch(/\bIntl\./);
   });
 });
