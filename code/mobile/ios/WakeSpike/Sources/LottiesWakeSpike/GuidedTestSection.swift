@@ -40,8 +40,8 @@ struct GuidedTestSection: View {
                 }
                 .pickerStyle(.segmented)
                 Text(SpikeText.t(
-                    "Guided test only. Current: the command ends as it does today. Patient: after the wake word the recogniser waits for a longer pause (4 times longer) before it closes what it heard; the test still stops at the first thing recognised or at the time limit. Chosen before the test starts; it cannot change during a test. Listening outside the guided test always uses Current.",
-                    "Só no teste guiado. Atual: o comando termina como hoje. Paciente: depois da palavra, o reconhecedor espera uma pausa mais longa (4 vezes) antes de fechar o que ouviu; o teste continua parando na primeira coisa reconhecida ou no tempo máximo. Escolha antes de começar o teste; não muda durante o teste. A escuta fora do teste guiado usa sempre Atual."))
+                    "Guided test only. Current: the command ends as it does today. Patient: after the wake word the recogniser waits for a longer pause (4 times longer) before it closes what it heard; the test still stops at the first thing recognised or at the time limit. Chosen before the test starts; it cannot change during a test. Listening outside the guided test uses Patient.",
+                    "Só no teste guiado. Atual: o comando termina como hoje. Paciente: depois da palavra, o reconhecedor espera uma pausa mais longa (4 vezes) antes de fechar o que ouviu; o teste continua parando na primeira coisa reconhecida ou no tempo máximo. Escolha antes de começar o teste; não muda durante o teste. A escuta fora do teste guiado usa Paciente."))
                     .font(.footnote)
                     .foregroundColor(.secondary)
                 Button(SpikeText.t("Start guided test", "Começar o teste guiado") + " (\(Self.languageName(controller.languageCode)))",

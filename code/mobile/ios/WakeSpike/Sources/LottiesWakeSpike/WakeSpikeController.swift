@@ -11,6 +11,12 @@ import UIKit
 /// list, and the guided test's steps only when the tester turns "include recognised text" on) and is forgotten when
 /// the screen closes; the on-device log (`WakeLog`) holds times and codes only. Main thread, except the audio tap and
 /// the engine queue.
+///
+/// The T10 probe (design 51 section 17.4, P0), only while its switch was on at Start: after each wake in free listening
+/// it speaks a fixed sentence (`ProbeSpeaker`: `write` into this engine, or `speak()` as the control) while the engine
+/// discards the audio, then opens the yes/no window, and logs `probe_speech` and `probe_confirm`; at every heartbeat a
+/// JavaScriptCore check (`probe_js`); at Start the offline voices (`probe_voices`). Free listening's stage 2 runs with
+/// the patient endpointer and word times whether the switch is on or off (P0 item b).
 final class WakeSpikeController: ObservableObject {
     static let shared = WakeSpikeController()
 
@@ -60,9 +66,13 @@ final class WakeSpikeController: ObservableObject {
     @Published private(set) var includeRecognisedText = false {
         didSet { pushGuidedOptions() }
     }
-    /// Stage 2's endpointer for the next guided test (each test keeps the mode it started with; free listening always
-    /// uses `current`). It cannot change while a guided test is on the screen.
+    /// Stage 2's endpointer for the next guided test (each test keeps the mode it started with; free listening uses
+    /// `patient`, P0 item b). It cannot change while a guided test is on the screen.
     @Published private(set) var guidedEndpointMode: CommandEndpointMode = .current
+    /// T10 probe switches (fixed while listening, like the beep): speak and ask after each wake in free listening, and
+    /// use `speak()` instead of `write` (the control).
+    @Published var probeAfterWake = false
+    @Published var probeUseSpeak = false
 
     let log = WakeLog()
 
@@ -84,7 +94,23 @@ final class WakeSpikeController: ObservableObject {
     private var guidedWanted = false
     private var guidedTimer: Timer?
     /// The options last handed to the engine (nil: none yet for this engine).
-    private var pushedOptions: (mode: CommandEndpointMode, captureText: Bool)?
+    private var pushedOptions: EngineOptions?
+
+    private struct EngineOptions: Equatable {
+        let mode: CommandEndpointMode
+        let captureText: Bool
+        let probe: Bool
+    }
+
+    // The T10 probe of the running session (the switches as they were at Start).
+    private var probeSession = false
+    private var probeSpeakSession = false
+    private var probeSpeaker: ProbeSpeaker?
+    private var speechPlayer: AVAudioPlayerNode?
+    private var speechFormat: AVAudioFormat?
+    /// Counts engines started: a probe's buffers went to the player of one generation.
+    private var engineGeneration = 0
+    private let jsProbe = JSProbeRunner()
 
     private init() {
         UIDevice.current.isBatteryMonitoringEnabled = true
@@ -144,6 +170,9 @@ final class WakeSpikeController: ObservableObject {
             state = .idle
             return
         }
+        cancelProbe("stopped")
+        probeSpeaker = nil
+        probeSession = false
         stopAudio(deactivate: true)
         accumulateListening()
         heartbeat?.invalidate()
@@ -168,9 +197,11 @@ final class WakeSpikeController: ObservableObject {
     /// Loads off the main thread; the answer counts only if this is still the latest Start (`token`), so a load that a
     /// Stop or a newer Start (perhaps in the other language) replaced can neither start listening nor show its error.
     private func load(_ language: WakeLanguage, token: UUID) {
-        let engine = WakeEngine(language: language)
+        let engine = WakeEngine(language: language, probe: probeAfterWake)
         engine.onWake = { [weak self] wake in DispatchQueue.main.async { self?.heard(wake) } }
         engine.onCommand = { [weak self] command in DispatchQueue.main.async { self?.heard(command) } }
+        engine.onConfirm = { [weak self] outcome in DispatchQueue.main.async { self?.heardConfirm(outcome) } }
+        engine.onProbeHoldExpired = { [weak self] in DispatchQueue.main.async { self?.probeHoldExpired() } }
         engine.queue.async { [weak self] in
             do {
                 try engine.load()
@@ -201,6 +232,10 @@ final class WakeSpikeController: ObservableObject {
         guard state == .loading else { return }
         self.language = language
         wakeEngine = engine
+        // The probe's switches for this session; set before the engine starts (it attaches the speech player).
+        probeSession = engine.probe
+        probeSpeakSession = probeUseSpeak
+        probeSpeaker = probeSession ? makeProbeSpeaker() : nil
         // Before the audio starts: the engine queue gets the options ahead of the first samples.
         pushedOptions = nil
         pushGuidedOptions()
@@ -214,6 +249,8 @@ final class WakeSpikeController: ObservableObject {
         } catch {
             stopAudio(deactivate: true)
             wakeEngine = nil
+            probeSpeaker = nil
+            probeSession = false
             state = .failed
             guidedWanted = false
             record("audio_start_failed", lang: language.code, ok: false, detail: Self.code(error))
@@ -222,13 +259,15 @@ final class WakeSpikeController: ObservableObject {
         sessionActive = true
         listeningSince = Date()
         state = .listening
+        let probe = probeSession ? (probeSpeakSession ? "speak" : "write") : "off"
         record(
             "session_start", lang: language.code,
-            detail: "beep \(beepOnWake ? 1 : 0) no_alert_interruptions \(noInterruptionsFromAlerts ? 1 : 0) command \(engine.commandMode)")
+            detail: "beep \(beepOnWake ? 1 : 0) no_alert_interruptions \(noInterruptionsFromAlerts ? 1 : 0) command \(engine.commandMode) endpoint patient words 1 probe \(probe)")
         if !engine.commandWordsMissing.isEmpty {
             missingWords = engine.commandWordsMissing
             record("command_words_missing", lang: language.code, detail: engine.commandWordsMissing.joined(separator: " "))
         }
+        if probeSession { probeStarted(engine) }
         startHeartbeat()
         if guidedWanted {
             guidedWanted = false
@@ -280,6 +319,7 @@ final class WakeSpikeController: ObservableObject {
             wakeEngine.queue.async { wakeEngine.feed(samples) }
         }
         if beepOnWake { attachTone(to: engine) }
+        if probeSession { attachSpeechPlayer(to: engine) }
         engine.prepare()
         do {
             try engine.start()
@@ -288,6 +328,8 @@ final class WakeSpikeController: ObservableObject {
             throw error
         }
         tonePlayer?.play()
+        speechPlayer?.play()
+        engineGeneration += 1
         self.engine = engine
     }
 
@@ -298,6 +340,8 @@ final class WakeSpikeController: ObservableObject {
         }
         engine = nil
         tonePlayer = nil
+        speechPlayer = nil
+        speechFormat = nil
         if deactivate {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
@@ -398,6 +442,7 @@ final class WakeSpikeController: ObservableObject {
         guided?.commandEnded(
             reason: command.reason, durationMs: command.durationMs, text: command.text,
             diagnostics: command.diagnostics)
+        if command.heldForProbe { startProbe() }
     }
 
     // MARK: - Guided test (docs/design/51-wake-word.md section 15.3)
@@ -408,6 +453,8 @@ final class WakeSpikeController: ObservableObject {
     /// Starts a new guided test (an earlier one is ended and kept for the report): in the language being listened to,
     /// or in the picked language, starting to listen first.
     func startGuided() {
+        // A probe in progress ends here (the guided test is never mixed with it).
+        cancelProbe("guided")
         endGuided()
         let code = sessionActive ? (language?.code ?? languageCode) : languageCode
         let prompts = GuidedScript.prompts(code)
@@ -486,17 +533,21 @@ final class WakeSpikeController: ObservableObject {
         guidedEndpointMode = mode
     }
 
-    /// Hands the engine the guided test's options: the test's endpointer mode (`current` with no test on the screen,
-    /// so free listening is unchanged) and whether stage 2 may keep raw text, words and partials (a test on the screen
-    /// with "include recognised text" on; GuidedSession keeps them only for wakes during a step). Turning either off
-    /// reaches the engine at once; the mode is applied at the next stage 2.
+    /// Hands the engine its options: the guided test's endpointer mode (the tester's choice; `patient` with no test on
+    /// the screen, P0 item b), whether stage 2 may keep raw text, words and partials (a test on the screen with
+    /// "include recognised text" on; GuidedSession keeps them only for wakes during a step), and whether a stage 2 ends
+    /// in a probe hold (the probe on, no guided test on the screen). Turning either off reaches the engine at once; the
+    /// mode is applied at the next stage 2.
     private func pushGuidedOptions() {
         guard let wakeEngine else { return }
-        let options = (mode: guided?.endpointMode ?? .current, captureText: includeRecognisedText && guided != nil)
-        if let pushed = pushedOptions, pushed.mode == options.mode, pushed.captureText == options.captureText { return }
+        let options = EngineOptions(
+            mode: guided?.endpointMode ?? .patient, captureText: includeRecognisedText && guided != nil,
+            probe: probeSession && guided == nil)
+        if pushedOptions == options { return }
         pushedOptions = options
         wakeEngine.queue.async { [weak wakeEngine] in
             wakeEngine?.setGuidedOptions(endpointMode: options.mode, captureText: options.captureText)
+            wakeEngine?.setProbe(afterCommand: options.probe)
         }
     }
 
@@ -607,12 +658,15 @@ final class WakeSpikeController: ObservableObject {
             self?.recordIfActive("route_change", detail: "reason \(reason.map(String.init) ?? "?")")
         })
         add(center.addObserver(forName: AVAudioSession.mediaServicesWereLostNotification, object: session, queue: .main) {
-            [weak self] _ in self?.pauseByInterruption("media_services_lost", detail: "")
+            [weak self] _ in
+            self?.pauseByInterruption("media_services_lost", detail: "")
+            self?.cancelProbe("media_lost")
         })
         add(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: session, queue: .main) {
             [weak self] _ in
             guard let self, self.sessionActive else { return }
             self.record("media_services_reset", lang: self.language?.code)
+            self.cancelProbe("media_reset")
             self.stopAudio(deactivate: false)
             do {
                 try self.startAudio()
@@ -671,6 +725,7 @@ final class WakeSpikeController: ObservableObject {
                 detail += " was_suspended \(suspended ? 1 : 0)"
             }
             pauseByInterruption("interruption_began", detail: detail)
+            cancelProbe("interrupted")
             wakeEngine?.queue.async { [weak wakeEngine] in wakeEngine?.audioGap() }
         case .ended:
             let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
@@ -709,6 +764,7 @@ final class WakeSpikeController: ObservableObject {
                 self.record(
                     "alive", lang: self.language?.code, ok: self.engine?.isRunning == true,
                     detail: "\(self.state.rawValue) audio \(Int(seconds)) s charging \(charging ? 1 : 0) thermal \(ProcessInfo.processInfo.thermalState.rawValue)")
+                if self.probeSession { self.runJSProbe() }
             }
         }
     }
@@ -801,5 +857,147 @@ final class WakeSpikeController: ObservableObject {
 
     enum SpikeError: Error {
         case noEngine, noInput, noConverter
+    }
+}
+
+// MARK: - T10 probe (docs/design/51-wake-word.md section 17.4, P0)
+
+extension WakeSpikeController {
+    /// The session's speaker, told how to see the engine (running, generation).
+    private func makeProbeSpeaker() -> ProbeSpeaker {
+        let speaker = ProbeSpeaker()
+        speaker.engineState = { [weak self] in
+            (running: self?.engine?.isRunning == true, generation: self?.engineGeneration ?? -1)
+        }
+        return speaker
+    }
+
+    /// A player node for the probe's sentence on the recording engine, mono at the output's rate (the format the
+    /// rendered buffers are converted to).
+    private func attachSpeechPlayer(to engine: AVAudioEngine) {
+        let output = engine.outputNode.outputFormat(forBus: 0).sampleRate
+        let rate = output > 0 ? output : 44_100
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1) else { return }
+        let player = AVAudioPlayerNode()
+        engine.attach(player)
+        engine.connect(player, to: engine.mainMixerNode, format: format)
+        speechPlayer = player
+        speechFormat = format
+    }
+
+    /// At Start with the probe on: the offline voices of both languages (P0 item d), and the yes/no words the model
+    /// lacks (then every probe answers `words_missing`).
+    private func probeStarted(_ engine: WakeEngine) {
+        for code in WakeBundle.languageCodes {
+            let chosen = ProbeVoices.voice(for: code)
+            record(
+                "probe_voices", lang: code, ok: chosen != nil,
+                detail: ProbeLog.voices(
+                    VoiceCount(qualities: ProbeVoices.qualities(for: code)), chosenLanguage: chosen?.language,
+                    chosenQuality: chosen?.quality.rawValue))
+        }
+        if !engine.confirmWordsMissing.isEmpty {
+            record("probe_words_missing", lang: engine.language.code, detail: engine.confirmWordsMissing.joined(separator: " "))
+        }
+    }
+
+    /// The output route: whether it is wireless (the longer echo guard) and its system port type (never its name,
+    /// which can hold a person's name).
+    private static var outputRoute: (wireless: Bool, port: String) {
+        let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
+        let wireless: Set<AVAudioSession.Port> = [.bluetoothA2DP, .bluetoothLE, .bluetoothHFP, .airPlay, .carAudio]
+        return (outputs.contains { wireless.contains($0.portType) }, outputs.first?.portType.rawValue ?? "none")
+    }
+
+    /// The engine holds after a stage 2 (free listening, probe on): speak the sentence, then the yes/no window. Every
+    /// path ends by opening the window or releasing the hold, so the spotter is never left muted.
+    private func startProbe() {
+        guard sessionActive, probeSession, guided == nil, let language, wakeEngine != nil else {
+            wakeEngine?.queue.async { [weak wakeEngine] in wakeEngine?.releaseProbe(guardMs: 0) }
+            return
+        }
+        let mode: SpeechProbeMode = probeSpeakSession ? .speak : .write
+        let lockedAtStart = Self.screenLocked
+        let appAtStart = Self.appState
+        var facts = SpeechProbeFacts(mode: mode)
+        let sentence = ProbeSentences.text(language.code) ?? ""
+        // Checked again here against the data this build carries (the tests check it on the repository's data).
+        facts.sentenceRefused = sentence.isEmpty
+            || SelfWake.names(
+                sentence, spellings: language.recognizedSpellings, spokenWakeWord: language.spokenWakeWord,
+                wakePhrases: language.wakePhrases)
+            || EchoGuard.endsWithConfirmWord(sentence, confirmPhrases: language.yesWords + language.noWords)
+        let voice = ProbeVoices.voice(for: language.code)
+        facts.voiceFound = voice != nil
+        guard let voice, !facts.sentenceRefused, let speaker = probeSpeaker else {
+            let report = ProbeSpeaker.Report(
+                facts: facts, verdict: SpeechProbeRules.classify(facts), totalMs: 0, synthMs: nil)
+            probeSpoken(report, lockedAtStart: lockedAtStart, appAtStart: appAtStart)
+            return
+        }
+        let request = ProbeSpeaker.Request(
+            sentence: sentence, voice: voice, mode: mode, player: speechPlayer, format: speechFormat,
+            engineGeneration: engineGeneration)
+        speaker.speak(request) { [weak self] report in
+            self?.probeSpoken(report, lockedAtStart: lockedAtStart, appAtStart: appAtStart)
+        }
+    }
+
+    /// The sentence ended (or could not start): log it, then the yes/no window only if it was spoken to its end;
+    /// otherwise no window and the echo guard before spotting again.
+    private func probeSpoken(_ report: ProbeSpeaker.Report, lockedAtStart: Bool, appAtStart: String) {
+        let route = Self.outputRoute
+        let guardMs = EchoGuard.guardMs(wirelessOutput: route.wireless)
+        record(
+            "probe_speech", lang: language?.code, ok: report.verdict.outcome == .full,
+            detail: ProbeLog.speech(
+                report.facts, report.verdict, totalMs: report.totalMs, synthMs: report.synthMs,
+                lockedAtStart: lockedAtStart, appAtStart: appAtStart, wireless: route.wireless, output: route.port))
+        guard sessionActive, let wakeEngine, let language else { return }
+        if report.verdict.outcome == .full {
+            let listenMs = language.confirmListenMs
+            wakeEngine.queue.async { [weak wakeEngine] in
+                wakeEngine?.beginConfirm(guardMs: guardMs, listenMs: listenMs)
+            }
+        } else {
+            wakeEngine.queue.async { [weak wakeEngine] in wakeEngine?.releaseProbe(guardMs: guardMs) }
+            // Nothing can be confirmed unheard: no window opens.
+            let skipped = ConfirmOutcome.skipped("not_spoken", guardMs: guardMs, listenMs: language.confirmListenMs)
+            record("probe_confirm", lang: language.code, detail: ProbeLog.confirm(skipped, locked: Self.screenLocked))
+        }
+    }
+
+    /// The yes/no window ended: the answer as a code, the lowest word confidence, numbers.
+    private func heardConfirm(_ outcome: ConfirmOutcome) {
+        guard sessionActive else { return }
+        let ok: Bool?
+        switch outcome.answer {
+        case .yes: ok = true
+        case .no: ok = false
+        case .nothing: ok = nil
+        }
+        record(
+            "probe_confirm", lang: language?.code, conf: outcome.confidence.map { ($0 * 100).rounded() / 100 }, ok: ok,
+            detail: ProbeLog.confirm(outcome, locked: Self.screenLocked))
+    }
+
+    /// The engine ended a hold nobody ended (a lost callback): logged, and any attempt still running is cancelled.
+    private func probeHoldExpired() {
+        guard sessionActive else { return }
+        record("probe_hold_timeout", lang: language?.code)
+        cancelProbe("hold_timeout")
+    }
+
+    /// Ends a sentence in progress (its report is logged and the hold released with the echo guard).
+    private func cancelProbe(_ cause: String) {
+        probeSpeaker?.cancel(cause)
+    }
+
+    /// P0 item c: the JavaScriptCore check at every heartbeat.
+    private func runJSProbe() {
+        jsProbe.run { [weak self] ms, ok, reason in
+            guard let self, self.sessionActive else { return }
+            self.record("probe_js", lang: self.language?.code, ok: ok, detail: ProbeLog.js(ms: ms, reason: reason))
+        }
     }
 }

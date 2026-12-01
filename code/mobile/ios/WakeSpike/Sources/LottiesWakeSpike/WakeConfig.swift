@@ -17,6 +17,13 @@ struct WakeLanguage {
     let commandMaxMs: Int
     let ringBufferMs: Int
     let configSource: String
+    /// For the T10 probe (design 51 section 17.4, P0): the spoken wake word and every spelling a sentence must never
+    /// say, and the yes/no stage's words and window.
+    let spokenWakeWord: String
+    let recognizedSpellings: [String]
+    let yesWords: [String]
+    let noWords: [String]
+    let confirmListenMs: Int
 
     /// Every word of the wake grammar: each must be in the model's vocabulary, else the prototype refuses to listen
     /// (Vosk silently drops a missing word from a grammar).
@@ -27,6 +34,12 @@ struct WakeLanguage {
     var commandWords: [String] { GrammarWords.of(commandGrammar ?? []) }
 
     var wakeGrammar: [String] { wakePhrases + distractors + [garbageWord].compactMap { $0 } }
+
+    /// The probe's yes/no grammar, as Android's (yes, no, then `[unk]` and the distractors).
+    var confirmGrammar: [String] { yesWords + noWords + [garbageWord].compactMap { $0 } + distractors }
+
+    /// Every word of the yes/no grammar: the probe opens no window when one is missing from the model.
+    var confirmWords: [String] { GrammarWords.of(confirmGrammar) }
 }
 
 enum WakeBundle {
@@ -40,6 +53,8 @@ enum WakeBundle {
         let garbage = wake["garbage"] as? [String: Any] ?? [:]
         let command = wake["command"] as? [String: Any] ?? [:]
         let audio = wake["audio"] as? [String: Any] ?? [:]
+        let confirm = wake["confirm"] as? [String: Any] ?? [:]
+        let recognized = wake["recognized"] as? [String: Any] ?? [:]
         let grammar = json(root.appendingPathComponent("\(code)/grammar.json"))?["phrases"] as? [String]
         let info = json(root.appendingPathComponent("build.json"))
         let languages = info?["languages"] as? [String: Any]
@@ -56,7 +71,12 @@ enum WakeBundle {
             commandMaxMs: command["maxMs"] as? Int ?? 8000,
             // At least 10 s: a whole "lótis, marque ..." breath must still be in memory when its final result arrives.
             ringBufferMs: max(audio["ringBufferMs"] as? Int ?? 3000, 10_000),
-            configSource: source
+            configSource: source,
+            spokenWakeWord: wake["spokenWakeWord"] as? String ?? "",
+            recognizedSpellings: recognized["spellings"] as? [String] ?? [],
+            yesWords: confirm["yes"] as? [String] ?? [],
+            noWords: confirm["no"] as? [String] ?? [],
+            confirmListenMs: confirm["listenMs"] as? Int ?? 4000
         )
     }
 

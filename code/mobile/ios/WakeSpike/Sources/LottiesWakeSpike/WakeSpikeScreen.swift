@@ -42,6 +42,17 @@ struct WakeSpikeScreen: View {
                     Toggle(SpikeText.t("Ask iOS not to interrupt for call alerts", "Pedir ao iOS para não interromper em alertas de chamada"),
                            isOn: $controller.noInterruptionsFromAlerts)
                         .disabled(running)
+                    Toggle(SpikeText.t("After each wake, speak and ask", "Depois de cada ativação, falar e perguntar"),
+                           isOn: $controller.probeAfterWake)
+                        .disabled(running)
+                    Toggle(SpikeText.t("Speak with speak() instead of write (control)", "Falar com speak() em vez de write (controle)"),
+                           isOn: $controller.probeUseSpeak)
+                        .disabled(running || !controller.probeAfterWake)
+                    Text(SpikeText.t(
+                        "Speak and ask (outside the guided test): after each command the phone says a fixed test sentence and then listens 4 seconds for \"yes\" or \"no\". It writes nothing; the event log gets only codes (spoken to the end or not, yes, no or none) and times. Every 5 minutes it also checks JavaScriptCore.",
+                        "Falar e perguntar (fora do teste guiado): depois de cada comando o celular diz uma frase fixa de teste e escuta 4 segundos por \"sim\" ou \"não\". Não registra nada; o registro de eventos recebe só códigos (falou até o fim ou não, sim, não ou nada) e horários. A cada 5 minutos também testa o JavaScriptCore."))
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
                 }
                 Section(header: Text(SpikeText.t("Listening", "Escuta"))) {
                     Text(SpikeText.state(controller.state))

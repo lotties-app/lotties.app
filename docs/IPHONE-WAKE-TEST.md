@@ -68,7 +68,7 @@ comando **Atual** e outra com **Paciente**, e mande **um** relatório com os doi
    reconhecedor fechou, quantas palavras desconhecidas e conhecidas, quando), sem o que foi ouvido.
 3. Em **Fim do comando**, escolha **Atual**.
 4. Toque em **Começar o teste guiado**. **Não** use "Começar a ouvir" para isso: a escuta sozinha não faz o teste
-   guiado, e fora do teste guiado o fim do comando é sempre o Atual.
+   guiado, e fora do teste guiado o fim do comando é sempre o Paciente (desde a versão da sonda do T10, abaixo).
 5. Faça todas as frases como no roteiro acima. Depois de dizer um comando, espere aparecer na tela a linha "Depois da
    palavra: ..." antes de tocar em **Próxima** (enquanto o celular ouve o comando, ele não ouve a palavra da frase
    seguinte).
@@ -104,6 +104,128 @@ confiança, tempo desde o início da etapa, o que aconteceu depois da palavra, t
 falsas, o estado e os códigos de erro (inclusive palavras que faltam no modelo), a versão (modelo, commit, versão do
 app), o modelo do iPhone e a versão do iOS (sem o nome do aparelho), o registro de eventos e, no fim, os mesmos dados em
 JSON. Nunca tem áudio, conta, nome ou dado do bebê.
+
+## Sonda do T10: falar e perguntar com o celular bloqueado
+
+Antes de construir o T10 (anotar com o celular bloqueado), precisamos saber se o iPhone consegue **falar uma pergunta e
+ouvir o "sim"** com a tela bloqueada. Sem isso, com a confirmação ligada (o padrão), nada seria anotado com o celular
+bloqueado. Desenho: docs/design/51-wake-word.md, seção 17.4 ("P0") e a lista de verificação no aparelho, itens 1 a 6.
+
+**O que a sonda faz.** Com **"Depois de cada ativação, falar e perguntar"** ligado, depois de cada comando ("lótis,
+fralda de xixi") o celular diz uma frase fixa de teste ("Este é um teste de voz do aplicativo. Diga sim para responder a
+este teste.") e escuta 4 segundos por "sim" ou "não". Ela **não registra nada** (nenhuma fralda, nenhum dado do bebê). O
+registro de eventos guarda só códigos e horários: se a frase foi tocada até o fim, se ouviu sim, não ou nada, a confiança
+e quanto tempo levou. Nunca o que foi dito. Enquanto o celular fala, ele não ouve a palavra (para não ouvir a própria
+voz). Fora do teste guiado o comando agora termina no modo Paciente.
+
+**Importante.** O celular saber que "tocou a frase até o fim" não prova que alguém ouviu. Em cada teste, **anote você
+mesmo** se ouviu a frase inteira, só um pedaço ou nada, e de onde o som saiu (alto-falante do celular ou AirPods).
+
+### Preparar
+
+1. Abra a tela de teste (toque e segure o ícone > "Teste da palavra de ativação") e escolha **Português**.
+2. Toque em **Apagar o registro de eventos**, para o relatório ter só esta sonda.
+3. Ligue **"Depois de cada ativação, falar e perguntar"**. Deixe **"Falar com speak() em vez de write (controle)"**
+   desligado (é o modo que o T10 usaria). As chaves só mudam com a escuta parada.
+4. Deixe "Bipe ao ouvir a palavra" ligado e o volume do celular na metade.
+5. Toque em **Começar a ouvir**. Faça um teste com a tela aberta: diga "lótis, fralda de xixi", espere a frase de teste e
+   diga "sim". Em **Eventos** devem aparecer `probe_speech` (com `write full played`) e `probe_confirm` (começando por
+   `yes`).
+
+O que os códigos querem dizer: `probe_speech` começa com o modo (`write` ou `speak`), o resultado (`full` = tocou até o
+fim, `cut` = cortou no meio, `failed` = não tocou, `no_voice` = sem voz do idioma) e o motivo; depois os tempos em ms,
+`locked 1` se a tela estava bloqueada e `out` (para onde o som foi: `Speaker` é o alto-falante). `probe_confirm` começa
+com a resposta (`yes`, `no` ou `none` = nada claro).
+
+### Item 1: a frase com a tela bloqueada (5 minutos e depois 1 hora)
+
+1. Com a escuta ligada, bloqueie o celular (botão lateral) e espere **5 minutos**.
+2. Diga "lótis, fralda de xixi" e espere. Anote: ouviu a frase de teste **inteira**, cortada ou nada? Responda "sim".
+3. Repita 3 vezes, com uns 20 segundos entre uma e outra.
+4. Deixe bloqueado por **1 hora** e repita os passos 2 e 3.
+5. **Com música:** abra um app de música (ou ruído branco), toque algo, volte, comece a ouvir, bloqueie e repita o passo
+   2 duas vezes. Anote se a música continuou e se a frase foi ouvida por cima dela.
+6. **Com AirPods:** conecte os AirPods, comece a ouvir, bloqueie e repita o passo 2 duas vezes. Anote **de onde** saiu a
+   frase (AirPods ou alto-falante do celular).
+7. **Controle:** pare a escuta, ligue "Falar com speak() em vez de write (controle)", comece a ouvir de novo e repita os
+   passos 1 a 3 (5 minutos bloqueado). Anote do mesmo jeito. Depois desligue o controle.
+
+### Item 2: a resposta logo depois da frase (bloqueado)
+
+Com a escuta ligada (controle desligado) e o celular bloqueado, faça cada linha 2 vezes, com o celular no alto-falante e
+depois com os AirPods:
+
+1. Comando, frase, e você diz **"sim"** logo depois que a frase termina.
+2. Comando, frase, e você diz **"não"**.
+3. Comando, frase, e você fica em **silêncio**.
+4. Comando, frase, com a **TV ligada** perto e você em silêncio.
+
+Anote para cada um o que você fez. No relatório, o `probe_confirm` deve dizer `yes`, `no`, `none` e `none`. Se aparecer
+`yes` ou `no` quando você ficou em silêncio, o celular pode ter ouvido a própria voz: anote isso com destaque.
+
+### Item 3: interrupções com o celular bloqueado
+
+Com a escuta ligada e o celular bloqueado, faça cada uma **duas vezes**: uma enquanto ele só está ouvindo e outra
+**durante a frase de teste** (diga o comando e provoque a interrupção logo que a frase começar):
+
+1. Uma ligação recusada.
+2. Uma ligação atendida (fale 1 minuto e desligue).
+3. A Siri (pergunte as horas).
+4. Um alarme ou timer do app Relógio (deixe tocar e pare).
+5. Um app de áudio que não mistura (por exemplo um vídeo ou podcast tocando em outro app).
+
+Depois de cada uma, **sem desbloquear**, diga "lótis, fralda de xixi": a frase de teste veio? Anote se a escuta voltou
+sozinha. Se não voltou, desbloqueie, abra o Lotties e anote se voltou ao abrir. Em Eventos aparecem
+`interruption_began`, `interruption_ended`, `resume ok` ou `resume no`, e um `probe_speech` com
+`cancelled_interrupted` se a interrupção cortou a frase.
+
+### Item 4: as vozes do celular
+
+Nada a fazer: ao tocar em **Começar a ouvir** com a sonda ligada, o registro ganha dois `probe_voices` (Português e
+English) com quantas vozes o celular tem de cada qualidade (`default`, `enhanced`, `premium`) e qual a sonda usa. Não
+baixe vozes novas antes deste teste. Se quiser, anote também o que aparece em Ajustes > Acessibilidade > Conteúdo
+Falado > Vozes > Português (Brasil) e Inglês.
+
+### Item 5: o JavaScriptCore depois de 1 hora bloqueado
+
+Nada a fazer além de deixar a escuta ligada e o celular bloqueado por pelo menos 1 hora (pode ser junto com o item 1 ou
+o 6). A cada 5 minutos o registro ganha um `probe_js` (`ok` e o tempo em ms). No relatório, a linha `probe js` diz
+quantos deram certo e o mais lento.
+
+### Item 6: bateria por hora com a frase depois de cada ativação
+
+1. Carregue o celular, desligue o carregador e anote a bateria.
+2. Comece a ouvir com a sonda ligada e bloqueie o celular.
+3. Durante **2 horas**, diga "lótis, fralda de xixi" a cada 10 minutos (12 vezes) e responda "sim".
+4. No fim, anote a bateria e o tempo ouvindo. O relatório mostra a bateria no início e agora, e cada `alive` (a cada 5
+   minutos) traz a bateria.
+
+### Exportar o relatório da sonda
+
+1. Desbloqueie, abra a tela de teste e toque em **Parar**.
+2. Toque em **Ver e compartilhar o relatório**. Confira no topo a linha `speak and ask after each wake on` e, mais abaixo,
+   as linhas `probe speech`, `probe answers`, `probe js` e `probe voices`.
+3. Toque em **Compartilhar** e mande para o desenvolvedor junto com as suas anotações (a tabela abaixo).
+
+### Tabela da sonda
+
+| Item | Hora | Bloqueado há quanto tempo | Modo (write ou speak) | Som saiu de (celular ou AirPods) | Ouvi a frase (inteira, cortada, nada) | O que eu respondi | Observação |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 (5 min) | | | | | | | |
+| 1 (1 h) | | | | | | | |
+| 1 música | | | | | | | |
+| 1 AirPods | | | | | | | |
+| 1 controle | | | | | | | |
+| 2 sim | | | | | | | |
+| 2 não | | | | | | | |
+| 2 silêncio | | | | | | | |
+| 2 TV | | | | | | | |
+| 3 ligação recusada | | | | | | | |
+| 3 ligação atendida | | | | | | | |
+| 3 Siri | | | | | | | |
+| 3 alarme | | | | | | | |
+| 3 outro app de áudio | | | | | | | |
+| 6 bateria | | | | | | | |
 
 ## Os testes
 

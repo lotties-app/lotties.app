@@ -7,9 +7,10 @@ import Foundation
 // text" on, only for guided test steps, in memory (GuidedSession drops them otherwise and forgets them when the switch
 // goes off). Pure: the engine feeds it Vosk's JSON answers.
 
-/// How stage 2's endpointer is set during a guided test. Free listening always uses `current`.
+/// How stage 2's endpointer is set during a guided test (the tester's choice). Free listening uses `patient` since the
+/// T10 probe (docs/design/51-wake-word.md section 17.4, P0 item b).
 public enum CommandEndpointMode: String, Codable, CaseIterable {
-    /// The model's own endpointer: exactly what free listening uses.
+    /// The model's own endpointer (what free listening used before the T10 probe).
     case current
     /// The command recogniser's trailing silences times 4 (Vosk `VOSK_EP_ANSWER_VERY_LONG`); the stage still ends at
     /// its first non-empty final answer or the max time. The wake recogniser never changes.
