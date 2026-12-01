@@ -114,7 +114,7 @@ describe('the wake word switch', () => {
     }
     // The voice commands page shows the wake word tab only behind the same comparison.
     expect(read('assistants/VoiceCommandsScreen.tsx')).toMatch(
-      /const wakeHere = \(\) =>\s*import\.meta\.env\.VITE_WAKE_WORD === 'true' && isNativeApp\(\) && nativePlatform\(\) === 'android';/,
+      /const wakeHere = \(\) =>\s*import\.meta\.env\.VITE_WAKE_WORD === 'true' &&\s*isNativeApp\(\) &&\s*\(nativePlatform\(\) === 'android' \|\| nativePlatform\(\) === 'ios'\);/,
     );
     // No file outside wakeWord/ imports it statically.
     const outside = staticGraph(path.join(SRC, 'main.tsx'))
