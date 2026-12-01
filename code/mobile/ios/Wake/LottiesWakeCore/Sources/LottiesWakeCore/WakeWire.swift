@@ -39,9 +39,9 @@ public struct StartOptions: Equatable {
         guard let limit = SessionRules.limit(
             hours, choices: data.limitChoicesHours, allowUntilStopped: data.allowUntilStopped)
         else { return nil }
-        let night: Bool? = options["night"] == nil ? false : JSONValue.bool(options["night"])
-        let listenOnly: Bool? = options["listenOnly"] == nil ? false : JSONValue.bool(options["listenOnly"])
-        guard let night, let listenOnly else { return nil }
+        let nightFlag: Bool? = options["night"] == nil ? false : JSONValue.bool(options["night"])
+        let listenOnlyFlag: Bool? = options["listenOnly"] == nil ? false : JSONValue.bool(options["listenOnly"])
+        guard let night = nightFlag, let listenOnly = listenOnlyFlag else { return nil }
         let engine = options["commandEngine"] as? String ?? "auto"
         guard engine == "auto" || engine == "vosk" else { return nil }
         if let grammar = options["commandGrammar"], !(grammar is NSNull) {
@@ -235,7 +235,7 @@ public enum WakeWire {
             "pausedUntil": orNull(facts.phase == .paused ? facts.pausedUntil.map { NSNumber(value: $0) } : nil),
             "listenOnly": facts.listenOnly,
             "night": facts.night,
-            "commandEngine": facts.running ? "vosk" : NSNull(),
+            "commandEngine": facts.running ? "vosk" as Any : NSNull(),
             "noisy": false,
             "missingWords": facts.missingWords,
             "models": models,

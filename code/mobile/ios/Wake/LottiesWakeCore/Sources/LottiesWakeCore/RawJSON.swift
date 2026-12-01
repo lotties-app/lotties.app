@@ -48,7 +48,7 @@ public enum RawJSON {
     public static func member(_ text: String, path: [String]) -> String? {
         var current = text
         for key in path {
-            guard let members = members(current), let found = members.first(where: { $0.key == key }) else {
+            guard let list = members(current), let found = list.first(where: { $0.key == key }) else {
                 return nil
             }
             current = found.raw

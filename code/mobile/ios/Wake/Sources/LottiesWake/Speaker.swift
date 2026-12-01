@@ -177,9 +177,10 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     private func synthesisEnded(_ run: Run) {
         guard self.run === run, !run.synthesisEnded else { return }
         run.synthesisEnded = true
-        let speech = run.failed || run.sources.isEmpty ? nil : pipeline.playerFormat.flatMap { Self.convert(run.sources, to: $0) }
+        let rendered: [AVAudioPCMBuffer]? =
+            run.failed || run.sources.isEmpty ? nil : pipeline.playerFormat.flatMap { Self.convert(run.sources, to: $0) }
         run.sources = []
-        guard let speech, let format = pipeline.playerFormat else {
+        guard let speech = rendered, let format = pipeline.playerFormat else {
             finishWithTones(run)
             return
         }

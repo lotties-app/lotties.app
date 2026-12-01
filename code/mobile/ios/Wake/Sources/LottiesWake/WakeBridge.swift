@@ -17,13 +17,14 @@ public final class LottiesWakeBridge {
     private weak var webView: WKWebView?
 
     private init() {
+        // Called on the main thread; the events go out from the main actor.
         service.onState = { status in
-            Task { @MainActor in LottiesWakeBridge.shared.send(["type": "state", "status": status]) }
+            let detail: [String: Any] = ["type": "state", "status": status]
+            Task { @MainActor in LottiesWakeBridge.shared.send(detail) }
         }
         service.onQueue = { accountKey, count in
-            Task { @MainActor in
-                LottiesWakeBridge.shared.send(["type": "queue", "accountKey": accountKey, "count": NSNumber(value: count)])
-            }
+            let detail: [String: Any] = ["type": "queue", "accountKey": accountKey, "count": NSNumber(value: count)]
+            Task { @MainActor in LottiesWakeBridge.shared.send(detail) }
         }
     }
 
@@ -111,14 +112,17 @@ public final class LottiesWakeBridge {
             let written = await onFiles { () -> Bool in
                 (try? files.writeSnapshot(accountKey: accountKey, data: Data(text.utf8))) != nil
             }
-            return written ? ("ok", nil) : Self.refuse("error", "the snapshot could not be written")
+            guard written else { return Self.refuse("error", "the snapshot could not be written") }
+            return ("ok", nil)
         case "wakeReadQueue":
             let text = await onFiles { queue.readForPage(accountKey: accountKey) }
             return (text, nil)
         case "wakeAckQueue":
             let ids = (body["ids"] as? [Any] ?? []).compactMap { $0 as? String }
-            let remaining = await onFiles { queue.acknowledge(accountKey: accountKey, ids: ids) }
-            guard let remaining else { return Self.refuse("error", "the queue could not be read or written") }
+            let acknowledged = await onFiles { queue.acknowledge(accountKey: accountKey, ids: ids) }
+            guard let remaining = acknowledged else {
+                return Self.refuse("error", "the queue could not be read or written")
+            }
             service.queueChanged(accountKey, count: remaining)
             return (NSNumber(value: remaining), nil)
         case "wakeClearAccount":

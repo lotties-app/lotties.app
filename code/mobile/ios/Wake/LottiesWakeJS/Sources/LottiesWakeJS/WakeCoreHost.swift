@@ -89,8 +89,8 @@ public final class WakeCoreHost {
     private func load(_ script: String) -> Bool {
         guard context == nil else { return false }
         // Typed optionals: the JavaScriptCore initialisers are imported without nullability.
-        let machine: JSVirtualMachine? = JSVirtualMachine()
-        guard let machine else { return false }
+        let createdMachine: JSVirtualMachine? = JSVirtualMachine()
+        guard let machine = createdMachine else { return false }
         let created: JSContext? = JSContext(virtualMachine: machine)
         guard let fresh = created else { return false }
         threw = false
@@ -113,12 +113,12 @@ public final class WakeCoreHost {
         guard !brokenOnQueue else { return .failure(.broken) }
         guard let core, context != nil else { return .failure(.notLoaded) }
         threw = false
-        let answer = core.invokeMethod("call", withArguments: [name, input])
+        let returned: JSValue? = core.invokeMethod("call", withArguments: [name, input])
         if threw {
             brokenOnQueue = true
             return .failure(.threw)
         }
-        guard let answer, answer.isString, let text = answer.toString() else {
+        guard let answer = returned, answer.isString, let text = answer.toString() else {
             brokenOnQueue = true
             return .failure(.notAString)
         }
