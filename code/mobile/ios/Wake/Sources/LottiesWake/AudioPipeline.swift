@@ -125,13 +125,14 @@ final class AudioPipeline {
             DispatchQueue.main.async { done(0) }
             return
         }
-        var played = 0
-        var finished = false
+        // Counted on the main thread only; a class, so the Sendable callbacks never mutate a captured var.
+        let state = PlayState()
         let generation = self.generation
+        let total = buffers.count
         let finish: () -> Void = {
-            guard !finished else { return }
-            finished = true
-            done(played)
+            guard !state.finished else { return }
+            state.finished = true
+            done(state.played)
         }
         for buffer in buffers {
             player.scheduleBuffer(
@@ -140,8 +141,8 @@ final class AudioPipeline {
                     // On an audio thread.
                     DispatchQueue.main.async {
                         guard self?.generation == generation else { return finish() }
-                        played += 1
-                        if played >= buffers.count { finish() }
+                        state.played += 1
+                        if state.played >= total { finish() }
                     }
                 })
         }
@@ -151,6 +152,12 @@ final class AudioPipeline {
         }
         if !player.isPlaying { player.play() }
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(max(0, deadlineMs))) { finish() }
+    }
+
+    /// The progress of one `play`, touched on the main thread only.
+    private final class PlayState {
+        var played = 0
+        var finished = false
     }
 
     /// Drops whatever is still scheduled on the player (a cut sentence); the node stays ready.

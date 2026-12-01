@@ -192,12 +192,13 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         let speechMs = Int(Double(speech.reduce(0) { $0 + Int($1.frameLength) }) * 1000 / format.sampleRate)
         let scheduledAt = Date()
         let id = run.id
+        let scheduled = buffers.count
         pipeline.play(buffers, deadlineMs: audioMs + Self.playbackMarginMs) { [weak self] played in
             guard let self, let current = self.run, current.id == id else { return }
             self.run = nil
             let playMs = Int(Date().timeIntervalSince(scheduledAt) * 1000)
             // Every buffer played back, and not far sooner than the speech lasts (a stopped player reports early).
-            current.done(played == buffers.count && playMs * 2 >= speechMs)
+            current.done(played == scheduled && playMs * 2 >= speechMs)
         }
     }
 

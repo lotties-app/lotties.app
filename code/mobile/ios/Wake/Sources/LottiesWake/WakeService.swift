@@ -239,10 +239,13 @@ final class WakeService {
             } catch {
                 failed = true
             }
+            // Copied into constants: the main-thread closure never reads a captured var.
+            let missingWords = missing
+            let loadFailed = failed
             DispatchQueue.main.async {
                 guard let self, self.session === s, s.machine.phase == .starting else { return }
-                guard !failed else {
-                    s.missingWords = missing
+                guard !loadFailed else {
+                    s.missingWords = missingWords
                     return self.finish(s, .modelProblem)
                 }
                 self.openAudio(s)

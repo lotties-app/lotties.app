@@ -39,7 +39,7 @@ final class RawJSONTests: XCTestCase {
     }
 
     func testWritesStringsNumbersAndObjects() {
-        XCTAssertEqual(JSONText.string("a\"b\\c\nd\u{01}\u{2028}é"), #""a\"b\\c\nd\u0001 é""#)
+        XCTAssertEqual(JSONText.string("a\"b\\c\nd\u{01}\u{2028}é"), #""a\"b\\c\nd\u0001\u2028é""#)
         XCTAssertEqual(JSONText.double(0.76), "0.76")
         XCTAssertEqual(JSONText.double(1), "1")
         XCTAssertEqual(JSONText.double(.nan), "null")
