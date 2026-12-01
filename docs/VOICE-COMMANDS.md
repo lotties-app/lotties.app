@@ -25,7 +25,7 @@ then simply leave the name out: "Registrei uma fralda de xixi às 15:15.").
 
 | **Hands-free** (in the iPhone and Android apps) | **Experimental, unverified on real phones.** Built in the web code of the phone apps (`VITE_VOICE_LAB`, docs/design/49b-hands-free-logging.md): tap and speak inside the app, recognised on the phone (on-device only; English is asked for with the region of the phone's language list, else en-US, and the phone may serve it with another English variant it has), parsed and logged on the phone through the normal local store and outbox, so it works offline. Off by default. Not an assistant: no server, no account linking, no MCP. The native recogniser plugin was never compiled or run on a device here. | Settings > Experimental > Hands-free, read the explainer, Turn on; then the Hands-free button on Now. |
 
-| **Wake word** ("lótis" / "Lotties", Android app) | **Not in any published app; unverified on real phones.** Built behind the web flag `VITE_WAKE_WORD` (not set in `code/web/.env.native`) and the Android Gradle flag `LOTTIES_WAKE_WORD` (docs/design/51-wake-word.md): the Android service listens with the screen locked too and hands what it heard to the page, which parses it with the wake rules and logs through the same local store as hands-free. Never on the web or the iPhone. Nothing of it has run on a phone. | In a build that has it: Settings > Experimental > Hands-free > Listen for "lótis" / "Lotties", read the explainer, tick both boxes, download the speech model, allow the microphone and notifications, Start listening. |
+| **Wake word** ("lótis" / "Lotties", Android app; iPhone wake variant) | **Not in any published app; unverified on real phones; the iPhone code has not even compiled yet (UNVERIFIED).** Built behind the web flag `VITE_WAKE_WORD` (not set in `code/web/.env.native`) and the Android Gradle flag `LOTTIES_WAKE_WORD` (docs/design/51-wake-word.md): the Android service listens with the screen locked too and hands what it heard to the page, which parses it with the wake rules and logs through the same local store as hands-free. On the iPhone (design 51 section 17, T10, the "Lotties Wake" TestFlight variant only): the app decides on the phone, locked too, and the command waits in a file until Lotties is open (section 5b). Never on the web. | In a build that has it: Settings > Experimental > Hands-free > Listen for "lótis" / "Lotties", read the explainer, tick both boxes, download the speech model, allow the microphone and notifications, Start listening. |
 
 What is certain on Android: the launcher shortcuts. Everything that depends on Google is marked unverified.
 
@@ -230,7 +230,7 @@ ask the two questions; a Doctor never reaches it. Unverified: every phrase above
 pipeline tests and a scripted recogniser, never a real phone's recogniser, and how often a real recogniser's alternatives
 make the strict reading refuse a clear command is unknown.
 
-## 5b. Wake word "lótis" / "Lotties" (Android app, not published, unverified on real phones)
+## 5b. Wake word "lótis" / "Lotties" (Android app and iPhone wake variant, not published, unverified on real phones)
 
 Only in the Android app of a build with `VITE_WAKE_WORD` (and the native `LOTTIES_WAKE_WORD`), under Settings >
 Experimental > Hands-free, and only where the plugin reports the service. Say the wake word, then the command, in one
@@ -261,18 +261,30 @@ the baby is), talk to or about them can be taken as a command; do not turn it on
 | Breastfeed | "Lotties, left breast", "Lotties, start nursing on the right" | "lótis, peito esquerdo", "lótis, começou no peito direito" (asked first: it could be a question) | As hands-free | "Breastfeed on the left started." |
 | Stop breastfeed | "Lotties, stop nursing" | "lótis, marque que parou de mamar", "lótis, parou de mamar" (asked first) | As hands-free; someone else's: asked first | "Breastfeed stopped, after 15 minutes." |
 | Pause / resume | "Lotties, pause nursing", "Lotties, resume sleep" | "lótis, pausa a mamada", "lótis, retoma o sono" | As hands-free; someone else's timer: asked first | "Breastfeed paused." |
-| Fell asleep / woke up | "Lotties, log that she fell asleep", "Lotties, log that she woke up"; "Lotties, fell asleep", "Lotties, woke up" (asked first) | "lótis, marque que dormiu", "lótis, marque que acordou"; "lótis, dormiu", "lótis, acordou" (asked first) | As hands-free; a statement or stopping someone else's sleep: asked first | "Nap started." / "Woke up, after 1 hour and 15 minutes of sleep." |
+| Fell asleep / woke up | "Lotties, log that she fell asleep", "Lotties, log that she woke up"; "Lotties, fell asleep", "Lotties, she just fell asleep", "Lotties, woke up", "Lotties, she just woke up" (asked first) | "lótis, marque que dormiu", "lótis, marque que acordou"; "lótis, dormiu", "lótis, acaba de dormir", "lótis, acordou", "lótis, acaba de acordar" (asked first) | As hands-free; a statement or stopping someone else's sleep: asked first | "Nap started." / "Woke up, after 1 hour and 15 minutes of sleep." |
 | Diaper | "Lotties, wet diaper", "Lotties, dirty diaper"; "Lotties, she pooped" (asked first) | "lótis, fralda de xixi", "lótis, fralda de cocô"; "lótis, fez cocô" (asked first) | A diaper change now; the same one again within 2 minutes: asked first | "Wet diaper logged." |
 | Last feed / milk today | "Lotties, when was the last feed", "Lotties, how much milk today" | "lótis, quando foi a última mamada", "lótis, quanto leite hoje" | Reads this phone's log | "The last feed was a bottle of 120 milliliters, at 15:15, 40 minutes ago." |
 | Undo | "Lotties, undo" | "lótis, desfazer" | Asked first, then hands-free's undo | "Say yes to remove the last diaper hands-free logged." |
 | Stop listening | "Lotties, stop listening" | "lótis, pare de ouvir" | Ends the session (start it again in the app) | "Listening stopped." / "Parei de ouvir." |
-| Pause listening | "Lotties, pause listening" | "lótis, pausa a escuta" | Pauses 30 minutes (the notification can resume) | "Listening paused for 30 minutes." |
+| Pause listening | "Lotties, pause listening" | "lótis, pausa a escuta" | Pauses 30 minutes (the notification can resume; on the iPhone the microphone closes and listening comes back when Lotties is opened after that) | "Listening paused for 30 minutes." |
 | Medicines | (anything about a medicine or dose) | (remédio, dose, gotas...) | Nothing, by design | "Medicines are not logged by voice." |
 
 The answers never say the wake word (the phone would wake on its own voice), the baby's name, a formula's, a person's
 or a medicine's name. The Speak button of hands-free stays off while a session runs (the two would fight for the
 microphone). Unverified: every phrase above has run only against the wake parser, the host tests with a fake service
 and a real local store, and the Android service's JVM tests, never a real phone's microphone or recogniser.
+
+**On the iPhone (UNVERIFIED: the Swift code has not compiled or run; design 51 section 17, owner checklist
+docs/IPHONE-WAKE-LOGGING-TEST.md).** Only in the "Lotties Wake" TestFlight variant, under the same setting. The same
+phrases and answers, with these differences: the phone itself understands and answers (Vosk and the shared TypeScript
+rules on the phone, screen locked too); the command waits on the phone and is logged when Lotties is open, checked
+against the log first; a command that can no longer be logged as said goes to "Voice commands not logged" / "Comandos de
+voz não anotados". **"Ask before logging"** ("Perguntar antes de anotar", both platforms, on by default): every command
+asks for a yes; with it off, the rules above apply. After a question the iPhone gives a double beep: answer **after** it
+(an answer that starts with the beep counts as none). The phone's own speaker only: AirPods and other Bluetooth headsets
+are not supported yet. Tones only (night) or no offline voice: with "Ask before logging" on, nothing is logged. A call,
+Siri or an alarm pauses listening; it may come back only when Lotties is opened. No guided test or listen-only mode on
+the iPhone. "lótis, acaba de dormir" / "Lotties, she just fell asleep" are statements, so they always ask first.
 
 ## 6. What is not possible by voice
 
