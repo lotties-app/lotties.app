@@ -131,7 +131,11 @@ describe('the only writer of hands-free', () => {
     expect(body).toMatch(/return entry\.id;/);
     // The drain never passes the policy "ask before every write" (design 51 D5, D6).
     expect(body).not.toMatch(/confirmEveryWrite/);
-    const queue = readFileSync(path.join(SRC, 'handsFree/wakeQueue.ts'), 'utf8');
+    // Line endings normalised: a Windows checkout has CRLF and the slice below looks for a closing brace line.
+    const queue = readFileSync(path.join(SRC, 'handsFree/wakeQueue.ts'), 'utf8').replace(
+      /\r\n/g,
+      '\n',
+    );
     const check = queue.slice(queue.indexOf('export function drainCheck'));
     expect(check.slice(0, check.indexOf('\n}\n'))).not.toMatch(/confirmEveryWrite/);
     // The core decides and answers; it never imports the store, a write command or the runner.
