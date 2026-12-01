@@ -3,6 +3,13 @@
     "settings": {
       "title": "Ouvir “{{word}}” (experimental)",
       "description": "Diga “{{word}}” e um comando, com a tela bloqueada também, sem tocar no celular. Só no Android.",
+      "descriptionIos": "Diga “{{word}}” e um comando, com a tela bloqueada também, sem tocar no celular.",
+      "confirmEveryWrite": "Perguntar antes de anotar",
+      "confirmEveryWriteOn": "O telefone repete o que entendeu e só anota depois do seu “sim”.",
+      "confirmEveryWriteOnIos": "O telefone repete o que entendeu e só anota depois do seu “sim”. Responda depois do bipe.",
+      "confirmEveryWriteOff": "Comandos claros são anotados direto e o telefone diz o que anotou. O que for duvidoso ainda é perguntado.",
+      "nightAskWarning": "Com “Perguntar antes de anotar” ligado, o modo só com bipes não anota nada: a pergunta precisa ser falada.",
+      "turnOffNoteIos": "Para de ouvir e apaga o que guardou neste celular: a cópia das anotações recentes e a lista de comandos não anotados.",
       "on": "Ligado para esta conta neste celular.",
       "language": "Idioma da escuta",
       "languageApp": "O mesmo do app ({{language}})",
@@ -70,9 +77,18 @@
         "always": "Enquanto estiver ligado, o microfone fica ligado, com a tela bloqueada também, até você parar, pausar ou acabar o tempo que escolheu. Uma notificação aparece o tempo todo.",
         "onPhone": "O som é analisado dentro do app Lotties neste celular para notar “{{word}}” e depois o comando. Se o reconhecimento de fala do próprio celular, no modo do aparelho, for usado para o comando, o som dele vai para esse serviço no celular. Nada é gravado, guardado ou enviado, e o texto reconhecido é descartado na hora.",
         "anyone": "Qualquer pessoa perto do celular é ouvida e pode dar um comando, e a TV também. As anotações ficam marcadas como feitas pelo Mãos livres.",
-        "logs": "Ele anota na hora o que entende, como um toque. Para alguns comandos (desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum) ele primeiro pede que você diga “{{yes}}”. Ele nunca anota um remédio.",
+        "logs": "Por padrão ele repete o que entendeu e só anota depois que você diz “{{yes}}”. Você pode desligar isso: aí comandos claros são anotados na hora, e alguns (desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum) ainda perguntam antes. Ele nunca anota um remédio.",
         "model": "Um modelo de fala de {{size}} MB é baixado do servidor do Lotties na primeira vez. Nada sobre você ou o bebê é enviado com ele.",
         "stop": "Pare no app, na notificação ou dizendo “{{word}}, {{stopPhrase}}”."
+      },
+      "pointsIos": {
+        "experimental": "Experimental, numa versão de teste do app de iPhone.",
+        "always": "Enquanto estiver ligado, o microfone fica ligado, com a tela bloqueada também, até você parar, pausar ou acabar o tempo que escolheu. O iPhone mostra o indicador de microfone o tempo todo.",
+        "onPhone": "O som é analisado dentro do app Lotties neste celular para notar “{{word}}” e depois o comando. Nada é gravado, guardado ou enviado, e o texto reconhecido é descartado na hora. Para poder responder com a tela bloqueada, uma cópia das anotações recentes do bebê selecionado fica num arquivo neste celular, e um comando entendido (o tipo e os valores, nunca as palavras) espera num arquivo até você abrir o Lotties, que então o anota. Os dois são apagados quando você desliga isto ou sai da conta.",
+        "anyone": "Qualquer pessoa perto do celular é ouvida e pode dar um comando, e a TV também. As anotações ficam marcadas como feitas pelo Mãos livres.",
+        "logs": "Por padrão ele repete o que entendeu e só anota depois que você diz “{{yes}}”: responda depois do bipe. Você pode desligar isso: aí comandos claros são anotados na hora, e alguns (desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum) ainda perguntam antes. Ele nunca anota um remédio.",
+        "model": "Os modelos de fala fazem parte desta versão do app: nada é baixado.",
+        "stop": "Pare no app ou dizendo “{{word}}, {{stopPhrase}}”."
       },
       "checkListens": "Entendo que o Lotties ouve o tempo todo enquanto isto estiver ligado, com a tela bloqueada também.",
       "checkHousehold": "Vou avisar as pessoas da casa que o celular está ouvindo.",
@@ -89,14 +105,20 @@
       "writing": "Anotando…",
       "answering": "Respondendo…",
       "confirming": "Esperando o “{{yes}}”…",
+      "confirmingIos": "Esperando o “{{yes}}”: responda depois do bipe…",
       "paused": {
         "user": "Pausado até {{time}}.",
         "call": "Pausado durante uma ligação.",
-        "mic_taken": "Pausado: outro app está usando o microfone."
+        "mic_taken": "Pausado: outro app está usando o microfone.",
+        "interrupted": "Pausado: uma ligação, a Siri, um alarme ou o som de outro app interrompeu. Ele tenta voltar sozinho e quando você abre o app."
+      },
+      "pausedIos": {
+        "user": "Pausado até {{time}}. A escuta volta quando você abrir o app depois desse horário."
       },
       "night": "Noite: só sinais sonoros.",
       "noisy": "Está barulhento aqui: todo comando pede um “{{yes}}” antes.",
       "tonesOnly": "Este celular não tem voz offline em {{language}}: você vai ouvir só sinais sonoros, e comandos que precisam de um “{{yes}}” não são anotados.",
+      "tonesOnlyAsk": "Este celular não tem voz offline em {{language}}: você vai ouvir só sinais sonoros, e com “Perguntar antes de anotar” ligado nada é anotado.",
       "endsAt": "Ouve até {{time}}.",
       "stopped": "A escuta parou: {{reason}}",
       "lastStop": "A escuta parou às {{time}}: {{reason}}",
@@ -119,9 +141,11 @@
       "microphone_denied": "o microfone não está permitido.",
       "notifications_denied": "as notificações estão desligadas, e ele nunca ouve sem a notificação.",
       "audio_error": "não foi possível usar o microfone.",
+      "core_problem": "a parte do app que entende os comandos não funcionou.",
       "error": "algo deu errado.",
       "reboot": "o celular reiniciou.",
-      "killed": "o Android fechou o app."
+      "killed": "o Android fechou o app.",
+      "killedIos": "o app foi fechado."
     },
     "startError": {
       "busy": "A escuta ainda está parando. Tente de novo em um instante.",
@@ -133,7 +157,31 @@
       "command_engine_unavailable": "Este celular não consegue reconhecer comandos offline.",
       "battery": "A bateria está baixa demais para começar.",
       "invalid": "Estas configurações não podem ser usadas.",
+      "core_problem": "A parte do app que entende os comandos não carregou.",
       "other": "Não foi possível começar a ouvir."
+    },
+    "startErrorIos": {
+      "model_absent": "Esta versão do app não tem o modelo de fala deste idioma.",
+      "model_problem": "O modelo de fala desta versão do app tem um problema."
+    },
+    "locked": {
+      "title": "Ditos com o telefone bloqueado",
+      "note": "Estes comandos foram entendidos pelo telefone, mas não foram anotados.",
+      "when": "{{date}}, {{time}}",
+      "detail": "{{when}}: {{reason}}",
+      "reason": {
+        "changed": "o registro mudou depois que foi dito.",
+        "needs_confirmation": "precisava de uma confirmação antes.",
+        "duplicate": "uma anotação do mesmo tipo tinha acabado de ser feita.",
+        "not_allowed": "o bebê não está mais aqui, ou seu papel não pode anotar.",
+        "expired": "dito mais de 48 horas antes de o app abrir.",
+        "failed": "não foi possível salvar neste celular."
+      },
+      "dismissOne": "Dispensar: {{what}}",
+      "dismissAll": "Dispensar todos",
+      "notice_one": "{{count}} comando não foi anotado",
+      "notice_other": "{{count}} comandos não foram anotados",
+      "view": "Ver"
     },
     "speech": {
       "ml_one": "{{count}} mililitro",

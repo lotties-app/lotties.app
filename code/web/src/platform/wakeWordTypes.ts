@@ -1,6 +1,7 @@
 import type { WakeLanguage } from '../handsFree/wakeConfig';
+import type { WakeSnapshotFile } from '../handsFree/wakeQueue';
 
-export type { WakeLanguage };
+export type { WakeLanguage, WakeSnapshotFile };
 
 /*
  * The contract between the web layer and the native wake word service of the Android app (local Capacitor plugin
@@ -15,6 +16,10 @@ export type { WakeLanguage };
  * `WakeUtterance`, and speaks what the page answers. Native never writes events: the page's hands-free runner stays the
  * only writer (design 51 section 3.5). The page must `claim` an utterance before it writes; native grants a claim only
  * before `answerBy` (the 3 s of design 3.4), so a write can never follow the "I could not log that now" sentence.
+ *
+ * On iOS (design 51 section 17, T10) the same `WakeWordPlatform` runs over the app's WebKit handler
+ * (platform/wakeWordIos.ts): native decides every command itself and queues it, so `claim` and `answer` are always
+ * false and no utterance or confirmation ever reaches the page; `WakeQueuePlatform` adds the snapshot and the queue.
  *
  * Audio never crosses this contract. The recognised alternatives and the sentences to speak exist only in memory on
  * both sides: never logged, stored or sent.
@@ -53,7 +58,13 @@ export type WakePauseReason =
   /** A phone call: the system silences other capturers; resumes when the call ends. */
   | 'call'
   /** Another app took the microphone (the one started last wins); resumes when it gives it back. */
-  | 'mic_taken';
+  | 'mic_taken'
+  /**
+   * iOS (design 51 section 17, D8): a call, Siri, an alarm or another app's audio interrupted the audio session. Native
+   * tries again when the interruption ends, on a route change and when the app becomes active; it may stay paused until
+   * Lotties is opened.
+   */
+  | 'interrupted';
 
 export type WakeStopReason =
   /** Stop in the app or in the notification. */
@@ -80,6 +91,8 @@ export type WakeStopReason =
   | 'notifications_denied'
   /** The microphone could not be opened, or it failed while listening. */
   | 'audio_error'
+  /** iOS: the command core (JavaScriptCore) did not load, failed its self-check, threw or hung. Fail closed. */
+  | 'core_problem'
   | 'error';
 
 /** How a session ended while the app was not running, read from the native last-state file (times only). */
@@ -109,6 +122,8 @@ export interface WakeModelStatus {
   receivedBytes: number;
   /** The pinned size (that language's wakeModel*.json `bytes`). */
   totalBytes: number;
+  /** Where the model comes from: downloaded (Android) or part of the app (the iOS wake build); absent when unknown. */
+  source?: 'download' | 'bundled';
 }
 
 /** A `wakeModelProgress` event: one language's model download. */
@@ -186,6 +201,17 @@ export interface WakeStatus {
   lastWake: WakeMoment | null;
   /** Null with no running session, or from an older service that does not report them. */
   meters: WakeMeters | null;
+  /**
+   * iOS only (design 51 section 17.3.2): this account's queue of commands waiting for the page (count, and the oldest
+   * spoken moment). Absent on Android.
+   */
+  queue?: WakeQueueInfo | null;
+}
+
+export interface WakeQueueInfo {
+  count: number;
+  /** Epoch ms of the oldest entry's spoken moment; null when the queue is empty. */
+  oldestSpokenAt: number | null;
 }
 
 export type WakePermissionState = 'granted' | 'denied' | 'prompt';
@@ -340,7 +366,26 @@ export type WakeErrorCode =
   /** The options are not acceptable (limit not offered, bad grammar, bad origin, unknown language, bad locale). */
   | 'invalid'
   | 'timeout'
+  /** iOS: the command core did not load or failed its self-check (fail closed). */
+  | 'core_problem'
   | 'error';
+
+/** Every `WakeErrorCode` (the readers map anything else to `error`). */
+export const WAKE_ERROR_CODES: readonly WakeErrorCode[] = [
+  'unavailable',
+  'busy',
+  'not_visible',
+  'microphone_denied',
+  'notifications_denied',
+  'model_absent',
+  'model_problem',
+  'command_engine_unavailable',
+  'battery',
+  'invalid',
+  'timeout',
+  'core_problem',
+  'error',
+];
 
 export class WakeError extends Error {
   readonly code: WakeErrorCode;
@@ -409,4 +454,39 @@ export interface WakeWordPlatform {
    * be listened to.
    */
   subscribe(handlers: WakeHandlers, accountKey: string): Promise<() => Promise<void>>;
+}
+
+/** A change of an account's iOS queue (the `lotties:wake` event `{type: 'queue'}`). */
+export interface WakeQueueChange {
+  accountKey: string;
+  count: number;
+}
+
+/**
+ * The iOS side of the wake mode (design 51 section 17, D1 and 17.3): native decides and queues parsed commands, the
+ * page writes the snapshot native plans on and drains the queue through the runner. Native never writes events.
+ */
+export interface WakeQueuePlatform {
+  readonly kind: 'ios';
+  /** Replaces this account's snapshot file (17.3.4). */
+  writeSnapshot(accountKey: string, snapshot: WakeSnapshotFile): Promise<void>;
+  /** The queue file's text (an empty envelope when none); the page reads it strictly (wakeWord/queueDrain.ts). */
+  readQueue(accountKey: string): Promise<unknown>;
+  /** Removes these entry ids; resolves with the count left. */
+  ackQueue(accountKey: string, ids: string[]): Promise<number>;
+  /** Stops that account's session and deletes its folder (sign-out, opt-out). */
+  clearAccount(accountKey: string): Promise<void>;
+  /** Stops another account's session and deletes every other account's folder (a new account's mount). */
+  clearOthers(accountKey: string): Promise<void>;
+  /** Queue changes of every account (the listener filters by its own key); returns the removal. */
+  onQueue(listener: (change: WakeQueueChange) => void): () => void;
+}
+
+export type IosWakeWordPlatform = WakeWordPlatform & WakeQueuePlatform;
+
+/** Whether this platform is the iOS one (queue, snapshot). */
+export function isWakeQueuePlatform(
+  platform: WakeWordPlatform | null,
+): platform is IosWakeWordPlatform {
+  return platform !== null && (platform as Partial<WakeQueuePlatform>).kind === 'ios';
 }

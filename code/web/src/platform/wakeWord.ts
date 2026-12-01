@@ -1,5 +1,7 @@
 import { isNativeApp, nativePlatform } from './nativeApp';
+import { iosWakeWord } from './wakeWordIos';
 import {
+  WAKE_ERROR_CODES,
   WakeError,
   type WakeAnswer,
   type WakeCommandEngine,
@@ -19,6 +21,7 @@ import {
   type WakePermissionState,
   type WakePermissions,
   type WakePhase,
+  type WakeQueueInfo,
   type WakeStartOptions,
   type WakeStatus,
   type WakeStopReason,
@@ -31,7 +34,8 @@ export * from './wakeWordTypes';
 /*
  * The wake word service of the Android app (docs/design/51-wake-word.md, "Contract (as built)"): local plugin
  * `LottiesWake` (code/mobile/android/wake), compiled into the app only by a build with the Gradle flag
- * LOTTIES_WAKE_WORD=true. Outside the Android app this returns no platform at all; in an app built without the flag the
+ * LOTTIES_WAKE_WORD=true. Inside the iOS app the same contract runs over the WebKit handler (platform/wakeWordIos.ts,
+ * design 51 section 17). Outside the apps this returns no platform at all; in an app built without the flag the
  * plugin is not registered and `status()` answers `available: false`. `@capacitor/core` loads on first use (dynamic
  * import), so the PWA never carries it. Its only caller is the web host (wakeWord/, design 51 section 3.8, behind VITE_WAKE_WORD). Everything the
  * native side sends is checked here before the page sees it; recognised text is passed on and kept nowhere. A
@@ -89,20 +93,7 @@ const CALL_TIMEOUT_MS = 8000;
 /** The model is 31 MB: the call stays open for the whole download. */
 const DOWNLOAD_TIMEOUT_MS = 30 * 60_000;
 
-const ERROR_CODES: ReadonlySet<string> = new Set<WakeErrorCode>([
-  'unavailable',
-  'busy',
-  'not_visible',
-  'microphone_denied',
-  'notifications_denied',
-  'model_absent',
-  'model_problem',
-  'command_engine_unavailable',
-  'battery',
-  'invalid',
-  'timeout',
-  'error',
-]);
+const ERROR_CODES: ReadonlySet<string> = new Set<WakeErrorCode>(WAKE_ERROR_CODES);
 
 /** A plugin rejection as a wake error; Capacitor's UNIMPLEMENTED (plugin not in this build) is `unavailable`. */
 export function wakeErrorCode(error: unknown): WakeErrorCode {
@@ -164,11 +155,13 @@ const STOP_REASONS: readonly WakeStopReason[] = [
   'microphone_denied',
   'notifications_denied',
   'audio_error',
+  'core_problem',
   'error',
 ];
 const STOP_REASON = oneOf<WakeStopReason>(STOP_REASONS);
 const LAST_STOP_REASON = oneOf<WakeLastStopReason>([...STOP_REASONS, 'reboot', 'killed']);
-const PAUSE_REASON = oneOf(['user', 'call', 'mic_taken'] as const);
+const PAUSE_REASON = oneOf(['user', 'call', 'mic_taken', 'interrupted'] as const);
+const MODEL_SOURCE = oneOf(['download', 'bundled'] as const);
 const MODEL_STATE = oneOf<WakeModelState>(['absent', 'downloading', 'ready', 'problem']);
 const MODEL_PROBLEM = oneOf<WakeModelProblem>([
   'not_pinned',
@@ -203,12 +196,22 @@ const loose = (value: unknown): Loose =>
 export function readModelStatus(raw: unknown): WakeModelStatus {
   const m = loose(raw);
   const state = MODEL_STATE(m.state) ?? 'absent';
+  const source = MODEL_SOURCE(m.source);
   return {
     state,
     problem: state === 'problem' ? (MODEL_PROBLEM(m.problem) ?? 'storage') : null,
     receivedBytes: count(m.receivedBytes),
     totalBytes: count(m.totalBytes),
+    // Only when native says (the iOS wake build: `bundled`).
+    ...(source ? { source } : {}),
   };
+}
+
+/** The iOS queue summary of a status, or null when native sent none. */
+export function readQueueInfo(raw: unknown): WakeQueueInfo | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const q = loose(raw);
+  return { count: count(q.count), oldestSpokenAt: time(q.oldestSpokenAt) };
 }
 
 /** A `wakeModelProgress` event, or null when it names no known language. */
@@ -230,7 +233,7 @@ function readModels(raw: unknown): Record<WakeLanguage, WakeModelStatus> {
   ) as Record<WakeLanguage, WakeModelStatus>;
 }
 
-const OFF: WakeStatus = {
+export const OFF: WakeStatus = {
   available: false,
   sessionId: null,
   accountKey: null,
@@ -316,6 +319,8 @@ export function readStatus(raw: unknown): WakeStatus {
     speech: SPEECH(s.speech) ?? 'unknown',
     lastWake: readWakeMoment(s.lastWake),
     meters: readMeters(s.meters),
+    // iOS only: Android sends no queue, and its statuses keep their shape.
+    ...(s.queue !== undefined ? { queue: readQueueInfo(s.queue) } : {}),
   };
 }
 
@@ -390,7 +395,7 @@ export function readConfirmation(raw: unknown): WakeConfirmation | null {
   };
 }
 
-function readPermissions(raw: unknown): WakePermissions {
+export function readPermissions(raw: unknown): WakePermissions {
   const p = loose(raw);
   return {
     microphone: PERMISSION(p.microphone) ?? 'prompt',
@@ -398,7 +403,7 @@ function readPermissions(raw: unknown): WakePermissions {
   };
 }
 
-function readLastStop(raw: unknown): WakeLastStop | null {
+export function readLastStop(raw: unknown): WakeLastStop | null {
   const l = loose(raw);
   const stoppedAt = time(l.stoppedAt);
   const reason = LAST_STOP_REASON(l.reason);
@@ -531,7 +536,16 @@ function androidWakeWord(): WakeWordPlatform {
   };
 }
 
-/** The wake word service of this device: only inside the Android app (iOS is task T10); null everywhere else. */
+/**
+ * The wake word service of this device: the Android plugin inside the Android app, the WebKit handler inside the iOS
+ * app (platform/wakeWordIos.ts, design 51 section 17); null everywhere else.
+ */
 export function wakeWordPlatform(): WakeWordPlatform | null {
-  return isNativeApp() && nativePlatform() === 'android' ? androidWakeWord() : null;
+  if (!isNativeApp()) return null;
+  const platform = nativePlatform();
+  if (platform === 'android') return androidWakeWord();
+  if (platform === 'ios') {
+    return iosWakeWord({ readStatus, readModelStatus, readPermissions, readLastStop, off: OFF });
+  }
+  return null;
 }
