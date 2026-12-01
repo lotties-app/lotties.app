@@ -27,8 +27,10 @@ import {
   type WakeWordPlatform,
 } from '../platform/wakeWordTypes';
 import { answerListenOnly } from './listenOnly';
+import { pageSpeechText } from './pageSpeechText';
 import { phaseHoldsMicrophone, publishWakeActivity } from './wakeActivity';
 import { wakePhrases } from './wakePhrases';
+import { readWakeSettings } from './wakeSettings';
 import {
   askSpeech,
   controlSpeech,
@@ -78,6 +80,12 @@ export interface WakeHostOptions {
    * from the listen-only branch only, before its `ignored` answer: that branch can reach no writer, whatever this does.
    */
   onListenOnly?: (utterance: WakeUtterance) => void;
+  /**
+   * The policy "ask before every write" (design 51 section 17, D6), read per utterance. Default: this account's
+   * `WakeSettings.confirmEveryWrite` on this phone (on unless the person turned it off), also when this returns
+   * undefined.
+   */
+  confirmEveryWrite?: () => boolean | undefined;
   /** Tests: the clock, the token source and "Time bottle feedings". */
   now?: () => number;
   newToken?: () => string;
@@ -94,6 +102,9 @@ interface Pending {
   command: HandsFreeCommand;
   plan: WakePlan;
 }
+
+/** The page's words in a language (i18next and Intl: Android's sentences as they always were). */
+const words = (language: WakeLanguage) => ({ language, text: pageSpeechText });
 
 /** The opaque account key the service echoes (design 51 section 3.6): never an e-mail or a name. */
 export function wakeAccountKey(accountDatabaseName: string): string {
@@ -265,7 +276,7 @@ export class WakeHost {
       const breaks =
         namesWakeWord(body.speech, config) ||
         (body.kind === 'ask' && endsWithConfirmWord(body.speech, config));
-      if (breaks) safe = { id: body.id, kind: 'refused', speech: safeRefusal(language) };
+      if (breaks) safe = { id: body.id, kind: 'refused', speech: safeRefusal(words(language)) };
     }
     return this.o.platform.answer({
       ...safe,
@@ -305,6 +316,15 @@ export class WakeHost {
     };
   }
 
+  /** The person's policy now (any problem reading it asks: the safe side). */
+  private confirmEveryWrite(): boolean {
+    try {
+      return this.o.confirmEveryWrite?.() ?? readWakeSettings(this.o.accountKey).confirmEveryWrite;
+    } catch {
+      return true;
+    }
+  }
+
   private context(
     baby: NonNullable<WakeAppState['baby']>,
     units: UnitSystem,
@@ -317,6 +337,7 @@ export class WakeHost {
       eventId: item.id,
       spokenAt: item.spokenAt,
       noisy: item.noisy,
+      confirmEveryWrite: this.confirmEveryWrite(),
       plannedAt: () => this.now(),
       ...(this.o.timeBottles === undefined ? {} : { timeBottles: this.o.timeBottles }),
     };
@@ -353,6 +374,7 @@ export class WakeHost {
     const app = this.o.app();
     const speech: SpeechContext = {
       language: u.language,
+      text: pageSpeechText,
       units: app.units,
       now: new Date(this.now()),
     };
@@ -398,7 +420,7 @@ export class WakeHost {
           id: u.id,
           kind: 'control',
           control: decision.control,
-          speech: controlSpeech(decision.control, minutes, u.language),
+          speech: controlSpeech(decision.control, minutes, words(u.language)),
         },
         u.language,
       );
@@ -441,7 +463,7 @@ export class WakeHost {
           {
             id: u.id,
             kind: 'refused',
-            speech: safeRefusal(u.language),
+            speech: safeRefusal(words(u.language)),
           },
           u.language,
         );
@@ -546,7 +568,7 @@ export class WakeHost {
       {
         id: ref.id,
         kind: 'logged',
-        speech: said ?? safeRefusal(speech.language),
+        speech: said ?? safeRefusal(speech),
       },
       speech.language,
     );
@@ -565,6 +587,7 @@ export class WakeHost {
     const app = this.o.app();
     const speech: SpeechContext = {
       language: c.language,
+      text: pageSpeechText,
       units: app.units,
       now: new Date(this.now()),
     };

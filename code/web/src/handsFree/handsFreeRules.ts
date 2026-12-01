@@ -20,9 +20,9 @@ import {
   stoppedNursingPayload,
   suggestedStartSide,
   type BreastSide,
-} from '../now/nursing';
+} from '../now/nursingFacts';
 import { milkFromBottles } from '../now/todayStats';
-import { inferFellAsleepKind } from '../presets/status';
+import { inferFellAsleepKind } from '../presets/sleepKind';
 import {
   effectiveDurationSeconds,
   isPaused,
@@ -300,6 +300,9 @@ export function understand(heard: Heard, context: UnderstandContext): Understood
 /* ---------- facts ---------- */
 
 const isRunning = (event: BabyEvent) => event.endedAt === null && event.deletedAt === null;
+
+/** Code-point order of two texts (ISO times here): the same on every engine, unlike a locale's collation. */
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** A sleep timer (nap, night or no kind), as the assistants' `IsSleepTimer`; markers and night wakings are not. */
 function isSleepTimer(event: BabyEvent, sleepTypeId: string | undefined): boolean {
@@ -728,7 +731,8 @@ function planUndo(context: HandsFreeContext): HandsFreePlan {
 function planLastFeed(context: HandsFreeContext): HandsFreePlan {
   const type = typeForKey(context.types, 'feeding');
   const feeds = pastLiveEvents(context.events, context.now).filter((e) => e.typeId === type?.id);
-  const last = feeds.sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
+  // Newest first: a code-point comparison of the ISO times (never a locale's collation: the wake core, design 51 D3).
+  const last = feeds.sort((a, b) => byText(b.startedAt, a.startedAt))[0];
   if (!last) return nothing({ code: 'no_feeds' });
   const method = payloadString(last, 'method');
   const side = payloadString(last, 'side');
@@ -790,7 +794,7 @@ function planPauseResume(
   const running = context.events
     .filter(isRunning)
     .map((event) => ({ event, timer: pauseTimerOf(event, context.types) }))
-    .sort((a, b) => a.event.startedAt.localeCompare(b.event.startedAt));
+    .sort((a, b) => byText(a.event.startedAt, b.event.startedAt));
   const named =
     command.target === null ? running : running.filter((r) => r.timer === command.target);
   if (named.length === 0) {

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "model": "vosk-model-small-en-us-0.15",
   "language": "en",
   "phrases": [
@@ -1654,6 +1654,8 @@
     "fell asleep",
     "she fell asleep",
     "he fell asleep",
+    "just fell asleep",
+    "she just fell asleep",
     "went to sleep",
     "she went to sleep",
     "dozed off",
@@ -1661,6 +1663,8 @@
     "woke up",
     "she woke up",
     "he woke up",
+    "just woke up",
+    "she just woke up",
     "wet diaper",
     "dirty diaper",
     "wet and dirty diaper",

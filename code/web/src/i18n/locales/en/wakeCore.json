@@ -1,0 +1,11 @@
+{
+  "wakeCore": {
+    "speech": {
+      "notConfirmed": "Okay, I didn't log it.",
+      "openApp": "Sorry, I couldn't log that right now. Please open the app.",
+      "checkInApp": "Please check the app to see if it was logged.",
+      "asOfPhone": "As far as this phone knows.",
+      "pauseUntilOpened": "Listening paused for {{minutes}} minutes. It comes back when you open the app after that."
+    }
+  }
+}

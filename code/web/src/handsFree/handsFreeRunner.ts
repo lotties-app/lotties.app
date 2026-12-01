@@ -1,3 +1,4 @@
+import { canLog } from '../baby/permissions';
 import type { BabyRoutineDb } from '../db/database';
 import {
   createEvent,
@@ -27,11 +28,13 @@ import {
 } from './handsFreeRules';
 import { readLastWrite, rememberLastWrite } from './lastWrite';
 import { tapGate } from './tapRules';
+import { drainCheck, type WakeQueueEntry } from './wakeQueue';
 import {
   atSpokenMoment,
   liveSpokenMoment,
   planWake,
   samePlan,
+  spokenMoment,
   understandWake,
   wakeTier,
   type WakePlan,
@@ -80,11 +83,10 @@ async function loadEvents(db: BabyRoutineDb, babyId: string, now: Date): Promise
   return [...byId.values()];
 }
 
-async function loadContext(
-  db: BabyRoutineDb,
-  run: HandsFreeRunContext,
-  now: Date,
-): Promise<HandsFreeContext> {
+/** What reading and writing need of a run context (the drain has no speech: no locale, no units). */
+type RunScope = Pick<HandsFreeRunContext, 'baby' | 'timeBottles' | 'options'>;
+
+async function loadContext(db: BabyRoutineDb, run: RunScope, now: Date): Promise<HandsFreeContext> {
   const last = readLastWrite();
   const lastStored =
     last?.kind === 'created' ? ((await db.events.get(last.eventId)) ?? null) : null;
@@ -150,8 +152,10 @@ async function apply(
 
 async function run(
   db: BabyRoutineDb,
-  context: HandsFreeRunContext,
+  context: RunScope,
   decide: (loaded: HandsFreeContext) => { plan: HandsFreePlan; index: number | null },
+  /** The drain: the undo slot moves only to a write newer than the one it holds (never back). */
+  onlyNewer = false,
 ): Promise<HandsFreeRun> {
   const now = context.options?.now?.() ?? new Date();
   const options: CommandOptions = { ...context.options, now: () => now };
@@ -167,7 +171,10 @@ async function run(
   const { plan, index, applied } = result;
   const at = now.toISOString();
   const base = { account: db.name, babyId: context.baby.id, at };
-  if (plan.remember === 'created' && applied.createdId && applied.entry && applied.stamp) {
+  const slot = readLastWrite();
+  if (onlyNewer && slot && Date.parse(slot.at) > now.getTime()) {
+    // A command spoken before the slot's write (drained late) never moves the slot back.
+  } else if (plan.remember === 'created' && applied.createdId && applied.entry && applied.stamp) {
     rememberLastWrite({
       kind: 'created',
       ...base,
@@ -234,6 +241,8 @@ export interface WakeRunContext extends Omit<HandsFreeRunContext, 'options'> {
   spokenAt: number;
   /** Heard while the wake threshold was raised: every write is tier B. */
   noisy: boolean;
+  /** The person's policy "ask before every write" (design 51 section 17, D6): every write is tier B. */
+  confirmEveryWrite?: boolean;
   /** Tests: the page's clock (the plan's "is the spoken moment plausible" check). */
   plannedAt?: () => number;
 }
@@ -290,6 +299,7 @@ export async function planWakeHeard(
     // No punctuation can be relied on (voice/statementShape.ts), and a repeat asks first (wakeRules.ts `recentTwin`).
     statement: understood.statement,
     checkTwins: true,
+    confirmEveryWrite: context.confirmEveryWrite === true,
   });
   return { kind: 'plan', command: understood.command, plan, tier };
 }
@@ -349,6 +359,90 @@ export async function writeWake(
     return { status: 'written', outcome: result.outcome, createdId: result.createdId };
   } catch (error) {
     if (error instanceof PlanChanged) return { status: 'changed', claimed: true };
+    throw error;
+  }
+}
+
+/* ---------- the iOS queue's drain (docs/design/51-wake-word.md section 17, D5) ---------- */
+
+/** What the drain did with one queued entry (wakeWord/queueDrain.ts adds `failed`, `unreadable`). */
+export type DrainVerdict =
+  | 'written'
+  | 'replayed'
+  | 'changed'
+  | 'needs_confirmation'
+  | 'duplicate'
+  | 'not_allowed'
+  /** Spoken longer ago than `maxAgeMs` and not written before: never written now. */
+  | 'expired';
+
+const spokenIso = (spokenAt: number) => new Date(spokenAt).toISOString();
+
+class DrainStop extends Error {
+  constructor(readonly verdict: Exclude<DrainVerdict, 'written'>) {
+    super(verdict);
+  }
+}
+
+/**
+ * Writes one entry of the iOS queue (design 51 D5), the runner's third entry point (only wakeWord/queueDrain.ts calls
+ * it: onlyWriter.test.ts). In one transaction it loads the baby's log at the spoken moment, plans the parsed command
+ * again (`planWake`), and writes only what the shared predicate (wakeQueue.ts `drainCheck`) passes: the outcome code and
+ * target the phone said, the tier on these data covered by the entry's "sim", a repeat only when the question said so.
+ * Clock = the spoken moment; the one entry a plan creates gets the entry id (`writeWake`'s rule), and an id that exists,
+ * also deleted, is never written again (`replayed`: a crash between the write and the acknowledgement, or an entry the
+ * person already undid, never writes twice or revives anything). The undo slot never moves back. Only the entries of
+ * `context.accountKey` for a baby whose role can log are written (`not_allowed`). The caller drains only with a current
+ * core consent (the shell is mounted only then, design 38).
+ */
+export async function drainWakeEntry(
+  db: BabyRoutineDb,
+  entry: WakeQueueEntry,
+  context: { accountKey: string; units: UnitSystem; nowMs?: number; maxAgeMs?: number },
+): Promise<{ verdict: DrainVerdict; outcome: HandsFreeOutcome | null }> {
+  if (entry.account !== context.accountKey) return { verdict: 'not_allowed', outcome: null };
+  if (await db.events.get(entry.id)) return { verdict: 'replayed', outcome: null };
+  // A plan that creates nothing (a stop, a pause, a resume, an undo) leaves its target edited at the spoken moment, to
+  // the millisecond (the edit's client clock is the spoken moment): found so, it was written before a crash cut the
+  // record. Another phone's edit carries that phone's clock and never looks like it.
+  const reached = entry.target === null ? undefined : await db.events.get(entry.target);
+  if (reached && (reached.clientUpdatedAt ?? reached.updatedAt) === spokenIso(entry.spokenAt)) {
+    return { verdict: 'replayed', outcome: null };
+  }
+  const nowMs = context.nowMs ?? Date.now();
+  if (context.maxAgeMs !== undefined && nowMs - entry.spokenAt > context.maxAgeMs) {
+    return { verdict: 'expired', outcome: null };
+  }
+  const moment = spokenMoment(entry.spokenAt, nowMs);
+  if (!moment) return { verdict: 'changed', outcome: null };
+  const baby = await db.babies.get(entry.babyId);
+  if (!baby || !canLog(baby)) return { verdict: 'not_allowed', outcome: null };
+  let ids = 0;
+  const options: CommandOptions = {
+    now: () => moment,
+    newId: () => {
+      ids += 1;
+      // A plan creates at most one entry; a second id would collide, so it rolls the whole write back.
+      if (ids > 1) throw new Error('hands-free: a queued plan creates one entry at most');
+      return entry.id;
+    },
+  };
+  const scope: RunScope = { baby: { id: baby.id, role: baby.role, userId: baby.userId }, options };
+  try {
+    const result = await run(
+      db,
+      scope,
+      (loaded) => {
+        const plan = planWake(entry.command, atSpokenMoment(loaded, moment));
+        const check = drainCheck(entry, plan, loaded);
+        if (check !== 'written') throw new DrainStop(check);
+        return { plan, index: null };
+      },
+      true,
+    );
+    return { verdict: 'written', outcome: result.outcome };
+  } catch (error) {
+    if (error instanceof DrainStop) return { verdict: error.verdict, outcome: null };
     throw error;
   }
 }

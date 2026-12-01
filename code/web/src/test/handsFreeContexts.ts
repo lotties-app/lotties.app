@@ -1,5 +1,8 @@
 import type { BabyEvent, BabyRole, EventPayload, EventType, Formula } from '../db/models';
 import type { HandsFreeContext, LastWrite } from '../handsFree/handsFreeRules';
+import type { PlanningSlice } from '../handsFree/planningSlice';
+import { projectQueue, toldOf, type WakeQueueEntry } from '../handsFree/wakeQueue';
+import { planOnSlice } from '../handsFree/wakeRules';
 import type { HandsFreeCommand } from '../voice/commandParser';
 import {
   BREAST_PUMP_TYPE,
@@ -308,3 +311,21 @@ export const EVERY_COMMAND: HandsFreeCommand[] = [
   { kind: 'resume', target: 'bottle' },
   { kind: 'resume', target: 'sleep' },
 ];
+
+/**
+ * Queue entries with their `told` fingerprint filled in as the core fills it (design 51 section 17.3.4): each entry
+ * without one gets the fingerprint of its command planned at its spoken moment on the slice with the entries before it
+ * projected, oldest first. An entry that already has one keeps it.
+ */
+export function withTold(
+  slice: PlanningSlice,
+  entries: readonly WakeQueueEntry[],
+): WakeQueueEntry[] {
+  const done: WakeQueueEntry[] = [];
+  for (const queued of [...entries].sort((a, b) => a.spokenAt - b.spokenAt)) {
+    const projected = projectQueue(slice, done);
+    const plan = planOnSlice(queued.command, projected, new Date(queued.spokenAt));
+    done.push(queued.told ? queued : { ...queued, told: toldOf(plan, projected.events) });
+  }
+  return entries.map((queued) => done.find((d) => d.id === queued.id) as WakeQueueEntry);
+}

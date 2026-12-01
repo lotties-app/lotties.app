@@ -1932,8 +1932,8 @@ so the core projects exactly what the drain will write on the same data.
 | Verdict | When | Written | Acknowledged | Listed |
 | --- | --- | --- | --- | --- |
 | `written` | the plan's outcome code is `preOutcome`, its target is `target`, the tier rule passes | yes | yes | no |
-| `replayed` | the id is in the drained list, or an event with that id exists (also deleted) | no | yes | no |
-| `changed` | the plan writes nothing, another outcome code or another target (another phone stopped that sleep, the undo slot moved) | no | yes | yes |
+| `replayed` | the id is in the drained list, or an event with that id exists (also deleted), or (a plan that creates nothing) the entry's `target` carries the spoken moment as its client edit time to the millisecond (written before a crash cut the record) | no | yes | no |
+| `changed` | the plan writes nothing, another outcome code, another target, or another `told` fingerprint: anything said or derived differs (side, sleep kind, formula, timed or finished, pause counts, the entries reached; P1 fix round 1) | no | yes | yes |
 | `needs_confirmation` | the tier on the real data is B and the entry has no `confirmedAt` | no | yes | yes |
 | `duplicate` | the real data's tier has `duplicate` and the entry's `asked` does not (a "sim" to "log a bottle" never covers "there is one already") | no | yes | yes |
 | `not_allowed` | the baby is gone or the role cannot log | no | yes | yes |
@@ -2187,7 +2187,8 @@ keeps no state between calls.
 { "format": "lotties-wake-queue", "version": 1, "accountKey": "a<40 hex>",
   "entries": [ { "id": "<uuid, lower case>", "account": "a<40 hex>", "babyId": "...", "spokenAt": 1764561000000,
                  "command": { "kind": "sleep_start" }, "tier": "B", "asked": ["may_be_question", "always_ask"],
-                 "confirmedAt": 1764561006000, "preOutcome": "sleep_started", "target": null } ] }
+                 "confirmedAt": 1764561006000, "preOutcome": "sleep_started", "target": null,
+                 "told": "<64 hex>" } ] }
 
 // last-state.json: native only, times and codes
 { "format": "lotties-wake-last-state", "version": 1, "running": true, "sessionId": "...", "accountKey": "a<40 hex>",
@@ -2308,6 +2309,65 @@ T10 build:
 16. A 2 h limit, locked: it stops on time.
 17. A night with the TV on and the policy on: nothing written that nobody asked for.
 18. Back to the normal TestFlight build (15.6): data intact.
+
+### 17.6 As built (P1, 2026-12-01; fix round 1)
+
+Shared TypeScript of 17.4 P1, on `feat/ios-wake-p1`. What differs from or adds to 17.2 and 17.3:
+
+- **Queue entry, strict.** Every member of 17.3.4 is required. Tier A: `asked: []`, `confirmedAt: null`; tier B:
+  `asked` non-empty (known `TierReason`s, each once) and a `confirmedAt` within 60 s. New member **`told`**: the
+  SHA-256 hex (64 digits), in canonical JSON (members sorted, the family's words and `formula_name` left out;
+  `wakeQueue.ts` `toldOf(plan, events)`, pure SHA-256 of `session/sha256.ts`, no `TextEncoder`), of what was said (the
+  whole outcome: every spoken sentence is made from it), what each write does (a create with its whole payload; a
+  stop, pause or resume with its target, `endedAt` or `updatedVia`, and only the payload members it adds, changes
+  (new value) or removes, compared with the target as stored; a delete with its target) and how the undo slot moves
+  (fix round 2: never the untouched rest of an existing entry, so another phone's place, note or unread kind never
+  blocks "acordou", and the write keeps them; what the command derives from the stored payload, pause times, seconds,
+  sides, stays covered because it changes members; an undo of an edited entry is refused by the undo rules). The core
+  fills it at speak time (and after a "sim"); the drain writes only when the plan on the real data has the same
+  fingerprint, so nothing is written that the person was not told (a side, a sleep kind, a formula, a timed bottle, a
+  length, a paused time...). The predicate stays one (`drainCheck`), shared by the drain and `projectQueue`; it never
+  reads the policy. Only codes, numbers, ids and times enter the fingerprint; the file holds only its hex.
+- **Readers.** `wakeSnapshotOf`, `wakeQueueFileOf`, the file types and `toldOf` are in `handsFree/wakeQueue.ts`,
+  `planningSliceOf` in `planningSlice.ts`: `handsFree/wakeSnapshot.ts` (`buildWakeSnapshot`) reads the store, so the
+  core cannot import it. The slice now also keeps entries of the rule kinds created in the last 2 minutes (the repeat
+  check) and copies entry and type members explicitly (the reader refuses any other).
+- **Signatures.** `buildWakeSnapshot` input takes an optional `timeBottles` (default: this device's setting, as the
+  drain reads it); `drainWakeQueue` takes an optional `{ now }` and resolves `{written, listed, remaining}`;
+  `WakeQueueIo.readQueue` may resolve the file's text or its parsed JSON; a file that is not this account's queue is
+  not read, written or acknowledged (zeros). `drainWakeEntry` gives `changed` for a spoken moment more than 5 minutes
+  ahead of the page's clock, and decides `expired` itself (`maxAgeMs`, 48 h from the drain) only after its replay
+  checks, so an entry written before is never listed as expired. Not done (it could hide a command that was really not
+  written): recognising a stop, pause, resume or undo written before a crash once the person has edited its target
+  again (it is listed `changed`; never written twice). The drain's inputs are the snapshot's: the same reads (events, types, formulas, "Time
+  bottle feedings", the undo slot); units never change a plan.
+- **Rows.** Rows are stored before the acknowledgement; a written or replayed id removes any earlier row of its own
+  (an acknowledgement that failed); one row per id.
+- **Core (17.3.3).** `refused.code` is the outcome code, the parser's reason for `not_understood`, or one of
+  `no_snapshot`, `queue_unreadable`, `consent_required`, `no_baby`, `role_cannot_log`, `clock`, `changed`, `late`,
+  `drained`. A bare wake word (parser reason `empty`) is `ignored`. `confirm` also refuses (`changed`) when a repeat
+  appeared after the question. The core reads the utterance id in lower case and returns it so: native makes its
+  UUIDs lower case (Swift's `uuidString` is upper case). `version.bundle` is the build's commit (or
+  `LOTTIES_WAKE_CORE_ID`), `source` outside the bundle. `CoreWakeData.modelPin.sha256` is `string | null` as the pin.
+- **Undo against the drain (P2, P3).** `decide` and `confirm` take an optional `inFlight: string[]`: the ids the last
+  `wakeReadQueue` reply handed to the page and that are not acknowledged yet. Native keeps that set under the same
+  lock as its queue file (a new read replaces it, an acknowledgement removes its ids), passes it on every `decide` and
+  `confirm`, and never applies `remove` to an id in it (refusal tone and `checkInApp`). The core never returns such a
+  `remove`: an undo of an in-flight entry is asked and appended as an undo entry (target = that id), which the next
+  drain applies after the entry is written (or lists, if it was not); a question asked before the drain took the entry
+  and confirmed after is refused (`drained`, `checkInApp`). The drain guarantees: it writes an entry only after reading
+  it, acknowledges it only after the write and the record, and never writes an id twice.
+- **Guards.** `wakeCore.types.test.ts` runs `tsc -p tsconfig.wake-core.json` under `npm test`; the vm context also
+  removes what iOS 16 lacks (iterator helpers, `Iterator`, Set algebra, `Object.groupBy`, `Map.groupBy`,
+  `Promise.withResolvers`, `Array.fromAsync`, `isWellFormed`), and the scan catches iterator helper chains. The vector
+  file holds a subset of the compared cases (about 5,600, 55 MB): every vector on every log with one units/policy pair
+  each, every corpus sentence bare and after one wake form, the first sentences after every form, and every queue,
+  blocked, confirm and data case.
+- **Outside P1's files** (kept minimal): the pure parts of `now/nursing.ts` and `presets/status.ts` moved to
+  `now/nursingFacts.ts` and `presets/sleepKind.ts` (re-exported); `handsFreeRules.ts` sorts by code point;
+  `units/system.ts` reads `navigator` through `globalThis`; `session/sha256.ts` encodes UTF-8 itself; `tapRules.ts`
+  decides `always_ask` (never reached) and `tapPipeline.test.ts` lists it; `eslint.config.js` ignores
+  `dist-wake-core`.
 
 ### 17.5 Risks and owner question
 
