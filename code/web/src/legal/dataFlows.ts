@@ -39,7 +39,7 @@ export type DataCategoryId = (typeof DATA_CATEGORY_IDS)[number];
  * privacy.<lang>.ts files, the audit and the policy version.
  */
 export interface OnDeviceFlow {
-  id: 'cryMonitor' | 'handsFree' | 'wakeWord';
+  id: 'cryMonitor' | 'handsFree' | 'wakeWord' | 'wakeWordIphone';
   /**
    * `active`: built and offered behind its own consent (the cry monitor, web app only). `experimental`: in the published phone
    * apps as an experimental feature, off until the person turns it on in Settings > Experimental, never in the web app (the
@@ -85,13 +85,15 @@ export interface OnDeviceFlow {
   /**
    * Where the model runs from. `ownServer`: our own files, run in the page (the cry monitor). `phoneSystem`: the phone's own
    * speech recognition, asked for its on-device mode only (no server engine; refused, never replaced, where the phone cannot).
-   * Both, for the wake word mode: our own speech model (downloaded once from our server, run in the app) and, for the command,
-   * the phone's on-device recognition where it has one.
+   * Both, for the wake word mode on Android: our own speech model (downloaded once from our server, run in the app) and, for
+   * the command, the phone's on-device recognition where it has one. `insideApp`: our own speech model shipped inside the app
+   * itself, nothing downloaded and no phone recognition (the wake word mode on the iPhone, design 51 section 17 D9).
    */
-  modelFrom: 'ownServer' | 'phoneSystem' | readonly ('ownServer' | 'phoneSystem')[];
+  modelFrom: 'ownServer' | 'phoneSystem' | 'insideApp' | readonly ('ownServer' | 'phoneSystem')[];
   /**
    * When it listens, if not only while its screen is open or after a tap: `background`, from a tap until she stops it,
-   * screen locked included, with a notification the whole time (the wake word mode).
+   * screen locked included, with a notification the whole time (the wake word mode on Android) or the system's microphone
+   * indicator (on the iPhone).
    */
   listening?: 'background';
   /**
@@ -100,6 +102,14 @@ export interface OnDeviceFlow {
    * sign-out; they leave the phone only in the report she shares herself.
    */
   testCounters?: 'deviceNoSpeech';
+  /**
+   * Understood commands kept on the device until the app applies them (the wake word mode on the iPhone, design 51 section
+   * 17 D4 and D5): `deviceUntilApplied`: a queue file of parsed commands (kind, values, time, never words or sound) that the
+   * page logs through the normal sync when Lotties is open, next to a snapshot file with what the commands need of the
+   * selected baby's recent entries (never a note), and the list of commands not logged; in the app's own storage, out of
+   * backups; deleted at opt-out, sign-out and account switch; kept after an expired session until the same account signs in.
+   */
+  queuedCommands?: 'deviceUntilApplied';
   /** Companies that receive something because of it from Lotties (the cry monitor: the encrypted alert to opted-in family members). */
   recipients: readonly ThirdPartyId[];
   /** The platforms that offer it. */
@@ -159,6 +169,27 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     testCounters: 'deviceNoSpeech',
     recipients: [],
     platforms: ['android'],
+  },
+  {
+    // Policy 22: listening for "lótis" / "Lotties" on the iPhone (docs/design/51-wake-word.md section 17, T10), built in the
+    // wake variant only (VITE_WAKE_WORD and the LottiesWake package, added by prepare_wake_variant.py on CI), internal
+    // TestFlight at most: the policy says it is not available to the public yet. Microphone only (iOS shows its indicator),
+    // models inside the app, Vosk only; no guided test or listen-only counters on the iPhone (design 51 D10).
+    id: 'wakeWordIphone',
+    status: 'notPublic',
+    permissions: ['microphone'],
+    trigger: 'optIn',
+    defaultOn: false,
+    consentBy: 'self',
+    rawSignal: { stored: false, sent: false },
+    derivedText: 'memoryOnly',
+    savedEntries: 'spokenCommands',
+    dataCategory: 'handsFree',
+    modelFrom: 'insideApp',
+    listening: 'background',
+    queuedCommands: 'deviceUntilApplied',
+    recipients: [],
+    platforms: ['ios'],
   },
 ];
 

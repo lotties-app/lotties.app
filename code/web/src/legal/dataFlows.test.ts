@@ -188,14 +188,20 @@ describe('the data flows behind the privacy policy', () => {
   });
 
   it('check every on-device flow below (a new sensor flow needs its own checks)', () => {
-    expect(ON_DEVICE_FLOWS.map((flow) => flow.id)).toEqual(['cryMonitor', 'handsFree', 'wakeWord']);
+    expect(ON_DEVICE_FLOWS.map((flow) => flow.id)).toEqual([
+      'cryMonitor',
+      'handsFree',
+      'wakeWord',
+      'wakeWordIphone',
+    ]);
   });
 
   /* The words the policy must use for listening for the wake word (docs/design/33-privacy-audit.md section 24). */
   const WAKE_WORDS: Readonly<Record<Locale, Record<string, RegExp>>> = {
     en: {
       name: /Listening for “Lotties” \(in Portuguese, “lótis”\)/,
-      notPublic: /being prepared for the Android app; it is not available to the public yet/,
+      notPublic:
+        /being prepared for the Android app and the iPhone app; it is not available to the public yet/,
       optIn: /off until you turn it on yourself under Settings > Experimental > Hands-free/,
       boxes: /two boxes you tick/,
       consent: /the app records that optional consent/,
@@ -222,7 +228,8 @@ describe('the data flows behind the privacy policy', () => {
     },
     'pt-BR': {
       name: /Ouvir “lótis” \(em inglês, “Lotties”\)/,
-      notPublic: /preparada para o app de Android; ainda não está disponível ao público/,
+      notPublic:
+        /preparada para o app de Android e para o app de iPhone; ainda não está disponível ao público/,
       optIn: /desligada até você ligá-la em Ajustes > Experimental > Mãos livres/,
       boxes: /duas caixas que você marca/,
       consent: /o app registra esse consentimento opcional/,
@@ -302,6 +309,103 @@ describe('the data flows behind the privacy policy', () => {
 
     it('raised the policy version with it (version 21 or later)', () => {
       expect(Number(PRIVACY_POLICY_VERSION)).toBeGreaterThanOrEqual(21);
+    });
+  });
+
+  /* The words the policy must use for the iPhone's wake word mode (design 33 section 24.1, design 51 section 17). */
+  const WAKE_IPHONE_WORDS: Readonly<Record<Locale, Record<string, RegExp>>> = {
+    en: {
+      micOnly: /On the iPhone, it asks only for the microphone, with no notification/,
+      indicator: /iOS shows its microphone indicator while it listens/,
+      bundled: /The speech models come inside the app, so nothing is downloaded/,
+      noSystem: /the phone's own speech recognition is not used/,
+      beep: /your “yes” is heard only after the beep/,
+      noAirPods: /not AirPods or other Bluetooth headphones/,
+      askDefault:
+        /with “Ask before logging”, which is on unless you turn it off, every command is logged only after/,
+      tonesOnly: /with “Ask before logging” on nothing is logged/,
+      twoFiles:
+        /the app keeps two files on the iPhone, in its own storage and out of the phone's backups/,
+      snapshot: /a copy of what the commands need from the selected baby's recent entries/,
+      noNote: /never a note/,
+      queue:
+        /its kind and values, such as a 120 ml bottle\) and when it was said, never the words or the sound/,
+      sync: /logged like any other entry, sent to our server with the next sync; nothing else is sent to any server/,
+      list: /the list “Voice commands not logged” on that iPhone/,
+      deleted: /Turning it off or signing out deletes the two files and the list/,
+      expired:
+        /if your session expires, they stay on the iPhone until you sign in again with the same account/,
+      noTests: /The guided test and the listen-only mode are not on the iPhone/,
+    },
+    'pt-BR': {
+      micOnly: /No iPhone, ela pede só o microfone, sem notificação/,
+      indicator: /o iOS mostra o indicador de microfone enquanto ela ouve/,
+      bundled: /Os modelos de fala vêm dentro do app, então nada é baixado/,
+      noSystem: /o reconhecimento de fala do próprio celular não é usado/,
+      beep: /o seu “sim” só é ouvido depois do bipe/,
+      noAirPods: /não AirPods nem outros fones Bluetooth/,
+      askDefault:
+        /com “Perguntar antes de anotar”, que fica ligado a não ser que você o desligue, todo comando só é registrado depois/,
+      tonesOnly: /com “Perguntar antes de anotar” ligado nada é registrado/,
+      twoFiles:
+        /o app guarda dois arquivos no iPhone, no seu próprio espaço e fora dos backups do celular/,
+      snapshot: /uma cópia do que os comandos precisam dos registros recentes do bebê selecionado/,
+      noNote: /nunca uma observação/,
+      queue:
+        /o tipo e os valores, como uma mamadeira de 120 ml\) e quando foi dito, nunca as palavras nem o som/,
+      sync: /anotado como qualquer outro registro, enviado ao nosso servidor na próxima sincronização; nada mais é enviado a nenhum servidor/,
+      list: /a lista “Comandos de voz não anotados” daquele iPhone/,
+      deleted: /Desligar ou sair da conta apaga os dois arquivos e a lista/,
+      expired:
+        /se a sua sessão expirar, eles ficam no iPhone até você entrar de novo com a mesma conta/,
+      noTests: /O teste guiado e o modo só ouvir não existem no iPhone/,
+    },
+  };
+
+  describe.each(
+    ON_DEVICE_FLOWS.filter((flow) => flow.id === 'wakeWordIphone').map(
+      (flow) => [flow.id, flow] as const,
+    ),
+  )('the iPhone wake word flow %s (docs/design/33 section 24.1)', (_, flow) => {
+    it('is iPhone only, in no published build, keeps parsed commands on the phone and sends nothing new', () => {
+      expect(flow.status).toBe('notPublic');
+      expect(flow.platforms).toEqual(['ios']);
+      expect(flow.permissions).toEqual(['microphone']);
+      expect(flow.modelFrom).toBe('insideApp');
+      expect(flow.listening).toBe('background');
+      // Recognised text is parsed in memory and dropped; no guided test on the iPhone (design 51 D10).
+      expect(flow.derivedText).toBe('memoryOnly');
+      expect(flow.testCounters).toBeUndefined();
+      expect(flow.queuedCommands).toBe('deviceUntilApplied');
+      expect(flow.savedEntries).toBe('spokenCommands');
+      expect(flow.recipients).toEqual([]);
+      // "Not available to the public" stays true only while no published build turns the mode on.
+      const native = readFileSync(resolve(__dirname, '..', '..', '.env.native'), 'utf8');
+      expect(native).not.toMatch(/^\s*VITE_WAKE_WORD\s*=\s*\S/m);
+    });
+
+    it.each(Object.keys(POLICY_DOCUMENTS) as Locale[])(
+      'is described in the %s policy: the hands-free row, retention and device storage',
+      (locale) => {
+        const row = JSON.stringify(dataRow(locale, flow.dataCategory));
+        for (const [key, pattern] of Object.entries(WAKE_IPHONE_WORDS[locale]))
+          expect(row, key).toMatch(pattern);
+        expect(row).toMatch(WAKE_WORDS[locale].notPublic);
+        expect(JSON.stringify(sectionOf(locale, 'retention'))).toMatch(
+          locale === 'en'
+            ? /On the iPhone, the copy of the recent entries and the understood commands that wait to be logged stay on the phone/
+            : /No iPhone, a cópia dos registros recentes e os comandos entendidos que esperam para ser anotados ficam no celular/,
+        );
+        expect(JSON.stringify(sectionOf(locale, 'device-storage'))).toMatch(
+          locale === 'en'
+            ? /If you turn on listening for “Lotties” in an iPhone app that has it/
+            : /Se você ligar a escuta de “lótis” em um app de iPhone que a tenha/,
+        );
+      },
+    );
+
+    it('raised the policy version with it (version 22 or later)', () => {
+      expect(Number(PRIVACY_POLICY_VERSION)).toBeGreaterThanOrEqual(22);
     });
   });
 
