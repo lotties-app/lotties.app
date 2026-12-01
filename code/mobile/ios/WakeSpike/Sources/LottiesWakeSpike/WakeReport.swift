@@ -24,6 +24,9 @@ extension WakeSpikeController {
         lines.append(
             "battery at start \(batteryAtStart.map { "\($0)%" } ?? "?"), now \(Self.batteryPercent.map { "\($0)%" } ?? "?"), charging \(charging ? "yes" : "no")")
         lines.append("beep on wake \(beepOnWake ? "on" : "off"), no interruptions from call alerts \(noInterruptionsFromAlerts ? "on" : "off")")
+        lines.append(
+            "speak and ask after each wake \(probeAfterWake ? "on" : "off") (\(probeUseSpeak ? "speak" : "write")), "
+                + "free listening command endpoint patient, word times on")
         let codes = stateCodes
         lines.append(contentsOf: codes)
         if runs.contains(where: \.includeText) {
@@ -53,6 +56,11 @@ extension WakeSpikeController {
         lines.append(counts.joined(separator: ", "))
         let resumes = log.entries.filter { $0.code == "resume" }
         lines.append("resume ok \(resumes.filter { $0.ok == true }.count), failed \(resumes.filter { $0.ok == false }.count)")
+        // The T10 probe (design 51 section 17.4, P0): what the phone reported; whether a person heard it is the
+        // tester's own note.
+        lines.append(contentsOf: ProbeSummary.lines(log.entries.map {
+            ProbeSummary.Entry(code: $0.code, lang: $0.lang, ok: $0.ok, detail: $0.detail)
+        }))
         lines.append("")
         lines.append("log (time code lang spelling conf ok detail battery app):")
         for entry in log.entries {
@@ -90,7 +98,7 @@ extension WakeSpikeController {
         }
         let problems: Set<String> = [
             "bundle_missing", "mic_denied", "model_words_missing", "model_load_failed", "audio_start_failed",
-            "command_words_missing",
+            "command_words_missing", "probe_words_missing",
         ]
         if let last = log.entries.last(where: { problems.contains($0.code) }) {
             lines.append(
