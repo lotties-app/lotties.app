@@ -68,12 +68,12 @@ for binary in "${binaries[@]}"; do
   # LottiesWake as a module of its own, not only inside the prototype's name.
   if sed 's/LottiesWakeSpike//g' "$strings_file" | grep 'LottiesWake' >/dev/null; then set_sign wake_code 1; fi
 done
-if has vosk_code || has spike_code; then set_sign prototype_code 1; else set_sign prototype_code 0; fi
+if has vosk_code || has spike_code; then set_sign vosk_or_spike_code 1; else set_sign vosk_or_spike_code 0; fi
 
-prototype_signs="audio spike_marker spike_quick_action spike_bundle models prototype_code"
+prototype_signs="audio spike_marker spike_quick_action spike_bundle models vosk_or_spike_code"
 wake_signs="audio wake_marker wake_bundle models wake_core vosk_code wake_code"
 wake_forbidden="spike_marker spike_quick_action spike_bundle spike_code"
-all_signs="audio spike_marker spike_quick_action spike_bundle models prototype_code wake_marker wake_bundle wake_core wake_code"
+all_signs="audio spike_marker spike_quick_action spike_bundle models vosk_or_spike_code wake_marker wake_bundle wake_core wake_code"
 
 echo "Checked $app ($mode): ${#binaries[@]} binaries"
 for name in $all_signs vosk_code spike_code; do
