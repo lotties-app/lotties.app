@@ -13,16 +13,18 @@ final class WakeMachineTests: XCTestCase {
         openApp: "Não consegui anotar agora. Abra o aplicativo.", checkInApp: "Confira no aplicativo se foi anotado.")
 
     private let t0: Int64 = 1_764_561_000_000
-    private var ids = 0
     private let entry = QueueStoreTests.entry(1)
     private let id = QueueStoreTests.id(1)
 
+    /// A listening machine. Each machine numbers its own utterances from 1 (upper case, as Swift's uuidString), so a
+    /// machine's first command is always `id`, its second `id(2)`, whatever other machines the test made.
     private func machine(listenOnly: Bool = false, night: Bool = false, voice: Bool = true) -> WakeMachine {
+        var made = 0
         let machine = WakeMachine(
             settings: Self.settings, listenOnly: listenOnly, night: night, voice: voice,
-            newId: { [unowned self] in
-                self.ids += 1
-                return QueueStoreTests.id(self.ids).uppercased()
+            newId: {
+                made += 1
+                return QueueStoreTests.id(made).uppercased()
             })
         _ = machine.start(now: t0, limit: .until(ms: 2 * SessionRules.hourMs))
         _ = machine.ready(now: t0)
