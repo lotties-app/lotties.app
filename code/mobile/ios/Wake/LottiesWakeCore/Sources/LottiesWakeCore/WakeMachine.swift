@@ -107,6 +107,7 @@ public enum MachineEffect: Equatable {
     case beginConfirm
     /// The person's pause: the microphone is closed and the audio session released.
     case releaseMicrophone
+    /// Open the audio session and the engine again; `audioResumed` or `resumeFailed` follows.
     case acquireMicrophone
     /// The session is over: release everything, write the last state.
     case stop(StopReason)
@@ -168,6 +169,8 @@ public final class WakeMachine {
     private var confirmAt: Int64 = 0
     private var after: After = .listen
     private var soundSinceSpot = false
+    /// The microphone was asked for (`acquireMicrophone`) and its answer has not come yet.
+    private var acquiring = false
 
     public init(settings: MachineSettings, listenOnly: Bool, night: Bool, voice: Bool, newId: @escaping () -> String) {
         self.settings = settings
@@ -359,7 +362,7 @@ public final class WakeMachine {
         if isRunning, let end = sessionEndsAt, now >= end { return stop(now: now, reason: .limit) }
         switch phase {
         case .paused:
-            if pauseReason == .user, let until = pausedUntil, now >= until, appActive { return resumeListening(now) }
+            if pauseReason == .user, let until = pausedUntil, now >= until, appActive { return acquire() }
             return []
         case .wakeHeard:
             return wakeTick(now)
@@ -418,21 +421,30 @@ public final class WakeMachine {
 
     // MARK: - Pauses and interruptions
 
-    /// The person's pause (the app, or by voice): the microphone closes for `pauseMinutes`.
+    /// The person's pause (the app, or by voice): the microphone closes for `pauseMinutes`. Honoured in any running
+    /// phase, the start included (D8): a session paused while it starts opens the microphone only at Resume.
     public func pause(now: Int64) -> [MachineEffect] {
-        guard isRunning, phase != .starting else { return [] }
+        guard isRunning else { return [] }
         if phase == .paused && pauseReason == .user { return [] }
         currentId = nil
         after = .listen
+        acquiring = false
         pauseReason = .user
         pausedUntil = now + Int64(settings.pauseMinutes) * SessionRules.minuteMs
+        resumeTries = 0
         return [.releaseMicrophone] + enter(.paused, now, keepPause: true)
     }
 
-    /// Resume tapped (the app is in front).
+    /// Resume tapped (the app is in front): the microphone is asked for; `audioResumed` or `resumeFailed` follows.
     public func resume(now: Int64) -> [MachineEffect] {
         guard phase == .paused, pauseReason == .user else { return [] }
-        return resumeListening(now)
+        return acquire()
+    }
+
+    private func acquire() -> [MachineEffect] {
+        guard !acquiring else { return [] }
+        acquiring = true
+        return [.acquireMicrophone]
     }
 
     /// A call, Siri, an alarm or another app took the audio: everything in progress is dropped (nothing appended).
@@ -443,20 +455,27 @@ public final class WakeMachine {
         pauseReason = .interrupted
         pausedUntil = nil
         resumeTries = 0
+        acquiring = false
         // The engine stops: nothing of ours plays into the next listening.
         soundSinceSpot = false
         return [.mute] + enter(.paused, now, keepPause: true)
     }
 
-    /// The audio session and the engine run again after an interruption.
+    /// The audio session and the engine run again: after an interruption, or after the person's pause.
     public func audioResumed(now: Int64) -> [MachineEffect] {
-        guard phase == .paused, pauseReason == .interrupted else { return [] }
+        guard phase == .paused else { return [] }
+        acquiring = false
         return listen(now)
     }
 
-    /// A try to resume failed (`!int` in the background is common): listening stays paused until the app is opened.
+    /// A try to resume failed (another app holds the audio; `!int` in the background is common): the session stays
+    /// paused (D8), as interrupted, with the tries counted in the status; the next trigger (the app active, a route
+    /// change, an interruption's end, Resume) tries again. Never a stop.
     public func resumeFailed() -> [MachineEffect] {
-        guard phase == .paused, pauseReason == .interrupted else { return [] }
+        guard phase == .paused else { return [] }
+        acquiring = false
+        pauseReason = .interrupted
+        pausedUntil = nil
         resumeTries += 1
         return [.stateChanged]
     }
@@ -490,10 +509,6 @@ public final class WakeMachine {
         let spoken = night || !voice || trimmed.isEmpty ? nil : text
         soundSinceSpot = true
         return [.mute, .say(text: spoken, toneBefore: toneBefore, toneAfter: toneAfter)] + enter(.answering, now)
-    }
-
-    private func resumeListening(_ now: Int64) -> [MachineEffect] {
-        [.acquireMicrophone] + listen(now)
     }
 
     private func listen(_ now: Int64) -> [MachineEffect] {
