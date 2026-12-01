@@ -281,7 +281,7 @@ rules on the phone, screen locked too); the command waits on the phone and is lo
 against the log first; a command that can no longer be logged as said goes to "Voice commands not logged" / "Comandos de
 voz não anotados". **"Ask before logging"** ("Perguntar antes de anotar", both platforms, on by default): every command
 asks for a yes; with it off, the rules above apply. After a question the iPhone gives a double beep: answer **after** it
-(an answer that starts with the beep counts as none). The phone's own speaker only: AirPods and other Bluetooth headsets
+(an answer said over the beep, or right as it ends, is not taken). The phone's own speaker only: AirPods and other Bluetooth headsets
 are not supported yet. Tones only (night) or no offline voice: with "Ask before logging" on, nothing is logged. A call,
 Siri or an alarm pauses listening; it may come back only when Lotties is opened. No guided test or listen-only mode on
 the iPhone. "lótis, acaba de dormir" / "Lotties, she just fell asleep" are statements, so they always ask first.
