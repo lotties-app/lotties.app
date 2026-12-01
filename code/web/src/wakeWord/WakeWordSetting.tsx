@@ -126,8 +126,12 @@ function Controls({
 function confirmDescriptionKey(
   on: boolean,
   ios: boolean,
-): `wakeWord.settings.${'confirmEveryWriteOff' | 'confirmEveryWriteOnIos' | 'confirmEveryWriteOn'}` {
-  if (!on) return 'wakeWord.settings.confirmEveryWriteOff';
+): `wakeWord.settings.confirmEveryWrite${'Off' | 'OffIos' | 'On' | 'OnIos'}` {
+  // iOS: while Lotties is not on the screen a command enters the log when it is opened (design 51 D1).
+  if (!on)
+    return ios
+      ? 'wakeWord.settings.confirmEveryWriteOffIos'
+      : 'wakeWord.settings.confirmEveryWriteOff';
   return ios ? 'wakeWord.settings.confirmEveryWriteOnIos' : 'wakeWord.settings.confirmEveryWriteOn';
 }
 

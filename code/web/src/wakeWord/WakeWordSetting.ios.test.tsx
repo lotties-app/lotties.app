@@ -15,6 +15,7 @@ import { THEME_STORAGE_KEY } from '../theme/themeStorage';
 import { FakeIosWakePlatform, FakeWakePlatform } from './fakeWakePlatform';
 import HandsFreeWakeHost from './HandsFreeWakeHost';
 import { addLockedResults, readLockedResults } from './lockedResults';
+import { settleWakeQueue } from './iosQueueHost';
 import { resetDrainFailures } from './queueDrain';
 import { wakeAccountKey } from './wakeHost';
 import { stopWakeWordAtSignOut } from './wakeSignOut';
@@ -29,7 +30,7 @@ import WakeWordSetting from './WakeWordSetting';
 /*
  * The wake word screens inside the iOS app (docs/design/51-wake-word.md section 17, P3) with a fake iOS service: the
  * iOS explainer, no notifications row, model or battery guide, "Ask before logging" (D6, default on, both platforms),
- * the night warning, the tones-only line, "Said while the phone was locked" and its notice, the start that writes the
+ * the night warning, the tones-only line, "Voice commands not logged" and its notice, the start that writes the
  * snapshot first, opt-out and sign-out on iOS, and axe in light, dark and night, en and pt-BR.
  */
 
@@ -128,6 +129,10 @@ describe('Listen for “Lotties” on the iPhone', () => {
     expect(dialog.textContent).toContain('answer after the beep');
     expect(dialog.textContent).toContain('nothing is downloaded');
     expect(dialog.textContent).not.toContain('notification');
+    // M4: a queued command is checked against the log when Lotties opens: logged, or listed as not logged.
+    expect(dialog.textContent).toContain('listed as not logged with the reason');
+    expect(dialog.textContent).not.toContain('which then logs it');
+    expect(dialog.textContent).not.toContain('right away');
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /listens all the time/ }));
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /tell the people at home/ }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Turn on' }));
@@ -146,7 +151,9 @@ describe('Listen for “Lotties” on the iPhone', () => {
     expect(screen.queryByText(/Speech model/)).toBeNull();
     expect(screen.queryByText('Battery')).toBeNull();
     expect(screen.queryByRole('switch', { name: /Listen only/ })).toBeNull();
-    expect(screen.getByText(/deletes what it kept on this phone/)).toBeTruthy();
+    expect(screen.getByText(/deletes what it kept on this phone/).textContent).toContain(
+      'the choices made here',
+    );
   });
 
   it('asks before logging by default, says to answer after the beep, and saves the choice', async () => {
@@ -160,7 +167,9 @@ describe('Listen for “Lotties” on the iPhone', () => {
     expect(policy.compareDocumentPosition(night) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(policy);
     expect(readWakeSettings(key).confirmEveryWrite).toBe(false);
-    expect(policy.textContent).toContain('Clear commands are logged right away');
+    // iOS (M4): never "logged right away" without saying when it enters the log on this phone.
+    expect(policy.textContent).not.toContain('right away');
+    expect(policy.textContent).toContain('they enter the log when you open it');
     // The snapshot carries the policy (native reads it at the next command).
     await waitFor(() =>
       expect(ios().snapshots[ios().snapshots.length - 1]?.snapshot.confirmEveryWrite).toBe(false),
@@ -234,7 +243,7 @@ describe('Listen for “Lotties” on the iPhone', () => {
   });
 });
 
-describe('Said while the phone was locked', () => {
+describe('Voice commands not logged', () => {
   it('renders nothing without rows', async () => {
     optedIn();
     renderScreens();
@@ -247,7 +256,7 @@ describe('Said while the phone was locked', () => {
     addLockedResults(key, ROWS(new Date(2026, 10, 30, 3, 12).getTime()));
     renderScreens();
     const list = await screen.findByTestId('wake-locked');
-    expect(within(list).getByText('Said while the phone was locked')).toBeTruthy();
+    expect(within(list).getByText('Voice commands not logged')).toBeTruthy();
     expect(within(list).getByText(/not written to the log/)).toBeTruthy();
     expect(within(list).getByText('Diaper, wet')).toBeTruthy();
     expect(within(list).getByText('Bottle 120 ml, formula')).toBeTruthy();
@@ -300,6 +309,20 @@ describe('Said while the phone was locked', () => {
 });
 
 describe('sign-out on iOS', () => {
+  it('opening the sign-out stops listening quietly (the count first settles the queue): no notice, no state line', async () => {
+    optedIn();
+    renderScreens();
+    await screen.findByTestId('wake-word-settings');
+    act(() => fake.running(key, 'en'));
+    await screen.findByTestId('wake-status');
+    await act(async () => settleWakeQueue());
+    expect(fake.stops).toEqual(['user']);
+    await waitFor(() => expect(screen.queryByTestId('wake-status')).toBeNull());
+    expect(screen.queryByTestId('wake-stop-notice')).toBeNull();
+    // She cancelled: Start is there again.
+    expect(screen.getByRole('button', { name: 'Start listening' })).toBeTruthy();
+  });
+
   it('stops, deletes this account folder, then the last state', async () => {
     await stopWakeWordAtSignOut(db.name);
     expect(fake.calls).toEqual(['stop signed_out', `clearAccount ${key}`, 'deleteModel']);
@@ -357,9 +380,7 @@ describe('accessibility (axe)', () => {
         await screen.findByTestId('wake-locked');
         expect(
           screen.getByText(
-            locale === 'pt-BR'
-              ? 'Ditos com o telefone bloqueado'
-              : 'Said while the phone was locked',
+            locale === 'pt-BR' ? 'Comandos de voz não anotados' : 'Voice commands not logged',
           ),
         ).toBeTruthy();
         expect(await violations()).toEqual([]);

@@ -8,8 +8,9 @@
       "confirmEveryWriteOn": "The phone repeats what it understood and logs only after your “yes”.",
       "confirmEveryWriteOnIos": "The phone repeats what it understood and logs only after your “yes”. Answer after the beep.",
       "confirmEveryWriteOff": "Clear commands are logged right away and the phone says what it logged. Anything doubtful is still asked.",
+      "confirmEveryWriteOffIos": "Clear commands are taken without a question and the phone says what it logged; while Lotties is not on the screen, they enter the log when you open it. Anything doubtful is still asked.",
       "nightAskWarning": "With “Ask before logging” on, tones-only mode logs nothing: the question has to be spoken.",
-      "turnOffNoteIos": "Stops listening and deletes what it kept on this phone: the copy of recent entries and the list of commands not logged.",
+      "turnOffNoteIos": "Stops listening and deletes what it kept on this phone: the copy of recent entries, the list of voice commands not logged and the choices made here.",
       "on": "On for this account on this phone.",
       "language": "Language of the listening",
       "languageApp": "Same as the app ({{language}})",
@@ -84,9 +85,9 @@
       "pointsIos": {
         "experimental": "Experimental, in a test version of the iPhone app.",
         "always": "While it is on, the microphone stays on, screen locked included, until you stop it, pause it or the time you chose ends. The iPhone shows its microphone indicator the whole time.",
-        "onPhone": "The sound is analysed inside the Lotties app on this phone to notice “{{word}}” and then the command. Nothing is recorded, stored or sent, and the recognised text is dropped at once. So that it can answer with the screen locked, a copy of the selected baby's recent entries is kept in a file on this phone, and an understood command (its kind and values, never the words) waits in a file until you open Lotties, which then logs it. Both are deleted when you turn this off or sign out.",
+        "onPhone": "The sound is analysed inside the Lotties app on this phone to notice “{{word}}” and then the command. Nothing is recorded, stored or sent, and the recognised text is dropped at once. So that it can answer with the screen locked, a copy of the selected baby's recent entries is kept in a file on this phone, and an understood command (its kind and values, never the words) waits in a file until Lotties is open on the screen. Lotties then checks it against the log: it is logged, or listed as not logged with the reason. Both files are deleted when you turn this off or sign out.",
         "anyone": "Anyone near the phone is heard and can give a command, and so can the TV. Entries are marked as made by hands-free.",
-        "logs": "By default it repeats what it understood and logs only after you say “{{yes}}”: answer after the beep. You can turn that off: then clear commands are logged at once, and some (undo, a timer someone else started, an unusual amount) still ask first. It never logs a medicine.",
+        "logs": "By default it repeats what it understood and takes it only after you say “{{yes}}”: answer after the beep. You can turn that off: then clear commands are taken without a question, and some (undo, a timer someone else started, an unusual amount) still ask first. While Lotties is not on the screen, what it took enters the log when you open Lotties. It never logs a medicine.",
         "model": "The speech models are part of this version of the app: nothing is downloaded.",
         "stop": "Stop it in the app or by saying “{{word}}, {{stopPhrase}}”."
       },
@@ -165,8 +166,8 @@
       "model_problem": "The speech model in this version of the app has a problem."
     },
     "locked": {
-      "title": "Said while the phone was locked",
-      "note": "These commands were understood by the phone but not written to the log.",
+      "title": "Voice commands not logged",
+      "note": "The phone understood these commands, with the screen locked or not, but they were not written to the log. They stay here until you dismiss them.",
       "when": "{{date}}, {{time}}",
       "detail": "{{when}}: {{reason}}",
       "reason": {

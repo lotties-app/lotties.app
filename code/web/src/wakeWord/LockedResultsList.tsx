@@ -21,7 +21,7 @@ import {
 import type { WakeController } from './wakeController';
 
 /*
- * "Said while the phone was locked" (docs/design/51-wake-word.md section 17, D5): the iOS drain's rows of this account
+ * "Voice commands not logged" (docs/design/51-wake-word.md section 17, D5): the iOS drain's rows of this account
  * (lockedResults.ts: every drained command that was not written, with its spoken moment, the parsed command and why),
  * in the wake word settings under the status line, only when there are rows. What was said is rebuilt from the parsed
  * command with the app's words for commands (voiceLab.command.*) in the person's units, never from speech. Each row can
