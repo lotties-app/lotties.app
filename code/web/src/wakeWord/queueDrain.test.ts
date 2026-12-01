@@ -621,7 +621,7 @@ describe('fix round 1, item 1: the drain writes only what the person was told (e
     expect((await db.events.get(ID(1)))?.deletedAt).not.toBeNull();
   });
 
-  it('timer_paused / timer_resumed: another phone paused and resumed meanwhile (other counts): changed; untouched: written', async () => {
+  it('timer_paused: written over another phone earlier pause and resume (the pause changes only its own members); timer_resumed: another phone paused again meanwhile (another paused time): changed; untouched: written', async () => {
     const nap = await createEvent(
       db,
       {
@@ -644,8 +644,12 @@ describe('fix round 1, item 1: the drain writes only what the person was told (e
       await pauseTimer(db, nap.id, { now: () => new Date(before(30)) });
       await resumeTimer(db, nap.id, { now: () => new Date(before(20)) });
     });
-    expect(result).toMatchObject({ written: 0, listed: 1 });
-    expect((await drained([pause(2)])).result).toEqual(writtenOnce);
+    expect(result).toEqual(writtenOnce);
+    // The other phone's paused time is kept; the pause starts at the spoken moment.
+    expect((await db.events.get(nap.id))?.payload).toMatchObject({
+      paused_seconds: 600,
+      paused_at: iso(before(5)),
+    });
     const resume = (n: number) =>
       spoken(
         n,
@@ -804,6 +808,110 @@ describe('fix round 1, item 3: no stale row for an entry written later', () => {
     ]);
     queue.entries = [diaper];
     expect(await drain(queue, key, DAY + MIN)).toEqual({ written: 0, listed: 0, remaining: 0 });
+    expect(readLockedResults(key)).toEqual([]);
+  });
+});
+
+describe("fix round 2: another phone's edit the command never reads or told never blocks it, and is kept", () => {
+  type Kind = 'sleep' | 'nursing' | 'bottle';
+  const START: Record<Kind, { typeId: string; payload: BabyEvent['payload'] }> = {
+    sleep: { typeId: SLEEP_TYPE.id, payload: { kind: 'night', via: 'handsfree' } },
+    nursing: {
+      typeId: FEEDING_TYPE.id,
+      payload: { method: 'breast', side: 'left', side_since: '', via: 'handsfree' },
+    },
+    bottle: {
+      typeId: FEEDING_TYPE.id,
+      payload: { method: 'bottle', amount_ml: 150, via: 'handsfree' },
+    },
+  };
+  /** The other phone's change: a place, the family's words and (for a sleep) the kind, before the spoken moment. */
+  const EDIT: Record<Kind, BabyEvent['payload']> = {
+    sleep: { kind: 'nap', location: 'crib', mood: 'calm' },
+    nursing: { location: 'sofa', mood: 'calm' },
+    bottle: { location: 'car', bottle_note: 'warm', mood: 'calm' },
+  };
+
+  async function running(kind: Kind, paused: boolean) {
+    const { typeId, payload } = START[kind];
+    const startedAt = before(120);
+    const created = await createEvent(
+      db,
+      {
+        babyId: BABY_ID,
+        typeId,
+        startedAt: iso(startedAt),
+        endedAt: null,
+        payload: kind === 'nursing' ? { ...payload, side_since: iso(startedAt) } : payload,
+      },
+      { now: () => new Date(startedAt) },
+    );
+    if (paused) await pauseTimer(db, created.id, { now: () => new Date(before(40)) });
+    return created.id;
+  }
+
+  const CASES: [string, Kind, HandsFreeCommand, WakeQueueEntry['preOutcome'], boolean][] = [
+    ['sleep stop ("acordou")', 'sleep', { kind: 'sleep_end' }, 'sleep_ended', false],
+    ['sleep pause', 'sleep', { kind: 'pause', target: 'sleep' }, 'timer_paused', false],
+    ['sleep resume', 'sleep', { kind: 'resume', target: 'sleep' }, 'timer_resumed', true],
+    ['breastfeed stop', 'nursing', { kind: 'nursing_stop' }, 'nursing_stopped', false],
+    ['breastfeed pause', 'nursing', { kind: 'pause', target: 'nursing' }, 'timer_paused', false],
+    ['breastfeed resume', 'nursing', { kind: 'resume', target: 'nursing' }, 'timer_resumed', true],
+    ['timed bottle pause', 'bottle', { kind: 'pause', target: 'bottle' }, 'timer_paused', false],
+    ['timed bottle resume', 'bottle', { kind: 'resume', target: 'bottle' }, 'timer_resumed', true],
+  ];
+
+  it.each(CASES)(
+    "%s: written, the other phone's values kept",
+    async (_, kind, command, preOutcome, paused) => {
+      const id = await running(kind, paused);
+      const asked = {
+        tier: 'B' as const,
+        asked: ['always_ask' as const],
+        confirmedAt: before(5) + 3000,
+      };
+      const { result } = await drained(
+        [spoken(1, 5, command, { preOutcome, target: id, ...asked })],
+        async () => {
+          const stored = await db.events.get(id);
+          await db.events.update(id, {
+            payload: { ...stored?.payload, ...EDIT[kind] },
+            clientUpdatedAt: iso(before(8)),
+            updatedAt: iso(before(8)),
+          });
+        },
+      );
+      expect(result).toEqual(writtenOnce);
+      const after = await db.events.get(id);
+      expect(after?.payload).toMatchObject(EDIT[kind]);
+      expect(after?.clientUpdatedAt).toBe(iso(before(5)));
+    },
+  );
+
+  it('the told length of a sleep still blocks: another phone moved its start (another length): changed', async () => {
+    const id = await running('sleep', false);
+    const { result } = await drained(
+      [spoken(1, 5, { kind: 'sleep_end' }, { target: id })],
+      async () => {
+        await db.events.update(id, { startedAt: iso(before(90)), clientUpdatedAt: iso(before(8)) });
+      },
+    );
+    expect(result).toMatchObject({ written: 0, listed: 1 });
+  });
+
+  it('an entry already written is found written before it is called expired', async () => {
+    const [diaper] = await tell([spoken(1, 5, { kind: 'diaper', diaper: 'wet' })], DAY);
+    expect(
+      (await drainWakeEntry(db, diaper, { accountKey: key, units: 'metric', nowMs: DAY + MIN }))
+        .verdict,
+    ).toBe('written');
+    const queue = new FakeQueue(key);
+    queue.entries = [diaper];
+    expect(await drain(queue, key, DAY + 49 * 60 * MIN)).toEqual({
+      written: 0,
+      listed: 0,
+      remaining: 0,
+    });
     expect(readLockedResults(key)).toEqual([]);
   });
 });

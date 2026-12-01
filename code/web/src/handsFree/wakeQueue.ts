@@ -6,12 +6,13 @@ import {
   type HandsFreeCommand,
   type PauseTarget,
 } from '../voice/commandParser';
-import type {
-  EntryKind,
-  HandsFreeCode,
-  HandsFreeContext,
-  HandsFreePlan,
-  LastWrite,
+import {
+  sameJson,
+  type EntryKind,
+  type HandsFreeCode,
+  type HandsFreeContext,
+  type HandsFreePlan,
+  type LastWrite,
 } from './handsFreeRules';
 import { sha256Hex } from '../session/sha256';
 import {
@@ -57,10 +58,11 @@ export interface WakeQueueEntry {
   /** The event the plan stops, pauses, resumes or deletes; null for a create. Another target at the drain: `changed`. */
   target: string | null;
   /**
-   * The fingerprint of what the phone said and planned to write (`toldOf`: SHA-256 hex of the plan's outcome and writes,
-   * the family's words and the formula's name left out): every value told or derived (side, sleep kind, amount,
-   * content, formula, timed or finished, the entries reached, the pause counts) must be the same at the drain, else
-   * `changed`. Never words: 64 hex digits.
+   * The fingerprint of what the phone said and what the command does (`toldOf`: SHA-256 hex of the outcome, each write's
+   * own changes and the undo slot's move; the family's words and the formula's name left out): every value told or
+   * derived (side, sleep kind, amount, content, formula, timed or finished, the entries reached, a length, a paused
+   * time) must be the same at the drain, else `changed`; members of an entry the command leaves alone never count.
+   * Never words: 64 hex digits.
    */
   told: string;
 }
@@ -270,14 +272,40 @@ function canonical(value: unknown): string {
 }
 
 /**
- * The fingerprint of a plan (design 51 section 17.3.4 `told`): the SHA-256 hex of its outcome, its writes and what it
- * remembers, in canonical JSON without the family's words or the formula's name. The plan on the snapshot and the
- * plan on the real data give the same fingerprint exactly when they say and write the same thing (planningSlice.ts
- * keeps everything else the rules read), so the drain writes only what the person was told.
+ * What one write of a plan does, for the fingerprint: a create with its whole payload; a stop, pause or resume with its
+ * target, its end and only the payload members it adds, changes (new value) or removes (null), compared with the
+ * target as stored (`events`); a delete with its target. The rest of the target's payload is untouched: another
+ * phone's value there (a place, a note's kind it never reads) never blocks the command, and the write keeps it.
  */
-export function toldOf(plan: WakePlan): string {
+function writeDone(write: WakePlan['writes'][number], events: readonly BabyEvent[]): unknown {
+  if (write.op === 'create' || write.op === 'delete') return write;
+  const stored = events.find((event) => event.id === write.id)?.payload ?? {};
+  const changed: Record<string, unknown> = {};
+  for (const key of new Set([...Object.keys(stored), ...Object.keys(write.payload)])) {
+    const before = Object.hasOwn(stored, key) ? stored[key] : undefined;
+    const after = Object.hasOwn(write.payload, key) ? write.payload[key] : undefined;
+    if (!sameJson(before, after)) changed[key] = after === undefined ? null : after;
+  }
+  return write.op === 'stop'
+    ? { op: write.op, id: write.id, endedAt: write.endedAt, changed }
+    : { op: write.op, id: write.id, updatedVia: write.updatedVia, changed };
+}
+
+/**
+ * The fingerprint of a plan (design 51 section 17.3.4 `told`): the SHA-256 hex, in canonical JSON without the family's
+ * words or the formula's name, of what the phone said (the outcome: amounts, sides, the sleep kind, minutes, the
+ * timer...), what each write does (`writeDone`: whole creates, the members a stop, pause or resume changes, the entry
+ * an undo deletes) and how the undo slot moves. `events` are the entries the plan was made on (the targets as stored).
+ * The plan on the snapshot and on the real data give the same fingerprint exactly when they say and do the same
+ * thing, so the drain writes only what the person was told, and nothing it never read stops it.
+ */
+export function toldOf(plan: WakePlan, events: readonly BabyEvent[]): string {
   return sha256Hex(
-    canonical({ outcome: plan.outcome, writes: plan.writes, remember: plan.remember }),
+    canonical({
+      outcome: plan.outcome,
+      writes: plan.writes.map((write) => writeDone(write, events)),
+      remember: plan.remember,
+    }),
   );
 }
 
@@ -349,7 +377,9 @@ export function drainCheck(
   context: Pick<HandsFreeContext, 'baby' | 'events'>,
 ): DrainCheck {
   if (plan.writes.length === 0 || plan.outcome.code !== entry.preOutcome) return 'changed';
-  if (planTarget(plan) !== entry.target || toldOf(plan) !== entry.told) return 'changed';
+  if (planTarget(plan) !== entry.target || toldOf(plan, context.events) !== entry.told) {
+    return 'changed';
+  }
   const tier = wakeTier(plan, context, { noisy: false, amountsAgree: true, checkTwins: true });
   if (
     tier.tier === 'B' &&

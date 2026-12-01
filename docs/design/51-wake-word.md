@@ -2316,11 +2316,17 @@ Shared TypeScript of 17.4 P1, on `feat/ios-wake-p1`. What differs from or adds t
 
 - **Queue entry, strict.** Every member of 17.3.4 is required. Tier A: `asked: []`, `confirmedAt: null`; tier B:
   `asked` non-empty (known `TierReason`s, each once) and a `confirmedAt` within 60 s. New member **`told`**: the
-  SHA-256 hex (64 digits) of the plan's outcome, writes and `remember` in canonical JSON (members sorted, the family's
-  words and `formula_name` left out; `wakeQueue.ts` `toldOf`, pure SHA-256 of `session/sha256.ts`, no `TextEncoder`).
-  The core fills it at speak time (and after a "sim"); the drain writes only when the plan on the real data has the
-  same fingerprint, so nothing is written that the person was not told (a side, a sleep kind, a formula, a timed
-  bottle, a pause count...). The predicate stays one (`drainCheck`), shared by the drain and `projectQueue`; it never
+  SHA-256 hex (64 digits), in canonical JSON (members sorted, the family's words and `formula_name` left out;
+  `wakeQueue.ts` `toldOf(plan, events)`, pure SHA-256 of `session/sha256.ts`, no `TextEncoder`), of what was said (the
+  whole outcome: every spoken sentence is made from it), what each write does (a create with its whole payload; a
+  stop, pause or resume with its target, `endedAt` or `updatedVia`, and only the payload members it adds, changes
+  (new value) or removes, compared with the target as stored; a delete with its target) and how the undo slot moves
+  (fix round 2: never the untouched rest of an existing entry, so another phone's place, note or unread kind never
+  blocks "acordou", and the write keeps them; what the command derives from the stored payload, pause times, seconds,
+  sides, stays covered because it changes members; an undo of an edited entry is refused by the undo rules). The core
+  fills it at speak time (and after a "sim"); the drain writes only when the plan on the real data has the same
+  fingerprint, so nothing is written that the person was not told (a side, a sleep kind, a formula, a timed bottle, a
+  length, a paused time...). The predicate stays one (`drainCheck`), shared by the drain and `projectQueue`; it never
   reads the policy. Only codes, numbers, ids and times enter the fingerprint; the file holds only its hex.
 - **Readers.** `wakeSnapshotOf`, `wakeQueueFileOf`, the file types and `toldOf` are in `handsFree/wakeQueue.ts`,
   `planningSliceOf` in `planningSlice.ts`: `handsFree/wakeSnapshot.ts` (`buildWakeSnapshot`) reads the store, so the
@@ -2330,7 +2336,10 @@ Shared TypeScript of 17.4 P1, on `feat/ios-wake-p1`. What differs from or adds t
   drain reads it); `drainWakeQueue` takes an optional `{ now }` and resolves `{written, listed, remaining}`;
   `WakeQueueIo.readQueue` may resolve the file's text or its parsed JSON; a file that is not this account's queue is
   not read, written or acknowledged (zeros). `drainWakeEntry` gives `changed` for a spoken moment more than 5 minutes
-  ahead of the page's clock. The drain's inputs are the snapshot's: the same reads (events, types, formulas, "Time
+  ahead of the page's clock, and decides `expired` itself (`maxAgeMs`, 48 h from the drain) only after its replay
+  checks, so an entry written before is never listed as expired. Not done (it could hide a command that was really not
+  written): recognising a stop, pause, resume or undo written before a crash once the person has edited its target
+  again (it is listed `changed`; never written twice). The drain's inputs are the snapshot's: the same reads (events, types, formulas, "Time
   bottle feedings", the undo slot); units never change a plan.
 - **Rows.** Rows are stored before the acknowledgement; a written or replayed id removes any earlier row of its own
   (an acknowledgement that failed); one row per id.

@@ -365,9 +365,16 @@ export async function writeWake(
 
 /* ---------- the iOS queue's drain (docs/design/51-wake-word.md section 17, D5) ---------- */
 
-/** What the drain did with one queued entry (wakeWord/queueDrain.ts adds `expired`, `failed`, `unreadable`). */
+/** What the drain did with one queued entry (wakeWord/queueDrain.ts adds `failed`, `unreadable`). */
 export type DrainVerdict =
-  'written' | 'replayed' | 'changed' | 'needs_confirmation' | 'duplicate' | 'not_allowed';
+  | 'written'
+  | 'replayed'
+  | 'changed'
+  | 'needs_confirmation'
+  | 'duplicate'
+  | 'not_allowed'
+  /** Spoken longer ago than `maxAgeMs` and not written before: never written now. */
+  | 'expired';
 
 const spokenIso = (spokenAt: number) => new Date(spokenAt).toISOString();
 
@@ -391,7 +398,7 @@ class DrainStop extends Error {
 export async function drainWakeEntry(
   db: BabyRoutineDb,
   entry: WakeQueueEntry,
-  context: { accountKey: string; units: UnitSystem; nowMs?: number },
+  context: { accountKey: string; units: UnitSystem; nowMs?: number; maxAgeMs?: number },
 ): Promise<{ verdict: DrainVerdict; outcome: HandsFreeOutcome | null }> {
   if (entry.account !== context.accountKey) return { verdict: 'not_allowed', outcome: null };
   if (await db.events.get(entry.id)) return { verdict: 'replayed', outcome: null };
@@ -402,7 +409,11 @@ export async function drainWakeEntry(
   if (reached && (reached.clientUpdatedAt ?? reached.updatedAt) === spokenIso(entry.spokenAt)) {
     return { verdict: 'replayed', outcome: null };
   }
-  const moment = spokenMoment(entry.spokenAt, context.nowMs ?? Date.now());
+  const nowMs = context.nowMs ?? Date.now();
+  if (context.maxAgeMs !== undefined && nowMs - entry.spokenAt > context.maxAgeMs) {
+    return { verdict: 'expired', outcome: null };
+  }
+  const moment = spokenMoment(entry.spokenAt, nowMs);
   if (!moment) return { verdict: 'changed', outcome: null };
   const baby = await db.babies.get(entry.babyId);
   if (!baby || !canLog(baby)) return { verdict: 'not_allowed', outcome: null };

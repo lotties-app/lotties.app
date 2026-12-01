@@ -323,8 +323,9 @@ export function withTold(
 ): WakeQueueEntry[] {
   const done: WakeQueueEntry[] = [];
   for (const queued of [...entries].sort((a, b) => a.spokenAt - b.spokenAt)) {
-    const plan = planOnSlice(queued.command, projectQueue(slice, done), new Date(queued.spokenAt));
-    done.push(queued.told ? queued : { ...queued, told: toldOf(plan) });
+    const projected = projectQueue(slice, done);
+    const plan = planOnSlice(queued.command, projected, new Date(queued.spokenAt));
+    done.push(queued.told ? queued : { ...queued, told: toldOf(plan, projected.events) });
   }
   return entries.map((queued) => done.find((d) => d.id === queued.id) as WakeQueueEntry);
 }

@@ -467,15 +467,55 @@ describe('fix round 1: toldOf, the fingerprint of what the phone said and planne
     });
     const base = toldOf(
       plan({ method: 'bottle', amount_ml: 120, formula_id: 'f1', formula_name: 'A' }),
+      [],
     );
     expect(base).toMatch(/^[0-9a-f]{64}$/);
     expect(
       toldOf(
         plan({ formula_name: 'B', amount_ml: 120, method: 'bottle', formula_id: 'f1', mood: 'x' }),
+        [],
       ),
     ).toBe(base);
     expect(
-      toldOf(plan({ method: 'bottle', amount_ml: 120, formula_id: 'f2', formula_name: 'A' })),
+      toldOf(plan({ method: 'bottle', amount_ml: 120, formula_id: 'f2', formula_name: 'A' }), []),
     ).not.toBe(base);
+  });
+});
+
+describe('fix round 2: a stop, pause or resume is fingerprinted by what it changes, never by untouched members', () => {
+  const stored = (payload: Record<string, unknown>) =>
+    entry(SLEEP_TYPE.id, new Date(NOW.getTime() - 120 * MIN), { id: 'e-sleep' }, payload);
+  const stop = (payload: Record<string, unknown>) => ({
+    outcome: { code: 'sleep_ended' as const, at: 'x', minutes: 120 },
+    writes: [{ op: 'stop' as const, id: 'e-sleep', endedAt: 'x', payload }],
+    remember: 'stopped' as const,
+  });
+
+  it('ignores a member another phone set that the command leaves as it is', () => {
+    const told = toldOf(stop({ kind: 'night', updated_via: 'handsfree' }), [
+      stored({ kind: 'night' }),
+    ]);
+    expect(
+      toldOf(stop({ kind: 'night', location: 'crib', updated_via: 'handsfree' }), [
+        stored({ kind: 'night', location: 'crib' }),
+      ]),
+    ).toBe(told);
+    expect(toldOf(stop({ kind: 'nap', updated_via: 'handsfree' }), [stored({ kind: 'nap' })])).toBe(
+      told,
+    );
+  });
+
+  it('keeps every member the command adds, changes or removes, with its new value', () => {
+    const before = stored({ kind: 'nap', paused_at: 'p', paused_seconds: 60 });
+    const told = toldOf(stop({ kind: 'nap', paused_seconds: 300 }), [before]);
+    expect(toldOf(stop({ kind: 'nap', paused_seconds: 360 }), [before])).not.toBe(told);
+    expect(toldOf(stop({ kind: 'nap', paused_seconds: 300, paused_at: 'p' }), [before])).not.toBe(
+      told,
+    );
+    expect(
+      toldOf(stop({ kind: 'nap', paused_seconds: 300 }), [
+        { ...before, payload: { kind: 'nap', paused_seconds: 60 } },
+      ]),
+    ).not.toBe(told);
   });
 });

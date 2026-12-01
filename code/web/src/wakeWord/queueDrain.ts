@@ -31,7 +31,7 @@ export interface WakeQueueIo {
   ackQueue(accountKey: string, ids: string[]): Promise<number>;
 }
 
-export type QueueVerdict = DrainVerdict | 'expired' | 'failed' | 'unreadable';
+export type QueueVerdict = DrainVerdict | 'failed' | 'unreadable';
 
 /** An entry spoken longer ago than this is not written (`expired`). */
 export const DRAIN_MAX_AGE_MS = 48 * 60 * 60_000;
@@ -110,11 +110,11 @@ async function drainOnce(
     let verdict: QueueVerdict;
     if (drained.has(entry.id)) {
       verdict = 'replayed';
-    } else if (nowMs() - entry.spokenAt > DRAIN_MAX_AGE_MS) {
-      verdict = 'expired';
     } else {
       try {
-        verdict = (await drainWakeEntry(db, entry, { accountKey, units, nowMs: nowMs() })).verdict;
+        // The runner finds an entry already written before it calls one expired (fix round 2).
+        const context = { accountKey, units, nowMs: nowMs(), maxAgeMs: DRAIN_MAX_AGE_MS };
+        verdict = (await drainWakeEntry(db, entry, context)).verdict;
         failures.delete(entry.id);
       } catch {
         const count = (failures.get(entry.id) ?? 0) + 1;
