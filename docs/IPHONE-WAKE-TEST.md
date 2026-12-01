@@ -7,10 +7,11 @@ docs/design/51-wake-word.md, seção 15.
 reconhecedor Vosk ouve "lótis" (e "lotties" em inglês) e comandos curtos; ele continua ouvindo com a tela bloqueada; o
 que acontece depois de uma ligação, da Siri, de um alarme ou de outro app de áudio.
 
-**O que ela nunca faz.** Não registra nada (nenhuma mamadeira, fralda ou dado do bebê), não envia nada ao servidor, não
-grava áudio. O que ela ouve depois da palavra aparece só na tela e some ao fechar a tela. No iPhone fica só um registro
-de horários e códigos (sem nada do que foi dito), que você pode apagar. O texto ouvido só entra no relatório do **teste
-guiado** se você ligar a opção "Incluir no relatório o texto reconhecido" (veja abaixo).
+**O que ela nunca faz.** Não registra nada (nenhuma mamadeira, fralda ou dado do bebê) e não envia nada ao servidor. O
+que ela ouve depois da palavra aparece só na tela e some ao fechar a tela. No iPhone fica um registro de horários e
+códigos (sem nada do que foi dito), que você pode apagar. O texto ouvido só entra no relatório do primeiro **teste
+guiado** se você ligar a opção "Incluir no relatório o texto reconhecido". A exceção é o **teste guiado v2** (versão
+63.4, abaixo): ele grava um áudio curto de cada tentativa e guarda o que entendeu, no iPhone, até você apagar.
 
 **Versão 62.2 em diante.** A 62.1 tinha as palavras antigas do inglês ("lottie's", que não existe no modelo): pelo
 código, em English ela devia parar em "Problema no modelo" com "Fora do modelo: lottie's" e não ouvir nada. A 62.2 tem
@@ -29,7 +30,52 @@ as palavras finais (lottie, lot ease, hey lottie, ask lottie) e o teste guiado c
    ligado, o celular apita baixinho cada vez que ouve a palavra.
 5. Fechar a tela de teste para a escuta. Para usar o resto do app, pare o teste antes.
 
-## Teste guiado (comece por ele)
+## Teste guiado v2 (versão 63.4, comece por ele)
+
+O celular fala cada frase, apita, ouve e segue sozinho: depois de começar, você não toca mais na tela. Uns 7 minutos.
+Ele **grava um áudio curto de cada tentativa** (só a sua voz, depois do bipe) e **sempre guarda o que entendeu**, para
+comparar o que você disse de verdade com o que ele entendeu. Tudo fica no iPhone, dentro do app, até você apagar.
+
+**O celular nunca diz a palavra.** Quando ele disser "diga o nome do app e: fralda de xixi", você diz **"lótis, fralda
+de xixi"** (em English ele diz "say the app's name and: wet diaper" e você diz "lotties, wet diaper"). Diga só as frases
+do teste e nunca o nome de um bebê: o que for dito perto do celular pode ficar no áudio e no relatório.
+
+1. Instale a versão **63.4** pelo TestFlight (ela substitui o Lotties, como antes). Abra o teste: toque e segure o ícone
+   > "Teste da palavra de ativação".
+2. Escolha **Português** no alto. Volume na metade, celular a meio metro, ambiente quieto.
+3. Na seção **Teste guiado v2**, leia o aviso e toque em **Teste guiado v2 (Português)**. Na primeira vez, permita o
+   microfone. Começar apaga o teste v2 anterior e os áudios dele.
+4. **Bloco A (tela aberta, 9 frases).** Para cada frase o celular diz "Frase N. Depois do bipe, diga ..." e a tela
+   mostra a frase exata. Depois do bipe, diga a frase. Em duas frases ele faz em seguida uma pergunta de teste
+   ("Responda sim depois do bipe" ou "Responda não depois do bipe"): espere o bipe e responda **sim** ou **não**, como
+   ele pediu. Se ele não ouvir a palavra, repete a frase uma vez ("Mais uma vez").
+5. **Bloco B (tela bloqueada, 5 frases).** Quando ele disser "Bloqueie a tela agora. O teste continua em 2 minutos",
+   bloqueie com o botão lateral e espere em silêncio. Depois de 2 minutos ele fala as frases com a tela bloqueada: faça
+   igual ao bloco A, sem olhar a tela.
+6. **Bloco C (4 frases que não devem ativar).** Quando ele disser "Pode desbloquear o celular e olhar a tela",
+   desbloqueie e abra o teste. Diga cada frase depois do bipe. Em duas delas ("lotes de terreno" e "a flor de lótus") ele
+   pede para ler a frase da tela, porque o celular não fala essas palavras.
+7. No fim ele diz "Fim do teste" e para de ouvir; a tela **Revisão** abre sozinha (ou toque em **Revisar as
+   tentativas**).
+8. **Revisão.** Em cada tentativa toque em **Ouvir** e marque **Falei isso**, **Falei outra coisa** (e escreva o que
+   falou, sem nomes) ou **Não falei**. Cada marca é salva na hora; dá para revisar depois, mesmo fechando o app.
+9. **Relatório.** Toque em **Ver e compartilhar o relatório** > **Compartilhar**. Ele tem a tabela do teste v2 (o que
+   foi pedido, o que você marcou, a palavra ouvida, o que o celular entendeu e as alternativas, a resposta do sim/não e
+   por que foi aceita ou não, o nome do áudio) e diz se os áudios foram compartilhados. O relatório **não** tem áudio.
+10. **Áudios.** Toque em **Compartilhar os áudios**: sai um `.zip` com um `.wav` por tentativa (o nome bate com a coluna
+    "clip" do relatório). Mande junto com o relatório. Os áudios só saem do celular por esse botão.
+11. **Apagar.** Depois de enviar, toque em **Apagar os áudios e o teste**. Também apaga tudo ao começar um novo teste
+    v2 ou ao remover o app.
+
+Uma ligação ou a Siri no meio: a tentativa daquele momento fica como interrompida e o teste continua sozinho quando a
+escuta voltar. **Encerrar o teste guiado v2** (ou **Parar**, ou fechar a tela) termina o teste; o que já foi feito fica
+salvo.
+
+**Anote (papel ou mensagem):** se ouviu inteira, cortada ou não ouviu cada coisa que o celular falou (principalmente com
+a tela bloqueada); se ouviu os bipes; se algo ativou sem você falar; barulhos por perto (TV, pessoas). Não precisa anotar
+o que você disse: o áudio e a revisão mostram.
+
+## Teste guiado (primeira versão)
 
 O teste guiado mostra uma frase por vez e anota sozinho o que aconteceu. Faça uma vez em Português e uma vez em
 English, com a tela aberta, em silêncio, a meio metro do celular.
@@ -295,8 +341,10 @@ Para cada teste, anote na tabela do fim: a hora, o que você fez e o que a tela 
 
 ## Privacidade
 
-O som é analisado dentro do app, no iPhone, e nunca é gravado nem enviado. Qualquer pessoa perto do celular é ouvida
-enquanto o teste está ligado: avise quem estiver em casa. O indicador laranja do microfone fica aceso enquanto ele
+O som é analisado dentro do app, no iPhone, e nunca é enviado. Só o teste guiado v2 grava áudio: um áudio curto de
+cada tentativa, que fica no iPhone (dentro do app, fora do backup) até você tocar em **Apagar os áudios e o teste**,
+começar outro teste v2 ou remover o app, e só sai do celular se você tocar em **Compartilhar os áudios**. Qualquer pessoa
+perto do celular é ouvida enquanto o teste está ligado: avise quem estiver em casa. O indicador laranja do microfone fica aceso enquanto ele
 ouve. Com "Incluir no relatório o texto reconhecido" ligado, o que alguém disser perto do celular durante uma etapa do
 teste guiado pode aparecer no relatório: leia o relatório antes de compartilhar. O app não envia o relatório: ele só sai
 do celular quando você compartilha ou copia.
