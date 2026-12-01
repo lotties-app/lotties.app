@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } fro
 import { canLog } from '../baby/permissions';
 import { useSelectedBaby } from '../baby/SelectedBabyContext';
 import { readConfig } from '../config/appConfig';
+import { readEndedSession } from '../auth/endedSession';
 import { useConsent } from '../consent/ConsentContext';
+import { currentConsentStatus } from '../consent/consentStatusStore';
 import { useDatabase } from '../db/DatabaseContext';
 import { wakeLanguageFor } from '../handsFree/wakeLanguage';
 import { useLocale } from '../i18n/useLocale';
@@ -25,12 +27,35 @@ import { WakeStatusLine } from './WakeStatusLine';
  * selected baby, the consent and the units, stops the session when the consent is lost, the selected baby's role
  * cannot log, hands-free is switched off or the app's language changes the session language, and shows the state.
  * Inside the iOS app (design 51 section 17) the controller also drains native's queue and keeps the snapshot current;
- * a drain that leaves commands not written shows a notice that opens the wake word settings.
+ * a drain that leaves commands not written shows a notice that opens the wake word settings. When the shell goes away
+ * because the consent is no longer current, listening stops and the iOS snapshot becomes the blocked one; when the
+ * session ended (a refused token), listening stops and the account's wake files stay for its next sign-in.
  */
 export default function HandsFreeWakeHost() {
   const platform = useMemo(() => wakeWordPlatform(), []);
   if (!platform) return null;
   return <WakeHost platform={platform} />;
+}
+
+/** Hosts mounted per account database (a StrictMode remount is not a departure). */
+const mountedHosts = new Map<string, number>();
+
+/**
+ * Why listening must stop now that the shell is gone (design 51 G1, M5): the consent is no longer current (the consent
+ * gate replaced the shell), or the session ended (signed out, a refused token: the landing page shows). Anything else
+ * (a page outside the shell) leaves the session as it is.
+ */
+function leaveReason(databaseName: string): 'consent_required' | 'signed_out' | null {
+  const status = currentConsentStatus();
+  if (status === 'required') return 'consent_required';
+  const ended = readEndedSession();
+  if (
+    status === 'signed-out' ||
+    (ended !== undefined && (ended === null || ended === databaseName))
+  ) {
+    return 'signed_out';
+  }
+  return null;
 }
 
 /** The Lotties web origin the model is downloaded from (the API's origin in the apps, https). */
@@ -60,7 +85,6 @@ function WakeHost({ platform }: { platform: WakeWordPlatform }) {
   // What an utterance reads at the moment it arrives (refs, not props: the host lives across renders).
   const state = useRef<WakeAppState>({ baby: null, consentOk: false, units: system });
   const languageRef = useRef(appLanguage);
-  const consentRequired = useRef(false);
   const recordOptional = useRef(consent.recordOptional);
   useLayoutEffect(() => {
     state.current = {
@@ -69,7 +93,6 @@ function WakeHost({ platform }: { platform: WakeWordPlatform }) {
       units: system,
     };
     languageRef.current = appLanguage;
-    consentRequired.current = consent.status === 'required';
     recordOptional.current = consent.recordOptional;
   });
 
@@ -84,6 +107,7 @@ function WakeHost({ platform }: { platform: WakeWordPlatform }) {
       shell: capacitorShell,
     });
     let gone = false;
+    mountedHosts.set(db.name, (mountedHosts.get(db.name) ?? 0) + 1);
     controller
       .mount()
       .then(() => {
@@ -92,10 +116,16 @@ function WakeHost({ platform }: { platform: WakeWordPlatform }) {
       .catch(() => undefined);
     return () => {
       gone = true;
+      mountedHosts.set(db.name, (mountedHosts.get(db.name) ?? 1) - 1);
       registerWakeController(null);
-      // Leaving the shell because the consent is no longer current stops listening (design 38).
-      if (consentRequired.current && controller.running()) void controller.stop('consent_required');
       void controller.dispose();
+      // Why the shell went away is known only after this commit (the consent gate does not render the host again):
+      // decided once the commit's layout effects ran, and only if no host of this account mounted again (StrictMode).
+      setTimeout(() => {
+        if ((mountedHosts.get(db.name) ?? 0) > 0) return;
+        const reason = leaveReason(db.name);
+        if (reason) void controller.leave(reason);
+      }, 0);
     };
   }, [platform, db]);
 
