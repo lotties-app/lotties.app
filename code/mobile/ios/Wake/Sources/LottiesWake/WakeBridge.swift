@@ -81,7 +81,10 @@ public final class LottiesWakeBridge {
             service.resume()
             return (service.status(), nil)
         case "wakeLastStop":
-            return (service.lastStop(), nil)
+            let stop = await withCheckedContinuation { (continuation: CheckedContinuation<Any, Never>) in
+                service.lastStop { continuation.resume(returning: $0) }
+            }
+            return (stop, nil)
         case "wakeClearLastStop":
             service.clearLastStop()
             return ("ok", nil)

@@ -220,7 +220,7 @@ final class WakeService {
         pending = nil
         session = s
         pageAccountKey = options.accountKey
-        files.writeLastState(s.lastState.encode())
+        saveLastState(s.lastState)
         _ = s.machine.start(now: now, limit: options.limit)
         startTimer()
         publish()
@@ -337,19 +337,39 @@ final class WakeService {
         } else if startToken != nil, language == nil || language == pending?.language {
             stop(.optedOut)
         }
-        if language == nil { files.deleteLastState() }
+        if language == nil {
+            let files = self.files
+            fileQueue.async { files.deleteLastState() }
+        }
     }
 
-    /// `wakeLastStop`: how the last session ended while the app was not running (null for the running one).
-    func lastStop() -> Any {
-        guard let state = LastState.decode(files.readLastState()) else { return NSNull() }
-        if let s = session, s.machine.isRunning, s.id == state.sessionId { return NSNull() }
-        return WakeWire.lastStop(state.lastStop(nowMs: now, uptimeNow: DeviceMeters.uptime))
+    /// `wakeLastStop`: how the last session ended while the app was not running (null for the running one). Read on
+    /// the file queue, after every write sent before it; `done` on the main thread.
+    func lastStop(done: @escaping (Any) -> Void) {
+        let runningId = session.flatMap { $0.machine.isRunning ? $0.id : nil }
+        let files = self.files
+        fileQueue.async {
+            let text = files.readLastState()
+            DispatchQueue.main.async {
+                guard let state = LastState.decode(text) else { return done(NSNull()) }
+                if let runningId, runningId == state.sessionId { return done(NSNull()) }
+                done(WakeWire.lastStop(state.lastStop(nowMs: DeviceMeters.nowMs, uptimeNow: DeviceMeters.uptime)))
+            }
+        }
     }
 
     func clearLastStop() {
         if let s = session, s.machine.isRunning { return }
-        files.deleteLastState()
+        let files = self.files
+        fileQueue.async { files.deleteLastState() }
+    }
+
+    /// Every write and delete of the wake folder goes through `fileQueue`, in order (fix round 1, item 9): an account
+    /// folder deleted there can never race a last-state write and take its temporary file.
+    private func saveLastState(_ state: LastState) {
+        let text = state.encode()
+        let files = self.files
+        fileQueue.async { files.writeLastState(text) }
     }
 
     /// The running session's account key, if any.
@@ -440,7 +460,7 @@ final class WakeService {
         s.stages = nil
         stages?.queue.async { _ = stages }
         s.lastState = s.lastState.stopped(at: now, reason: reason.rawValue)
-        files.writeLastState(s.lastState.encode())
+        saveLastState(s.lastState)
         stopTimerIfIdle()
     }
 
@@ -675,7 +695,7 @@ final class WakeService {
         if time - s.lastBeatAt >= Self.heartbeatMs {
             s.lastBeatAt = time
             s.lastState = s.lastState.beat(at: time, uptime: DeviceMeters.uptime)
-            files.writeLastState(s.lastState.encode())
+            saveLastState(s.lastState)
         }
         if time - s.lastBatteryAt >= Self.batteryCheckMs {
             s.lastBatteryAt = time
