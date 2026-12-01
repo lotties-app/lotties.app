@@ -299,11 +299,50 @@ final class WakeMachineTests: XCTestCase {
         XCTAssertEqual(m.pausedUntil, t0 + 1_000 + 30 * 60_000)
         XCTAssertEqual(m.pause(now: t0 + 2_000), [])
         XCTAssertEqual(m.tick(now: t0 + 1_000 + 30 * 60_000, appActive: false), [])
-        XCTAssertEqual(
-            m.tick(now: t0 + 1_000 + 30 * 60_000, appActive: true),
-            [.acquireMicrophone, .spot(echoGuard: false), .stateChanged])
+        // Due, the app in front: the microphone is asked for once; listening only when it is open again.
+        XCTAssertEqual(m.tick(now: t0 + 1_000 + 30 * 60_000, appActive: true), [.acquireMicrophone])
+        XCTAssertEqual(m.tick(now: t0 + 1_250 + 30 * 60_000, appActive: true), [], "one request at a time")
+        XCTAssertEqual(m.phase, .paused)
+        XCTAssertEqual(m.audioResumed(now: t0 + 1_300 + 30 * 60_000), [.spot(echoGuard: false), .stateChanged])
+        XCTAssertEqual(m.phase, .listening)
         _ = m.pause(now: t0 + 40 * 60_000)
-        XCTAssertEqual(m.resume(now: t0 + 41 * 60_000), [.acquireMicrophone, .spot(echoGuard: false), .stateChanged])
+        XCTAssertEqual(m.resume(now: t0 + 41 * 60_000), [.acquireMicrophone])
+        XCTAssertEqual(m.audioResumed(now: t0 + 41 * 60_000), [.spot(echoGuard: false), .stateChanged])
+    }
+
+    /// D8: a Resume whose microphone cannot be had (another app holds the audio) leaves the session paused, as
+    /// interrupted, with the tries counted; it is never a stop. The next trigger tries again.
+    func testAFailedResumeStaysPausedAndCountsTries() {
+        let m = machine()
+        _ = m.pause(now: t0 + 1_000)
+        XCTAssertEqual(m.resume(now: t0 + 2_000), [.acquireMicrophone])
+        XCTAssertEqual(m.resumeFailed(), [.stateChanged])
+        XCTAssertTrue(m.isRunning)
+        XCTAssertEqual(m.phase, .paused)
+        XCTAssertEqual(m.pauseReason, .interrupted)
+        XCTAssertNil(m.pausedUntil)
+        XCTAssertEqual(m.resumeTries, 1)
+        XCTAssertEqual(m.tick(now: t0 + 60 * 60_000, appActive: true), [], "no timer retries an interruption")
+        XCTAssertEqual(m.resumeFailed(), [.stateChanged])
+        XCTAssertEqual(m.resumeTries, 2)
+        XCTAssertEqual(m.audioResumed(now: t0 + 61 * 60_000), [.spot(echoGuard: false), .stateChanged])
+        XCTAssertEqual(m.phase, .listening)
+        // A new pause counts its own tries.
+        _ = m.pause(now: t0 + 62 * 60_000)
+        XCTAssertEqual(m.resumeTries, 0)
+    }
+
+    /// D8 "any running": a pause sent while the session starts is honoured; the microphone opens only at Resume.
+    func testAPauseWhileStartingIsHonoured() {
+        let m = WakeMachine(settings: Self.settings, listenOnly: false, night: false, voice: true, newId: { "x" })
+        _ = m.start(now: t0, limit: .untilStopped)
+        XCTAssertEqual(m.pause(now: t0 + 100), [.releaseMicrophone, .stateChanged])
+        XCTAssertEqual(m.phase, .paused)
+        XCTAssertEqual(m.ready(now: t0 + 2_000), [], "the model loaded meanwhile: no listening yet")
+        XCTAssertEqual(m.resume(now: t0 + 5_000), [.acquireMicrophone])
+        XCTAssertEqual(m.audioResumed(now: t0 + 5_000), [.spot(echoGuard: false), .stateChanged])
+        XCTAssertEqual(m.phase, .listening)
+        XCTAssertEqual(m.stop(now: t0 + 6_000, reason: .user), [.stateChanged, .stop(.user)])
     }
 
     func testAnInterruptionDropsAQuestionAndNothingIsAppended() {

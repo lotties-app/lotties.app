@@ -220,7 +220,7 @@ final class WakeService {
         pending = nil
         session = s
         pageAccountKey = options.accountKey
-        files.writeLastState(s.lastState.encode())
+        saveLastState(s.lastState)
         _ = s.machine.start(now: now, limit: options.limit)
         startTimer()
         publish()
@@ -228,6 +228,13 @@ final class WakeService {
         let stages = VoskStages(data: data)
         s.stages = stages
         wire(stages, s)
+        // Set before any engine starts (each engine's tap keeps this sink); the stages feed nothing until loaded.
+        s.pipeline.onSamples = { [weak stages] samples in
+            guard let stages else { return }
+            stages.queue.async { stages.feed(samples) }
+        }
+        wire(s.interruptions, s)
+        s.interruptions.start()
         stages.queue.async { [weak self] in
             var missing: [String] = []
             var failed = false
@@ -243,21 +250,20 @@ final class WakeService {
             let missingWords = missing
             let loadFailed = failed
             DispatchQueue.main.async {
-                guard let self, self.session === s, s.machine.phase == .starting else { return }
+                guard let self, self.session === s, s.machine.isRunning else { return }
                 guard !loadFailed else {
                     s.missingWords = missingWords
                     return self.finish(s, .modelProblem)
                 }
+                // Paused while starting (D8, "any running"): the microphone opens at Resume (acquireMicrophone); the
+                // stages' queue runs the load before anything sent to it later.
+                guard s.machine.phase == .starting else { return }
                 self.openAudio(s)
             }
         }
     }
 
     private func openAudio(_ s: Session) {
-        s.pipeline.onSamples = { [weak stages = s.stages] samples in
-            guard let stages else { return }
-            stages.queue.async { stages.feed(samples) }
-        }
         do {
             try s.pipeline.activateSession()
             try s.pipeline.startEngine()
@@ -265,8 +271,6 @@ final class WakeService {
             s.pipeline.stop(deactivate: true)
             return finish(s, .audioError)
         }
-        wire(s.interruptions, s)
-        s.interruptions.start()
         run(s.machine.ready(now: now), s)
     }
 
@@ -318,8 +322,10 @@ final class WakeService {
         run(s.machine.pause(now: now), s)
     }
 
+    /// Resume tapped: the person's pause ends (the microphone is asked for); a pause by an interruption is tried again.
     func resume() {
         guard let s = session else { return }
+        if s.machine.phase == .paused, s.machine.pauseReason == .interrupted { return tryResume(s) }
         run(s.machine.resume(now: now), s)
     }
 
@@ -331,19 +337,39 @@ final class WakeService {
         } else if startToken != nil, language == nil || language == pending?.language {
             stop(.optedOut)
         }
-        if language == nil { files.deleteLastState() }
+        if language == nil {
+            let files = self.files
+            fileQueue.async { files.deleteLastState() }
+        }
     }
 
-    /// `wakeLastStop`: how the last session ended while the app was not running (null for the running one).
-    func lastStop() -> Any {
-        guard let state = LastState.decode(files.readLastState()) else { return NSNull() }
-        if let s = session, s.machine.isRunning, s.id == state.sessionId { return NSNull() }
-        return WakeWire.lastStop(state.lastStop(nowMs: now, uptimeNow: DeviceMeters.uptime))
+    /// `wakeLastStop`: how the last session ended while the app was not running (null for the running one). Read on
+    /// the file queue, after every write sent before it; `done` on the main thread.
+    func lastStop(done: @escaping (Any) -> Void) {
+        let runningId = session.flatMap { $0.machine.isRunning ? $0.id : nil }
+        let files = self.files
+        fileQueue.async {
+            let text = files.readLastState()
+            DispatchQueue.main.async {
+                guard let state = LastState.decode(text) else { return done(NSNull()) }
+                if let runningId, runningId == state.sessionId { return done(NSNull()) }
+                done(WakeWire.lastStop(state.lastStop(nowMs: DeviceMeters.nowMs, uptimeNow: DeviceMeters.uptime)))
+            }
+        }
     }
 
     func clearLastStop() {
         if let s = session, s.machine.isRunning { return }
-        files.deleteLastState()
+        let files = self.files
+        fileQueue.async { files.deleteLastState() }
+    }
+
+    /// Every write and delete of the wake folder goes through `fileQueue`, in order (fix round 1, item 9): an account
+    /// folder deleted there can never race a last-state write and take its temporary file.
+    private func saveLastState(_ state: LastState) {
+        let text = state.encode()
+        let files = self.files
+        fileQueue.async { files.writeLastState(text) }
     }
 
     /// The running session's account key, if any.
@@ -408,15 +434,9 @@ final class WakeService {
                 s.speaker.cancel(notify: false)
                 s.pipeline.stop(deactivate: true)
             case .acquireMicrophone:
-                do {
-                    try s.pipeline.activateSession()
-                    try s.pipeline.startEngine()
-                    onStages(s) { stages in stages.audioGap() }
-                } catch {
-                    s.pipeline.stop(deactivate: true)
-                    if changed { publish() }
-                    return finish(s, .audioError)
-                }
+                if changed { publish() }
+                changed = false
+                openAgain(s)
             case .stop(let reason):
                 teardown(s, reason)
             }
@@ -440,7 +460,7 @@ final class WakeService {
         s.stages = nil
         stages?.queue.async { _ = stages }
         s.lastState = s.lastState.stopped(at: now, reason: reason.rawValue)
-        files.writeLastState(s.lastState.encode())
+        saveLastState(s.lastState)
         stopTimerIfIdle()
     }
 
@@ -626,20 +646,29 @@ final class WakeService {
         run(s.machine.interrupted(now: now), s)
     }
 
-    /// After an interruption (its end with "should resume", a route change, the app active): the audio session and
-    /// the engine again. `!int` in the background after a call is common (D8): listening then stays paused until the
-    /// app is opened, and the tries are counted in the status.
+    /// After an interruption (its end with "should resume", a route change, the app active, Resume): the audio session
+    /// and the engine again. `!int` in the background after a call is common (D8): listening then stays paused until
+    /// the app is opened, and the tries are counted in the status. Only a media services reset that cannot be rebuilt
+    /// stops the session (`audio_error`).
     private func tryResume(_ s: Session, failureStops: Bool = false) {
         guard session === s, s.machine.phase == .paused, s.machine.pauseReason == .interrupted else { return }
+        openAgain(s, failureStops: failureStops)
+    }
+
+    /// The audio session and the engine again (a Resume, an interruption over): listening, or still paused with one
+    /// more try counted (another app holds the audio). Never a stop, unless `failureStops`.
+    private func openAgain(_ s: Session, failureStops: Bool = false) {
         do {
             try s.pipeline.activateSession()
             try s.pipeline.startEngine()
-            onStages(s) { stages in stages.audioGap() }
-            run(s.machine.audioResumed(now: now), s)
         } catch {
+            s.pipeline.stop(deactivate: true)
             if failureStops { return finish(s, .audioError) }
-            run(s.machine.resumeFailed(), s)
+            return run(s.machine.resumeFailed(), s)
         }
+        // Audio from before the pause is never joined to what comes now.
+        onStages(s) { stages in stages.audioGap() }
+        run(s.machine.audioResumed(now: now), s)
     }
 
     // MARK: - Time
@@ -666,7 +695,7 @@ final class WakeService {
         if time - s.lastBeatAt >= Self.heartbeatMs {
             s.lastBeatAt = time
             s.lastState = s.lastState.beat(at: time, uptime: DeviceMeters.uptime)
-            files.writeLastState(s.lastState.encode())
+            saveLastState(s.lastState)
         }
         if time - s.lastBatteryAt >= Self.batteryCheckMs {
             s.lastBatteryAt = time

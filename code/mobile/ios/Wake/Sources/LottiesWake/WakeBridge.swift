@@ -81,7 +81,10 @@ public final class LottiesWakeBridge {
             service.resume()
             return (service.status(), nil)
         case "wakeLastStop":
-            return (service.lastStop(), nil)
+            let stop = await withCheckedContinuation { (continuation: CheckedContinuation<Any, Never>) in
+                service.lastStop { continuation.resume(returning: $0) }
+            }
+            return (stop, nil)
         case "wakeClearLastStop":
             service.clearLastStop()
             return ("ok", nil)
@@ -115,7 +118,8 @@ public final class LottiesWakeBridge {
             guard written else { return Self.refuse("error", "the snapshot could not be written") }
             return ("ok", nil)
         case "wakeReadQueue":
-            let text = await onFiles { queue.readForPage(accountKey: accountKey) }
+            let read = await onFiles { queue.readForPage(accountKey: accountKey) }
+            guard let text = read else { return Self.refuse("error", "the queue could not be read") }
             return (text, nil)
         case "wakeAckQueue":
             let ids = (body["ids"] as? [Any] ?? []).compactMap { $0 as? String }

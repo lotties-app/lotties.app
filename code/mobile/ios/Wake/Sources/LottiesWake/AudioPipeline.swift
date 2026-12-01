@@ -15,7 +15,8 @@ final class AudioPipeline {
         case noInput, noConverter, noFormat
     }
 
-    /// 16 kHz mono samples, on the tap's thread.
+    /// Where the 16 kHz mono samples go (called on the tap's thread). Set on the main thread before an engine starts:
+    /// each engine's tap keeps the sink it started with, so the tap thread never reads this property.
     var onSamples: (([Int16]) -> Void)?
 
     private(set) var engine: AVAudioEngine?
@@ -46,7 +47,9 @@ final class AudioPipeline {
               let converter = AVAudioConverter(from: hardware, to: target)
         else { throw Failure.noConverter }
         let ratio = target.sampleRate / hardware.sampleRate
-        input.installTap(onBus: 0, bufferSize: 4096, format: hardware) { [weak self] buffer, _ in
+        // A local reference, as the prototype does: the tap thread and the main thread share no mutable state.
+        let deliver = onSamples
+        input.installTap(onBus: 0, bufferSize: 4096, format: hardware) { buffer, _ in
             let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 64
             guard let converted = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return }
             var supplied = false
@@ -62,7 +65,7 @@ final class AudioPipeline {
             }
             guard status != .error, converted.frameLength > 0, let channel = converted.int16ChannelData else { return }
             let samples = Array(UnsafeBufferPointer(start: channel[0], count: Int(converted.frameLength)))
-            self?.onSamples?(samples)
+            deliver?(samples)
         }
         let output = engine.outputNode.outputFormat(forBus: 0).sampleRate
         guard let format = AVAudioFormat(standardFormatWithSampleRate: output > 0 ? output : 44_100, channels: 1) else {

@@ -7,7 +7,8 @@ import LottiesWakeCore
 /// (written by native only) and `last-state.json` (times and codes). The app container, never the widgets' App Group;
 /// every write is atomic (a temporary file, then a rename) with `completeUntilFirstUserAuthentication` protection, so
 /// the files can be read and written while the phone is locked after its first unlock; the folder and every file are
-/// excluded from backup. An account key names a folder only when it is a valid key (no separator, no "..").
+/// excluded from backup. An account key names a folder only when it is a valid key (no separator, no ".."). Callers
+/// write and delete only on WakeService's file queue, in order (the queue file also under QueueStore's lock).
 final class WakeFiles: QueueStorage {
     static let shared = WakeFiles()
 
@@ -47,9 +48,16 @@ final class WakeFiles: QueueStorage {
 
     // MARK: - Queue (QueueStore holds the lock)
 
-    func readQueue(accountKey: String) -> Data? {
-        guard let url = file(accountKey, "queue.json") else { return nil }
-        return try? Data(contentsOf: url)
+    /// Only a file that does not exist is an empty queue; any other read error is `failed` (never taken for empty).
+    func readQueue(accountKey: String) -> QueueRead {
+        guard let url = file(accountKey, "queue.json") else { return .failed }
+        do {
+            return .data(try Data(contentsOf: url))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return .missing
+        } catch {
+            return .failed
+        }
     }
 
     func writeQueue(accountKey: String, data: Data) throws {
@@ -87,11 +95,19 @@ final class WakeFiles: QueueStorage {
         try? manager.removeItem(at: url)
     }
 
-    /// Deletes every account folder but `keep`'s; the last-state file stays.
+    /// Deletes every account folder but `keep`'s: only folders named by a valid account key, never a file (the
+    /// last-state file, or the temporary file of a write).
     func deleteOtherAccounts(than keep: String) {
-        guard let root, let names = try? manager.contentsOfDirectory(atPath: root.path) else { return }
-        for name in names where name != keep && name != "last-state.json" {
-            try? manager.removeItem(at: root.appendingPathComponent(name))
+        guard let root,
+              let entries = try? manager.contentsOfDirectory(
+                at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [])
+        else { return }
+        for url in entries {
+            let name = url.lastPathComponent
+            guard name != keep, AccountKey.isValid(name),
+                  (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+            else { continue }
+            try? manager.removeItem(at: url)
         }
     }
 

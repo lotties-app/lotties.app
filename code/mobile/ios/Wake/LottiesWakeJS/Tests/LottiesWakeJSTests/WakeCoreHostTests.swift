@@ -78,15 +78,22 @@ final class WakeCoreHostTests: XCTestCase {
         XCTAssertEqual(unloaded.callSync("version", "{}"), .failure(.notLoaded))
     }
 
-    func testNoConsoleOrHostObjectIsDefined() throws {
+    /// D3: JavaScriptCore defines `console` on every global object; the host deletes it before the bundle runs, so the
+    /// bundle never sees it, at load or at a call. Only what the host itself does is asserted here: which other globals
+    /// JavaScriptCore has is not the host's business (the bundle is checked for what it may not use in CI, by the scan
+    /// and the node vm guard of wakeCore.bundle.test.ts). Strings go in and come out unchanged.
+    func testTheHostDeletesConsoleBeforeTheBundleRuns() throws {
         let host = WakeCoreHost()
         XCTAssertTrue(host.loadSync(script: """
+            var seenAtLoad = typeof console;
             globalThis.LottiesWakeCore = { version: 1, call: function (name, input) {
-              return JSON.stringify([typeof console, typeof window, typeof setTimeout, typeof fetch, name, input]);
+              return JSON.stringify([seenAtLoad, typeof console, typeof globalThis.console, name, input]);
             } };
             """))
         XCTAssertEqual(
-            try host.callSync("a", "{}").get(), #"["undefined","undefined","undefined","undefined","a","{}"]"#)
+            try host.callSync("a", #"{"é":"\u2028"}"#).get(),
+            #"["undefined","undefined","undefined","a","{\"é\":\"\\u2028\"}"]"#)
+        XCTAssertEqual(WakeCoreHost.removeConsoleScript, "delete globalThis.console; typeof globalThis.console")
     }
 
     func testAnEscapedExceptionOrANonStringBreaksTheHost() {

@@ -4,9 +4,10 @@ import JavaScriptCore
 /// The host of the TypeScript wake core (docs/design/51-wake-word.md D3 and 17.3.3): the bundle
 /// `lotties-wake-core.js` (built by `npm --prefix code/web run build:wake-core`) is evaluated once in a fresh
 /// JSVirtualMachine and JSContext, on this host's own serial queue, and then called only through
-/// `LottiesWakeCore.call(name, inputJson)`: strings in, a string out, no object bridging, no state kept here. No `console`
-/// or any other host object is defined in the context. An exception that escapes the core (its `call` never throws by
-/// contract), an answer that is not a string, or a call longer than `callTimeout` makes the host broken: the session
+/// `LottiesWakeCore.call(name, inputJson)`: strings in, a string out, no object bridging, no state kept here. The host
+/// defines nothing in the context and deletes JavaScriptCore's own `console` before the bundle runs (D3). An exception
+/// that escapes the core (its `call` never throws by contract), an answer that is not a string, or a call longer than
+/// `callTimeout` makes the host broken: the session
 /// stops with `core_problem` (public API cannot interrupt a running script, so a broken host is never used again).
 /// Inputs, outputs and exception messages are never logged or kept.
 public final class WakeCoreHost {
@@ -96,6 +97,14 @@ public final class WakeCoreHost {
         threw = false
         // The exception's value is never read, kept or logged.
         fresh.exceptionHandler = { [weak self] _, _ in self?.threw = true }
+        // D3: no `console` in the core's context. JavaScriptCore defines one on every global object; it is deleted
+        // before the bundle runs, and when it cannot be deleted the core is not loaded (fail closed). The host removes
+        // nothing else and defines nothing: what the core may not use is checked on the bundle in CI (the scan and the
+        // node vm guard of wakeCore.bundle.test.ts), not here.
+        guard Self.removeConsole(fresh), !threw else {
+            brokenOnQueue = true
+            return false
+        }
         fresh.evaluateScript(script)
         guard !threw,
               let candidate = fresh.objectForKeyedSubscript("LottiesWakeCore"), candidate.isObject,
@@ -107,6 +116,15 @@ public final class WakeCoreHost {
         context = fresh
         core = candidate
         return true
+    }
+
+    /// Deletes `console` from the global object; true only when it is gone afterwards.
+    static let removeConsoleScript = "delete globalThis.console; typeof globalThis.console"
+
+    private static func removeConsole(_ context: JSContext) -> Bool {
+        let checked: JSValue? = context.evaluateScript(removeConsoleScript)
+        guard let answer = checked, answer.isString, let text = answer.toString() else { return false }
+        return text == "undefined"
     }
 
     private func invoke(_ name: String, _ input: String) -> Result<String, Failure> {

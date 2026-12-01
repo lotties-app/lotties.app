@@ -183,23 +183,36 @@ jobs:
         working-directory: code/mobile/ios/Wake/LottiesWakeJS
         run: |
           set -euo pipefail
-          udid="$(xcrun simctl list devices available -j | python3 -I -c '
+          # The simulator runtime of the SDK this job builds with (major.minor compared as numbers); never another one.
+          sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          udid="$(xcrun simctl list -j | python3 -I -c '
           import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          for runtime in sorted(devices, reverse=True):
-              if "iOS" not in runtime:
-                  continue
-              for device in devices[runtime]:
-                  if device["name"].startswith("iPhone"):
+
+          def major_minor(text):
+              parts = (text.split(".") + ["0"])[:2]
+              return tuple(int(part) for part in parts)
+
+          sdk = sys.argv[1]
+          want = major_minor(sdk)
+          listing = json.load(sys.stdin)
+          ios = [r for r in listing["runtimes"]
+                 if r.get("isAvailable") and (r.get("platform") == "iOS" or r.get("name", "").startswith("iOS "))]
+          matching = [r for r in ios if major_minor(r["version"]) == want]
+          if not matching:
+              found = ", ".join(sorted(r["version"] for r in ios)) or "none"
+              sys.exit(f"No available iOS simulator runtime {sdk} (the SDK of this Xcode); available: {found}")
+          for runtime in matching:
+              for device in listing["devices"].get(runtime["identifier"], []):
+                  if device.get("isAvailable") and device["name"].startswith("iPhone"):
                       print(device["udid"])
                       sys.exit(0)
-          sys.exit("no iPhone simulator")
-          ')"
+          sys.exit(f"No available iPhone simulator on the iOS {sdk} runtime")
+          ' "$sdk")" || { echo "::error::No iPhone simulator for the iOS $sdk SDK"; exit 1; }
           schemes="$(xcodebuild -list -json)"
           scheme="LottiesWakeJS"
           # grep without -q reads all of its input, so printf never dies of a closed pipe (pipefail is on).
           if printf '%s' "$schemes" | grep '"LottiesWakeJS-Package"' >/dev/null; then scheme="LottiesWakeJS-Package"; fi
-          echo "Simulator $udid, scheme $scheme"
+          echo "Simulator $udid (iOS $sdk), scheme $scheme"
           for zone in UTC America/Sao_Paulo; do
             name="$(printf '%s' "$zone" | tr '/' '-')"
             # xcodebuild hands TEST_RUNNER_<NAME> to the test process as <NAME>.
