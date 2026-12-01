@@ -82,12 +82,25 @@ const UTTERANCE = {
 };
 
 describe('wake word platform', () => {
-  it('exists only inside the Android app', () => {
+  it('exists only inside the apps (iOS: the WebKit platform, wakeWordIos.test.ts)', () => {
     expect(wakeWordPlatform()).toBeNull();
     inApp('ios');
-    expect(wakeWordPlatform()).toBeNull();
+    expect(wakeWordPlatform()).toMatchObject({ kind: 'ios' });
     inApp('android');
     expect(wakeWordPlatform()).not.toBeNull();
+    expect(wakeWordPlatform()).not.toHaveProperty('kind');
+  });
+
+  it('reads the iOS reasons and keeps Android statuses without a queue', () => {
+    expect(readStatus({ available: true, phase: 'paused', reason: 'interrupted' }).reason).toBe(
+      'interrupted',
+    );
+    expect(readStatus({ available: true, phase: 'stopped', reason: 'core_problem' }).reason).toBe(
+      'core_problem',
+    );
+    expect(readStatus({ available: true, phase: 'listening' })).not.toHaveProperty('queue');
+    expect(readStatus({ available: true, phase: 'listening', queue: null }).queue).toBeNull();
+    expect(wakeErrorCode({ code: 'core_problem' })).toBe('core_problem');
   });
 
   it('answers unavailable (off) when the build has no plugin', async () => {

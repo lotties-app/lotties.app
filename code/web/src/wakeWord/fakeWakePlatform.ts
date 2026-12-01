@@ -6,7 +6,10 @@ import type {
   WakeLastStop,
   WakeModelStatus,
   WakePermissions,
+  WakeQueueChange,
+  WakeQueuePlatform,
   WakeRef,
+  WakeSnapshotFile,
   WakeStartOptions,
   WakeStatus,
   WakeStopReason,
@@ -14,6 +17,7 @@ import type {
   WakeWordPlatform,
 } from '../platform/wakeWordTypes';
 import { WakeError } from '../platform/wakeWordTypes';
+import { WAKE_FILE_VERSION, WAKE_QUEUE_FORMAT } from '../handsFree/wakeQueue';
 
 /*
  * A wake word service in memory, for tests and the dev preview (docs/design/51-wake-word.md section 3.6): it keeps the
@@ -258,5 +262,82 @@ export class FakeWakePlatform implements WakeWordPlatform {
   /** Listeners still subscribed. */
   listeners(): number {
     return this.handlers.length;
+  }
+}
+
+/**
+ * The iOS service in memory (design 51 section 17): native decides itself, so claims and answers are refused; the
+ * snapshot files, the queue files (as native writes them), acknowledgements and folder deletions are recorded.
+ */
+export class FakeIosWakePlatform extends FakeWakePlatform implements WakeQueuePlatform {
+  readonly kind = 'ios' as const;
+  /** Every snapshot written, in order. */
+  readonly snapshots: { accountKey: string; snapshot: WakeSnapshotFile }[] = [];
+  /** Entries per account (native's queue files). */
+  readonly queues = new Map<string, unknown[]>();
+  readonly acks: { accountKey: string; ids: string[] }[] = [];
+  readonly cleared: string[] = [];
+  readonly clearedOthers: string[] = [];
+  reads = 0;
+  private readonly queueListeners = new Set<(change: WakeQueueChange) => void>();
+
+  override async claim(ref: WakeRef) {
+    this.calls.push(`claim ${ref.id}`);
+    return false;
+  }
+
+  override async answer(answer: WakeAnswer) {
+    this.calls.push(`answer ${answer.kind}`);
+    return false;
+  }
+
+  async writeSnapshot(accountKey: string, snapshot: WakeSnapshotFile) {
+    this.calls.push('writeSnapshot');
+    this.snapshots.push({ accountKey, snapshot });
+  }
+
+  async readQueue(accountKey: string) {
+    this.reads += 1;
+    return JSON.stringify({
+      format: WAKE_QUEUE_FORMAT,
+      version: WAKE_FILE_VERSION,
+      accountKey,
+      entries: this.queues.get(accountKey) ?? [],
+    });
+  }
+
+  async ackQueue(accountKey: string, ids: string[]) {
+    this.acks.push({ accountKey, ids });
+    const left = (this.queues.get(accountKey) ?? []).filter(
+      (entry) => !ids.includes((entry as { id?: string }).id ?? ''),
+    );
+    this.queues.set(accountKey, left);
+    return left.length;
+  }
+
+  async clearAccount(accountKey: string) {
+    this.calls.push(`clearAccount ${accountKey}`);
+    this.cleared.push(accountKey);
+    this.queues.delete(accountKey);
+  }
+
+  async clearOthers(accountKey: string) {
+    this.calls.push(`clearOthers ${accountKey}`);
+    this.clearedOthers.push(accountKey);
+    for (const key of [...this.queues.keys()]) if (key !== accountKey) this.queues.delete(key);
+  }
+
+  onQueue(listener: (change: WakeQueueChange) => void) {
+    this.queueListeners.add(listener);
+    return () => {
+      this.queueListeners.delete(listener);
+    };
+  }
+
+  /** Native appended entries to an account's queue and sent the `queue` event. */
+  enqueue(accountKey: string, entries: unknown[]): void {
+    const all = [...(this.queues.get(accountKey) ?? []), ...entries];
+    this.queues.set(accountKey, all);
+    for (const listener of [...this.queueListeners]) listener({ accountKey, count: all.length });
   }
 }
