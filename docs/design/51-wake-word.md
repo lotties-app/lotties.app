@@ -223,6 +223,8 @@ charging), with Apple's on-device recogniser as a streaming spotter in the foreg
 
 ### 3.2 iOS
 
+T10 (section 17, 2026-12-01) changes parts of 3.2 to 3.4: see 17.1.3.
+
 | Topic | What applies | Design |
 | --- | --- | --- |
 | Can it record while locked? | Apple DTS (forum, April 2025): Apple allows "apps that start an audio recording session in the foreground to continue recording indefinitely in the background", shown by "the orange pill in the status bar"; whether App Review accepts it is a policy question DTS "can't give definitive answers" on [W18]. Starting a recording from the background fails (`!rec`, developer reports) | `UIBackgroundModes` gains `audio`; `AVAudioSession` `.playAndRecord`, options `.mixWithOthers` (a white-noise app keeps playing) and `.defaultToSpeaker`, activated on the Start tap in the foreground; one `AVAudioEngine` input tap feeds the ring buffer |
@@ -241,6 +243,8 @@ by a developer report not yet checked on a device, it stops at the first phone c
 while the app is open (screen on, dimmed, keep-awake while charging), and the locked mode on Android.
 
 ### 3.3 Where the command is decided and written
+
+T10: the queue and snapshot formats are in 17.3.4 (account key, `asked`, `target`, envelopes).
 
 | Option | Works locked | One source of truth | Text stored | Verdict |
 | --- | --- | --- | --- | --- |
@@ -265,6 +269,8 @@ baby's events (debounced) and **when the page hides**; deleted at opt-out, sign-
 kind of data as the widget snapshot, outside the widgets' App Group.
 
 ### 3.4 A command spoken with the screen locked, step by step
+
+T10: on iOS one path in the foreground and locked, drained at once while the page is visible (17.2 D1, D4, D5).
 
 **Android (phone locked, service running, page alive).**
 1. Vosk fires on "lótis" (conf ≥ T1); if no speech follows within 1 s a soft tone plays (section 4.2).
@@ -794,6 +800,9 @@ or one that happened while the app was closed, the reason until dismissed (with 
   quantidade"). The spotter is muted while the phone speaks, and the app never says the wake word.
 
 ### 4.3 Which commands need a spoken "sim"
+
+Owner decision 2026-12-01 (17.2 D6): by default every write asks "sim" (`always_ask`); the table below is what still asks
+when the person turns that off.
 
 | Tier A (writes at once) | Tier B ("... Confirma? Diga sim." then 4 s for "sim", "pode", "confirmo"; anything else or silence: "Não anotei") |
 | --- | --- |
@@ -1750,3 +1759,586 @@ notification's layout, the last-state file).
   English (the owner's household); the recogniser tag fallback on phones without the person's English region.
 - Open (owner, no decision taken here): whether households with a Lottie (person or baby) should be warned off or
   offered `hey lottie` only; whether to keep `lot ease` after the first guided test.
+
+## 17. T10: hands-free logging on a locked iPhone (design, 2026-12-01)
+
+Status: **design only; nothing of T10 is built.** The owner approved building T10 on 2026-12-01 (goal: with the iPhone
+locked, "lótis, acaba de dormir" logs the sleep start). Building and testing only: no merge, deploy, store or TestFlight
+upload without a separate approval. Branch `feat/ios-wake-t10`, on the unmerged prototype branch `feat/ios-spike-en`
+(PR #141). UI and visual design stay the orchestrator's: this section names states, data and the rules of spoken
+sentences, not layouts or screen copy.
+
+**Device facts from the prototype** (owner's iPhone13,4, iOS 27.2.1, pt-BR): listening ran about 10 h 40 min on battery,
+mostly in the background, with no heartbeat gap, at about 3 % battery per hour for the whole phone; the wake word works
+with the screen locked; the command endpointer `VOSK_EP_ANSWER_VERY_LONG` ("patient", command recogniser only) got 9 of 10
+test phrases exact on the first try against 4 of 10 with the default, about 2.5 s slower. **Never seen on a device**: a
+sentence spoken while locked, a "sim" heard after it, and listening after a call, Siri or an alarm.
+
+### 17.1 Inventory
+
+**17.1.1 Reused as it is** (paths under `code/web/src` unless marked):
+
+| Piece | Where | Use in T10 |
+| --- | --- | --- |
+| Wake parser, strict reading, statement rule | `handsFree/wakeParser.ts`, `wakeLexicon.ts`, `voice/strictParser.ts`, `voice/tapParser.ts`, `voice/statementShape.ts` | unchanged, inside the JavaScriptCore core (D3) |
+| Rules and tiers | `handsFree/wakeRules.ts` (`understandWake`, `planWake`, `planOnSlice`, `wakeTier`, `samePlan`, `parseConfirmation`, `spokenMoment`), `handsFreeRules.ts` | core and drain; one new tier signal (D6) |
+| Snapshot slice | `handsFree/planningSlice.ts` (`planningSlice`, `contextFromSlice`, the slice guard test) | the snapshot's `slice` (17.3.4) |
+| Queue logic | `handsFree/wakeQueue.ts` (`queueEntryOf`, `pendingEntries`, `projectQueue`, `queuedUndoTarget`, `needsConfirmation`) | core (projection, undo of a queued command) and drain; the entry gains two members (17.3.4) |
+| Single writer | `handsFree/handsFreeRunner.ts` (`run`, `apply`, `writeWake`'s one-id rule) | one new entry point for the drain (D5) |
+| Spoken sentences | `wakeWord/wakeSpeech.ts`: every outcome, `askSpeech` for **every** write code, `twinAskSpeech`, `namesWakeWord`, `endsWithConfirmWord` | the core speaks with it; its text backend becomes injectable (D3) |
+| Per-language data | `handsFree/wakeConfig*.json`, `wakeModel*.json`, `commandGrammar*.json`, `wakeLanguages.json`, `wakeLanguage.ts` | bundled in the core; native reads them from the core (`wakeData`, 17.3.3); no Swift copies (the prototype's `WakeSpike/data/` copies are not used) |
+| Android host and screens | `wakeWord/wakeController.ts`, `HandsFreeWakeHost.tsx`, `WakeWordSetting.tsx`, `WakeStatusLine.tsx`, `wakeSettings.ts`, `wakeSignOut.ts`, `wakeActivity.ts` (Speak held while a session runs), `wakeHost.ts` | iOS reuses controller, status line, settings, sign-out and the mic hold through an iOS platform object (D1); `wakeHost.ts`'s utterance branch never fires on iOS |
+| Consent and policy (T7) | `ConsentKind.WakeWord` (`wake_word`), policy 21, `legal/dataFlows.ts` `wakeWord` (`platforms: ['android']`), audit design 33 section 24 | reused; iOS additions in 17.1.4 |
+| iOS bridge | `code/mobile/ios/App/App/LottiesBridgeViewController.swift`: WebKit handler `lotties` with reply; `LottiesSilentPush` dispatches window events | the wake methods and events ride the same handler (17.3.2); not Capacitor plugin dispatch, which never answered `LottiesShared` on device (`widgets/widgetBridge.ts`) |
+| Prototype (Swift) | `code/mobile/ios/WakeSpike/`: `WakeEngine.swift` (two Vosk stages, 10 s ring replay, endpointer switch), `WakeSpikeController.swift` (`.playAndRecord` + `.mixWithOthers` + `.defaultToSpeaker`, interruption, route, media-reset and life-cycle observers, heartbeat, a tone through an `AVAudioPlayerNode` on the recording engine), `LottiesWakeSpikeCore` (`VoskResults`, `WakeMatcher`, `WakeDebounce`, `RingBuffer`, `GrammarWords`, Linux tests), `vosk/build-vosk-ios.sh` (T9), `scripts/fetch_models.py`, `prepare_variant.py`, `check-app.sh`, `.github/workflows/ios-wake-spike.yml` | P0 extends it; P2 copies its pure parts and reuses its build, model and guard scripts |
+| Android service (Kotlin) | `code/mobile/android/wake/.../WakeMachine.kt` (phases, deadlines, an unheard question is `none`), `Guards.kt` (`EchoGuard` 400/1,200 ms, `ConfirmWindow` 150 ms, `SelfWake`), `Session.kt` (`SessionRules`, `LastState`), `Tones.kt`, `VoskEngine.kt` (3 alternatives on the command recogniser), `WakeWire.kt` | the reference the Swift machine ports (D8): same timings and sentence rules |
+
+**17.1.2 Missing** (all T10): the yes/no stage and spoken answers on iOS; the JavaScriptCore host and the core bundle; the
+snapshot and queue files and their bridge methods; the page's iOS platform, snapshot writer, drain and the "Said while the
+phone was locked" list; `vosk_recognizer_set_words` on the command recogniser (the prototype sets words on the spotter only,
+`WakeEngine.load`); the patient endpointer outside the guided test; "acaba" in the pt-BR command grammar (D2); the
+confirmation policy (D6); handling of interruptions beyond logging them.
+
+**17.1.3 What sections 0, 2.5 and 3.2 to 3.4 say that T10 changes**
+
+| Where | Said | T10 |
+| --- | --- | --- |
+| 0 item 3, 2.5 table, 3.4 | iOS in the foreground: Apple's recogniser for stage 2 and the page decides; JavaScriptCore only while locked | **one path** (D1): Vosk stage 2 and the JavaScriptCore core also in the foreground; the page only drains |
+| 2.5 "Model" | downloaded on opt-in from Lotties' server | bundled in the wake variant (D9); a download is needed before any store build, not for T10 |
+| 3.2 "Spoken answers while locked" | `write` into buffers, UNVERIFIED | still the plan, now the first device check (P0), because the default policy asks "sim" before every write (D6) |
+| 3.2 "Interruptions" | stop, "open Lotties to resume", try on `.shouldResume` | kept; a pause by the person also closes the microphone, iOS then suspends the app, so listening comes back only when Lotties is opened (D8) |
+| 3.3 queue | `hands-free-queue.json`, entry `{id, account, babyId, spokenAt, command, tier, confirmedAt, preOutcome}`, `account` = the device database name | an envelope file; `account` = the opaque account key (`wakeAccountKey`); the entry gains `asked` and `target` (17.3.4) |
+| 3.3 snapshot | `hands-free-snapshot.json` = the slice | an envelope with the account key, the policy and a `blocked` reason; `account` and `last.account` hold the account key, never the database name (17.3.4) |
+| 3.4 iOS | drain at the next foreground; pending entries count as unsynced at sign-out | drain **at once whenever the page is visible**; sign-out drains before the unsynced count (D4) |
+| 3.4 iOS | "a plan that now differs writes nothing and is listed" | defined by the drain verdicts (D5): same outcome code and target, and a duplicate never written on a "sim" that did not ask about it |
+| 4.1 layer 1 | adaptive threshold (noisy) | not on iOS in T10 (no energy gate): `noisy` is always false there (D10) |
+
+**17.1.4 T7 today, and what T10 adds.** Built for Android and on main: the optional consent `wake_word` (API, web, no
+migration), policy 21 (minor, consent entry `2026-11-29.1`), `dataFlows.ts` `wakeWord` (`platforms: ['android']`,
+`status: 'notPublic'`), audit section 24, the explainer with its two boxes. The consent kind and the explainer flow are
+reused. T10 adds (P4): the iPhone in the policy, both languages (the microphone indicator instead of a notification; the
+understood command, kind and values and never words, waits in a file on the phone until Lotties is opened; what the
+commands need of the selected baby's recent entries is copied to a file the app can read while locked; both deleted at
+sign-out, opt-out and account switch; the "Said while the phone was locked" list on the phone); `dataFlows.ts`
+(`platforms: ['android', 'ios']`, `queuedCommands: 'deviceUntilApplied'` as section 7 planned, the snapshot file); audit
+section 24 extended; a **minor** version: policy 22 with a new consent entry if policy 21 is already live, else 21 extended
+in place with a new digest (as T5 did); `consentVersions.json` and the C# `ConsentVersions` move together. The wake
+variant's microphone purpose string (en, pt-BR) is written by its prepare script only (D9).
+
+### 17.2 Decisions
+
+**D1. One path on iOS: native always decides, the page always drains.** Every command, foreground or locked, is heard by
+Vosk, decided by the TypeScript core in JavaScriptCore on the snapshot plus the pending queue, appended to the native queue
+(at once for tier A, after a "sim" for tier B), answered, and written later by the page's runner. While the page is visible
+it drains at once on a `queue` event (17.3.2), so in the foreground the entry shows within about a second. Rejected: two
+paths (Android's claim/answer protocol in the foreground, the queue while locked). Why: one set of rules and tests; no
+hand-over at the moment of lock (an utterance heard as the screen locks would belong to neither path or both); no 3 s
+page deadline on a WebView iOS may throttle; the recognised text never enters the WebView on iOS (native memory and the
+JSContext only). Cost: in the foreground the answer is planned on the snapshot, which lags the log by its 300 ms debounce;
+the drain plans again on the real data and lists any difference (D5). Native never writes events and never calls the
+network; the runner stays the only writer.
+
+**D2. Stage 2 and the grammar.** Vosk command grammar only (no Apple recogniser on iOS in T10). The command recogniser
+gets the patient endpointer for every session, `vosk_recognizer_set_words(1)` (the prototype bug) and
+`vosk_recognizer_set_max_alternatives(3)` as Android (`AudioLoop.COMMAND_ALTERNATIVES`; Vosk n-best scores are not
+probabilities, so `confidences` are null, as on Android); `command.maxMs` from the config (8 s); ring buffer 10 s (the
+prototype's floor). The endpointer mode is a native constant in T10, not config data (Android's reader of
+`wakeConfig.json` would first have to accept a new member).
+- **A bare wake inside the command window is a new wake.** When stage 2's best result holds only wake phrases of the
+  session language (`wake.phrases`, one or more), native takes it as a wake at the end of the last of them: a new
+  utterance id, `spokenAt` = that word's end, stage 2 again from the ring buffer at that point; the first wake writes and
+  says nothing. Word times come from the result's words (`set_words`); if Vosk gives none in n-best mode (UNVERIFIED),
+  stage 2 restarts at the end of the audio that produced the result. At most 2 re-wakes per wake, and the restart point
+  must move forward at least 200 ms, else nothing was heard. A result that starts with a wake phrase and goes on is a
+  command (the parser strips one leading wake form). Pure Swift (`ReWake`), Linux-tested. Android parity: 17.5.
+- **"acaba".** pt-BR `commandGrammar.ts` gains `acaba de dormir`, `ela acaba de dormir`, `acaba de acordar`, `acaba de
+  mamar` (mirroring the `acabou de` phrases); English gains `just fell asleep`, `she just fell asleep`, `just woke up`,
+  `she just woke up`. None becomes a direct write: "acaba de dormir" parses to `sleep_start` with `statement: true`
+  (`handsFree/tapQuestions.test.ts`), "she just woke up" is statement-shaped (`wakePhrasing.test.ts`), so they are tier B
+  `may_be_question` whatever the policy. A new grammar test pins it for every phrase (a phrase that parses to a write
+  with `statement` plans tier B on every fixture log). Grammar versions bump (pt-BR 3, English 2). The words must be in
+  the models: `wake-model-check.yml` runs on the pull request, and a word it reports missing is not added (one missing
+  word stops listening altogether: native fails closed). So the owner's example always asks "sim", policy on or off.
+
+**D3. The core in JavaScriptCore.**
+- **Source and bundle.** New folder `code/web/src/wakeWord/core/` (inside the flagged folder): `coreContract.ts`
+  (17.3.3), `wakeCore.ts` (the entry points over `understandWake`, `planOnSlice`, `projectQueue`, `queuedUndoTarget`,
+  `wakeTier`, `samePlan`, `parseConfirmation`, `wakeSpeech`), `coreSpeechText.ts` (the `wakeWord.speech` subtree of both
+  catalogs plus `wakeCore.speech`; a small `t` with `{{x}}` interpolation and `_one`/`_other` plurals by the CLDR integer
+  rules of en and pt; number, `HH:mm` time and relative time written out for the two languages), `entry.ts` (sets
+  `globalThis.LottiesWakeCore`). `npm --prefix code/web run build:wake-core` builds it with `code/web/vite.wake-core.config.ts`:
+  library mode, `iife`, `target: 'safari16'`, not minified (readable, scannable), output `code/web/dist-wake-core/`
+  `lotties-wake-core.js` and its SHA-256 (gitignored, never inside `dist/`). CI builds it from the same commit as the web
+  app; only the wake variant carries it.
+- **`wakeSpeech.ts` gets an injected text backend** (`SpeechContext.text`: `t`, `time`, `relative`, `number`): the page
+  passes `wakeWord/pageSpeechText.ts` (i18next and `Intl`: Android's sentences unchanged), the core passes
+  `coreSpeechText.ts`; `wakeSpeech.ts` then imports neither `i18n/i18n` nor `i18n/format`. A parity test renders every
+  sentence fixture of `wakeSpeech.test.ts` (both languages, both unit systems, a set of clocks) with both backends and
+  requires equal text.
+- **What the core may use**: ECMAScript 2022 built-ins as iOS 16's JavaScriptCore has them, and local time
+  (`new Date(y, m, d)`, `getHours()`: the JSContext and the WebView read the same device time zone). **Never**: `Intl`,
+  `toLocale*`, `localeCompare` (`wakeQueue.ts` `pendingEntries` uses it: replaced by a code-point comparison), any DOM or
+  host object (`window`, `document`, `navigator`, `localStorage`, `indexedDB`, `fetch`, `crypto`, `TextEncoder`, `URL`,
+  `structuredClone`, `setTimeout`, `queueMicrotask`, `performance`, `console`), `Date.now()`, `new Date()` without an
+  argument, `Math.random()` (clock and ids come in the input), regex lookbehind (absent before iOS 16.4), and library
+  methods newer than Safari 16 (`Object.groupBy`, `Promise.withResolvers`, `isWellFormed`, the `Set` algebra methods,
+  `Array.fromAsync`).
+- **Guards and parity without a Mac.** In vitest, locally and in CI: (1) `tsc -p tsconfig.wake-core.json` over the core
+  entry with `lib: ["ES2022"]` and `types: []` (a DOM global anywhere in its import graph fails); (2)
+  `wakeWord/core/wakeCore.bundle.test.ts` (node environment) builds the bundle with the same Vite config, scans its text
+  for the forbidden names, runs it in a `node:vm` context with `Intl` deleted and `Date.now`/`Math.random` throwing, and
+  compares **every** case with the TypeScript modules called directly: `wakeCommandVectors.json`,
+  `wakeEnglishVectors.json`, both adversarial corpora after every wake form, the seven fixture logs, both unit systems,
+  policy on and off, every queue state of `wakeQueue.test.ts`, undo and confirmation cases, `wakeData` of both
+  languages; (3) with `WRITE_WAKE_CORE_VECTORS=<path>` it writes those cases as a vector file (17.3.5, never committed).
+  In CI on macOS (P2's workflow): the vector file of the same commit runs through the real JavaScriptCore of macOS
+  (`swift test`) and of an iOS simulator (`xcodebuild test`), with `TZ=UTC` and `TZ=America/Sao_Paulo`; outputs must be
+  byte-equal. On the phone: `selfCheck` at every start; a failure stops with `core_problem` (fail closed).
+- **Host rules (native).** One `JSVirtualMachine`/`JSContext` per session, on its own serial queue; strings in and out
+  (`call(name, inputJson)`), no object bridging; no `console` defined; an exception or a call longer than 2 s stops the
+  session with `core_problem` (public API cannot interrupt a running script); inputs, outputs and exception messages are
+  never logged.
+
+**D4. Snapshot and queue lifecycle.** `Application Support/LottiesWake/<accountKey>/snapshot.json` and `queue.json`, and
+`Application Support/LottiesWake/last-state.json`: the app container, never the widgets' App Group; atomic writes
+(temporary file, then rename) with `FileProtectionType.completeUntilFirstUserAuthentication` (readable and writable while
+locked after the first unlock); `isExcludedFromBackup`; queue changes under one lock on native's file queue.
+
+| Event | Page | Native |
+| --- | --- | --- |
+| Shell mounted with the mode opted in | `wakeClearOthers(K)`, drain, write the snapshot | deletes other accounts' folders; stops another account's session (`account_switch`) |
+| Start (a tap) | write the snapshot, then `start` | refuses unless the app is active (`not_visible`) |
+| The selected baby's events, types or formulas change; baby, units, consent, role, undo slot or policy change | rewrite the snapshot (300 ms debounce) | reads the snapshot at every decision |
+| Page hidden (`visibilitychange`, `pagehide`) | write the snapshot at once | |
+| No baby, a role that cannot log, no current consent | snapshot with `slice: null` and `blocked`; stop with `role_cannot_log` or `consent_required` as on Android | the core answers the matching refusal |
+| Queue event, page visible, mount, app resume | drain (D5), then rewrite the snapshot | removes the acknowledged ids |
+| Undo of a queued command, after "sim" | | removes that entry (it was never written) |
+| Opt-out | drain, `stop('opted_out')`, `wakeClearAccount(K)`, `clearWakeSettings()` | deletes the folder |
+| Sign-out | **drain before the unsynced count**: `useSignOut` and `useEndedSessionUnsynced` await `settleWakeQueue()` (lazy, behind the flag), so `usePushThenProceed` pushes the drained entries or the warning counts them; then `stop('signed_out')`, `wakeClearAccount(K)`, `deleteModel()`, `clearWakeSettings()` | deletes the folder and the last state |
+| Account switch | the new account's mount: `wakeClearOthers(K2)` | another account's undrained entries are deleted unread (17.5) |
+| Consent lost | stop; the queue waits until consent is current and the shell mounts | |
+| App killed, phone restarted | next launch: `lastStop()` (`killed` or `reboot`), then drain | queue and snapshot survive |
+
+**D5. The drain and its verdicts.** `wakeWord/queueDrain.ts` (the runner's only new caller, pinned in
+`onlyWriter.test.ts`) reads the queue through the bridge, keeps this account key's entries read strictly (`queueEntryOf`),
+oldest first, one drain at a time, and for each calls the runner's new `drainWakeEntry`, which in **one transaction**
+loads the baby's context at the spoken moment, plans (`planWake`), compares, tiers (`checkTwins: true`) and writes through
+`apply` with clock = the spoken moment and the created entry's id = the entry id (`writeWake`'s one-id rule). A written
+entry's id joins a per-account drained list (`lotties.wake-word.drained`, last 200, as the widget drain) and only then is
+acknowledged. A drained write never moves the undo slot back (`rememberLastWrite` only when the spoken moment is newer than
+the stored slot). One pure predicate decides "would the drain write this" and is shared by the drain and `projectQueue`,
+so the core projects exactly what the drain will write on the same data.
+
+| Verdict | When | Written | Acknowledged | Listed |
+| --- | --- | --- | --- | --- |
+| `written` | the plan's outcome code is `preOutcome`, its target is `target`, the tier rule passes | yes | yes | no |
+| `replayed` | the id is in the drained list, or an event with that id exists (also deleted) | no | yes | no |
+| `changed` | the plan writes nothing, another outcome code or another target (another phone stopped that sleep, the undo slot moved) | no | yes | yes |
+| `needs_confirmation` | the tier on the real data is B and the entry has no `confirmedAt` | no | yes | yes |
+| `duplicate` | the real data's tier has `duplicate` and the entry's `asked` does not (a "sim" to "log a bottle" never covers "there is one already") | no | yes | yes |
+| `not_allowed` | the baby is gone or the role cannot log | no | yes | yes |
+| `expired` | spoken more than 48 h before the drain | no | yes | yes |
+| `failed` | the write threw three times in this page's life | no | yes, the third time | yes |
+| `unreadable` | not an entry of this format | no | yes | no (counted) |
+
+Every other B reason recomputed on the real data (another origin's entry, an unusual bottle) is covered by any "sim" the
+entry carries. **"Said while the phone was locked"** (any drained entry not written, locked or not): per account in
+`lotties.wake-word.locked` (`wakeWord/lockedResults.ts`), at most 50 rows `{id, spokenAt, command, verdict}` (the parsed
+command: kind and slots, never text), kept until dismissed, cleared by `clearWakeSettings()` (sign-out, opt-out, account
+switch). Where and how it shows is the orchestrator's; the drain also returns counts (`written`, `listed`).
+
+**D6. Confirmation policy (owner "option C"), the same on both platforms.** `WakeSettings.confirmEveryWrite`, per
+account and device in the existing `lotties.wake-word.settings`, **default true**. On: every plan that writes is tier B
+with the new `TierReason` `always_ask` (`TierSignals.confirmEveryWrite`), asked with `askSpeech` (which has a question
+for every write code) or `twinAskSpeech` when `duplicate` is also a reason. Off: today's tiers; undo, others' entries,
+the bottle limits and disagreement, noisy, `may_be_question` and `duplicate` still ask. **Android gets the same meaning**
+(cheap: its host reads the setting per utterance from `wakeSettings.ts`; one signal in `planWakeHeard`). iOS reads it from
+the snapshot, so a change applies at the next command without a restart. The screens must make two consequences plain
+(orchestrator): with the policy on, "night" (tones only) logs nothing, and neither does a phone without an offline voice
+of the session language (an unheard question is never confirmed, section 3.6).
+
+**D7. What is said, and when only tones.** Native speaks; sentences come from the core in the session language and obey
+`namesWakeWord` and `endsWithConfirmWord`; native checks again (Android's `SelfWake`).
+
+| Moment | Sound |
+| --- | --- |
+| Wake, then speech within 1 s | nothing (stage 2 partials show the speech; no energy gate on iOS) |
+| Wake, then 1 s of empty partials | the wake tone, then 5 s more for the command |
+| Nothing heard, an empty command, listen-only | nothing |
+| A refusal (parser, rules, a `blocked` snapshot) | refusal tone, then the reason |
+| One of the two questions | the answer; from a snapshot older than 15 min, followed by `wakeCore.speech.asOfPhone` ("as far as this phone knows") |
+| Tier A write (policy off) | once the append is on disk: the logged sentence, then the success tone |
+| Tier B, or any write with the policy on | the question, instruction first; only after it was **spoken to its end**: the echo guard (400 ms, 1,200 ms on a wireless output), then the yes/no grammar for `confirm.listenMs` (4 s) |
+| "sim" / "yes" | after the append (or removal): the logged sentence and the success tone; `checkInApp` if the queued entry to remove was drained meanwhile |
+| "não", nothing, anything else | refusal tone, `notConfirmed` ("Não anotei." / "Okay, I didn't log it.") |
+| A question that could not be spoken (no voice, night, a speech error, an interruption) | refusal tone; nothing appended |
+| No snapshot, another account's snapshot, a full queue (100), a failed append, a core error | refusal tone, `openApp` ("Não consegui anotar agora. Abra o aplicativo." / "Sorry, I couldn't log that right now. Please open the app.") |
+| "pare de ouvir" / "stop listening" | the control sentence, then stop (`voice`) |
+| "pausa a escuta" / "pause listening" | `wakeCore.speech.pauseUntilOpened` (paused for the configured minutes; listening comes back when the app is opened after that), then pause (D8) |
+| Night | the tones of these rows, no sentence; every question becomes a refusal tone |
+
+Speech path: `AVSpeechSynthesizer.write(_:toBufferCallback:)` into `AVAudioPCMBuffer`s, converted to the engine's output
+format and played by an `AVAudioPlayerNode` on the **same** `AVAudioEngine` that records; "spoken to its end" means every
+buffer was delivered and the node reported `.dataPlayedBack`. Not `speak()` (it pauses at lock, [W21]) unless P0 shows
+the opposite. Voice: `AVSpeechSynthesisVoice(language:)` of the session locale (English: the region, then any English
+voice), else `speech: tones_only`. Whether this works locked is device item 1.
+
+**D8. The iOS state machine** (`LottiesWakeCore/WakeMachine.swift`: Android's `WakeMachine` without the page round trip;
+pure, `now` passed in, effects out, Linux-tested). Phases keep the web's names: `waiting_page` while the core decides,
+`writing` during the append; no new phase.
+
+| Phase | Event | Next |
+| --- | --- | --- |
+| off | `start` with the app active: the core loads and passes `selfCheck`, `wakeData`, every grammar word found, microphone granted, engine running | starting, then listening; else stopped `core_problem`, `model_problem`, `microphone_denied` or `audio_error` |
+| listening | a wake (a final result, or two agreeing partials, every word at least `confidenceMin`) | command, stage 2 from the ring buffer at the wake's end |
+| command | the best result holds only wake phrases | command again (re-wake, D2) |
+| command | a result with other words | waiting_page: `decide` |
+| command | nothing within `command.maxMs` | listening |
+| waiting_page | `ignored` | listening |
+| waiting_page | `info`, `refused`, `control` | answering, then listening (or paused, or stopped `voice`) |
+| waiting_page | `write` | writing (append or remove), then answering |
+| waiting_page | `ask` | answering; spoken to its end: confirming; else the refusal tone and listening |
+| confirming | a yes/no result, or `confirm.listenMs` plus the guard | `confirmation`; yes: `confirm` (waiting_page); else answering |
+| any running | interruption began | paused `interrupted`: engine stopped, a pending question dropped (nothing appended) |
+| paused `interrupted` | interruption ended with `shouldResume`, a route change, the app becoming active | `setActive(true)` and the engine: listening, or stay paused (tries counted in the status) |
+| any running | media services reset | rebuild session and engine; failing: stopped `audio_error` |
+| any running | a pause (app or voice) | paused `user`: microphone closed, session deactivated, `pausedUntil` = now + 30 min |
+| paused `user` | Resume tapped, or the app becomes active after `pausedUntil` | listening (the app is in front, so the start is allowed); while the microphone is closed iOS suspends the app, so no timer reopens it locked |
+| any running | the session limit, battery under 15 % unplugged (checked every minute), a stop by the page or by voice | stopped with that reason |
+| any | the app killed or the phone restarted | at the next launch, `last-state.json` (heartbeat every 60 s) gives `lastStop` `killed` or `reboot` |
+
+Interruptions use the iOS 16-26 API (`interruptionNotification`, route change, media services reset): T10 builds with the
+release toolchain (Xcode 26.5), so the iOS 27 life-cycle notifications of 15.5 wait for the move to Xcode 27. A call,
+Siri, an alarm and a non-mixable audio app all show as `interrupted` (no reliable cause before the iOS 27 API). Developer
+reports say `setActive(true)` fails with `!int` in the background after a call [W19]: then listening stays paused until
+Lotties is opened; the status line and `lastStop` say so, and T10 promises nothing more. A lock-screen indicator stays T11.
+
+**D9. Isolation, models and build.** New package `code/mobile/ios/Wake/` (P2), added to `CapApp-SPM` only by
+`Wake/scripts/prepare_wake_variant.py` on a CI runner, as the prototype's script does: `UIBackgroundModes` gains `audio`,
+a marker key `LottiesWakeBuild`, the wake mode's microphone purpose string (en, pt-BR), the prototype's display name
+"Lotties Wake"; no quick action (the mode starts in Settings). Both models are **bundled in the wake variant**, as the
+prototype does (`fetch_models.py`, pinned, about 124 MB): iOS has no unzip API, a download needs a dependency or a new
+archive format, and T10 goes to internal TestFlight only; `status.models` reports `ready`, `source: 'bundled'`. The core
+bundle is a resource of the package. The variant's web app is built with `VITE_WAKE_WORD=true`; `.env.native` is
+unchanged. `check-app.sh` gains a mode `wake` (every T10 signal present), and its `default` mode also fails on any T10
+signal (the marker, a `LottiesWake*` bundle, `lotties-wake-core.js` anywhere in the app, `LottiesWake` in a binary);
+`ios-compile-check.yml` and `mobile-release.yml` keep calling `default`; the release's web-bundle grep
+(`lotties.wake-word.`) still holds because every new storage key keeps that prefix. In git the normal app differs only by
+one `#if canImport(LottiesWake)` block in `LottiesBridgeViewController.swift`. The prototype (`WakeSpike`, its workflow
+and quick action) stays until T10 passes the device checklist; a clean-up task then removes it.
+
+**D10. Not in T10.** The guided wake test and listen-only soak on the iPhone (the web `/lab/voice` Wake word mode stays
+Android-only; the prototype's native guided test remains); `listenOnly` on iOS runs the stages and counts wakes but calls
+no core; the energy gate and the noisy state; Apple's recognisers; the model download; a Live Activity (T11); the iOS 27
+life-cycle notifications; Android's bare re-wake (17.5).
+
+### 17.3 Contracts
+
+**17.3.1 TypeScript additions** (owner package in brackets).
+
+```ts
+// handsFree/wakeRules.ts [P1]
+export type TierReason = /* existing */ | 'always_ask';
+export interface TierSignals { /* existing */ confirmEveryWrite?: boolean }          // true: every write is tier B
+
+// wakeWord/wakeSettings.ts [P1]
+export interface WakeSettings { /* existing */ confirmEveryWrite: boolean }          // default true; absent when read = true
+
+// handsFree/handsFreeRunner.ts [P1]
+export type DrainVerdict = 'written' | 'replayed' | 'changed' | 'needs_confirmation' | 'duplicate' | 'not_allowed';
+export function drainWakeEntry(db: BabyRoutineDb, entry: WakeQueueEntry,
+  context: { accountKey: string; units: UnitSystem; nowMs?: number }
+): Promise<{ verdict: DrainVerdict; outcome: HandsFreeOutcome | null }>;
+
+// wakeWord/queueDrain.ts [P1]
+export interface WakeQueueIo {
+  readQueue(accountKey: string): Promise<unknown>;
+  ackQueue(accountKey: string, ids: string[]): Promise<number>;
+}
+export type QueueVerdict = DrainVerdict | 'expired' | 'failed' | 'unreadable';
+export function drainWakeQueue(db: BabyRoutineDb, io: WakeQueueIo, accountKey: string, units: UnitSystem
+): Promise<{ written: number; listed: number; remaining: number }>;   // serialised; listed rows go to lockedResults.ts
+
+// handsFree/wakeSnapshot.ts [P1], read-only: the file of 17.3.4
+export function buildWakeSnapshot(db: BabyRoutineDb, input: {
+  accountKey: string; baby: Pick<Baby, 'id' | 'role' | 'userId'> | null; consentOk: boolean;
+  units: UnitSystem; confirmEveryWrite: boolean; nowMs: number;
+}): Promise<WakeSnapshotFile>;
+
+// platform/wakeWordTypes.ts [P3]
+export type WakePauseReason = /* existing */ | 'interrupted';   // iOS: a call, Siri, an alarm, another app's audio
+export type WakeStopReason = /* existing */ | 'core_problem';   // iOS: the core did not load, failed selfCheck, threw or hung
+export type WakeErrorCode = /* existing */ | 'core_problem';
+export interface WakeModelStatus { /* existing */ source?: 'download' | 'bundled' }
+export interface WakeStatus { /* existing */ queue?: { count: number; oldestSpokenAt: number | null } | null }  // iOS
+export interface WakeQueuePlatform {
+  readonly kind: 'ios';
+  writeSnapshot(accountKey: string, snapshot: WakeSnapshotFile): Promise<void>;
+  readQueue(accountKey: string): Promise<unknown>;                // the queue file's JSON; the page reads it strictly
+  ackQueue(accountKey: string, ids: string[]): Promise<number>;    // remaining count
+  clearAccount(accountKey: string): Promise<void>;
+  clearOthers(accountKey: string): Promise<void>;
+  onQueue(listener: (change: { accountKey: string; count: number }) => void): () => void;
+}
+export type IosWakeWordPlatform = WakeWordPlatform & WakeQueuePlatform;
+```
+
+On iOS `platform/wakeWordIos.ts` [P3] implements `WakeWordPlatform` over the WebKit handler: `claim` and `answer`
+resolve false, `subscribe` never delivers utterances or confirmations, `permissions().notifications` is `'granted'` (not
+used), `prepareModel` resolves the bundled status, `deleteModel` stops (`opted_out`) and clears the last state without
+deleting bundled files, `start` accepts `commandEngine` `auto` or `vosk` (`system` is `invalid`) and refuses a
+`commandGrammar` whose version or model differs from the core's (`invalid`; native uses the core's grammar).
+`wakeWordPlatform()` returns it inside the iOS app; `featureFlag.wakeWordOffered()` accepts `ios`.
+
+**17.3.2 Bridge.** WebKit handler `lotties`, body `{method, ...}`, a reply value or an error string that starts with a
+`WakeErrorCode` and ": ". A build without the package answers every `wake*` method with `unavailable: ...` (the page reads
+`available: false`).
+
+| Method | Body | Reply |
+| --- | --- | --- |
+| `wakeStatus` | | `WakeStatus` with `queue` |
+| `wakePermissions`, `wakeRequestPermissions` | | `WakePermissions` (the second asks for the microphone) |
+| `wakePrepareModel` | `language` | `WakeModelStatus`: `ready` with `source: 'bundled'`, or `absent` |
+| `wakeDeleteModel` | `language?` | `"ok"` |
+| `wakeStart` | `options: WakeStartOptions` | `WakeStatus` (`starting`) |
+| `wakeStop` | `reason` | `WakeStatus` |
+| `wakePause`, `wakeResume` | | `WakeStatus` |
+| `wakeLastStop`, `wakeClearLastStop` | | `WakeLastStop` or null; `"ok"` |
+| `wakeWriteSnapshot` | `accountKey`, `json` (the file text) | `"ok"`; `invalid` when the key differs from a running session's or the text is not a snapshot of that key |
+| `wakeReadQueue` | `accountKey` | the queue file text (an empty envelope when none) |
+| `wakeAckQueue` | `accountKey`, `ids` | the remaining count |
+| `wakeClearAccount` | `accountKey` | `"ok"`: stops that key's session, deletes its folder |
+| `wakeClearOthers` | `accountKey` | `"ok"`: stops another key's session, deletes every other folder |
+
+Events: `window` `CustomEvent('lotties:wake', {detail})` sent with `callAsyncJavaScript(_:arguments:in:in:)` (no string
+building); `detail` is `{type: 'state', status}` or `{type: 'queue', accountKey, count}`; the subscription drops other
+accounts' statuses as `wakeWord.ts` does. They arrive only while the WebView runs, so the page also reads `wakeStatus` and
+drains on mount, `visibilitychange` (visible), `pageshow` and app resume. No reply or event holds recognised text or a
+sentence.
+
+**17.3.3 Core entry points.** `globalThis.LottiesWakeCore = { version: 1, call(name: string, input: string): string }`.
+`call` never throws: `{"ok":true,"value":...}` or `{"ok":false,"error":"bad_input"|"unknown_entry"|"exception"}` (no
+message text). Types in `wakeWord/core/coreContract.ts` [P1]:
+
+```ts
+type Lang = 'pt-BR' | 'en';
+// call('version', '{}')    -> { core: 1, snapshotFormat: 1, queueFormat: 1, bundle: string }
+// call('selfCheck', '{}')  -> { ok: boolean, problems: string[] }   // fixed cases in both languages; codes only
+// call('wakeData', '{"language":"pt-BR"}') -> CoreWakeData
+interface CoreWakeData {
+  language: Lang; locale: string;                         // default voice tag: pt-BR, en-US
+  wake: { phrases: string[]; distractors: string[]; unk: '[unk]'; confidenceMin: number };
+  confirm: { yes: string[]; no: string[]; listenMs: number };
+  selfWake: string[];                                     // spellings and words native must never say
+  timings: { commandStartWindowMs: number; toneAfterSilenceMs: number; afterToneWindowMs: number;
+             commandMaxMs: number; pauseMinutes: number };
+  session: { limitChoicesHours: number[]; allowUntilStopped: boolean; stopBelowBatteryPercent: number };
+  commandGrammar: WakeCommandGrammar;                     // the committed JSON
+  modelPin: { name: string; sha256: string; bytes: number };   // native compares it with the bundled model
+  sentences: { notConfirmed: string; openApp: string; checkInApp: string };   // native's own, from the catalog
+}
+// call('decide', CoreDecideInput) -> CoreDecision
+interface CoreDecideInput {
+  language: Lang; nowMs: number; accountKey: string;
+  utterance: { id: string; spokenAt: number; alternatives: string[]; confidences: (number | null)[] };
+  snapshot: unknown;        // the snapshot file as parsed JSON, or null
+  queue: unknown;           // the queue file as parsed JSON, or null
+}
+type CoreApply = { op: 'append'; entry: WakeQueueEntry } | { op: 'remove'; id: string };
+type CoreDecision =
+  | { kind: 'ignored' }
+  | { kind: 'info'; code: string; speech: string }
+  | { kind: 'refused'; code: string; speech: string }
+  | { kind: 'control'; control: 'pause' | 'stop'; speech: string }
+  | { kind: 'write'; code: string; apply: CoreApply; speech: string }
+  | { kind: 'ask'; code: string; speech: string; pending: CorePending };
+interface CorePending {     // opaque to native, memory only, handed back to `confirm`
+  v: 1; id: string; language: Lang; spokenAt: number; babyId: string;
+  command: HandsFreeCommand; plan: WakePlan; asked: TierReason[]; undoQueued: string | null;
+}
+// call('confirmation', { language, alternatives, confidences }) -> { answer: 'yes' | 'no' | 'none' }  // parseConfirmation
+// call('confirm', { language, nowMs, accountKey, pending, snapshot, queue }) -> CoreDecision ('write' or 'refused')
+```
+
+`decide` checks the snapshot (format, version, `accountKey` equal to the input's, `blocked`) and the spoken moment
+(`spokenMoment`), projects the queue, understands (`understandWake` with the language's config), plans (`planOnSlice` at
+the spoken moment), tiers (`wakeTier` with `amountsAgree`, `statement`, `checkTwins: true`, `noisy: false` and the
+snapshot's `confirmEveryWrite`) and answers. Tier A: `write` with `append` (`tier: 'A'`, `asked: []`, `confirmedAt:
+null`). Tier B: `ask` (`twinAskSpeech` when `duplicate` is a reason, else `askSpeech`); an undo whose target is a queued,
+unwritten entry (`queuedUndoTarget`) asks too, with `pending.undoQueued` naming it. Native calls `confirmation` with the
+yes/no stage's text and, as confidence, the lowest word confidence of that result (Android's `ConfirmRules` threshold
+then applies through `parseConfirmation`), and `confirm` only after a yes: it plans the same command at the same spoken
+moment on the snapshot and queue **as they are now**; `samePlan` with `pending.plan` gives `write` (`append` with `tier:
+'B'`, `asked`, `confirmedAt: nowMs`, which `queueEntryOf` requires within 60 s of `spokenAt`, so a later yes is `refused`;
+or `remove`), else `refused` (`changed`). `code` is the outcome or refusal code (native counters only, never shown as words); `entry.id` is
+the utterance id; `entry.target` is the event id the plan stops, pauses, resumes or deletes (null for a create). The core
+keeps no state between calls.
+
+**17.3.4 Files.**
+
+```jsonc
+// snapshot.json: written by the page (wakeWriteSnapshot), read by the core
+{ "format": "lotties-wake-snapshot", "version": 1, "accountKey": "a<40 hex>", "writtenAt": 1764560000000,
+  "confirmEveryWrite": true,
+  "blocked": null,              // or "no_baby", "role_cannot_log", "consent_required" (then "slice": null)
+  "slice": { /* PlanningSlice version 1, with "account" and "last.account" = the account key */ } }
+
+// queue.json: written by native only (appends from the core's output, removals, acknowledgements)
+{ "format": "lotties-wake-queue", "version": 1, "accountKey": "a<40 hex>",
+  "entries": [ { "id": "<uuid, lower case>", "account": "a<40 hex>", "babyId": "...", "spokenAt": 1764561000000,
+                 "command": { "kind": "sleep_start" }, "tier": "B", "asked": ["may_be_question", "always_ask"],
+                 "confirmedAt": 1764561006000, "preOutcome": "sleep_started", "target": null } ] }
+
+// last-state.json: native only, times and codes
+{ "format": "lotties-wake-last-state", "version": 1, "running": true, "sessionId": "...", "accountKey": "a<40 hex>",
+  "startedAt": 0, "beatAt": 0, "uptimeAtBeat": 0.0, "stoppedAt": null, "reason": null }
+```
+
+`queueEntryOf` [P1] reads exactly these members (T1's reader gains `asked` and `target`; `account` is compared with the
+account key); `planningSliceOf` and `wakeSnapshotOf` [P1] read the snapshot as strictly. Native appends only an object the
+core returned whose `id` equals the utterance id, keeps at most 100 entries (a full queue is a refusal), and never
+interprets `command`.
+
+**17.3.5 Vector file** (CI only, never committed): `{"format": "lotties-wake-core-vectors", "version": 1,
+"bundleSha256": "...", "tz": "UTC", "cases": [{"name": "decide", "input": "<json>", "output": "<json>"}]}`; the Swift
+test fails when `bundleSha256` is not the bundle it loads.
+
+### 17.4 Work packages
+
+| Package | Owns (no file in two packages) | Tier | Depends on | Order |
+| --- | --- | --- | --- | --- |
+| **P0** Early device probe on the prototype | `code/mobile/ios/WakeSpike/Sources/LottiesWakeSpike/**`, `code/mobile/ios/WakeSpike/LottiesWakeSpikeCore/**`, `docs/IPHONE-WAKE-TEST.md` | savvy-medium | none | first, in parallel with P1 |
+| **P1** Shared TypeScript: core bundle, policy, grammar, drain | `code/web/src/handsFree/{wakeRules,wakeQueue,planningSlice,handsFreeRunner,commandGrammar}.ts` and their tests, `commandGrammar.json`, `commandGrammar.en.json`, `handsFree/wakeSnapshot.ts` (new), `handsFree/onlyWriter.test.ts`, `code/web/src/test/handsFreeContexts.ts`, `code/web/src/wakeWord/{wakeSpeech,wakeHost,wakeSettings}.ts` and their tests, `wakeWord/{pageSpeechText,queueDrain,lockedResults}.ts` (new) and tests, `wakeWord/core/**` (new), `code/web/src/i18n/{catalogEn,catalogPtBR}.ts`, `i18n/locales/{en,pt-BR}/wakeCore.json` (new), `code/web/vite.wake-core.config.ts` and `tsconfig.wake-core.json` (new), `code/web/package.json` (scripts only), the root `.gitignore` (`dist-wake-core/`) | savvy-careful | none | first, in parallel with P0 |
+| **P2** iOS native package and wake variant | `code/mobile/ios/Wake/**` (new), `code/mobile/ios/App/App/LottiesBridgeViewController.swift`, `code/mobile/ios/WakeSpike/scripts/check-app.sh`, `.github/workflows/ios-wake.yml` (new) | savvy-heavy | the contracts of 17.3; P1 for the vector job to pass; P0 device item 1 for `Speaker` | its pure core may start at once; `Speaker` after P0's answer; merges after P1 |
+| **P3** Page side on iOS, settings, sign-out | `code/web/src/platform/{wakeWordTypes,wakeWord}.ts`, `platform/wakeWordIos.ts` (new) and the platform tests, `code/web/src/wakeWord/{featureFlag,wakeController,useWakeController,HandsFreeWakeHost,WakeWordSetting,WakeExplainer,WakeModelPanel,WakeStatusLine,wakeStateText,wakeSignOut,fakeWakePlatform,WakeLab}` and their tests, `wakeWord/wakeWordSwitch.test.tsx`, `wakeWord/{iosQueueHost.ts,LockedResults.tsx}` (new), `code/web/src/session/useSignOut.ts`, `code/web/src/auth/useEndedSessionUnsynced.ts`, `i18n/locales/{en,pt-BR}/wakeWord.json` | savvy-careful | P1 | after P1 |
+| **P4** Privacy, voice guide, docs | `code/web/src/legal/{privacy.en,privacy.pt-BR,dataFlows}.ts`, `legal/dataFlows.test.ts`, `legal/consentVersions.json`, `code/api/src/Lotties.Domain/Consents/ConsentVersions.cs` and the test that pins it, `docs/design/33-privacy-audit.md`, `docs/VOICE-COMMANDS.md`, `code/web/src/assistants/voiceCommands.ts` and `voiceCommands.test.ts`, `i18n/locales/{en,pt-BR}/voiceCommands.json`, `docs/design/51-wake-word.md`, `docs/agents/filemap.md`, `docs/IPHONE-WAKE-LOGGING-TEST.md` (new) | savvy-medium | P1, P2, P3 as built | last |
+
+**P0. Early device probe (before the full build): yes.** Small, on the prototype that already builds, logs, reports and
+uploads, and its first answer decides P2's `Speaker` and whether the default policy can log anything locked. Contents: (a)
+a switch on the prototype's screen (its plain list, 15.3) "after each wake, speak and ask": after every wake in free
+listening, a fixed sentence per language through `AVSpeechSynthesizer.write` into the recording engine (D7), or through
+`speak()` when a second switch says so (the control), then a 4 s yes/no Vosk window (the config's yes and no words,
+distractors, echo guard 400/1,200 ms, confidence = the lowest word confidence) whose answer is logged; (b) `set_words` and
+the patient endpointer on the command recogniser in free listening; (c) a JavaScriptCore probe at every heartbeat (a
+fixed script: a loop and a JSON round trip; its time and success); (d) at start, the number and quality of offline voices
+for pt-BR and English. New log codes, times and codes only as 15.3: `probe_speech` (`write` or `speak`; `full`, `cut`,
+`failed` or `no_voice`; ms; screen locked; app state; wireless route), `probe_confirm` (`yes`, `no` or `none`;
+confidence; guard ms), `probe_js` (ms, ok), `probe_voices`. Recognised text only under the existing switch. Acceptance:
+`ios-wake-spike.yml` green (the Linux core tests cover the new pure helpers: yes/no reading, echo-guard timing),
+`check-app.sh prototype` passes, normal builds unchanged; owner steps in Portuguese in `docs/IPHONE-WAKE-TEST.md`;
+upload only with the owner's approval (15.6). Answers device items 1 to 6.
+
+**P1. Shared TypeScript.** D2's grammar, D3's core and bundle, D5's drain (runner entry, `queueDrain.ts`,
+`lockedResults.ts`, the drained list, the shared "would write" predicate), D6 (rules, settings, the Android host), the
+types and readers of 17.3, the `wakeCore.speech` sentences (`notConfirmed`, `openApp`, `checkInApp`, `asOfPhone`,
+`pauseUntilOpened`, both languages, under `wakeSpeech.test.ts`'s rules: no wake word, no confirm word ending a question,
+no names, facts only). Tests: the bundle test (D3), the speech backend parity, the slice guard extended to 24 h after
+the snapshot with no other writer, every drain verdict on a real store (`fake-indexeddb`: written; replayed after a crash
+between write and acknowledgement; changed; needs_confirmation; duplicate against `asked`; not_allowed; expired; failed
+after three throws; unreadable), undo of a queued entry and of a written one, the undo slot never moved back, order by
+spoken moment, `onlyWriter.test.ts` (the drain is the runner's third caller and only `queueDrain.ts` calls it), the
+Android host with the policy on (every write asked, the duplicate question kept) and off (existing tests unchanged),
+D2's grammar test. Acceptance: `npm --prefix code/web run lint`, `test`, `build` and `build:wake-core` pass;
+`wake-model-check.yml` passes on the pull request with the new grammar words.
+
+**P2. iOS native.** `Wake/Package.swift` (`LottiesWake`: AVFoundation, Vosk, bridge; `LottiesWakeJS`: the JavaScriptCore
+host, macOS and iOS; `CVosk` and `libvosk` as the prototype; local dependency `LottiesWakeCore`);
+`Wake/LottiesWakeCore/` (Foundation only, Linux: `WakeMachine`, `EchoGuard`, `ConfirmWindow`, `SelfWake`, `ReWake`,
+`WakeMatcher`/`WakeDebounce`/`RingBuffer`/`VoskResults` copied from the prototype with their tests, `QueueFile` (append,
+remove, acknowledge, cap, atomic rename, one lock), `LastState`, `SessionRules`, `WakeWire` (the status JSON));
+`Wake/Sources/LottiesWakeJS/WakeCoreHost.swift`; `Wake/Sources/LottiesWake/` (`WakeService` (a session's owner),
+`AudioPipeline` (session, engine, converter, tap, player node), `VoskStages` (spotter; command: patient, words, 3
+alternatives; yes/no), `Speaker` (D7), `Interruptions`, `WakeFiles` (paths, protection, backup exclusion), `WakeBridge`
+(17.3.2, events), `Meters`); `Wake/scripts/prepare_wake_variant.py` (reuses `WakeSpike/vosk/build-vosk-ios.sh` and
+`WakeSpike/scripts/fetch_models.py` by path); `Wake/.gitignore`. Workflow `ios-wake.yml`, by hand and on pull requests
+touching `code/mobile/ios/Wake/**`, the bridge file, `check-app.sh`, `code/web/src/wakeWord/core/**` or
+`code/web/src/handsFree/**`: `vosk` (the prototype's script and cache key), `models`, `core` (`swift test` of
+`LottiesWakeCore` on Linux), `js` (macOS: `npm ci`, `build:wake-core`, the vector writer in both time zones, `swift test`
+of `LottiesWakeJS`, `xcodebuild test` of it on an iOS simulator), `variant` (web build with `VITE_WAKE_WORD=true`, `cap
+sync`, prepare, unsigned build, `check-app.sh wake`, and `check-app.sh default` must fail on it), and the TestFlight
+upload only by hand with the owner's approval (15.6's job, same app id). Guards: a source test (no `print`, `NSLog`,
+`os_log`, `Logger` or `URLSession` in the package; files only in `WakeFiles`'s folder); the machine appends only a core
+`write`; a confirmation without a fully spoken question is `none`. Acceptance: every job green; the iOS compile check and
+the release's `check-app.sh default` unchanged on a normal build.
+
+**P3. Page side.** `wakeWordIos.ts` (17.3.1 and 17.3.2, error mapping, events filtered by account); `iosQueueHost.ts`
+(D4's snapshot triggers, drain triggers, `settleWakeQueue()` for sign-out); `HandsFreeWakeHost.tsx` mounts it on iOS;
+`WakeController` and the settings on iOS (no notifications row, no model download or delete, no battery guide; texts for
+the `interrupted` pause and the `core_problem` stop; a `user` pause resumes when the app opens after `pausedUntil`); the
+policy switch on both platforms (default on, D6's consequences visible); the list (`LockedResults.tsx` over
+`lockedResults.ts`); `WakeLab` hidden on iOS; sign-out drains first (D4); `wakeWordSwitch.test.tsx` covers every new
+lazy reach (flag off: nothing in the static graph). The visual direction for the new or changed screens comes in P3's
+brief from the orchestrator; P3 stops and reports if the brief leaves one open. Tests: a fake WebKit handler (every
+method, `unavailable`, error codes, another account's events dropped), snapshot triggers and the account-key mapping,
+drain on event and visibility, the sign-out and account-switch order, the setting's default, axe on the new screens
+(light, dark, night; en, pt-BR). Acceptance: lint, test, build; a flag-off build unchanged.
+
+**P4. Privacy and docs.** 17.1.4; `docs/VOICE-COMMANDS.md` and the catalog: the Wake word tab names the iPhone
+(unverified until the checklist runs) and the "acaba de dormir" / "she just fell asleep" phrasings as asked first
+(`voiceCommands.test.ts`); as-built notes under this section; `docs/agents/filemap.md` for every new file of P0 to P3; the
+owner's T10 guide in Portuguese (`docs/IPHONE-WAKE-LOGGING-TEST.md`: install, the checklist below, the way back to the
+normal build as 15.6). A CLAUDE.md line on the iOS queue (parsed commands only, snapshot outside the App Group, drained
+through the runner) is proposed in P4's report for the orchestrator to apply. Acceptance: `dataFlows.test.ts`, the
+consent version tests (web and API), `voiceCommands.test.ts`, lint.
+
+**Device checklist (owner, in this order; the first is the riskiest unknown).** P0 build:
+1. Locked 5 min, then 1 h: after each wake the sentence through `write` (and `speak()` as control) is heard to its end;
+   also with music from another app playing and with AirPods.
+2. Right after the sentence, locked: "sim", "não", silence and the TV give the right logged answer; the phone never
+   answers its own sentence (speaker and AirPods).
+3. Locked, while listening and during the question: an incoming call (declined, answered), Siri, an alarm or timer, a
+   non-mixable audio app. Does listening come back by itself; if not, when Lotties is opened?
+4. The offline voices for pt-BR and English on the phone.
+5. The JavaScriptCore probe after 1 h locked.
+6. Battery per hour with a sentence after each wake.
+
+T10 build:
+
+7. Locked: "lótis, acaba de dormir", question, "sim", "anotado"; after unlocking the sleep start is in the log at the
+   spoken moment, "Added by Hands-free", and it syncs.
+8. Policy off, locked: "lótis, mamadeira de 120" is logged without a question; "lótis, dormiu" still asks.
+9. Locked: "lótis, fralda de xixi", then "lótis, desfazer", "sim": after unlocking nothing was written.
+10. Another phone stops the running sleep; then, locked, "lótis, acordou", "sim": after unlocking nothing is written and
+    the command is in the "Said while the phone was locked" list.
+11. "lótis", 2 s of silence, "lótis, fralda de xixi": one diaper, no refusal.
+12. The guided test's 10 command prompts said for real, locked: how many exact with the patient endpointer.
+13. Lotties swiped away with queued commands, then opened: they are written; the state line says listening stopped.
+14. Sign-out right after a locked command: it is pushed or counted in the warning; no wake files remain.
+15. "lótis, pausa a escuta" locked: the microphone indicator goes off; opening Lotties after 30 min resumes listening.
+16. A 2 h limit, locked: it stops on time.
+17. A night with the TV on and the policy on: nothing written that nobody asked for.
+18. Back to the normal TestFlight build (15.6): data intact.
+
+### 17.5 Risks and owner question
+
+Risks:
+- **Speech while locked** (D7, device item 1): if `write` also stops at lock, no question can be heard locked, and with
+  the default policy nothing is logged locked (O1).
+- **Interruptions** may leave listening paused until Lotties is opened (D8); with no lock-screen indicator (T11) the
+  person notices it by the missing microphone indicator or the next time she opens the app.
+- **Staleness**: while locked the snapshot does not see another phone's entries (no sync without the page). An answer or
+  a tier can be wrong at speak time; the drain plans again and lists every difference; the two questions say "as far as
+  this phone knows" after 15 min. A command confirmed by voice can still not be written; the list shows it.
+- **Another account's undrained queue is deleted unread** at an account switch without a sign-out of the first (D4);
+  rare, since switching normally signs out, which drains.
+- **No energy gate and no noisy state on iOS** (D10): more TV wakes than Android; the default policy and the drain's
+  checks limit false writes; no soak on iOS yet.
+- **Night tones with the default policy log nothing** (D6); the screens must say it.
+- **JavaScriptCore differences** (regex, time zone): caught by the vm guard and the macOS and simulator vector runs; the
+  phone's `selfCheck` fails closed.
+- **Memory**: Vosk (about 300 MB at run time) and a JSContext in a background app; the prototype ran 10 h 40 min
+  without being ended; an end shows as `killed`.
+- **Android's bare re-wake**: a second "lótis" inside Android's command window still ends as "not understood"; a small
+  follow-up in `WakeMachine.kt` once iOS proves the rule (not in T10).
+- **App Review 2.5.4** (3.2) stays unanswered: T10 is internal TestFlight only. **Native code without a Mac**: every
+  Swift try is a CI run; P2 is the heavy package.
+
+Owner question (the only real blocker, and only if P0 fails):
+- **O1. No sentence can be spoken while locked** (device item 1 fails for `write` and `speak()`). Options: (a)
+  pre-render at session start, in the foreground, the sentences without numbers and the number words, and ask locked only
+  what can be said with them; (b) while locked, write only tier A commands with tones and no question, which needs the
+  policy off; (c) no logging while locked (listening only in the foreground). **Recommendation: (a)** if P0 shows that
+  pre-rendered buffers play locked; else **(c)**, because (b) writes values nobody heard repeated back.
+
+Gates, not questions: each TestFlight upload (P0, then T10) needs the owner's approval (15.6: it replaces the installed
+Lotties); the policy version (22, or 21 in place) depends on whether 21 is live, which the orchestrator checks.
