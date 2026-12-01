@@ -34,7 +34,10 @@ final class GuidedV2ScriptTests: XCTestCase {
             Self.spike.appendingPathComponent("data/wakeConfig.en.json"),
         ].filter { FileManager.default.fileExists(atPath: $0.path) }
         XCTAssertFalse(english.isEmpty)
-        for url in english { list.append(("en", try wakeWords(url))) }
+        for url in english {
+            let words = try wakeWords(url)
+            list.append(("en", words))
+        }
         return list
     }
 

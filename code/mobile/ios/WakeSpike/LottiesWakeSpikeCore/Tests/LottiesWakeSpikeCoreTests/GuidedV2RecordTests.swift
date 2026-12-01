@@ -126,13 +126,13 @@ final class GuidedV2RecordTests: XCTestCase {
     }
 
     func testTheVerdict() throws {
-        var miss = V2Attempt(seq: 1, prompt: try prompt("a1"), number: 1, attempt: 1, startedAt: t0)
+        var miss = try V2Attempt(seq: 1, prompt: prompt("a1"), number: 1, attempt: 1, startedAt: t0)
         miss.listenEnd = "timeout"
         XCTAssertEqual(V2Verdict.of(miss), "miss")
         miss.listenEnd = "interrupted"
         XCTAssertEqual(V2Verdict.of(miss), "interrupted")
 
-        var diaper = V2Attempt(seq: 4, prompt: try prompt("a4"), number: 4, attempt: 1, startedAt: t0)
+        var diaper = try V2Attempt(seq: 4, prompt: prompt("a4"), number: 4, attempt: 1, startedAt: t0)
         diaper.listenEnd = "wake"
         diaper.wake = V2Wake(spelling: "lotes", conf: 0.93, partial: false, msFromBeep: 820, locked: false, app: "active")
         diaper.command = diaperCommand()
@@ -145,7 +145,7 @@ final class GuidedV2RecordTests: XCTestCase {
         diaper.review = V2Review(mark: .notSaid, at: t0)
         XCTAssertEqual(V2Verdict.of(diaper), "not said, woke; no answer taken")
 
-        var negative = V2Attempt(seq: 20, prompt: try prompt("c2"), number: 17, attempt: 1, startedAt: t0)
+        var negative = try V2Attempt(seq: 20, prompt: prompt("c2"), number: 17, attempt: 1, startedAt: t0)
         negative.listenEnd = "timeout"
         XCTAssertEqual(V2Verdict.of(negative), "quiet")
         negative.wake = V2Wake(spelling: "lotes", conf: 0.85, partial: true, msFromBeep: 900, locked: nil, app: nil)
@@ -158,7 +158,7 @@ final class GuidedV2RecordTests: XCTestCase {
     }
 
     func testTheFilesRoundTrip() throws {
-        var attempt = V2Attempt(seq: 13, prompt: try prompt("b3"), number: 12, attempt: 2, startedAt: at(1.5))
+        var attempt = try V2Attempt(seq: 13, prompt: prompt("b3"), number: 12, attempt: 2, startedAt: at(1.5))
         attempt.endedAt = at(14.5)
         attempt.cueText = "Mais uma vez. Frase 12."
         attempt.cue = V2Spoken(outcome: "full", reason: "played", totalMs: 3_100)
@@ -191,7 +191,8 @@ final class GuidedV2RecordTests: XCTestCase {
         XCTAssertFalse(test.audioShared)
         test.shares.append(V2Share(at: at(600), clips: 20, completed: true))
         XCTAssertTrue(test.audioShared)
-        let back = try XCTUnwrap(GuidedV2Codec.decode(V2Test.self, from: try GuidedV2Codec.encode(test)))
+        let encoded = try GuidedV2Codec.encode(test)
+        let back = try XCTUnwrap(GuidedV2Codec.decode(V2Test.self, from: encoded))
         XCTAssertEqual(back, test)
         XCTAssertEqual(back.format, "lotties-wake-guided-v2")
         XCTAssertEqual(back.scriptVersion, V2Script.version)
@@ -200,11 +201,11 @@ final class GuidedV2RecordTests: XCTestCase {
     func testTheReportTableAndJson() throws {
         XCTAssertEqual(GuidedV2Report.lines(nil, [], time: { _ in "t" }), ["guided test v2: not run"])
         var test = V2Test(language: "pt-BR", startedAt: t0, endpointMode: "patient")
-        var wake = V2Attempt(seq: 1, prompt: try prompt("a1"), number: 1, attempt: 1, startedAt: t0)
+        var wake = try V2Attempt(seq: 1, prompt: prompt("a1"), number: 1, attempt: 1, startedAt: t0)
         wake.listenEnd = "timeout"
         wake.lockedAtCue = false
         wake.clip = V2Clip(file: "a001-A-a1-1.wav", ms: 7_100, listenMs: 7_100, droppedMs: 0)
-        var diaper = V2Attempt(seq: 2, prompt: try prompt("a4"), number: 4, attempt: 1, startedAt: t0)
+        var diaper = try V2Attempt(seq: 2, prompt: prompt("a4"), number: 4, attempt: 1, startedAt: t0)
         diaper.listenEnd = "wake"
         diaper.wake = V2Wake(spelling: "lotes", conf: 0.93, partial: false, msFromBeep: 820, locked: false, app: "active")
         diaper.command = diaperCommand()
@@ -214,7 +215,7 @@ final class GuidedV2RecordTests: XCTestCase {
         diaper.confirm = V2Confirm.make(outcome, expected: .yes, question: nil, beepPlayed: true, yes: ["sim"], no: ["não"])
         diaper.clip = V2Clip(file: "a002-A-a4-1.wav", ms: 9_000, listenMs: 5_000, droppedMs: 0)
         diaper.review = V2Review(mark: .other, text: "fralda de xixi", at: t0)
-        var negative = V2Attempt(seq: 3, prompt: try prompt("c1"), number: 15, attempt: 1, startedAt: t0)
+        var negative = try V2Attempt(seq: 3, prompt: prompt("c1"), number: 15, attempt: 1, startedAt: t0)
         negative.listenEnd = "timeout"
         negative.clipNote = "cap_reached"
         let attempts = [wake, diaper, negative]

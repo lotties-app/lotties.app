@@ -26,6 +26,8 @@ public enum WakeSpikeEntry {
 
     static func present(on window: UIWindow?) {
         guard presented == nil, let root = window?.rootViewController else { return }
+        // The saved guided test v2 (its files may have been unreadable at launch, before the first unlock).
+        WakeSpikeController.shared.guidedV2.reload()
         var top = root
         while let next = top.presentedViewController { top = next }
         let host = UIHostingController(rootView: AnyView(EmptyView()))
