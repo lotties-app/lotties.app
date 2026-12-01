@@ -6,10 +6,12 @@ import { useConsent } from '../consent/ConsentContext';
 import { useDatabase } from '../db/DatabaseContext';
 import { wakeLanguageFor } from '../handsFree/wakeLanguage';
 import { useLocale } from '../i18n/useLocale';
+import { capacitorShell } from '../platform/nativeShell';
 import { wakeWordPlatform } from '../platform/wakeWord';
 import type { WakeWordPlatform } from '../platform/wakeWordTypes';
 import { readVoiceTestOptIn, subscribeVoiceTestOptIn } from '../settings/voiceTestOptIn';
 import { useUnits } from '../units/useUnits';
+import { LockedResultsNotice } from './LockedResultsList';
 import { useWakeController } from './useWakeController';
 import { WakeController, registerWakeController } from './wakeController';
 import type { WakeAppState } from './wakeHost';
@@ -22,6 +24,8 @@ import { WakeStatusLine } from './WakeStatusLine';
  * (which subscribes, reads the status, stops another account's session, reads the last stop), keeps it fed with the
  * selected baby, the consent and the units, stops the session when the consent is lost, the selected baby's role
  * cannot log, hands-free is switched off or the app's language changes the session language, and shows the state.
+ * Inside the iOS app (design 51 section 17) the controller also drains native's queue and keeps the snapshot current;
+ * a drain that leaves commands not written shows a notice that opens the wake word settings.
  */
 export default function HandsFreeWakeHost() {
   const platform = useMemo(() => wakeWordPlatform(), []);
@@ -77,6 +81,7 @@ function WakeHost({ platform }: { platform: WakeWordPlatform }) {
       modelOrigin: modelOrigin(),
       appLanguage: () => languageRef.current,
       recordConsent: (granted) => recordOptional.current('wake_word', granted),
+      shell: capacitorShell,
     });
     let gone = false;
     controller
@@ -99,6 +104,11 @@ function WakeHost({ platform }: { platform: WakeWordPlatform }) {
   const sessionLanguage = view?.status?.language ?? null;
 
   useEffect(() => {
+    // iOS: the snapshot follows the selected baby, its role, the consent and the units (debounced).
+    controller?.appChanged();
+  }, [controller, baby?.id, baby?.role, consent.status, system]);
+
+  useEffect(() => {
     if (!controller || !running) return;
     if (consent.status === 'required') void controller.stop('consent_required');
     else if (baby && !canLog(baby)) void controller.stop('role_cannot_log');
@@ -118,5 +128,10 @@ function WakeHost({ platform }: { platform: WakeWordPlatform }) {
   }, [controller, running, settings?.language, appLanguage, sessionLanguage]);
 
   if (!controller || !view?.available) return null;
-  return <WakeStatusLine controller={controller} view={view} />;
+  return (
+    <>
+      <WakeStatusLine controller={controller} view={view} />
+      <LockedResultsNotice controller={controller} count={view.lockedNotice} />
+    </>
+  );
 }

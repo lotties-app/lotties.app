@@ -1,7 +1,9 @@
 import type { BabyRoutineDb } from '../db/database';
 import { wakeLanguageData } from '../handsFree/wakeLanguage';
 import { wakeModelPathFor, type WakeLanguage } from '../handsFree/wakeConfig';
+import type { NativeShell } from '../platform/nativeShell';
 import {
+  isWakeQueuePlatform,
   WakeError,
   type WakeLastStop,
   type WakeModelStatus,
@@ -11,17 +13,25 @@ import {
   type WakeWordPlatform,
 } from '../platform/wakeWordTypes';
 import { wakeErrorCode } from '../platform/wakeWord';
+import { IosQueueHost } from './iosQueueHost';
 import { phaseHoldsMicrophone } from './wakeActivity';
 import { WakeHost, wakeAccountKey, type WakeAppState } from './wakeHost';
 import { WakeMeasure, type WakeMeasureOptions } from './wakeMeasure';
 import { deleteWakeReportFiles } from './wakeReportShare';
-import { readWakeSettings, writeWakeSettings, type WakeSettings } from './wakeSettings';
+import {
+  clearWakeSettings,
+  readWakeSettings,
+  writeWakeSettings,
+  type WakeSettings,
+} from './wakeSettings';
 
 /*
  * What the screens of the wake word mode read and do (docs/design/51-wake-word.md section 9), around one WakeHost per
  * signed-in account: the service's status, permissions, each language's model download, the last start error and how
  * listening ended while the app was closed. One instance, made by HandsFreeWakeHost in the shell and read by Settings
- * and the status line through `useWakeController` (memory only).
+ * and the status line through `useWakeController` (memory only). On iOS (design 51 section 17) it also owns the queue
+ * host (iosQueueHost.ts: the snapshot native plans on and the drain of native's queue) and counts the commands a drain
+ * listed as not written, for the notice.
  */
 
 export type WakeStartProblem = WakeError['code'];
@@ -42,6 +52,8 @@ export interface WakeView {
   lastStop: WakeLastStop | null;
   /** A stop the person has not seen yet (shown in the status line until dismissed). */
   stopNotice: WakeStatus | null;
+  /** iOS: commands the drains listed (not written) since the person last saw the notice; 0 when none. */
+  lockedNotice: number;
 }
 
 const EMPTY: WakeView = {
@@ -55,6 +67,7 @@ const EMPTY: WakeView = {
   starting: false,
   lastStop: null,
   stopNotice: null,
+  lockedNotice: 0,
 };
 
 /** Stops the person caused herself, or that the page asked for: no notice needed. */
@@ -77,20 +90,44 @@ export interface WakeControllerOptions {
   recordConsent: (granted: boolean) => void;
   /** Tests: the measurement's clock and timers. */
   measure?: Omit<WakeMeasureOptions, 'owner'>;
+  /** iOS: the app's resume and pause (the queue host drains and writes the snapshot on them). */
+  shell?: Pick<NativeShell, 'onResume' | 'onPause'>;
+  /** Tests: the iOS queue host's clock, debounce and visibility. */
+  queue?: { now?: () => number; debounceMs?: number; visible?: () => boolean };
 }
 
 export class WakeController {
   readonly accountKey: string;
   /** The guided wake test and the soak counters of this account (design 51 sections 6.3 to 6.5). */
   readonly measure: WakeMeasure;
+  /** The iOS platform (queue, snapshot, bundled models, no notification): the screens differ a little. */
+  readonly ios: boolean;
   private readonly o: WakeControllerOptions;
   private readonly host: WakeHost;
+  /** iOS only (design 51 section 17): the snapshot and the drain of native's queue. */
+  private readonly queue: IosQueueHost | null;
   private view: WakeView = EMPTY;
   private readonly listeners = new Set<() => void>();
 
   constructor(options: WakeControllerOptions) {
     this.o = options;
     this.accountKey = wakeAccountKey(options.db.name);
+    const { platform } = options;
+    this.ios = isWakeQueuePlatform(platform);
+    this.queue = isWakeQueuePlatform(platform)
+      ? new IosQueueHost({
+          platform,
+          db: options.db,
+          accountKey: this.accountKey,
+          app: options.app,
+          shell: options.shell,
+          ...options.queue,
+          onDrained: ({ listed }) => {
+            if (listed > 0) this.set({ lockedNotice: this.view.lockedNotice + listed });
+          },
+          onResume: () => void this.resumeIfPauseOver(),
+        })
+      : null;
     this.measure = new WakeMeasure({ ...options.measure, owner: this.accountKey });
     this.host = new WakeHost({
       platform: options.platform,
@@ -154,12 +191,20 @@ export class WakeController {
     void deleteWakeReportFiles();
     await this.host.mount();
     await this.refreshPermissions();
+    // iOS (D4): other accounts' folders go, then the queue is drained and the snapshot written.
+    await this.queue?.mount();
   }
 
   async dispose(): Promise<void> {
+    this.queue?.dispose();
     await this.host.dispose();
     this.measure.dispose();
     this.listeners.clear();
+  }
+
+  /** The selected baby, the consent, the role or the units changed (iOS: the snapshot follows). */
+  appChanged(): void {
+    this.queue?.changed();
   }
 
   async refreshPermissions(): Promise<void> {
@@ -172,16 +217,26 @@ export class WakeController {
     this.saveSettings({ optedIn: true });
     this.o.recordConsent(true);
     await this.requestPermissions();
+    // iOS: the snapshot exists before the first start.
+    await this.queue?.writeSnapshotNow();
   }
 
-  /** Stops listening and deletes every model on this phone; records the consent as off. */
+  /**
+   * Stops listening and deletes every model on this phone; records the consent as off. iOS (D4): the queue is drained
+   * first, then the session stops (`opted_out`), this account's folder and the choices on this phone go.
+   */
   async optOut(): Promise<void> {
     const wasIn = this.settings().optedIn;
+    await this.queue?.settle();
     this.saveSettings({ optedIn: false });
     if (wasIn) this.o.recordConsent(false);
     // Leaving the mode forgets its measurements on this phone (the guided runs and the soak counters).
     this.measure.forgetAll();
     await this.o.platform.deleteModel().catch(() => undefined);
+    if (isWakeQueuePlatform(this.o.platform)) {
+      await this.o.platform.clearAccount(this.accountKey).catch(() => undefined);
+      clearWakeSettings();
+    }
   }
 
   async requestPermissions(): Promise<void> {
@@ -212,19 +267,21 @@ export class WakeController {
 
   /**
    * Step 3 of the contract, from a tap: the language's data, the person's choices, `commandEngine: auto`. The guided
-   * wake test starts it with `listenOnly: true` whatever the choice is: it never logs and never speaks.
+   * wake test starts it with `listenOnly: true` whatever the choice is: it never logs and never speaks. iOS: the
+   * snapshot is written first (native plans every command on it); the models are part of the app.
    */
   async start(override: { listenOnly?: true } = {}): Promise<boolean> {
     const language = this.sessionLanguage();
     const settings = this.settings();
-    const listenOnly = override.listenOnly ?? settings.listenOnly;
-    if (!language || !settings.optedIn || wakeModelPathFor(language) === null) {
+    const listenOnly = override.listenOnly ?? (this.ios ? false : settings.listenOnly);
+    if (!language || !settings.optedIn || (!this.ios && wakeModelPathFor(language) === null)) {
       this.set({ startProblem: 'invalid' });
       return false;
     }
     const data = wakeLanguageData(language);
     this.set({ starting: true, startProblem: null, stopNotice: null });
     try {
+      await this.queue?.writeSnapshotNow();
       await this.host.start({
         language: data.language,
         locale: data.recognizerTag,
@@ -253,6 +310,14 @@ export class WakeController {
     await this.o.platform.resume().catch(() => undefined);
   }
 
+  /** iOS (D8): the app opened after a `user` pause ended: listening comes back (native does it too; idempotent). */
+  private async resumeIfPauseOver(): Promise<void> {
+    const status = this.view.status;
+    if (!status || status.accountKey !== this.accountKey) return;
+    if (status.phase !== 'paused' || status.reason !== 'user') return;
+    if (status.pausedUntil !== null && status.pausedUntil <= Date.now()) await this.resume();
+  }
+
   /** The person's Stop, or a stop the app calls for (consent lost, a role that cannot log, the language changed). */
   async stop(reason: WakeStopReason = 'user'): Promise<void> {
     await this.host.stop(reason).catch(() => undefined);
@@ -268,6 +333,11 @@ export class WakeController {
 
   dismissNotices(): void {
     this.set({ stopNotice: null, lastStop: null, startProblem: null });
+  }
+
+  /** The person saw (or closed) the "not logged" notice. */
+  dismissLockedNotice(): void {
+    if (this.view.lockedNotice !== 0) this.set({ lockedNotice: 0 });
   }
 }
 
