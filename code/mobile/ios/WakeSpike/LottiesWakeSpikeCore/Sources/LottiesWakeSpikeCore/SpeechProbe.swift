@@ -187,6 +187,10 @@ public struct ConfirmOutcome: Equatable {
     /// The level of the first chunk fed (dBFS), and whether it counted as loud.
     public var openDb: Double?
     public var loudAtOpen: Bool
+    /// The words heard, with their times on the yes/no recogniser's clock: kept only by the guided test v2 (the probe
+    /// keeps numbers only), and the window's opening on that clock (nil when no window opened).
+    public var heard: [HeardWord] = []
+    public var windowStartSeconds: Double?
 
     public init(
         answer: ConfirmAnswer, raw: ConfirmAnswer, reason: String, guardMs: Int, listenMs: Int, words: Int = 0,

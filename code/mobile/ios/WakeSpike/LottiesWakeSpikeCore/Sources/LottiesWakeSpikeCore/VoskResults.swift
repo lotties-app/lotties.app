@@ -15,6 +15,22 @@ public struct HeardWord: Equatable {
     }
 }
 
+/// One answer of a recogniser's n-best list: its text as Vosk gave it (`[unk]` kept) and its score.
+public struct VoskAlternative: Equatable {
+    public let raw: String
+    public let score: Double
+
+    public init(raw: String, score: Double) {
+        self.raw = raw
+        self.score = score
+    }
+
+    /// The text without `[unk]`.
+    public var text: String {
+        raw.split(separator: " ").filter { $0 != VoskResults.unk }.joined(separator: " ")
+    }
+}
+
 /// A wake: which configured spelling fired, its lowest word confidence, where it ended on the recogniser's clock.
 public struct WakeHit: Equatable {
     public let phrase: String
@@ -59,6 +75,17 @@ public enum VoskResults {
     public static func partialText(_ json: String) -> String {
         guard let root = object(json) else { return "" }
         return root["partial"] as? String ?? ""
+    }
+
+    /// The n-best answer of a recogniser with `vosk_recognizer_set_max_alternatives` (the guided test v2):
+    /// `{"alternatives":[{"confidence":..., "text":...}, ...]}`, best first. Vosk's `confidence` here is the path's
+    /// score (larger is better), not a 0-1 confidence; such an answer has no per-word confidence. Kept in memory and in
+    /// the guided test v2's files only.
+    public static func alternatives(_ json: String) -> [VoskAlternative] {
+        guard let root = object(json), let list = root["alternatives"] as? [[String: Any]] else { return [] }
+        return list.map { item in
+            VoskAlternative(raw: item["text"] as? String ?? "", score: number(item["confidence"]))
+        }
     }
 
     /// A JSON number as a Double (an NSNumber on Apple platforms; possibly a Swift number on Linux, where the tests run).
