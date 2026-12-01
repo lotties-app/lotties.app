@@ -36,13 +36,18 @@ STRINGS = {"en": IOS / "App/App/en.lproj/InfoPlist.strings", "pt-BR": IOS / "App
 CORE_FILE = "lotties-wake-core.js"
 LANGUAGES = ("pt-BR", "en")
 
+# What the code does (WakeService, WakeMachine): listening goes on, also with the screen locked, until the person stops
+# or pauses it, the session limit she chose ends or the battery runs low; an interruption pauses it and it may stay
+# paused until the app is opened (D8). Nothing more is claimed.
 MIC_TEXT = {
-    "en": "Test build: the microphone is used by the wake word, which keeps listening for it with the screen locked "
-    "until you stop it, and by hands-free after you tap to speak. The sound is analysed on this iPhone and never "
-    "recorded or sent.",
-    "pt-BR": "Versão de teste: o microfone é usado pela palavra de ativação, que continua ouvindo a palavra com a tela "
-    "bloqueada até você parar, e pelo Mãos livres depois que você toca para falar. O som é analisado neste iPhone e "
-    "nunca gravado nem enviado.",
+    "en": "Test build: the microphone listens for the wake word, also with the screen locked, until you stop or pause "
+    "it, the time limit you chose ends or the battery runs low. A call, Siri or an alarm pauses it, and it may stay "
+    "paused until you open Lotties. Hands-free also uses it after you tap to speak. The sound is analysed on this "
+    "iPhone and never recorded or sent.",
+    "pt-BR": "Versão de teste: o microfone ouve a palavra de ativação, também com a tela bloqueada, até você parar ou "
+    "pausar, acabar o tempo que você escolheu ou a bateria ficar fraca. Uma ligação, a Siri ou um alarme pausam a "
+    "escuta, que pode ficar pausada até você abrir o Lotties. O Mãos livres também usa o microfone depois que você "
+    "toca para falar. O som é analisado neste iPhone e nunca gravado nem enviado.",
 }
 
 
