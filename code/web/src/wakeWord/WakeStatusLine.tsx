@@ -3,6 +3,7 @@ import { Alert, Button, Stack } from '@mui/material';
 import { useLocale } from '../i18n/useLocale';
 import { formatTime } from '../i18n/format';
 import { WAKE_CONFIGS } from '../handsFree/wakeConfig';
+import { MissedAttemptButton } from '../voiceCheck/MissedAttemptButton';
 import type { WakeController, WakeView } from './wakeController';
 import { phaseHoldsMicrophone } from './wakeActivity';
 import { phaseText, stopReasonText } from './wakeStateText';
@@ -78,6 +79,10 @@ export function WakeStatusLine({
         {notes.map((note) => (
           <div key={note}>{note}</div>
         ))}
+        {/* Design 51 17.10, "The missed case": a wake attempt that logged nothing leaves no entry to check. */}
+        <div style={{ marginTop: 8 }}>
+          <MissedAttemptButton />
+        </div>
       </Alert>
     );
   }

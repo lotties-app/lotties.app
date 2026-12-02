@@ -1,0 +1,32 @@
+{
+  "voiceCheckSettings": {
+    "title": "Conferir registros por voz",
+    "intro": "Registros que o modo mãos livres fez para você. Abra um e diga ao app se foi registrado certo. Nada é conferido se você não fizer isso, e nada sai deste celular se você não compartilhar os resultados.",
+    "toCheck": {
+      "title": "Registros por voz para conferir",
+      "empty": "Nenhum registro por voz para conferir dos últimos 7 dias.",
+      "item": "{{kind}}, {{time}}",
+      "open": "Abrir o dia deste registro"
+    },
+    "results": {
+      "title": "Resultados até agora",
+      "empty": "Ainda não há resultados.",
+      "line": "{{total}} registros por voz: {{checked}} conferidos, {{right}} certos, {{wrong}} errados, {{unchecked}} ainda sem conferir.",
+      "missed": "{{count}} vezes em que você falou e nada aconteceu.",
+      "note": "Esses números dizem quantos registros você conferiu. Eles não medem a precisão do modo mãos livres."
+    },
+    "share": "Compartilhar resultados",
+    "shared": "Os resultados foram compartilhados.",
+    "copied": "Os resultados foram copiados.",
+    "failed": "Não foi possível compartilhar os resultados. Tente de novo.",
+    "copy": "Copiar resultados",
+    "clear": "Limpar resultados",
+    "clearTitle": "Limpar os resultados?",
+    "clearBody": "Isso apaga os resultados da conferência neste celular. Seus registros continuam como estão. Não dá para desfazer.",
+    "cleared": "Os resultados foram apagados.",
+    "missed": {
+      "button": "Falei e nada aconteceu",
+      "noted": "Anotado"
+    }
+  }
+}

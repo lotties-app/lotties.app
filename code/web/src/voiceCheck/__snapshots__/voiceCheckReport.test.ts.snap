@@ -1,0 +1,43 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`buildVoiceCheckReport > matches the snapshot for a small ledger 1`] = `
+"Lotties voice entries check
+App version: 1.2.3
+Platform: android
+Language: pt-BR
+Generated: 2026-12-01T12:00:00Z
+
+Totals
+All entries: total 3, checked 2, right 1, wrong kind 1, wrong value 0, not requested 0, unchecked 1, undone 0, deleted 0, edited 0
+I spoke and nothing happened: 1
+
+By source
+wake: total 2, checked 1, right 1, wrong kind 0, wrong value 0, not requested 0, unchecked 1, undone 0, deleted 0, edited 0
+tap: total 1, checked 1, right 0, wrong kind 1, wrong value 0, not requested 0, unchecked 0, undone 0, deleted 0, edited 0
+
+By entry kind
+bottle: total 1, checked 0, right 0, wrong kind 0, wrong value 0, not requested 0, unchecked 1, undone 0, deleted 0, edited 0
+nursing: total 0, checked 0, right 0, wrong kind 0, wrong value 0, not requested 0, unchecked 0, undone 0, deleted 0, edited 0
+sleep: total 1, checked 1, right 0, wrong kind 1, wrong value 0, not requested 0, unchecked 0, undone 0, deleted 0, edited 0
+diaper: total 1, checked 1, right 1, wrong kind 0, wrong value 0, not requested 0, unchecked 0, undone 0, deleted 0, edited 0
+
+Wrong kind, what was meant
+meant bottle: 0
+meant nursing: 1
+meant sleep: 0
+meant diaper: 0
+
+Rates
+Check rate (checked / total): 67%
+Right rate among checked (right / checked): 50%
+People may check errors more than successes, and an entry left unchecked is a result too. These numbers do not measure the accuracy of the mode.
+
+Entries (3, newest first)
+2026-11-30T10:00:00Z | wake | android | pt-BR | entry bottle | asked yes | verdict unchecked
+2026-11-30T09:00:00Z | wake | android | pt-BR | entry diaper | asked yes | verdict right | checked 2026-11-30T12:00:00Z
+2026-11-30T08:00:00Z | tap | android | pt-BR | entry sleep | asked none | verdict wrong_kind | meant nursing | checked 2026-11-30T13:00:00Z
+
+Nothing happened (1, newest first)
+2026-11-30T11:00:00Z | wake | android | pt-BR | locked no
+"
+`;
