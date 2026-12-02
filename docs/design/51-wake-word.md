@@ -2474,13 +2474,13 @@ same entry replaces them. Not editing is never counted as right.
 **What a row holds (and never holds).** `eventId` (local dedupe only), `source` (`wake` | `tap`), `platform`, `language`,
 `entry` (kind written), `asked` (`yes` | `no` | `none`: whether a spoken "sim" was asked and answered), `verdict`
 (`right` | `wrong_kind` | `wrong_value` | `not_requested` | `undone` | `deleted` | `edited`), `meant` (one of the four
-kinds, only for `wrong_kind`), `spokenAt`, `checkedAt`. Never: words said or heard, values (amounts, times, durations),
+kinds, only for `wrong_kind`), `spokenAt`, `loggedAt` (when the row was made: a delete or an edit counts within 24 h of the later of the two), `checkedAt`. Never: words said or heard, values (amounts, times, durations),
 notes, baby id or name, person names, audio, confidence, device identifiers. A closed set per field; anything else is
 dropped on read (as `lastWrite.ts` does).
 
 **The missed case.** Wake attempts that logged nothing leave no entry to check. The wake status line and the Settings page
-get "I spoke and nothing happened": one tap adds a `missed` row (platform, language, hour, `source: wake`, whether the
-screen was locked as far as the app knows). No text, no audio.
+get "I spoke and nothing happened": one tap adds a `missed` row (platform, language, time, `source: wake`; whether the
+screen was locked is not stored). No text, no audio.
 
 **Storage.** Per account on the device, next to the undo slot (`settings/`), at most 500 rows (oldest dropped), never
 synced, never in the baby backup, never sent on its own. Cleared at sign-out, at an account switch and by a "Clear

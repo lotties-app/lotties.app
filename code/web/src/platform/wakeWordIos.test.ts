@@ -108,10 +108,18 @@ describe('the iOS wake platform', () => {
     replies.wakeStatus = () => STATUS;
     expect(await ios().status()).not.toHaveProperty('diagnostic');
     const diagnostic = {
+      sessionMs: 20_000,
       spotterFedMs: 12_340,
       lastSpotFeedAtMs: 15_000,
       spotArms: 3,
       audioFedMs: 20_000,
+      audioChunks: 200,
+      silentChunks: 4,
+      inputPeakDb: -23,
+      inputRmsDb: -38,
+      spotterPartials: 17,
+      spotterFinals: 3,
+      rejectedWakes: 1,
       stalled: true,
       audioMode: 'measurement',
     };
@@ -121,7 +129,7 @@ describe('the iOS wake platform', () => {
     expect((await ios().status()).diagnostic).toBeNull();
     replies.wakeStatus = () => ({ ...STATUS, diagnostic: 'x' });
     expect((await ios().status()).diagnostic).toBeNull();
-    // Wrong types and unknown codes fall back: counts to 0, the last feed to null, the mode to null, stalled to false.
+    // Wrong types and unknown codes fall back: counts to 0, no level and no last feed to null, the mode to null.
     replies.wakeStatus = () => ({
       ...STATUS,
       diagnostic: {
@@ -129,22 +137,37 @@ describe('the iOS wake platform', () => {
         lastSpotFeedAtMs: 'soon',
         spotArms: 2.9,
         audioFedMs: null,
+        inputPeakDb: 'loud',
+        inputRmsDb: null,
         stalled: 'yes',
         audioMode: 'loud',
       },
     });
     expect((await ios().status()).diagnostic).toEqual({
+      sessionMs: 0,
       spotterFedMs: 0,
       lastSpotFeedAtMs: null,
       spotArms: 2,
       audioFedMs: 0,
+      audioChunks: 0,
+      silentChunks: 0,
+      inputPeakDb: null,
+      inputRmsDb: null,
+      spotterPartials: 0,
+      spotterFinals: 0,
+      rejectedWakes: 0,
       stalled: false,
       audioMode: null,
     });
-    replies.wakeStatus = () => ({ ...STATUS, diagnostic: { lastSpotFeedAtMs: 0 } });
+    // Levels are whole dBFS between -90 and 0.
+    replies.wakeStatus = () => ({
+      ...STATUS,
+      diagnostic: { inputPeakDb: 12, inputRmsDb: -140.4, lastSpotFeedAtMs: 0 },
+    });
     expect((await ios().status()).diagnostic).toMatchObject({
+      inputPeakDb: 0,
+      inputRmsDb: -90,
       lastSpotFeedAtMs: 0,
-      audioMode: null,
     });
   });
 

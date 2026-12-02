@@ -20,7 +20,14 @@ function ledgerPlatform(): VoiceCheckPlatform {
  * the platform, the language and the time, never any words or audio (and not whether the screen was locked: the app is in
  * the foreground when it is tapped).
  */
-export function MissedAttemptButton({ size = 'small' }: { size?: 'small' | 'medium' }) {
+export function MissedAttemptButton({
+  size = 'small',
+  language,
+}: {
+  size?: 'small' | 'medium';
+  /** The language the wake word listens in (the running session's); without a session, the app's language. */
+  language?: VoiceCheckLanguage;
+}) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const [noted, setNoted] = useState(false);
@@ -32,10 +39,9 @@ export function MissedAttemptButton({ size = 'small' }: { size?: 'small' | 'medi
     [],
   );
   const note = () => {
-    const language: VoiceCheckLanguage = locale === 'pt-BR' ? 'pt-BR' : 'en';
     addMissed({
       platform: ledgerPlatform(),
-      language,
+      language: language ?? (locale === 'pt-BR' ? 'pt-BR' : 'en'),
       at: new Date().toISOString(),
     });
     setNoted(true);

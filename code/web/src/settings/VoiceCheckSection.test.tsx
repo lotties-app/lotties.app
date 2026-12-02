@@ -68,8 +68,10 @@ describe('VoiceCheckSection', () => {
     addMissed({ platform: 'android', language: 'en', at: new Date().toISOString() });
     renderWithDb(db, <VoiceCheckSection />);
     const results = screen.getByTestId('voice-check-results').textContent;
-    expect(results).toContain('1 voice entries: 0 checked, 0 right, 0 wrong, 1 not checked yet.');
-    expect(results).toContain('1 times you spoke and nothing happened.');
+    expect(results).toContain(
+      '1 voice entry. Checked: 0 (0 right, 0 wrong). Not checked yet: 1. Changed or removed afterwards: 0.',
+    );
+    expect(results).toContain('1 time you spoke and nothing happened.');
   });
 
   it('shares the report text without ids or accounts', async () => {

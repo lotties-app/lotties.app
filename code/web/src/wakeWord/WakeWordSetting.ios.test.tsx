@@ -220,10 +220,18 @@ describe('Listen for “Lotties” on the iPhone', () => {
     act(() =>
       fake.running(key, 'en', {
         diagnostic: {
+          sessionMs: 12_000,
           spotterFedMs: 4_000,
           lastSpotFeedAtMs: 4_200,
           spotArms: 1,
           audioFedMs: 9_000,
+          audioChunks: 90,
+          silentChunks: 0,
+          inputPeakDb: -20,
+          inputRmsDb: -35,
+          spotterPartials: 2,
+          spotterFinals: 1,
+          rejectedWakes: 0,
           stalled: true,
           audioMode: 'default',
         },
@@ -232,7 +240,9 @@ describe('Listen for “Lotties” on the iPhone', () => {
     expect((await screen.findByTestId('wake-diagnostic')).textContent).toContain(
       'fed 4 s of 9 s of audio; armed 1x',
     );
-    expect(screen.getByTestId('wake-diagnostic-stalled')).toBeTruthy();
+    expect(screen.getByTestId('wake-diagnostic-levels').textContent).toContain('peak -20 dBFS');
+    // One read is not enough to call it stalled.
+    expect(screen.queryByTestId('wake-diagnostic-stalled')).toBeNull();
     act(() => fake.emitState({ phase: 'stopped', reason: 'user', diagnostic: null }));
     await waitFor(() => expect(screen.queryByTestId('wake-diagnostic')).toBeNull());
   });

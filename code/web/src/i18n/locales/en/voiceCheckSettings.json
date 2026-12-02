@@ -6,14 +6,16 @@
       "title": "Voice entries to check",
       "empty": "No voice entries to check from the last 7 days.",
       "item": "{{kind}}, {{time}}",
-      "open": "Open the day of this entry"
+      "open": "Open the day of this entry, then check it"
     },
     "results": {
       "title": "Results so far",
       "empty": "No results yet.",
-      "line": "{{total}} voice entries: {{checked}} checked, {{right}} right, {{wrong}} wrong, {{unchecked}} not checked yet.",
-      "missed": "{{count}} times you spoke and nothing happened.",
-      "note": "These numbers say how many entries you checked. They do not measure how accurate Hands-free is."
+      "note": "These numbers say how many entries you checked. They do not measure how accurate Hands-free is.",
+      "line_one": "{{count}} voice entry. Checked: {{checked}} ({{right}} right, {{wrong}} wrong). Not checked yet: {{unchecked}}. Changed or removed afterwards: {{changed}}.",
+      "line_other": "{{count}} voice entries. Checked: {{checked}} ({{right}} right, {{wrong}} wrong). Not checked yet: {{unchecked}}. Changed or removed afterwards: {{changed}}.",
+      "missed_one": "{{count}} time you spoke and nothing happened.",
+      "missed_other": "{{count}} times you spoke and nothing happened."
     },
     "share": "Share results",
     "shared": "The results were shared.",

@@ -6,14 +6,16 @@
       "title": "Registros por voz para conferir",
       "empty": "Nenhum registro por voz para conferir dos últimos 7 dias.",
       "item": "{{kind}}, {{time}}",
-      "open": "Abrir o dia deste registro"
+      "open": "Abrir o dia deste registro e conferir"
     },
     "results": {
       "title": "Resultados até agora",
       "empty": "Ainda não há resultados.",
-      "line": "{{total}} registros por voz: {{checked}} conferidos, {{right}} certos, {{wrong}} errados, {{unchecked}} ainda sem conferir.",
-      "missed": "{{count}} vezes em que você falou e nada aconteceu.",
-      "note": "Esses números dizem quantos registros você conferiu. Eles não medem a precisão do modo mãos livres."
+      "note": "Esses números dizem quantos registros você conferiu. Eles não medem a precisão do modo mãos livres.",
+      "line_one": "{{count}} registro por voz. Conferidos: {{checked}} ({{right}} certos, {{wrong}} errados). Ainda sem conferir: {{unchecked}}. Alterados ou removidos depois: {{changed}}.",
+      "line_other": "{{count}} registros por voz. Conferidos: {{checked}} ({{right}} certos, {{wrong}} errados). Ainda sem conferir: {{unchecked}}. Alterados ou removidos depois: {{changed}}.",
+      "missed_one": "{{count}} vez em que você falou e nada aconteceu.",
+      "missed_other": "{{count}} vezes em que você falou e nada aconteceu."
     },
     "share": "Compartilhar resultados",
     "shared": "Os resultados foram compartilhados.",

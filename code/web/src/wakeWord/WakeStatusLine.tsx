@@ -81,7 +81,7 @@ export function WakeStatusLine({
         ))}
         {/* Design 51 17.10, "The missed case": a wake attempt that logged nothing leaves no entry to check. */}
         <div style={{ marginTop: 8 }}>
-          <MissedAttemptButton />
+          <MissedAttemptButton language={language} />
         </div>
       </Alert>
     );
@@ -111,6 +111,10 @@ export function WakeStatusLine({
       {notice?.reason === 'model_problem' && notice.missingWords.length > 0 && (
         <div>{t('wakeWord.state.missingWords', { words: notice.missingWords.join(', ') })}</div>
       )}
+      {/* The attempt that did not work may be the reason it stopped: the button stays usable here. */}
+      <div style={{ marginTop: 8 }}>
+        <MissedAttemptButton {...(notice?.language ? { language: notice.language } : {})} />
+      </div>
     </Alert>
   );
 }

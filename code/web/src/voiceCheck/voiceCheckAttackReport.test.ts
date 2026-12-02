@@ -253,7 +253,21 @@ describe('the share helper, fixed defects', () => {
         (p) => /\.(ts|tsx)$/.test(p) && !/test\.tsx?$/.test(p) && !p.endsWith('voiceCheckShare.ts'),
       )
       .filter((p) => readFileSync(p, 'utf8').includes('deleteCheckReportFiles'));
-    expect(callers.length).toBeGreaterThan(0);
+    // The callers are exactly the places the decision names: the section ("Clear results") and the account state.
+    const names = callers.map((p) => p.replace(/\\/g, '/').split('/src/')[1]).sort();
+    expect(names).toEqual(['session/deviceState.ts', 'settings/VoiceCheckSection.tsx']);
+  });
+
+  it('the share itself deletes the report file only before it opens the sheet, never after (the file stays until the next share, Clear, sign-out, switch or deletion)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const source = readFileSync(join(__dirname, 'voiceCheckShare.ts'), 'utf8');
+    const share = source.slice(source.indexOf('export async function shareCheckReport'));
+    const firstDelete = share.indexOf('deleteCheckReportFiles');
+    const sheet = share.indexOf('shell.shareFile');
+    expect(firstDelete).toBeGreaterThan(-1);
+    expect(sheet).toBeGreaterThan(firstDelete);
+    expect(share.slice(sheet)).not.toContain('deleteCheckReportFiles');
   });
 
   it('a person who dismisses the browser share sheet is not told "Shared" (AbortError is reported as cancelled)', async () => {
