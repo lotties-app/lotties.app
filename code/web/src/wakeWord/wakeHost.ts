@@ -328,7 +328,14 @@ export class WakeHost {
   private context(
     baby: NonNullable<WakeAppState['baby']>,
     units: UnitSystem,
-    item: { id: string; language: WakeLanguage; spokenAt: number; noisy: boolean },
+    item: {
+      id: string;
+      language: WakeLanguage;
+      spokenAt: number;
+      noisy: boolean;
+      /** After a spoken "sim" (voice check ledger, design 51 section 17.10). */
+      asked?: 'yes';
+    },
   ): WakeRunContext {
     return {
       baby,
@@ -337,6 +344,7 @@ export class WakeHost {
       eventId: item.id,
       spokenAt: item.spokenAt,
       noisy: item.noisy,
+      ...(item.asked === undefined ? {} : { asked: item.asked }),
       confirmEveryWrite: this.confirmEveryWrite(),
       plannedAt: () => this.now(),
       ...(this.o.timeBottles === undefined ? {} : { timeBottles: this.o.timeBottles }),
@@ -611,6 +619,7 @@ export class WakeHost {
       language: pending.language,
       spokenAt: pending.spokenAt,
       noisy: pending.noisy,
+      asked: 'yes',
     });
     await this.write(c, c.answerBy, pending.command, context, pending.plan, speech);
   }
