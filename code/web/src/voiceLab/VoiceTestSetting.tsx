@@ -18,6 +18,7 @@ import {
   subscribeVoiceTestOptIn,
   writeVoiceTestOptIn,
 } from '../settings/voiceTestOptIn';
+import { useVoiceCheckLedger } from '../voiceCheck/useVoiceCheck';
 import { SettingsSection } from '../settings/SettingsSection';
 import { VoiceCheckSection } from '../settings/VoiceCheckSection';
 import { SwitchRow } from '../ui/form';
@@ -83,6 +84,8 @@ export function VoiceTestSection({ expanded }: { expanded: boolean }) {
     () => false,
   );
   const [asking, setAsking] = useState(false);
+  const ledger = useVoiceCheckLedger();
+  const hasResults = ledger.rows.length > 0 || ledger.missed.length > 0;
   return (
     <SettingsSection
       id="experimental"
@@ -114,6 +117,8 @@ export function VoiceTestSection({ expanded }: { expanded: boolean }) {
         )}
         {/* Design 51 17.10: check what hands-free logged, share or clear the results. */}
         {on && <VoiceCheckSection />}
+        {/* After opt-out the results stay: the person may still share or clear them (design 51 17.10). */}
+        {!on && hasResults && <VoiceCheckSection reduced />}
       </Stack>
       {asking && (
         <Explainer

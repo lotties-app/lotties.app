@@ -1,4 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const cache = vi.hoisted(() => ({ files: [] as string[], removed: [] as string[] }));
+vi.mock('../platform/capacitorPlugins', () => ({
+  Directory: { Cache: 'CACHE' },
+  Filesystem: {
+    readdir: async () => ({ files: cache.files.map((name) => ({ name })) }),
+    deleteFile: async ({ path }: { path: string }) => void cache.removed.push(path),
+  },
+}));
+
 import type { NativeShell } from '../platform/nativeShell';
 import {
   checkFileName,
@@ -70,5 +80,22 @@ describe('voice check report sharing', () => {
       true,
     );
     expect(removed).toEqual(['lotties-voice-check-1.txt']);
+  });
+
+  it('deletes its cache file once the share resolves, whatever the outcome', async () => {
+    for (const fail of [false, true]) {
+      cache.files = ['lotties-voice-check-9.txt', 'keep.txt'];
+      cache.removed = [];
+      await shareCheckReport(
+        'x',
+        new Date(),
+        shell(async () => {
+          if (fail) throw new Error('no');
+        }),
+        true,
+      );
+      // Once before the share and once after it.
+      expect(cache.removed).toEqual(['lotties-voice-check-9.txt', 'lotties-voice-check-9.txt']);
+    }
   });
 });

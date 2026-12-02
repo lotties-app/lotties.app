@@ -27,6 +27,7 @@ import type { VoiceCheckEntry, VoiceCheckPlatform } from '../voiceCheck/voiceChe
 import { buildVoiceCheckReport } from '../voiceCheck/voiceCheckReport';
 import {
   copyCheckReport,
+  deleteCheckReportFiles,
   shareCheckReport,
   type CheckShareOutcome,
 } from '../voiceCheck/voiceCheckShare';
@@ -47,6 +48,8 @@ import {
 export interface VoiceCheckSectionProps {
   share?: (text: string) => Promise<CheckShareOutcome>;
   copy?: (text: string) => Promise<CheckShareOutcome>;
+  /** Hands-free is off: the results, Share and Clear only (no list to check, no missed button). */
+  reduced?: boolean;
 }
 
 const KIND_KEYS = {
@@ -141,7 +144,7 @@ function Results() {
 }
 
 /** The check of voice entries, for a phone with the hands-free mode (mounted by VoiceTestSetting while it is on). */
-export function VoiceCheckSection({ share, copy }: VoiceCheckSectionProps) {
+export function VoiceCheckSection({ share, copy, reduced = false }: VoiceCheckSectionProps) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const ledger = useVoiceCheckLedger();
@@ -169,12 +172,14 @@ export function VoiceCheckSection({ share, copy }: VoiceCheckSectionProps) {
       <Typography variant="subtitle1" component="h3">
         {t('voiceCheckSettings.title')}
       </Typography>
-      <Typography variant="body2" color="text.secondary">
-        {t('voiceCheckSettings.intro')}
-      </Typography>
-      <ToCheck />
+      {!reduced && (
+        <Typography variant="body2" color="text.secondary">
+          {t('voiceCheckSettings.intro')}
+        </Typography>
+      )}
+      {!reduced && <ToCheck />}
       <Results />
-      {wakeHere && <MissedAttemptButton />}
+      {wakeHere && !reduced && <MissedAttemptButton />}
       <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
         <Button
           variant="outlined"
@@ -223,6 +228,7 @@ export function VoiceCheckSection({ share, copy }: VoiceCheckSectionProps) {
             variant="contained"
             onClick={() => {
               clearLedger();
+              void deleteCheckReportFiles();
               setConfirming(false);
               setMessage('cleared');
             }}

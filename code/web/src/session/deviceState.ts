@@ -4,6 +4,7 @@ import { clearCryMonitorConsent } from '../cryMonitor/monitorStorage';
 import { clearDashboardState } from '../doctor/dashboardStorage';
 import { clearAllLastUsed } from '../events/lastUsedValues';
 import { localPushDeviceRecord } from '../notifications/pushDeviceRecord';
+import { isNativeApp } from '../platform/nativeApp';
 import { clearUnitSetting } from '../units/unitSettingStorage';
 import { clearPromptDismissed } from '../notifications/reminderPrompt';
 import { clearAllBellyDismissals } from '../now/bellyPatternDismissal';
@@ -40,6 +41,12 @@ export function clearAccountDeviceState(): void {
   clearHandsFreeLastWrite();
   // The voice check results (docs/design/51-wake-word.md section 17.10): kept at hands-free opt-out, gone with the account.
   clearStoredVoiceCheck();
+  // A report file left in the app's cache by "Share results": the module is loaded only here, in the phone app.
+  if (isNativeApp()) {
+    void import('../voiceCheck/voiceCheckShare')
+      .then(({ deleteCheckReportFiles }) => deleteCheckReportFiles())
+      .catch(() => undefined);
+  }
   clearDashboardState();
   clearAllCachedPredictions();
   clearAllPinned();

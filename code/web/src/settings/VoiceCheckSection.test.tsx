@@ -5,6 +5,7 @@ import { testDatabase } from '../test/fakeApi';
 import { renderWithDb, settleSync } from '../test/renderApp';
 import { addMissed, clearLedger, readLedger, registerWrite } from '../voiceCheck/voiceCheckLedger';
 import type { NewVoiceCheckRow } from '../voiceCheck/voiceCheckModel';
+import * as shareModule from '../voiceCheck/voiceCheckShare';
 import { VoiceCheckSection } from './VoiceCheckSection';
 import { dayLinkFor } from './voiceCheckDayLink';
 
@@ -100,6 +101,7 @@ describe('VoiceCheckSection', () => {
   });
 
   it('clears the results only after the person confirms', async () => {
+    const removeFiles = vi.spyOn(shareModule, 'deleteCheckReportFiles').mockResolvedValue();
     registerWrite(write(1));
     renderWithDb(db, <VoiceCheckSection />);
     fireEvent.click(screen.getByRole('button', { name: 'Clear results' }));
@@ -114,6 +116,7 @@ describe('VoiceCheckSection', () => {
       fireEvent.click(within(again).getByRole('button', { name: 'Clear results' }));
     });
     expect(readLedger().rows).toHaveLength(0);
+    expect(removeFiles).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('The results were cleared.')).toBeTruthy();
     expect(screen.getByText('No results yet.')).toBeTruthy();
   });
@@ -121,6 +124,17 @@ describe('VoiceCheckSection', () => {
   it('has no missed button in a build without the wake word mode', () => {
     renderWithDb(db, <VoiceCheckSection />);
     expect(screen.queryByRole('button', { name: 'I spoke and nothing happened' })).toBeNull();
+  });
+});
+
+describe('VoiceCheckSection, reduced', () => {
+  it('has the results, Share and Clear but no list and no intro', () => {
+    registerWrite(write(1));
+    renderWithDb(db, <VoiceCheckSection reduced />);
+    expect(screen.getByTestId('voice-check-results')).toBeTruthy();
+    expect(screen.queryByTestId('voice-check-list')).toBeNull();
+    expect(screen.queryByText(/Entries Hands-free logged/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Share results' })).toBeTruthy();
   });
 });
 
