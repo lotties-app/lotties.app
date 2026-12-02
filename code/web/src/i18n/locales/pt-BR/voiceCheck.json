@@ -1,0 +1,13 @@
+{
+  "voiceCheck": {
+    "question": "Isso foi registrado certo?",
+    "right": "Certo",
+    "wrong": "Errado",
+    "meantQuestion": "O que deveria ter sido?",
+    "notRequested": "Nada, eu não pedi isso",
+    "wrongValue": "Tipo certo, mas um valor está errado",
+    "markedRight": "Marcado: certo",
+    "markedWrong": "Marcado: errado",
+    "change": "Mudar"
+  }
+}
