@@ -7,8 +7,9 @@ import { blobToBase64 } from '../platform/saveFile';
  * path as the wake word report (wakeWord/wakeReportShare.ts): the app's own export route (a text file in the cache, then
  * the system share sheet, `NativeShell.shareFile`), or the clipboard. In a browser, the web share sheet when there is
  * one, else the clipboard. No network call of ours: the person picks where it goes, and only by tapping "Share results".
- * The cache file is deleted as soon as the share resolves (shared, cancelled or failed), and again on "Clear results",
- * sign-out and an account switch (session/deviceState.ts, by a dynamic import), all best effort.
+ * The cache file is not deleted when the sheet returns (on Android it returns as soon as the other app opened, which may
+ * read the file later). It is deleted before the next share, on "Clear results", at sign-out and at an account switch
+ * (session/deviceState.ts, by a dynamic import), all best effort.
  */
 
 export const CHECK_FILE_PREFIX = 'lotties-voice-check-';
@@ -104,8 +105,5 @@ export async function shareCheckReport(
     return 'shared';
   } catch {
     return 'failed';
-  } finally {
-    // The report holds timestamps: it does not stay in the cache once the sheet has returned.
-    await deleteCheckReportFiles(undefined, native);
   }
 }

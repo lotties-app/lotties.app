@@ -82,7 +82,7 @@ describe('voice check report sharing', () => {
     expect(removed).toEqual(['lotties-voice-check-1.txt']);
   });
 
-  it('deletes its cache file once the share resolves, whatever the outcome', async () => {
+  it('removes the older report file before a share and leaves the new one for the receiving app', async () => {
     for (const fail of [false, true]) {
       cache.files = ['lotties-voice-check-9.txt', 'keep.txt'];
       cache.removed = [];
@@ -94,8 +94,8 @@ describe('voice check report sharing', () => {
         }),
         true,
       );
-      // Once before the share and once after it.
-      expect(cache.removed).toEqual(['lotties-voice-check-9.txt', 'lotties-voice-check-9.txt']);
+      // Only the earlier file, before the share: nothing is deleted when the sheet returns.
+      expect(cache.removed).toEqual(['lotties-voice-check-9.txt']);
     }
   });
 });
