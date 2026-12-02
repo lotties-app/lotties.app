@@ -343,8 +343,8 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$app/Info.plist"
           # The audio session mode test option (N1) is what was asked for (empty on pull requests: default).
           want="${WAKE_AUDIO_MODE:-default}"
-          got="$(/usr/libexec/PlistBuddy -c 'Print :LottiesWakeAudioMode' "$app/Info.plist")"
-          test "$got" = "$want" || { echo "::error::The built app has audio mode '$got', expected '$want'"; exit 1; }
+          got="$(/usr/libexec/PlistBuddy -c 'Print :LottiesWakeAudioMode' "$app/Info.plist" || echo MISSING)"
+          test "$got" = "$want" || { echo "::error::The built app has audio mode '$got', expected '$want' (MISSING means the key LottiesWakeAudioMode is not in Info.plist)"; exit 1; }
           echo "Audio mode: $got" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # ---- Only by hand, with upload_testflight: sign and upload the wake variant (same signing as mobile-release.yml).
