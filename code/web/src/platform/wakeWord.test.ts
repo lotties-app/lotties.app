@@ -103,6 +103,15 @@ describe('wake word platform', () => {
     expect(wakeErrorCode({ code: 'core_problem' })).toBe('core_problem');
   });
 
+  it('reads the failed resume tries (iOS only) and leaves Android statuses without them', () => {
+    const base = { available: true, phase: 'paused', reason: 'interrupted' };
+    expect(readStatus(base)).not.toHaveProperty('resumeTries');
+    expect(readStatus({ ...base, resumeTries: 3 }).resumeTries).toBe(3);
+    expect(readStatus({ ...base, resumeTries: 2.8 }).resumeTries).toBe(2);
+    expect(readStatus({ ...base, resumeTries: -1 }).resumeTries).toBe(0);
+    expect(readStatus({ ...base, resumeTries: 'many' }).resumeTries).toBe(0);
+  });
+
   it('answers unavailable (off) when the build has no plugin', async () => {
     inApp('android');
     const { plugin } = fakePlugin({

@@ -211,6 +211,11 @@ export interface WakeStatus {
    * and from an older native build; null with no running session.
    */
   diagnostic?: WakeDiagnostic | null;
+  /**
+   * iOS only (design 51 section 17.7): in a pause caused by an interruption (`reason: 'interrupted'`), how many tries to
+   * resume failed so far (another app holds the audio); 0 otherwise. Absent on Android.
+   */
+  resumeTries?: number;
 }
 
 /** Which mode the iOS audio session runs in (a build-time test option; `default` is the normal behaviour). */

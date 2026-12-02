@@ -546,7 +546,10 @@ final class WakeService {
                 case .inFlight, .absent: result = .drained
                 case .full, .refused, .duplicate, .failed: result = .failed
                 }
-                if let count, result == .done { self.onQueue?(key, count) }
+                // The change is announced to the page whatever the session is doing now: the event, and the status with the
+                // new count (an entry appended just as an interruption paused listening changes no phase, so nothing
+                // else would publish it: the machine ignores `applied` once it is paused).
+                if let count, result == .done { self.queueChanged(key, count: count) }
                 guard self.session === s else { return }
                 self.run(s.machine.applied(now: self.now, id: id, result: result), s)
             }

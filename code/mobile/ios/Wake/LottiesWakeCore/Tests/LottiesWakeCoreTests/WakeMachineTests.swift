@@ -365,6 +365,20 @@ final class WakeMachineTests: XCTestCase {
         XCTAssertEqual(m.interrupted(now: t0 + 102_000), [])
     }
 
+    /// N1 (P2 item 5): an entry appended just as an interruption pauses listening is already in the file, and the
+    /// machine says nothing about it (no phase changes), so the service must announce the queue itself.
+    func testAnAppendFinishingAfterAnInterruptionChangesNothingInTheMachine() {
+        let m = machine()
+        _ = deciding(m)
+        _ = m.decided(now: t0 + 3_100, id: id, decision: .append(code: "bottle_logged", entry: entry, speech: "Anotei."))
+        XCTAssertEqual(m.phase, .writing)
+        XCTAssertEqual(m.interrupted(now: t0 + 3_120), [.mute, .stateChanged])
+        XCTAssertNil(m.pendingId)
+        XCTAssertEqual(m.applied(now: t0 + 3_150, id: id, result: .done), [], "no sentence, no state change")
+        XCTAssertEqual(m.phase, .paused)
+        XCTAssertEqual(m.pauseReason, .interrupted)
+    }
+
     func testControlsByVoice() {
         let pause = machine()
         _ = deciding(pause)

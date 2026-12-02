@@ -237,6 +237,30 @@ describe('Listen for “Lotties” on the iPhone', () => {
     await waitFor(() => expect(screen.queryByTestId('wake-diagnostic')).toBeNull());
   });
 
+  it('says that an interruption paused listening and how many tries to resume failed (D8)', async () => {
+    optedIn();
+    renderScreens();
+    await screen.findByTestId('wake-word-settings');
+    act(() => fake.running(key, 'en', { phase: 'paused', reason: 'interrupted', resumeTries: 0 }));
+    expect((await screen.findByTestId('wake-status')).textContent).not.toContain('failed so far');
+    act(() => fake.emitState({ resumeTries: 1 }));
+    expect(screen.getByTestId('wake-status').textContent).toContain('interrupted it');
+    expect(screen.getByTestId('wake-status').textContent).toContain(
+      '1 try to resume failed so far',
+    );
+    act(() => fake.emitState({ resumeTries: 3 }));
+    expect(screen.getByTestId('wake-status').textContent).toContain(
+      '3 tries to resume failed so far',
+    );
+    // The settings screen's own state line says it too.
+    expect(screen.getByTestId('wake-word-settings').textContent).toContain(
+      '3 tries to resume failed',
+    );
+    // Once listening is back the tries are not shown.
+    act(() => fake.emitState({ phase: 'listening', reason: null, resumeTries: 0 }));
+    expect(screen.getByTestId('wake-status').textContent).not.toContain('failed so far');
+  });
+
   it('writes the snapshot before it starts, with the core grammar', async () => {
     optedIn();
     renderScreens();

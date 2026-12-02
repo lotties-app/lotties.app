@@ -342,6 +342,8 @@ export function readStatus(raw: unknown): WakeStatus {
     ...(s.queue !== undefined ? { queue: readQueueInfo(s.queue) } : {}),
     // iOS only (N1): the recogniser's counters; an older native build sends none.
     ...(s.diagnostic !== undefined ? { diagnostic: readDiagnostic(s.diagnostic) } : {}),
+    // iOS only: the failed tries to resume after an interruption (Android keeps its statuses' shape).
+    ...(s.resumeTries !== undefined ? { resumeTries: count(s.resumeTries) } : {}),
   };
 }
 

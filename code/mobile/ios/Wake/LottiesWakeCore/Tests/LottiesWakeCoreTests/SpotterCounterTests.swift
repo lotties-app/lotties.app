@@ -211,9 +211,11 @@ final class SpotterCounterTests: XCTestCase {
         XCTAssertEqual((diagnostic?["audioFedMs"] as? NSNumber)?.intValue, 1_000)
         XCTAssertEqual(diagnostic?["stalled"] as? Bool, false)
         XCTAssertEqual(diagnostic?["audioMode"] as? String, "measurement")
-        XCTAssertEqual(Set(diagnostic?.keys.map { $0 } ?? []), [
+        let keys = Set((diagnostic ?? [:]).keys)
+        let expected: Set<String> = [
             "spotterFedMs", "lastSpotFeedAtMs", "spotArms", "audioFedMs", "stalled", "audioMode",
-        ])
+        ]
+        XCTAssertEqual(keys, expected)
     }
 
     func testTheLastFeedIsNullBeforeTheFirstOne() {

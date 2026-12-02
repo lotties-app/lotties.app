@@ -113,6 +113,8 @@
         "mic_taken": "Paused: another app is using the microphone.",
         "interrupted": "Paused: a call, Siri, an alarm or another app's audio interrupted it. It tries to resume by itself and when you open the app."
       },
+      "pausedInterruptedTries_one": "Paused: a call, Siri, an alarm or another app's audio interrupted it. {{count}} try to resume failed so far; it tries again by itself and when you open the app.",
+      "pausedInterruptedTries_other": "Paused: a call, Siri, an alarm or another app's audio interrupted it. {{count}} tries to resume failed so far; it tries again by itself and when you open the app.",
       "pausedIos": {
         "user": "Paused until {{time}}. Listening comes back when you open the app after that."
       },
