@@ -409,6 +409,52 @@ describe('the data flows behind the privacy policy', () => {
     });
   });
 
+  /* The ledger of answers about voice entries (design 33 section 24.2, design 51 section 17.10). */
+  const VOICE_CHECK_WORDS: Readonly<Record<Locale, Record<string, RegExp>>> = {
+    en: {
+      row: /Checking entries: in a phone app[^]*at most 500 rows[^]*never what was said or heard, an amount, a time or a note, a baby or a person, or any sound/,
+      local: /not synced, not in a backup file and not sent anywhere/,
+      share: /only if you tap “Share results” and choose, in the phone's share sheet, where to send the text report/,
+    },
+    'pt-BR': {
+      row: /Conferir os registros: em um app de celular[^]*no máximo 500 linhas[^]*nunca o que foi dito ou ouvido, uma quantidade, um horário ou uma observação, um bebê ou uma pessoa, nem qualquer som/,
+      local: /não é sincronizada, não vai para arquivo de backup e não é enviada a lugar nenhum/,
+      share: /só sai do celular se você tocar em “Compartilhar resultados” e escolher, na folha de compartilhamento do celular, para onde enviar o relatório em texto/,
+    },
+  };
+
+  describe('the voice check ledger (docs/design/33 section 24.2)', () => {
+    it('is kept only by the phone flows, never by the web cry monitor', () => {
+      const ids = ON_DEVICE_FLOWS.filter((f) => f.voiceCheckResults).map((f) => f.id);
+      expect(ids.sort()).toEqual(['handsFree', 'wakeWord', 'wakeWordIphone']);
+      for (const f of ON_DEVICE_FLOWS.filter((f) => f.voiceCheckResults)) {
+        expect(f.voiceCheckResults).toBe('deviceUntilCleared');
+        expect(f.platforms).not.toContain('web');
+        expect(f.recipients).toEqual([]);
+      }
+    });
+
+    it.each(Object.keys(POLICY_DOCUMENTS) as Locale[])(
+      'is described in the %s policy: the hands-free row, retention and device storage',
+      (locale) => {
+        const row = JSON.stringify(dataRow(locale, 'handsFree'));
+        expect(row).toMatch(VOICE_CHECK_WORDS[locale].row);
+        expect(row).toMatch(VOICE_CHECK_WORDS[locale].local);
+        expect(row).toMatch(VOICE_CHECK_WORDS[locale].share);
+        expect(JSON.stringify(sectionOf(locale, 'retention'))).toMatch(
+          locale === 'en'
+            ? /until you sign out, switch to another account or tap “Clear results”, not when you turn hands-free off/
+            : /até você sair da conta, trocar de conta ou tocar em “Limpar resultados”, e não quando você desliga o mãos livres/,
+        );
+        expect(JSON.stringify(sectionOf(locale, 'device-storage'))).toMatch(
+          locale === 'en'
+            ? /a list of at most 500 rows[^]*Never any sound, recognised text, amount, note or baby/
+            : /uma lista de no máximo 500 linhas[^]*Nunca som, texto reconhecido, quantidade, observação ou bebê/,
+        );
+      },
+    );
+  });
+
   describe.each(ON_DEVICE_FLOWS.map((flow) => [flow.id, flow] as const))(
     'the on-device flow %s (docs/design/33 sections 12 and 21)',
     (_, flow) => {

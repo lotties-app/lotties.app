@@ -110,6 +110,14 @@ export interface OnDeviceFlow {
    * backups; deleted at opt-out, sign-out and account switch; kept after an expired session until the same account signs in.
    */
   queuedCommands?: 'deviceUntilApplied';
+  /**
+   * The person's answers about entries it made ("check by entry", docs/design/51-wake-word.md section 17.10): a list of at most
+   * 500 rows on the phone, per account (entry kind, source, whether a "yes" was asked, the verdict, the time; for a "missed"
+   * row the platform, language and hour; never words, values, notes, a baby, a person or audio), never synced, never in a
+   * backup, never sent on its own. `deviceUntilCleared`: kept until sign-out, an account switch or "Clear results" (not at
+   * opt-out); it leaves the phone only in the text report the person shares herself through the system share sheet.
+   */
+  voiceCheckResults?: 'deviceUntilCleared';
   /** Companies that receive something because of it from Lotties (the cry monitor: the encrypted alert to opted-in family members). */
   recipients: readonly ThirdPartyId[];
   /** The platforms that offer it. */
@@ -147,6 +155,7 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     savedEntries: 'spokenCommands',
     dataCategory: 'handsFree',
     modelFrom: 'phoneSystem',
+    voiceCheckResults: 'deviceUntilCleared',
     recipients: [],
     platforms: ['android', 'ios'],
   },
@@ -167,6 +176,7 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     modelFrom: ['ownServer', 'phoneSystem'],
     listening: 'background',
     testCounters: 'deviceNoSpeech',
+    voiceCheckResults: 'deviceUntilCleared',
     recipients: [],
     platforms: ['android'],
   },
@@ -188,6 +198,7 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     modelFrom: 'insideApp',
     listening: 'background',
     queuedCommands: 'deviceUntilApplied',
+    voiceCheckResults: 'deviceUntilCleared',
     recipients: [],
     platforms: ['ios'],
   },
