@@ -1053,19 +1053,23 @@ listening for "Lotties" on Android and iPhone, and tap and speak), the person ma
 right, and may tap "I spoke and nothing happened" for a wake attempt that logged nothing. Each answer is a row of a list on
 the phone: the kind written (`bottle`, `nursing`, `sleep`, `diaper`), the source (`wake` or `tap`), whether a spoken "yes" was
 asked and answered, the verdict (`right`, `wrong_kind`, `wrong_value`, `not_requested`, `undone`, `deleted`, `edited`), the
-kind she meant (only for `wrong_kind`), the moment spoken and the moment checked; for a `missed` row, the platform, the
-language and the hour. A local `eventId` exists only to replace a weaker automatic row by a tap and never leaves the phone.
+kind she meant (only for `wrong_kind`), the moment spoken and the moment checked, and, on every row, the platform and the
+language; a `missed` row also holds its exact time. Each row carries the local hashed account key of the phone
+(`BabyRoutineDb-<16 hex of SHA-256 of issuer|sub>`), which is never reported or sent. A local `eventId` exists only to replace a weaker automatic row by a tap and never leaves the phone.
 Closed sets per field; anything else is dropped on read.
 
-What it never holds: words said or heard, values (amounts, times, durations), notes, a baby's id or name, a person's name,
+Windows and automatic verdicts: an entry is offered for checking for 7 days; the signals `undone` (hands-free undo),
+`deleted` and `edited` are recorded automatically only within 24 h of the entry, and a tap replaces them.
+
+What it never holds: words said or heard, the values the entry recorded (amounts, times, durations; only when it was spoken or checked), notes, a baby's id or name, a person's name,
 audio, a confidence, a device identifier, an account id or e-mail.
 
 | Question | Answer |
 | --- | --- |
-| Where | the phone, per account (a storage key next to the undo slot); never the server, the baby backup (`lotties-backup`), the account export or a widget |
-| How much and how long | at most 500 rows, oldest dropped; until sign-out, an account switch or "Clear results"; not at opt-out of hands-free; account deletion clears it with the other local data |
+| Where | the phone, per account (a storage key next to the undo slot); never the server, the Lotties backup file (`lotties-backup`) or account export, or a widget (the phone's own OS backup is claimed neither way) |
+| How much and how long | at most 500 rows, oldest dropped; until sign-out, an account switch or "Clear results"; not at opt-out of hands-free (the results can still be shared or cleared after hands-free is switched off; code fix coming from V3, the policy already says so); account deletion clears it with the other local data |
 | Sync | none: no route, no outbox row, no field of an event; the checked entry itself is unchanged by the answer |
-| Leaves the phone | only on "Share results": a text report through the system share sheet (counts per source and kind, check rate, right rate among checked, the rows without `eventId`), the person's own action, to where she chooses; we receive nothing, and the text says the mode is not proven accurate |
+| Leaves the phone | only on "Share results": a text report through the system share sheet, or copied to the clipboard with "Copy results" (counts per source and kind, rates, app version, platform, language, the rows without `eventId`; no account, baby or text), the person's own action, to where she chooses; the report file written in the app cache for sharing is not deleted right after sharing (Android receivers may read it later); it is removed on "Clear results", a new share, sign-out, an account switch or account deletion (code fix coming from V3); we receive nothing, and the text says the mode is not proven accurate |
 | Third parties and recipients | none added; the share sheet is the phone's own |
 | Sound | unchanged: never recorded, stored or sent |
 | What it is not | not a learning loop: nothing changes a threshold or a rule from the answers, and the policy must never say the app learns from them |
