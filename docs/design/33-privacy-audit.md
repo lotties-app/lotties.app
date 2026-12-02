@@ -1043,3 +1043,43 @@ has. This is the recommended default, not a legal review.
 
 Open points: everything native is unverified on a device; App Review 2.5.4 (background audio) unanswered (TestFlight
 internal only); the App Store privacy labels are unchanged (no data collected by the variant beyond the normal app's).
+### 24.2 Check by entry: the ledger of answers about voice entries (2026-12-01, policy 22, design 51 section 17.10)
+
+Status: **designed, built by a separate code package on the same branch family** (V1 to V3; this section is the contract it
+must keep, and the words of policy 22 say nothing more). Nothing here is verified on a device.
+
+What the app keeps. In the phone apps only (`isNativeApp()`), for entries made by the hands-free mode (`via: handsfree`:
+listening for "Lotties" on Android and iPhone, and tap and speak), the person may say in the app whether each was logged
+right, and may tap "I spoke and nothing happened" for a wake attempt that logged nothing. Each answer is a row of a list on
+the phone: the kind written (`bottle`, `nursing`, `sleep`, `diaper`), the source (`wake` or `tap`), whether a spoken "yes" was
+asked and answered, the verdict (`right`, `wrong_kind`, `wrong_value`, `not_requested`, `undone`, `deleted`, `edited`), the
+kind she meant (only for `wrong_kind`), the moment spoken and the moment checked; for a `missed` row, the platform, the
+language and the hour. A local `eventId` exists only to replace a weaker automatic row by a tap and never leaves the phone.
+Closed sets per field; anything else is dropped on read.
+
+What it never holds: words said or heard, values (amounts, times, durations), notes, a baby's id or name, a person's name,
+audio, a confidence, a device identifier, an account id or e-mail.
+
+| Question | Answer |
+| --- | --- |
+| Where | the phone, per account (a storage key next to the undo slot); never the server, the baby backup (`lotties-backup`), the account export or a widget |
+| How much and how long | at most 500 rows, oldest dropped; until sign-out, an account switch or "Clear results"; not at opt-out of hands-free; account deletion clears it with the other local data |
+| Sync | none: no route, no outbox row, no field of an event; the checked entry itself is unchanged by the answer |
+| Leaves the phone | only on "Share results": a text report through the system share sheet (counts per source and kind, check rate, right rate among checked, the rows without `eventId`), the person's own action, to where she chooses; we receive nothing, and the text says the mode is not proven accurate |
+| Third parties and recipients | none added; the share sheet is the phone's own |
+| Sound | unchanged: never recorded, stored or sent |
+| What it is not | not a learning loop: nothing changes a threshold or a rule from the answers, and the policy must never say the app learns from them |
+
+Policy 22 (both languages), as extended in place before release (main was at 21 on 2026-12-01, so no version was spent):
+the hands-free row of "What we collect" gets the "Checking entries" sentences, retention gets the clearing rule, and "Cookies
+and storage on your device" gets one list item; `dataFlows.ts` `voiceCheckResults: 'deviceUntilCleared'` on the three phone
+flows (`handsFree`, `wakeWord`, `wakeWordIphone`), pinned in `dataFlows.test.ts`; `textDigest` of `2026-12-01.1` updated in
+`consentVersions.json` (the C# `ConsentVersions` holds no digest, so it is unchanged). Classified **minor** like the rest of
+22: it adds a local list of verdicts about the person's own entries, with no new recipient. The owner may prefer material
+together with the rest of 22 (it adds a kind of stored data on the phone); nobody re-accepts a minor entry.
+
+Risks and open points: the policy names the buttons ("Right", "Wrong", "Share results", "Clear results", "I spoke and
+nothing happened") and the words must match the screens (en and pt-BR); a change of what a row holds is a policy change
+(`dataFlows.ts`, this section, the version); the report may be forwarded by the person to anyone, and holds only the closed
+fields.
+
