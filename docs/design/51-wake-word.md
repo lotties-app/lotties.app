@@ -2444,6 +2444,64 @@ On `feat/ios-wake-p3`, merged into `feat/ios-wake-t10`. Lint, tests and build ra
 - **Audit**: design 33 section 24.1. **Voice guide**: the Wake word tab names the iPhone, unverified, and the "acaba de
   dormir" / "she just fell asleep" phrasings, asked first. **Owner guide**: `docs/IPHONE-WAKE-LOGGING-TEST.md`.
 
+### 17.10 Check by entry: was it logged right? (design, 2026-12-01)
+
+Owner idea (2026-12-01, after the 63.4 report): let the person say, in the app, whether each voice entry was right, and
+if not, what it should have been; the answers measure the mode in real use. The guided tests measure what was said in a
+test; this measures what was logged at home, with a sleeping baby, noise and calls.
+
+**Not in this section:** turning the mode on by default (a separate owner decision: it needs a new policy version, the
+consent entry, and the stores' microphone and data forms, 3.2 and 7), anything sent to a server, and any automatic
+change of thresholds from the answers.
+
+**Which entries.** Those the hands-free mode created (`via: handsfree`): wake word entries on Android and iPhone, and
+tap-and-speak. Not Alexa, Siri or MCP entries.
+
+**Where the person checks.**
+- *Entry sheet* (editable and read-only): for such an entry made in the last 7 days, a quiet row "Was this logged right?"
+  with **Right** and **Wrong**. Right records the verdict. Wrong asks "What should it have been?" with the four entry
+  kinds (`bottle`, `nursing`, `sleep`, `diaper`) and "Nothing, I did not ask for this" (a false wake); the person then
+  edits or deletes the entry with the normal controls (the correction itself is not recorded as text). A third choice,
+  "Right kind, a value is wrong", records `wrong_value` and opens the normal editor.
+- *Settings > Voice assistants > Hands-free* (the wake word settings on a phone with the mode): "Voice entries to check"
+  lists unchecked entries of the last 7 days (kind, time, no words), one tap opens the sheet. The count shows as a badge.
+- A person never has to check; unchecked is a result too.
+
+**Automatic signals (no tap).** The hands-free undo (60 min) records `undone`. A person's delete of a voice entry within
+24 h records `deleted`, and an edit of a value within 24 h records `edited`. These are weaker than a tap: a tap on the
+same entry replaces them. Not editing is never counted as right.
+
+**What a row holds (and never holds).** `eventId` (local dedupe only), `source` (`wake` | `tap`), `platform`, `language`,
+`entry` (kind written), `asked` (`yes` | `no` | `none`: whether a spoken "sim" was asked and answered), `verdict`
+(`right` | `wrong_kind` | `wrong_value` | `not_requested` | `undone` | `deleted` | `edited`), `meant` (one of the four
+kinds, only for `wrong_kind`), `spokenAt`, `checkedAt`. Never: words said or heard, values (amounts, times, durations),
+notes, baby id or name, person names, audio, confidence, device identifiers. A closed set per field; anything else is
+dropped on read (as `lastWrite.ts` does).
+
+**The missed case.** Wake attempts that logged nothing leave no entry to check. The wake status line and the Settings page
+get "I spoke and nothing happened": one tap adds a `missed` row (platform, language, hour, `source: wake`, whether the
+screen was locked as far as the app knows). No text, no audio.
+
+**Storage.** Per account on the device, next to the undo slot (`settings/`), at most 500 rows (oldest dropped), never
+synced, never in the baby backup, never sent on its own. Cleared at sign-out, at an account switch and by a "Clear
+results" button; not at opt-out (the person may still want to share). Account deletion clears it with the other local
+data.
+
+**What leaves the device, and when.** Only when the person taps "Share results": a text report through the system share
+sheet, as the wake report does. It holds counts per source and kind (checked, right, wrong kind, wrong value, not
+requested, unchecked, undone, deleted, edited, missed) and the rows without `eventId`. Reading it: *check rate* =
+checked / total; *right rate among checked* = right / (right + wrong_kind + wrong_value + not_requested); the report
+prints both with the sentence that people may check errors more than successes, and never calls the mode accurate.
+
+**Privacy.** A new kind of data stored on the device (policy sentence, `dataFlows.ts` on-device entry, audit 33), and a
+share that is the person's own action. No new third party, no server. Never claims the app learns from the answers.
+
+**Work packages (this section).** V1 core: model, storage, hooks, tests. V2 entry sheet row and flows. V3 settings list,
+missed button, report and share. V4 policy, audit, docs. N1 (separate, native): a counter of audio fed to the spotter,
+shown in the wake status and the report, so a spotter that went deaf after an interruption (63.4, attempts 16 and 17) is
+visible; the audio-session mode (`default` or `measurement`) as a build-time test option; and the two open P2 items
+(an entry appended during an interruption is not announced; the page ignores `resumeTries`).
+
 ### 17.5 Risks and owner question
 
 Risks:
