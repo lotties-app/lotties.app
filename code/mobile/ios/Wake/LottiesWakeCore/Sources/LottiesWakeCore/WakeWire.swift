@@ -182,6 +182,8 @@ public struct StatusFacts: Equatable {
     public var queueOldestSpokenAt: Int64?
     /// Tries to resume after an interruption, in this pause.
     public var resumeTries = 0
+    /// The spotter's counters of the running session (N1), none with no session.
+    public var diagnostic: SpotterDiagnostic?
 
     public init() {}
 }
@@ -244,7 +246,20 @@ public enum WakeWire {
             "meters": facts.meters.map(meters) ?? NSNull(),
             "queue": queue,
             "resumeTries": NSNumber(value: facts.resumeTries),
+            "diagnostic": facts.diagnostic.map(diagnostic) ?? NSNull(),
         ]
+    }
+
+    /// `WakeStatus.diagnostic` (N1): counters in ms and counts, the stall flag and the audio session mode.
+    static func diagnostic(_ value: SpotterDiagnostic) -> Any {
+        [
+            "spotterFedMs": NSNumber(value: value.spotterFedMs),
+            "lastSpotFeedAtMs": orNull(value.lastSpotFeedAtMs.map { NSNumber(value: $0) }),
+            "spotArms": NSNumber(value: value.spotArms),
+            "audioFedMs": NSNumber(value: value.audioFedMs),
+            "stalled": value.stalled,
+            "audioMode": value.audioMode.rawValue,
+        ] as [String: Any]
     }
 
     static func wakeMoment(_ moment: WakeMoment) -> Any {

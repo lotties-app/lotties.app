@@ -206,6 +206,33 @@ export interface WakeStatus {
    * spoken moment). Absent on Android.
    */
   queue?: WakeQueueInfo | null;
+  /**
+   * iOS only (design 51 section 17.10, package N1): what reached the wake recogniser in this session. Absent on Android
+   * and from an older native build; null with no running session.
+   */
+  diagnostic?: WakeDiagnostic | null;
+}
+
+/** Which mode the iOS audio session runs in (a build-time test option; `default` is the normal behaviour). */
+export type WakeAudioMode = 'default' | 'measurement';
+
+/**
+ * The wake recogniser's counters (iOS, design 51 17.10). Numbers and codes only: never a word, a sound or a text. All
+ * times are ms since the session started (a monotonic clock), not epoch times.
+ */
+export interface WakeDiagnostic {
+  /** Audio fed to the wake recogniser, ms (only while the stage was spotting). */
+  spotterFedMs: number;
+  /** When the last chunk went to the recogniser; null before the first. */
+  lastSpotFeedAtMs: number | null;
+  /** How many times the stage was set to spotting (after any echo guard). */
+  spotArms: number;
+  /** All audio that reached the stages, ms, in any mode: compare with `spotterFedMs`. */
+  audioFedMs: number;
+  /** Listening, audio arriving, yet nothing fed to the recogniser for 5 s. */
+  stalled: boolean;
+  /** The audio session's mode of this build; null when native did not say. */
+  audioMode: WakeAudioMode | null;
 }
 
 export interface WakeQueueInfo {

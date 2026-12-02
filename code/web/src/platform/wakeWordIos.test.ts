@@ -104,6 +104,50 @@ describe('the iOS wake platform', () => {
     expect((await ios().status()).reason).toBe('core_problem');
   });
 
+  it('reads the recogniser counters of a status tolerantly (N1) and none from an older build', async () => {
+    replies.wakeStatus = () => STATUS;
+    expect(await ios().status()).not.toHaveProperty('diagnostic');
+    const diagnostic = {
+      spotterFedMs: 12_340,
+      lastSpotFeedAtMs: 15_000,
+      spotArms: 3,
+      audioFedMs: 20_000,
+      stalled: true,
+      audioMode: 'measurement',
+    };
+    replies.wakeStatus = () => ({ ...STATUS, diagnostic });
+    expect((await ios().status()).diagnostic).toEqual(diagnostic);
+    replies.wakeStatus = () => ({ ...STATUS, diagnostic: null });
+    expect((await ios().status()).diagnostic).toBeNull();
+    replies.wakeStatus = () => ({ ...STATUS, diagnostic: 'x' });
+    expect((await ios().status()).diagnostic).toBeNull();
+    // Wrong types and unknown codes fall back: counts to 0, the last feed to null, the mode to null, stalled to false.
+    replies.wakeStatus = () => ({
+      ...STATUS,
+      diagnostic: {
+        spotterFedMs: -5,
+        lastSpotFeedAtMs: 'soon',
+        spotArms: 2.9,
+        audioFedMs: null,
+        stalled: 'yes',
+        audioMode: 'loud',
+      },
+    });
+    expect((await ios().status()).diagnostic).toEqual({
+      spotterFedMs: 0,
+      lastSpotFeedAtMs: null,
+      spotArms: 2,
+      audioFedMs: 0,
+      stalled: false,
+      audioMode: null,
+    });
+    replies.wakeStatus = () => ({ ...STATUS, diagnostic: { lastSpotFeedAtMs: 0 } });
+    expect((await ios().status()).diagnostic).toMatchObject({
+      lastSpotFeedAtMs: 0,
+      audioMode: null,
+    });
+  });
+
   it('answers off when the build has no wake package (every wake method is unavailable)', async () => {
     await expect(ios().status()).resolves.toMatchObject({ available: false, phase: 'off' });
     await expect(ios().pause()).rejects.toMatchObject({ code: 'unavailable' });

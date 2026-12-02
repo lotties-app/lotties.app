@@ -5,7 +5,9 @@ import {
   WakeError,
   type WakeAnswer,
   type WakeCommandEngine,
+  type WakeAudioMode,
   type WakeConfirmation,
+  type WakeDiagnostic,
   type WakeErrorCode,
   type WakeHandlers,
   type WakeLastStop,
@@ -290,6 +292,23 @@ export function readMeters(raw: unknown): WakeMeters | null {
   };
 }
 
+const AUDIO_MODE = oneOf<WakeAudioMode>(['default', 'measurement']);
+
+/** The iOS recogniser counters of a status (design 51 17.10), or null when native sent none (or not an object). */
+export function readDiagnostic(raw: unknown): WakeDiagnostic | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const d = loose(raw);
+  const last = amount(d.lastSpotFeedAtMs);
+  return {
+    spotterFedMs: count(d.spotterFedMs),
+    lastSpotFeedAtMs: last === null ? null : Math.floor(last),
+    spotArms: count(d.spotArms),
+    audioFedMs: count(d.audioFedMs),
+    stalled: d.stalled === true,
+    audioMode: AUDIO_MODE(d.audioMode),
+  };
+}
+
 export function readStatus(raw: unknown): WakeStatus {
   const s = loose(raw);
   if (s.available !== true) return OFF;
@@ -321,6 +340,8 @@ export function readStatus(raw: unknown): WakeStatus {
     meters: readMeters(s.meters),
     // iOS only: Android sends no queue, and its statuses keep their shape.
     ...(s.queue !== undefined ? { queue: readQueueInfo(s.queue) } : {}),
+    // iOS only (N1): the recogniser's counters; an older native build sends none.
+    ...(s.diagnostic !== undefined ? { diagnostic: readDiagnostic(s.diagnostic) } : {}),
   };
 }
 

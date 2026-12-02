@@ -117,6 +117,12 @@ final class WakeService {
                 facts.meters = Meters(
                     cpuMs: DeviceMeters.cpuMs(), batteryPercent: DeviceMeters.batteryPercent(),
                     charging: DeviceMeters.charging, rejectedWakes: s.rejectedWakes)
+                if let stages = s.stages {
+                    // N1: what reached the spotter (numbers and codes), and whether it stalled while listening.
+                    facts.diagnostic = SpotterDiagnostic(
+                        counter: stages.spotterCounter, nowMs: stages.elapsedMs(), listening: m.phase == .listening,
+                        audioMode: AudioPipeline.audioMode)
+                }
             }
         } else if let cancelled = cancelledStart {
             facts.accountKey = cancelled.accountKey

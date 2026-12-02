@@ -105,6 +105,31 @@ final class VoskStages {
     /// Final spotter results that held a wake phrase below the threshold (the meters), read on `queue`.
     private(set) var rejectedWakes = 0
 
+    // The audio fed to the spotter (N1, design 51 17.10): written on `queue`, read from the main thread (the status), so
+    // under a lock. Numbers only.
+    private let counterLock = NSLock()
+    private var counter = SpotterCounter(sampleRate: AudioPipeline.sampleRate)
+    /// The session's start on the monotonic clock (seconds since boot): the counters' times are ms since then.
+    private let startedUptime = DeviceMeters.uptime
+
+    /// Ms since the session's stages were made (any thread).
+    func elapsedMs() -> Int {
+        max(0, Int((DeviceMeters.uptime - startedUptime) * 1000))
+    }
+
+    /// A copy of the spotter's counters (any thread).
+    var spotterCounter: SpotterCounter {
+        counterLock.lock()
+        defer { counterLock.unlock() }
+        return counter
+    }
+
+    private func count(_ change: (inout SpotterCounter) -> Void) {
+        counterLock.lock()
+        change(&counter)
+        counterLock.unlock()
+    }
+
     init(data: CoreWakeData) {
         self.data = data
         matcher = WakeMatcher(data.wakePhrases)
@@ -151,6 +176,8 @@ final class VoskStages {
 
     /// Stage 1 again, after discarding `echoGuardMs` of audio.
     func spot(echoGuardMs: Int) {
+        let requestedAt = elapsedMs()
+        count { $0.spotRequested(atMs: requestedAt) }
         if let wakeRecognizer { vosk_recognizer_reset(wakeRecognizer) }
         debounce.reset()
         if echoGuardMs > 0 {
@@ -239,6 +266,8 @@ final class VoskStages {
         guard !samples.isEmpty, wakeRecognizer != nil else { return }
         ring.append(samples)
         samplesReceived += Int64(samples.count)
+        let arrivedAt = elapsedMs()
+        count { $0.audio(samples: samples.count, atMs: arrivedAt) }
         switch mode {
         case .held:
             return
@@ -258,10 +287,13 @@ final class VoskStages {
         segmentFed = wakeFed
         segmentGlobal = ring.end
         mode = .spot
+        count { $0.armed() }
     }
 
     private func feedWake(_ samples: [Int16]) {
         guard let wakeRecognizer else { return }
+        let fedAt = elapsedMs()
+        count { $0.spotFed(samples: samples.count, atMs: fedAt) }
         let state = accept(wakeRecognizer, samples)
         wakeFed += Int64(samples.count)
         chunks += 1

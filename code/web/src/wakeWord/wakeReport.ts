@@ -418,6 +418,17 @@ export function stateCodes(status: WakeStatus | null, lastStop: WakeLastStop | n
         }, speech ${status.speech}, listen only ${status.listenOnly ? 'yes' : 'no'}, night ${status.night ? 'yes' : 'no'}`
       : 'state unknown',
   ];
+  const diagnostic = status?.diagnostic;
+  if (diagnostic) {
+    // iOS counters (N1): numbers and codes only.
+    codes.push(
+      `recogniser fed ${diagnostic.spotterFedMs} ms of ${diagnostic.audioFedMs} ms audio, armed ${diagnostic.spotArms}, last feed ${
+        diagnostic.lastSpotFeedAtMs === null
+          ? 'none'
+          : `${diagnostic.lastSpotFeedAtMs} ms into the session`
+      }, stalled ${diagnostic.stalled ? 'yes' : 'no'}, audio mode ${diagnostic.audioMode ?? '?'}`,
+    );
+  }
   if (status && status.missingWords.length > 0) {
     codes.push(`words missing from the model: ${status.missingWords.join(' ')}`);
   }

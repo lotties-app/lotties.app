@@ -212,6 +212,31 @@ describe('Listen for “Lotties” on the iPhone', () => {
     );
   });
 
+  it('shows the recogniser counters and the stall warning while listening (N1)', async () => {
+    optedIn();
+    renderScreens();
+    await screen.findByTestId('wake-word-settings');
+    expect(screen.queryByTestId('wake-diagnostic')).toBeNull();
+    act(() =>
+      fake.running(key, 'en', {
+        diagnostic: {
+          spotterFedMs: 4_000,
+          lastSpotFeedAtMs: 4_200,
+          spotArms: 1,
+          audioFedMs: 9_000,
+          stalled: true,
+          audioMode: 'default',
+        },
+      }),
+    );
+    expect((await screen.findByTestId('wake-diagnostic')).textContent).toContain(
+      'fed 4 s of 9 s of audio; armed 1x',
+    );
+    expect(screen.getByTestId('wake-diagnostic-stalled')).toBeTruthy();
+    act(() => fake.emitState({ phase: 'stopped', reason: 'user', diagnostic: null }));
+    await waitFor(() => expect(screen.queryByTestId('wake-diagnostic')).toBeNull());
+  });
+
   it('writes the snapshot before it starts, with the core grammar', async () => {
     optedIn();
     renderScreens();

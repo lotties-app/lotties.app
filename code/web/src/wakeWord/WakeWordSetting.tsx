@@ -8,6 +8,7 @@ import type { WakePermissionState } from '../platform/wakeWordTypes';
 import { SwitchRow } from '../ui/form';
 import { LockedResults } from './LockedResultsList';
 import { useWakeController } from './useWakeController';
+import { WakeDiagnosticLine } from './WakeDiagnosticLine';
 import type { WakeController, WakeView } from './wakeController';
 import { WakeExplainer } from './WakeExplainer';
 import { WakeModelPanel } from './WakeModelPanel';
@@ -80,6 +81,7 @@ function Controls({
   return (
     <Stack spacing={1}>
       {status && running && <Typography variant="body2">{phaseText(status, locale)}</Typography>}
+      {running && <WakeDiagnosticLine controller={controller} status={status} />}
       {controller.ios && <LockedResults accountKey={controller.accountKey} />}
       {view.startProblem && (
         <Alert severity="warning">{t(startProblemKey(view.startProblem, controller.ios))}</Alert>

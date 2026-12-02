@@ -17,6 +17,7 @@ import { useLocale } from '../i18n/useLocale';
 import { SwitchRow } from '../ui/form';
 import { useUnits } from '../units/useUnits';
 import { useWakeController } from './useWakeController';
+import { WakeDiagnosticLine } from './WakeDiagnosticLine';
 import type { WakeController, WakeView } from './wakeController';
 import { stepOutcome, type GuidedRun } from './wakeGuided';
 import { wakePhrases } from './wakePhrases';
@@ -437,6 +438,7 @@ export default function WakeLab({ share, copy }: WakeLabProps) {
   return (
     <Stack spacing={3} data-testid="wake-lab">
       <Typography variant="body2">{t('wakeLab.intro', { word })}</Typography>
+      <WakeDiagnosticLine controller={controller} status={view.status} />
       <Guided controller={controller} view={view} />
       <Soak controller={controller} />
       <Report controller={controller} view={view} share={share} copy={copy} />
