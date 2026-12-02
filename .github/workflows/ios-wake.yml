@@ -32,6 +32,14 @@ on:
         description: 'Marketing version X.Y.Z (empty: the version in code/mobile/package.json)'
         required: false
         type: string
+      audio_mode:
+        description: 'Audio session mode of this build (a test option): default is the normal behaviour; measurement switches the iPhone input processing off'
+        required: false
+        type: choice
+        options:
+          - default
+          - measurement
+        default: default
   pull_request:
     paths:
       - 'code/mobile/ios/Wake/**'
@@ -238,6 +246,7 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_BUILD: ${{ inputs.build_number }}
+          INPUT_AUDIO_MODE: ${{ inputs.audio_mode }}
         run: |
           set -euo pipefail
           version="${INPUT_VERSION:-$(node -p "require('./code/mobile/package.json').version")}"
@@ -250,7 +259,7 @@ jobs:
           fi
           echo "LOTTIES_VERSION_NAME=$version" >> "$GITHUB_ENV"
           echo "LOTTIES_VERSION_CODE=$build" >> "$GITHUB_ENV"
-          echo "Wake variant $version ($build), upload: $UPLOAD" >> "$GITHUB_STEP_SUMMARY"
+          echo "Wake variant $version ($build), upload: $UPLOAD, audio mode: ${INPUT_AUDIO_MODE:-default}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -293,6 +302,9 @@ jobs:
           name: wake-models
           path: ${{ runner.temp }}/wake-models
       - name: Turn this copy of the iOS project into the wake variant
+        env:
+          # A choice input (default, measurement); empty on pull requests, which means default.
+          WAKE_AUDIO_MODE: ${{ inputs.audio_mode }}
         run: >-
           python3 -I code/mobile/ios/Wake/scripts/prepare_wake_variant.py
           --vosk "$RUNNER_TEMP/vosk-ios" --models "$RUNNER_TEMP/wake-models"
@@ -318,6 +330,8 @@ jobs:
           grep "Wake word build: LottiesBridgeViewController routes the wake methods" "$RUNNER_TEMP/build.log" >/dev/null \
             || { echo "::error::LottiesBridgeViewController did not see the LottiesWake module: every wake method would answer unavailable"; exit 1; }
       - name: The built app is the wake variant, and the normal guard refuses it
+        env:
+          WAKE_AUDIO_MODE: ${{ inputs.audio_mode }}
         run: |
           set -euo pipefail
           app="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/App.app"
@@ -327,6 +341,11 @@ jobs:
           fi
           echo "App size: $(du -sh "$app" | cut -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
           /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$app/Info.plist"
+          # The audio session mode test option (N1) is what was asked for (empty on pull requests: default).
+          want="${WAKE_AUDIO_MODE:-default}"
+          got="$(/usr/libexec/PlistBuddy -c 'Print :LottiesWakeAudioMode' "$app/Info.plist")"
+          test "$got" = "$want" || { echo "::error::The built app has audio mode '$got', expected '$want'"; exit 1; }
+          echo "Audio mode: $got" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # ---- Only by hand, with upload_testflight: sign and upload the wake variant (same signing as mobile-release.yml).
       - name: Install the signing certificate and the provisioning profiles
