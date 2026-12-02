@@ -29,21 +29,39 @@ function inWindow(row: Row): boolean {
   return Number.isFinite(age) && age <= CHECK_WINDOW_MS;
 }
 
-function Marked({ verdict, onChange }: { verdict: TapVerdict; onChange: () => void }) {
+function Marked({
+  verdict,
+  focus,
+  onChange,
+}: {
+  verdict: TapVerdict;
+  focus: boolean;
+  onChange: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
       <Typography variant="caption" color="text.secondary" data-testid="voice-check-marked">
         {t(verdict === 'right' ? 'voiceCheck.markedRight' : 'voiceCheck.markedWrong')}
       </Typography>
-      <Button size="small" variant="text" onClick={onChange} sx={TARGET}>
+      <Button size="small" variant="text" autoFocus={focus} onClick={onChange} sx={TARGET}>
         {t('voiceCheck.change')}
       </Button>
     </Stack>
   );
 }
 
-function WrongChoices({ row, onDone }: { row: Row; onDone: () => void }) {
+function WrongChoices({
+  row,
+  focus,
+  onDone,
+  onBack,
+}: {
+  row: Row;
+  focus: boolean;
+  onDone: () => void;
+  onBack: () => void;
+}) {
   const { t } = useTranslation();
   const answer = (verdict: TapVerdict, meant?: VoiceCheckEntry) => {
     setVerdict(row.eventId, verdict, meant);
@@ -52,9 +70,10 @@ function WrongChoices({ row, onDone }: { row: Row; onDone: () => void }) {
   return (
     <Stack spacing={0.5} role="group" aria-label={t('voiceCheck.meantQuestion')}>
       <Typography variant="body2">{t('voiceCheck.meantQuestion')}</Typography>
-      {ENTRY_KINDS.filter((kind) => kind !== row.entry).map((kind) => (
+      {ENTRY_KINDS.filter((kind) => kind !== row.entry).map((kind, index) => (
         <Button
           key={kind}
+          autoFocus={focus && index === 0}
           size="small"
           variant="outlined"
           onClick={() => answer('wrong_kind', kind)}
@@ -69,11 +88,22 @@ function WrongChoices({ row, onDone }: { row: Row; onDone: () => void }) {
       <Button size="small" variant="outlined" onClick={() => answer('wrong_value')} sx={TARGET}>
         {t('voiceCheck.wrongValue')}
       </Button>
+      <Button size="small" variant="text" onClick={onBack} sx={TARGET}>
+        {t('voiceCheck.back')}
+      </Button>
     </Stack>
   );
 }
 
-function Question({ row, onWrong }: { row: Row; onWrong: () => void }) {
+function Question({
+  focus,
+  onRight,
+  onWrong,
+}: {
+  focus: boolean;
+  onRight: () => void;
+  onWrong: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <Stack spacing={0.5} role="group" aria-label={t('voiceCheck.question')}>
@@ -82,7 +112,8 @@ function Question({ row, onWrong }: { row: Row; onWrong: () => void }) {
         <Button
           size="small"
           variant="outlined"
-          onClick={() => setVerdict(row.eventId, 'right')}
+          autoFocus={focus}
+          onClick={onRight}
           sx={{ ...TARGET, minWidth: 88 }}
         >
           {t('voiceCheck.right')}
@@ -105,19 +136,38 @@ export function VoiceCheckRow({ event }: { event: Pick<BabyEvent, 'id' | 'payloa
   const row = useVoiceCheckRow(event.id);
   const [step, setStep] = useState<'ask' | 'wrong'>('ask');
   const [changing, setChanging] = useState(false);
-  if (!row || createdVia(event) !== 'handsfree' || !inWindow(row)) return null;
-  const done = () => {
+  // Focus follows the person's own taps only: the sheet opening never takes it.
+  const [touched, setTouched] = useState(false);
+  // The ledger changed from outside (another tab): start over from what it now holds.
+  const signature = row ? `${row.verdict}|${row.meant ?? ''}|${row.checkedAt ?? ''}` : '';
+  const [seen, setSeen] = useState(signature);
+  if (seen !== signature) {
+    setSeen(signature);
     setStep('ask');
     setChanging(false);
+  }
+  if (!row || createdVia(event) !== 'handsfree' || !inWindow(row)) return null;
+  const go = (next: 'ask' | 'wrong', change = changing) => {
+    setTouched(true);
+    setStep(next);
+    setChanging(change);
   };
+  const done = () => go('ask', false);
   return (
     <Box data-testid="voice-check">
       {!changing && isTapVerdict(row.verdict) ? (
-        <Marked verdict={row.verdict} onChange={() => setChanging(true)} />
+        <Marked verdict={row.verdict} focus={touched} onChange={() => go('ask', true)} />
       ) : step === 'wrong' ? (
-        <WrongChoices row={row} onDone={done} />
+        <WrongChoices row={row} focus={touched} onDone={done} onBack={() => go('ask')} />
       ) : (
-        <Question row={row} onWrong={() => setStep('wrong')} />
+        <Question
+          focus={touched}
+          onRight={() => {
+            setVerdict(row.eventId, 'right');
+            done();
+          }}
+          onWrong={() => go('wrong')}
+        />
       )}
     </Box>
   );

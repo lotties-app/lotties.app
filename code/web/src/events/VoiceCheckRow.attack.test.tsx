@@ -149,20 +149,17 @@ describe('answers hammered at 3 a.m.', () => {
 
   // DEFECT (minor): `step` ('wrong') survives an outside change of the verdict, so after "Change" the person sees the
   // "What should it have been?" choices instead of the "Was this logged right?" question.
-  it.fails(
-    'after an outside verdict, Change reopens the question, not the stale Wrong choices',
-    async () => {
-      const event = await entry(DIAPER_TYPE.id, { content: 'WET' });
-      row(event);
-      renderWithDb(db, <VoiceCheckRow event={event} />);
-      press('Wrong');
-      act(() => {
-        setVerdict(event.id, 'right');
-      });
-      press('Change');
-      expect(screen.getByText('Was this logged right?')).toBeTruthy();
-    },
-  );
+  it('after an outside verdict, Change reopens the question, not the stale Wrong choices', async () => {
+    const event = await entry(DIAPER_TYPE.id, { content: 'WET' });
+    row(event);
+    renderWithDb(db, <VoiceCheckRow event={event} />);
+    press('Wrong');
+    act(() => {
+      setVerdict(event.id, 'right');
+    });
+    press('Change');
+    expect(screen.getByText('Was this logged right?')).toBeTruthy();
+  });
 
   it('the ledger cleared (other tab / sign-out) while the row is open removes the row without crashing', async () => {
     const event = await entry(DIAPER_TYPE.id, { content: 'WET' });
@@ -599,7 +596,7 @@ describe('copy and a11y', () => {
 
   // DEFECT (minor, a11y): after Right / a choice, the answered button unmounts and focus falls to <body> (outside a
   // dialog, nothing restores it); the new "Change" button is not focused.
-  it.fails('focus lands on the Change button after answering', async () => {
+  it('focus lands on the Change button after answering', async () => {
     const event = await entry(DIAPER_TYPE.id, { content: 'WET' });
     row(event);
     renderWithDb(db, <VoiceCheckRow event={event} />);
