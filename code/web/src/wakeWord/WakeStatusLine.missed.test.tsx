@@ -38,7 +38,7 @@ beforeEach(() => clearLedger());
 afterEach(() => clearLedger());
 
 describe('the wake status line, missed attempts', () => {
-  it('adds a missed row with one tap and says Noted', () => {
+  it('adds a missed row in the wake session language, not the app language, and says Noted', () => {
     render(
       <I18nProvider>
         <WakeStatusLine controller={controller} view={view('listening')} />
@@ -46,24 +46,21 @@ describe('the wake status line, missed attempts', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'I spoke and nothing happened' }));
     expect(readLedger().missed).toHaveLength(1);
-    expect(readLedger().missed[0]).toMatchObject({ locked: false, language: 'en' });
+    expect(readLedger().missed[0]).toMatchObject({ language: 'pt-BR' });
     expect(screen.getByRole('button', { name: 'Noted' })).toBeTruthy();
   });
 
-  it('shows no missed button in the stop notice', () => {
+  it('keeps the missed button usable in the stop notice, with the language of the stopped session', () => {
+    const stopped = { ...view('stopped').status, reason: 'model_problem', missingWords: [] };
     render(
       <I18nProvider>
         <WakeStatusLine
           controller={{ ...controller, running: () => false } as unknown as WakeController}
-          view={
-            {
-              ...view('stopped'),
-              lastStop: { stoppedAt: 1, reason: 'user' },
-            } as unknown as WakeView
-          }
+          view={{ ...view('stopped'), stopNotice: stopped } as unknown as WakeView}
         />
       </I18nProvider>,
     );
-    expect(screen.queryByRole('button', { name: 'I spoke and nothing happened' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'I spoke and nothing happened' }));
+    expect(readLedger().missed[0]).toMatchObject({ language: 'pt-BR' });
   });
 });

@@ -100,7 +100,7 @@ describe('the list', () => {
   });
 
   // DEFECT (minor, copy): not pluralised. "1 voice entries", "1 times you spoke and nothing happened".
-  it.fails('says "1 voice entry" and "1 time" with a single row', () => {
+  it('says "1 voice entry" and "1 time" with a single row', () => {
     registerWrite(write(1));
     addMissed({ platform: 'android', language: 'en', at: new Date().toISOString(), locked: false });
     renderWithDb(db, <VoiceCheckSection />);
@@ -111,7 +111,7 @@ describe('the list', () => {
 
   // DEFECT (minor): the one-line result leaves undone, deleted and edited rows out, so the numbers do not add up
   // (4 voice entries: 1 checked, 1 right, 0 wrong, 1 not checked yet: where are the other two?).
-  it.fails('the result line accounts for undone / deleted / edited entries', () => {
+  it('the result line accounts for undone / deleted / edited entries', () => {
     registerWrite(write(1));
     registerWrite(write(2));
     registerWrite(write(3));
@@ -223,7 +223,7 @@ describe('Share results', () => {
 
   // DEFECT (minor): no in-flight guard; a second tap while the sheet is open calls the share twice (a real
   // navigator.share rejects the second with InvalidStateError, which then shows the failure warning over a good share).
-  it.fails('a double tap on Share results opens one share sheet', async () => {
+  it('a double tap on Share results opens one share sheet', async () => {
     let release: () => void = () => undefined;
     const share = vi.fn(
       () =>
@@ -308,19 +308,16 @@ describe('opting out of Hands-free', () => {
   // DEFECT (major): design 17.10 "Storage ... not at opt-out (the person may still want to share)". The section is
   // mounted only while the switch is on, so after turning Hands-free off the results stay on the phone with no way
   // to share or clear them (until sign-out).
-  it.fails(
-    'after Hands-free is switched off the results can still be shared or cleared',
-    async () => {
-      registerWrite(write(1));
-      writeVoiceTestOptIn(true);
-      const view = renderWithDb(db, <VoiceTestSection expanded />);
-      expect(await screen.findByRole('button', { name: 'Share results' })).toBeTruthy();
-      act(() => writeVoiceTestOptIn(false));
-      expect(readLedger().rows).toHaveLength(1);
-      expect(screen.queryByRole('button', { name: 'Share results' })).not.toBeNull();
-      view.unmount();
-    },
-  );
+  it('after Hands-free is switched off the results can still be shared or cleared', async () => {
+    registerWrite(write(1));
+    writeVoiceTestOptIn(true);
+    const view = renderWithDb(db, <VoiceTestSection expanded />);
+    expect(await screen.findByRole('button', { name: 'Share results' })).toBeTruthy();
+    act(() => writeVoiceTestOptIn(false));
+    expect(readLedger().rows).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Share results' })).not.toBeNull();
+    view.unmount();
+  });
 
   it('while Hands-free is on, the section is under the switch', async () => {
     writeVoiceTestOptIn(true);
@@ -428,7 +425,7 @@ describe('the missed button', () => {
   // DEFECT (minor/major for the data): the row's language is the APP language, not the language the wake word listens
   // in (status.language). A pt-BR wake session on an English-UI phone records "en", so the report mixes up which
   // language missed. (WakeStatusLine.missed.test.tsx asserts the same pt-BR view gives `language: 'en'`.)
-  it.fails('records the wake language of the running session, not the UI language', () => {
+  it('records the wake language of the running session, not the UI language', () => {
     render(
       <I18nProvider>
         <Wake language="pt-BR" />
@@ -498,13 +495,13 @@ describe('?date= on the Day tab', () => {
 
   // DEFECT (minor): the pattern accepts any digits and `new Date` rolls impossible dates over, so 2026-13-45 opens
   // 2027-02-14 and 2026-02-30 opens 2026-03-02 instead of being ignored like other malformed values.
-  it.fails('an impossible date is ignored (today), not rolled over', async () => {
+  it('an impossible date is ignored (today), not rolled over', async () => {
     expect(await dayAt('?date=2026-13-45')).toContain('Showing Today');
     expect(await dayAt('?date=2026-02-30')).toContain('Showing Today');
   });
 
   // DEFECT (minor): a FUTURE date is opened (Next week/day navigation is otherwise blocked at today).
-  it.fails('a future date opens today, not an empty future day', async () => {
+  it('a future date opens today, not an empty future day', async () => {
     expect(await dayAt('?date=2027-02-14')).toContain('Showing Today');
   });
 

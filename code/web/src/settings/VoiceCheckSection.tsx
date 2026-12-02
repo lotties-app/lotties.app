@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import {
@@ -99,6 +99,9 @@ function ToCheck() {
                 primary={t(KIND_KEYS[row.entry])}
                 secondary={formatDateTime(row.spokenAt, locale)}
               />
+              <Typography aria-hidden color="text.secondary" component="span" sx={{ fontSize: 24 }}>
+                ›
+              </Typography>
             </ListItemButton>
           ))}
         </List>
@@ -123,11 +126,12 @@ function Results() {
       {all.total > 0 && (
         <Typography variant="body2">
           {t('voiceCheckSettings.results.line', {
-            total: all.total,
+            count: all.total,
             checked: all.checked,
             right: all.right,
             wrong: all.wrong_kind + all.wrong_value + all.not_requested,
             unchecked: all.unchecked,
+            changed: all.undone + all.deleted + all.edited,
           })}
         </Typography>
       )}
@@ -161,9 +165,16 @@ export function VoiceCheckSection({ share, copy, reduced = false }: VoiceCheckSe
       language: locale === 'pt-BR' ? 'pt-BR' : 'en',
     });
 
+  // One share sheet at a time: a second tap while it is open does nothing (a browser rejects the second one).
+  const sharing = useRef(false);
   const doShare = async () => {
-    const text = report();
-    setMessage(await (share ?? shareCheckReport)(text));
+    if (sharing.current) return;
+    sharing.current = true;
+    try {
+      setMessage(await (share ?? shareCheckReport)(report()));
+    } finally {
+      sharing.current = false;
+    }
   };
   const doCopy = async () => setMessage(await (copy ?? copyCheckReport)(report()));
 

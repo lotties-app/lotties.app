@@ -8,8 +8,14 @@ import { DayScreen } from '../day/DayScreen';
 function dayFromQuery(value: string | null): Date | undefined {
   const match = value ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
   if (!match) return undefined;
-  const day = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  return Number.isFinite(day.getTime()) ? day : undefined;
+  const [year, month, date] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const day = new Date(year, month - 1, date);
+  // An impossible date (2026-13-45, 2026-02-30) rolls over in Date: ignore it instead.
+  if (day.getFullYear() !== year || day.getMonth() !== month - 1 || day.getDate() !== date) {
+    return undefined;
+  }
+  // The Day tab never goes past today: a future date opens today.
+  return day.getTime() > Date.now() ? undefined : day;
 }
 
 /** The Day tab: the selected baby's day timeline. */
