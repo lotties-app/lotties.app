@@ -64,30 +64,27 @@ describe('control', () => {
   });
 });
 
-describe('DEFECTS: a throwing ledger breaks a normal edit (expected behaviour, fails today)', () => {
-  it.fails(
-    'an edit that was saved still closes the sheet when the ledger subscriber throws',
-    async () => {
-      const event = await voiceEntry();
-      const stop = subscribeLedger(() => {
-        throw new Error('subscriber boom');
-      });
-      const onDone = vi.fn();
-      renderWithDb(
-        db,
-        <EventSheet babyId={BABY_ID} types={EVENT_TYPES} event={event} onDone={onDone} />,
-      );
-      fireEvent.click(await screen.findByRole('radio', { name: 'Dirty' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      // The edit reaches the local store either way ...
-      await waitFor(async () =>
-        expect(((await db.events.get(event.id))?.payload as { content?: string }).content).toBe(
-          'DIRTY',
-        ),
-      );
-      // ... but the sheet stays open with a save error (and the person may save again).
-      await waitFor(() => expect(onDone).toHaveBeenCalled(), { timeout: 1500 });
-      stop();
-    },
-  );
+describe('a throwing ledger never breaks a normal edit', () => {
+  it('an edit that was saved still closes the sheet when the ledger subscriber throws', async () => {
+    const event = await voiceEntry();
+    const stop = subscribeLedger(() => {
+      throw new Error('subscriber boom');
+    });
+    const onDone = vi.fn();
+    renderWithDb(
+      db,
+      <EventSheet babyId={BABY_ID} types={EVENT_TYPES} event={event} onDone={onDone} />,
+    );
+    fireEvent.click(await screen.findByRole('radio', { name: 'Dirty' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    // The edit reaches the local store either way ...
+    await waitFor(async () =>
+      expect(((await db.events.get(event.id))?.payload as { content?: string }).content).toBe(
+        'DIRTY',
+      ),
+    );
+    // ... and the sheet closes: the ledger listener's failure is its own.
+    await waitFor(() => expect(onDone).toHaveBeenCalled(), { timeout: 1500 });
+    stop();
+  });
 });

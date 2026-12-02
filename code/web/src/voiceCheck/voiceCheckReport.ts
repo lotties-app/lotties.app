@@ -41,9 +41,19 @@ const VERDICT_FIELDS = [
 const line = (label: string, counts: VerdictCounts) =>
   `${label}: ${VERDICT_FIELDS.map(([key, name]) => `${name} ${counts[key]}`).join(', ')}`;
 
-/** `0.5` -> `50%`; null -> `n/a`. */
-export const rateText = (rate: number | null): string =>
-  rate === null ? 'n/a' : `${Math.round(rate * 100)}%`;
+/**
+ * `0.5` -> `50%`; null -> `n/a`. Rounding never hides a wrong answer or a right one: `100%` and `0%` are printed only
+ * for exactly all and exactly none, else `>99%` and `<1%`.
+ */
+export const rateText = (rate: number | null): string => {
+  if (rate === null || !Number.isFinite(rate)) return 'n/a';
+  if (rate <= 0) return '0%';
+  if (rate >= 1) return '100%';
+  const percent = rate * 100;
+  if (percent < 1) return '<1%';
+  if (percent > 99) return '>99%';
+  return `${Math.round(percent)}%`;
+};
 
 const rowLine = (row: ReportRow): string =>
   [
@@ -61,13 +71,7 @@ const rowLine = (row: ReportRow): string =>
     .join(' | ');
 
 const missedLine = (item: MissedRow): string =>
-  [
-    item.at,
-    'wake',
-    item.platform,
-    item.language,
-    `locked ${item.locked === null ? 'unknown' : item.locked ? 'yes' : 'no'}`,
-  ].join(' | ');
+  [item.at, 'wake', item.platform, item.language].join(' | ');
 
 /** The report text for `ledger` (an empty ledger still makes a report: it says there is nothing yet). */
 export function buildVoiceCheckReport(

@@ -163,9 +163,14 @@ export function VoiceCheckSection({ share, copy, reduced = false }: VoiceCheckSe
 
   const doShare = async () => {
     const text = report();
-    setMessage(await (share ?? shareCheckReport)(text));
+    const outcome = await (share ?? shareCheckReport)(text);
+    // A closed share sheet says nothing (not "shared").
+    setMessage(outcome === 'cancelled' ? null : outcome);
   };
-  const doCopy = async () => setMessage(await (copy ?? copyCheckReport)(report()));
+  const doCopy = async () => {
+    const outcome = await (copy ?? copyCheckReport)(report());
+    setMessage(outcome === 'cancelled' ? null : outcome);
+  };
 
   return (
     <Stack spacing={1.5} data-testid="voice-check-section">

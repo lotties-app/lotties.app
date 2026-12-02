@@ -14,10 +14,13 @@ import { blobToBase64 } from '../platform/saveFile';
 
 export const CHECK_FILE_PREFIX = 'lotties-voice-check-';
 
-export type CheckShareOutcome = 'shared' | 'copied' | 'failed';
+/** `cancelled`: the person closed the share sheet without choosing (nothing was shared, nothing failed). */
+export type CheckShareOutcome = 'shared' | 'copied' | 'failed' | 'cancelled';
 
 /** `lotties-voice-check-20261201-101500.txt` (the device's local time). */
-export function checkFileName(at: Date): string {
+export function checkFileName(given: Date): string {
+  // An invalid date never writes NaN into a file name: the clock's own moment stands in.
+  const at = Number.isFinite(given.getTime()) ? given : new Date();
   const two = (n: number) => String(n).padStart(2, '0');
   const stamp = `${at.getFullYear()}${two(at.getMonth() + 1)}${two(at.getDate())}-${two(at.getHours())}${two(
     at.getMinutes(),
@@ -87,8 +90,8 @@ export async function shareCheckReport(
         await navigator.share({ title: checkFileName(at), text });
         return 'shared';
       } catch (error) {
-        // Closing the sheet without choosing is not a failure.
-        if (error instanceof Error && error.name === 'AbortError') return 'shared';
+        // Closing the sheet without choosing is not a failure, and nothing was shared.
+        if (error instanceof Error && error.name === 'AbortError') return 'cancelled';
         return 'failed';
       }
     }

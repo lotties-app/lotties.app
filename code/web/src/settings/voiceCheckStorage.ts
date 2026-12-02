@@ -15,8 +15,15 @@ const KEY = 'lotties.voice-check.ledger';
 
 const listeners = new Set<() => void>();
 
+/** Every listener hears it, and one that throws never breaks the write (or the listeners after it). */
 function notify(): void {
-  for (const listener of listeners) listener();
+  for (const listener of [...listeners]) {
+    try {
+      listener();
+    } catch {
+      // A listener's own failure is its own: the ledger write stays done.
+    }
+  }
 }
 
 /** The stored text, or null (none, or storage unavailable). */
@@ -48,7 +55,12 @@ export function clearStoredVoiceCheck(): void {
 export function subscribeVoiceCheck(listener: () => void): () => void {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
-    if (event.key === KEY || event.key === null) listener();
+    if (event.key !== KEY && event.key !== null) return;
+    try {
+      listener();
+    } catch {
+      // See notify: a listener's failure stays its own.
+    }
   };
   window.addEventListener('storage', onStorage);
   return () => {

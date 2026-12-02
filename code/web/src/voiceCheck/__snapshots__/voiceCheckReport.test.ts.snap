@@ -38,6 +38,6 @@ Entries (3, newest first)
 2026-11-30T08:00:00Z | tap | android | pt-BR | entry sleep | asked none | verdict wrong_kind | meant nursing | checked 2026-11-30T13:00:00Z
 
 Nothing happened (1, newest first)
-2026-11-30T11:00:00Z | wake | android | pt-BR | locked no
+2026-11-30T11:00:00Z | wake | android | pt-BR
 "
 `;

@@ -112,6 +112,7 @@ describe('reading hostile or corrupt stored text', () => {
         'entry',
         'eventId',
         'language',
+        'loggedAt',
         'platform',
         'source',
         'spokenAt',
@@ -178,7 +179,6 @@ describe('reading hostile or corrupt stored text', () => {
             platform: 'ios',
             language: 'en',
             at: iso(3),
-            locked: true,
             ...forbidden,
           },
         ],
@@ -234,25 +234,31 @@ describe('reading hostile or corrupt stored text', () => {
     expect(by('e-7')?.meant).toBeUndefined();
   });
 
-  it('drops invalid missed rows (wrong locked type, missing at)', () => {
-    const base = { kind: 'missed', platform: 'ios', language: 'en', at: iso(1), locked: false };
+  it('drops invalid missed rows (missing at, wrong kind or platform) and an old `locked` member', () => {
+    const base = { kind: 'missed', platform: 'ios', language: 'en', at: iso(1) };
     const ledger = parseLedger(
       stored(
         [],
         [
           base,
           { ...base, locked: 'yes' },
-          { ...base, locked: undefined },
+          { ...base, locked: true },
           { ...base, at: undefined },
           { ...base, kind: 'row' },
           { ...base, platform: 'x' },
           'missed',
           null,
-          { ...base, locked: null },
+          { ...base },
         ],
       ),
     );
-    expect(ledger.missed.map((item) => item.locked)).toEqual([false, null]);
+    // `base`, the two with an old `locked` member (dropped from the row, the row kept) and the plain copy.
+    expect(ledger.missed).toHaveLength(4);
+    expect(
+      ledger.missed.every(
+        (item) => Object.keys(item).sort().join() === 'at,kind,language,platform',
+      ),
+    ).toBe(true);
   });
 
   it('the first row of an id wins on a forged duplicate', () => {
@@ -287,7 +293,7 @@ describe('the 500 row cap', () => {
     let ledger: VoiceCheckLedger = EMPTY_LEDGER;
     for (let i = 0; i < 600; i += 1) ledger = withRow(ledger, newRow(i));
     for (let i = 0; i < 600; i += 1) {
-      ledger = withMissed(ledger, { platform: 'ios', language: 'en', at: iso(i), locked: null });
+      ledger = withMissed(ledger, { platform: 'ios', language: 'en', at: iso(i) });
     }
     expect(ledger.rows).toHaveLength(500);
     expect(ledger.rows[0]?.eventId).toBe('e-100');
@@ -306,12 +312,12 @@ describe('the 500 row cap', () => {
     // A person's "wrong" answer is lost silently when it was the oldest row.
   });
 
-  it('a late-drained (older) entry on a full ledger: registerWrite says true but the row is not kept', () => {
+  it('a late-drained (older) entry on a full ledger: registerWrite says false, the row is not kept', () => {
     for (let i = 10; i < 510; i += 1) registerWrite(newRow(i));
     expect(readLedger().rows).toHaveLength(500);
     const result = registerWrite(newRow(1)); // spoken before every kept row
     expect(rowFor('e-1')).toBeNull();
-    expect(result).toBe(true); // reports "a row was made" though it was dropped at once
+    expect(result).toBe(false); // dropped at once: no row was made
   });
 
   it('the cap is applied to what is stored, with mixed verdicts and rows of two accounts', () => {
@@ -400,20 +406,20 @@ describe('replace rules: every order of tap and automatic signals', () => {
       'deleted',
     ],
     [
-      'deleted then edited flips back to edited (weaker over stronger)',
+      'deleted then a stale edited stays deleted (deleted is terminal among the automatic signals)',
       [
         ['auto', 'deleted'],
         ['auto', 'edited'],
       ],
-      'edited',
+      'deleted',
     ],
     [
-      'undone then edited flips to edited',
+      'undone then a stale edited stays undone (undone is terminal among the automatic signals)',
       [
         ['auto', 'undone'],
         ['auto', 'edited'],
       ],
-      'edited',
+      'undone',
     ],
     [
       'undone twice stays',
@@ -531,23 +537,27 @@ describe('the windows', () => {
     expect(withSignal(base, 'e-0', 'edited', new Date(NaN))).toBe(base);
   });
 
-  it('clock moved backwards: entry spoken "tomorrow" is listed and any signal counts', () => {
+  it('clock moved backwards: a signal for an instant ahead of now still counts (the age is negative)', () => {
     const future = new Date(T0.getTime() + 36 * 60 * MIN);
-    const base = withRow(EMPTY_LEDGER, row(future));
     expect(signalCounts('edited', future.toISOString(), T0)).toBe(true);
-    expect(withSignal(base, 'e-0', 'deleted', T0).rows[0]?.verdict).toBe('deleted');
+    // An entry spoken that far ahead is not made at all (FUTURE_TOLERANCE_MS), so there is no row to signal.
+    const base = withRow(EMPTY_LEDGER, row(future), T0);
+    expect(base).toBe(EMPTY_LEDGER);
+    // Within the tolerance it is made, and a signal counts.
+    const near = withRow(EMPTY_LEDGER, row(new Date(T0.getTime() + 5 * MIN)), T0);
+    expect(withSignal(near, 'e-0', 'deleted', T0).rows[0]?.verdict).toBe('deleted');
   });
 });
 
-describe('DEFECTS in the windows (expected behaviour, fails today)', () => {
+describe('the windows and the cap, fixed defects', () => {
   // The model comment says "spoken within the last 7 days (not in the future)".
-  it.fails('an entry "spoken" in the future is not listed as unchecked', () => {
+  it('an entry "spoken" in the future is not listed as unchecked', () => {
     const base = withRow(EMPTY_LEDGER, { ...newRow(0), spokenAt: iso(60 * 24 * 30) });
     expect(uncheckedRows(base, T0, 'acc')).toHaveLength(0);
   });
 
   // 7 days checked, but a row spoken far in the future stays forever AND, being the newest, evicts real rows.
-  it.fails('rows from a wrong (future) clock do not push real rows out of the 500 cap', () => {
+  it('rows from a wrong (future) clock do not push real rows out of the 500 cap', () => {
     let ledger: VoiceCheckLedger = EMPTY_LEDGER;
     for (let i = 0; i < 500; i += 1) {
       ledger = withRow(
@@ -560,22 +570,23 @@ describe('DEFECTS in the windows (expected behaviour, fails today)', () => {
   });
 
   // A queue entry spoken 30 h ago (the drain accepts up to 48 h) is written now; the person deletes it at once.
-  it.fails(
-    'a delete right after a late drain (spoken 30 h before the write) still counts as a signal',
-    () => {
-      const spoken = new Date(T0.getTime() - 30 * 60 * MIN);
-      const ledger = withRow(EMPTY_LEDGER, { ...newRow(0), spokenAt: spoken.toISOString() });
-      expect(withSignal(ledger, 'e-0', 'deleted', T0).rows[0]?.verdict).toBe('deleted');
-    },
-  );
+  it('a delete right after a late drain (spoken 30 h before the write) still counts as a signal', () => {
+    const spoken = new Date(T0.getTime() - 30 * 60 * MIN);
+    const ledger = withRow(EMPTY_LEDGER, {
+      ...newRow(0),
+      spokenAt: spoken.toISOString(),
+      loggedAt: T0.toISOString(),
+    });
+    expect(withSignal(ledger, 'e-0', 'deleted', T0).rows[0]?.verdict).toBe('deleted');
+    // From the write, not the speech: 25 h after the write the window is over.
+    const late = new Date(T0.getTime() + 25 * 60 * MIN);
+    expect(withSignal(ledger, 'e-0', 'deleted', late)).toBe(ledger);
+  });
 
-  it.fails(
-    'a registerWrite of an entry older than every kept row of a full ledger does not report a row was made',
-    () => {
-      for (let i = 10; i < 510; i += 1) registerWrite(newRow(i));
-      expect(registerWrite(newRow(1))).toBe(false);
-    },
-  );
+  it('a registerWrite of an entry older than every kept row of a full ledger does not report a row was made', () => {
+    for (let i = 10; i < 510; i += 1) registerWrite(newRow(i));
+    expect(registerWrite(newRow(1))).toBe(false);
+  });
 });
 
 describe('two accounts on one device', () => {
@@ -599,14 +610,14 @@ describe('two accounts on one device', () => {
   });
 
   it('missed rows carry no account at all, so no account can be told apart', () => {
-    addMissed({ platform: 'ios', language: 'en', at: iso(1), locked: false });
+    addMissed({ platform: 'ios', language: 'en', at: iso(1) });
     expect(JSON.stringify(readLedger().missed[0])).not.toContain('account');
   });
 
   it('claiming the device for another account clears both rows and missed rows; the same account again keeps them', () => {
     claimDeviceState('A');
     registerWrite(newRow(1, { account: 'A' }));
-    addMissed({ platform: 'ios', language: 'en', at: iso(1), locked: false });
+    addMissed({ platform: 'ios', language: 'en', at: iso(1) });
     claimDeviceState('A');
     expect(readLedger().rows).toHaveLength(1);
     claimDeviceState('B');
@@ -688,37 +699,40 @@ describe('storage unavailable, full, or hostile', () => {
     expect(readLedger().rows.map((r) => r.eventId)).toEqual(['e-2']);
   });
 
-  it('a subscriber that throws makes registerWrite / autoSignal throw (nothing isolates the listeners)', () => {
+  it('a subscriber that throws never breaks registerWrite / autoSignal / setVerdict / addMissed', () => {
     registerWrite(newRow(1));
     const stop = subscribeLedger(() => {
       throw new Error('boom');
     });
-    expect(() => registerWrite(newRow(2))).toThrow('boom');
-    expect(() => autoSignal('e-1', 'deleted', at(2))).toThrow('boom');
+    expect(registerWrite(newRow(2))).toBe(true);
+    expect(autoSignal('e-1', 'deleted', at(2))).toBe(true);
+    expect(setVerdict('e-2', 'right', undefined, at(3))).toBe(true);
+    expect(addMissed({ platform: 'ios', language: 'en', at: iso(4) })).toBe(true);
     stop();
-    // Both writes did reach storage before the throw.
+    // Every write reached storage.
     expect(readLedger().rows.map((r) => r.eventId)).toEqual(['e-1', 'e-2']);
     expect(rowFor('e-1')?.verdict).toBe('deleted');
   });
 
-  it('a throwing subscriber also starves the subscribers registered after it', () => {
+  it('a throwing subscriber does not starve the subscribers registered after it', () => {
     const second = vi.fn();
     const stopA = subscribeLedger(() => {
       throw new Error('boom');
     });
     const stopB = subscribeLedger(second);
-    expect(() => registerWrite(newRow(1))).toThrow();
-    expect(second).not.toHaveBeenCalled();
+    expect(registerWrite(newRow(1))).toBe(true);
+    expect(second).toHaveBeenCalledTimes(1);
     stopA();
     stopB();
   });
 
-  it('EMPTY_LEDGER is shared and mutable: a caller that pushes onto an empty read corrupts every later empty read', () => {
+  it('EMPTY_LEDGER is frozen: a caller that pushes onto an empty read cannot corrupt the later ones', () => {
     const empty = parseLedger(null);
-    expect(Object.isFrozen(empty)).toBe(false);
-    (empty.rows as unknown[]).push({ eventId: 'x' });
-    expect(parseLedger('garbage').rows).toHaveLength(1);
-    (empty.rows as unknown[]).length = 0;
+    expect(Object.isFrozen(empty)).toBe(true);
+    expect(Object.isFrozen(empty.rows)).toBe(true);
+    expect(Object.isFrozen(empty.missed)).toBe(true);
+    expect(() => (empty.rows as unknown[]).push({ eventId: 'x' })).toThrow();
+    expect(parseLedger('garbage').rows).toHaveLength(0);
   });
 });
 
@@ -761,24 +775,27 @@ describe('the summary and its rates', () => {
     expect(Object.values(s.meant).reduce((a, b) => a + b, 0)).toBe(s.all.wrong_kind);
   });
 
-  it('a forged wrong_kind row without meant counts as wrong_kind but in no meant bucket', () => {
+  it('a forged wrong_kind row without a believable meant reads as unchecked (never a wrong_kind in no bucket)', () => {
     writeStoredVoiceCheck(stored([storedRow(1, { verdict: 'wrong_kind', meant: 'diaper' })]));
     const s = summarizeLedger();
-    expect(s.all.wrong_kind).toBe(1);
+    expect(s.all.wrong_kind).toBe(0);
+    expect(s.all.unchecked).toBe(1);
     expect(Object.values(s.meant).reduce((a, b) => a + b, 0)).toBe(0);
   });
 
-  it('rateText rounds 199 right of 200 to "100%" and 1 right of 250 to "0%" (a wrong answer hidden by rounding)', () => {
-    expect(rateText(199 / 200)).toBe('100%');
-    expect(rateText(1 / 250)).toBe('0%');
+  it('rateText never rounds a rate to 100% or 0% unless it is exactly all or none', () => {
+    expect(rateText(199 / 200)).toBe('>99%');
+    expect(rateText(1 / 250)).toBe('<1%');
+    expect(rateText(1)).toBe('100%');
+    expect(rateText(0)).toBe('0%');
   });
 });
 
-describe('DEFECTS in the report numbers (expected behaviour, fails today)', () => {
-  it.fails('199 right and 1 wrong is not printed as 100%', () => {
+describe('the report numbers, fixed defects', () => {
+  it('199 right and 1 wrong is not printed as 100%', () => {
     expect(rateText(199 / 200)).not.toBe('100%');
   });
-  it.fails('1 right of 250 is not printed as 0%', () => {
+  it('1 right of 250 is not printed as 0%', () => {
     expect(rateText(1 / 250)).not.toBe('0%');
   });
 });

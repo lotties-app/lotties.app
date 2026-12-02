@@ -80,7 +80,7 @@ describe('the ledger in storage', () => {
     registerWrite(write(3, { account: 'other' }));
     setVerdict('e-1', 'right', undefined, at(9));
     expect(listUnchecked(at(10), 'acc').map((row) => row.eventId)).toEqual(['e-2']);
-    addMissed({ platform: 'android', language: 'pt-BR', at: at(11).toISOString(), locked: true });
+    addMissed({ platform: 'android', language: 'pt-BR', at: at(11).toISOString() });
     const summary = summarizeLedger();
     expect(summary.all).toMatchObject({ total: 3, checked: 1, right: 1, unchecked: 2 });
     expect(summary.missed).toBe(1);
@@ -133,7 +133,7 @@ describe('the ledger in storage', () => {
 describe('what clears it', () => {
   it('sign-out and an account switch (the account device state) clear it', () => {
     registerWrite(write(1));
-    addMissed({ platform: 'ios', language: 'en', at: at(1).toISOString(), locked: false });
+    addMissed({ platform: 'ios', language: 'en', at: at(1).toISOString() });
     clearAccountDeviceState();
     expect(readStoredVoiceCheck()).toBeNull();
     expect(readLedger()).toEqual({ rows: [], missed: [] });

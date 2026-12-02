@@ -48,20 +48,28 @@ export function subscribeLedger(listener: () => void): () => void {
   return subscribeVoiceCheck(listener);
 }
 
+/** Applies one pure change and stores it when it changed. Never throws (the check is optional), false then. */
 function update(change: (ledger: VoiceCheckLedger) => VoiceCheckLedger): boolean {
-  const before = readLedger();
-  const after = change(before);
-  if (after === before) return false;
-  writeStoredVoiceCheck(serializeLedger(after));
-  return true;
+  try {
+    const before = readLedger();
+    const after = change(before);
+    if (after === before) return false;
+    writeStoredVoiceCheck(serializeLedger(after));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
- * Makes the `unchecked` row of an entry hands-free just wrote (source and `asked` are only known now). Nothing when the
- * row is not valid or the entry has a row already (a replay never makes two). True when a row was made.
+ * Makes the `unchecked` row of an entry hands-free just wrote (source and `asked` are only known now), logged now.
+ * Nothing (false) when the row is not valid, the entry has a row already (a replay never makes two), it was spoken in the
+ * future, or it is older than all 500 rows kept and would be dropped at once. True when a row was made.
  */
 export function registerWrite(row: NewVoiceCheckRow): boolean {
-  return update((ledger) => withRow(ledger, row));
+  return update((ledger) =>
+    withRow(ledger, { ...row, loggedAt: row.loggedAt ?? new Date().toISOString() }),
+  );
 }
 
 /**
@@ -87,7 +95,7 @@ export function autoSignal(eventId: string, signal: AutoSignal, now: Date = new 
   return update((ledger) => withSignal(ledger, eventId, signal, now));
 }
 
-/** "I spoke and nothing happened" (platform, language, when, whether locked): no entry, no text. */
+/** "I spoke and nothing happened" (platform, language, when): no entry, no text, not whether the screen was locked. */
 export function addMissed(missed: Omit<MissedRow, 'kind'>): boolean {
   return update((ledger) => withMissed(ledger, missed));
 }

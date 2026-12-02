@@ -65,7 +65,7 @@ describe('VoiceCheckSection', () => {
 
   it('shows the results in a few lines', () => {
     registerWrite(write(1));
-    addMissed({ platform: 'android', language: 'en', at: new Date().toISOString(), locked: false });
+    addMissed({ platform: 'android', language: 'en', at: new Date().toISOString() });
     renderWithDb(db, <VoiceCheckSection />);
     const results = screen.getByTestId('voice-check-results').textContent;
     expect(results).toContain('1 voice entries: 0 checked, 0 right, 0 wrong, 1 not checked yet.');

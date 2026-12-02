@@ -17,8 +17,8 @@ function ledgerPlatform(): VoiceCheckPlatform {
 
 /**
  * "I spoke and nothing happened" (docs/design/51-wake-word.md section 17.10, "The missed case"): one tap adds a row with
- * the platform, the language and the time, never any words or audio. The app is in the foreground when it is tapped, so
- * the screen was not locked.
+ * the platform, the language and the time, never any words or audio (and not whether the screen was locked: the app is in
+ * the foreground when it is tapped).
  */
 export function MissedAttemptButton({ size = 'small' }: { size?: 'small' | 'medium' }) {
   const { t } = useTranslation();
@@ -37,7 +37,6 @@ export function MissedAttemptButton({ size = 'small' }: { size?: 'small' | 'medi
       platform: ledgerPlatform(),
       language,
       at: new Date().toISOString(),
-      locked: false,
     });
     setNoted(true);
     if (timer.current !== null) window.clearTimeout(timer.current);

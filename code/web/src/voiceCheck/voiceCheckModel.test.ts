@@ -16,6 +16,8 @@ import {
   withVerdict,
   type NewVoiceCheckRow,
   type VoiceCheckLedger,
+  FUTURE_TOLERANCE_MS,
+  windowStart,
 } from './voiceCheckModel';
 
 /*
@@ -59,7 +61,6 @@ describe('reading the stored text', () => {
       platform: 'android',
       language: 'en',
       at: iso(T0.getTime()),
-      locked: null,
     });
     const text = serializeLedger(ledger);
     expect(parseLedger(text)).toEqual(ledger);
@@ -73,6 +74,7 @@ describe('reading the stored text', () => {
       'asked',
       'verdict',
       'spokenAt',
+      'loggedAt',
     ]);
   });
 
@@ -110,6 +112,7 @@ describe('reading the stored text', () => {
         'entry',
         'eventId',
         'language',
+        'loggedAt',
         'platform',
         'source',
         'spokenAt',
@@ -128,8 +131,14 @@ describe('reading the stored text', () => {
         meant: 'sleep',
         checkedAt: iso(T0.getTime()),
       },
-      { ...base, eventId: 'b', verdict: 'wrong_kind', meant: 'bottle' },
-      { ...base, eventId: 'c', verdict: 'wrong_kind', meant: 'pump' },
+      {
+        ...base,
+        eventId: 'b',
+        verdict: 'wrong_kind',
+        meant: 'bottle',
+        checkedAt: iso(T0.getTime()),
+      },
+      { ...base, eventId: 'c', verdict: 'wrong_kind', meant: 'pump', checkedAt: iso(T0.getTime()) },
       { ...base, eventId: 'd', verdict: 'right', meant: 'sleep', checkedAt: iso(T0.getTime()) },
       { ...base, eventId: 'e', verdict: 'undone', checkedAt: iso(T0.getTime()) },
       { ...base, eventId: 'f', verdict: 'right', checkedAt: 'later' },
@@ -137,7 +146,11 @@ describe('reading the stored text', () => {
     const read = parseLedger(JSON.stringify({ rows })).rows;
     const by = (id: string) => read.find((row) => row.eventId === id);
     expect(by('a')).toMatchObject({ meant: 'sleep', checkedAt: iso(T0.getTime()) });
+    // A wrong kind without another kind meant is not an answer: the entry reads as unchecked again.
+    expect(by('b')).toMatchObject({ verdict: 'unchecked' });
+    expect(by('c')).toMatchObject({ verdict: 'unchecked' });
     expect(by('b')?.meant).toBeUndefined();
+    expect(by('b')?.checkedAt).toBeUndefined();
     expect(by('c')?.meant).toBeUndefined();
     expect(by('d')?.meant).toBeUndefined();
     expect(by('e')?.checkedAt).toBeUndefined();
@@ -155,19 +168,18 @@ describe('reading the stored text', () => {
     ]);
   });
 
-  it('reads missed rows strictly (platform, language, instant, locked true, false or null)', () => {
+  it('reads missed rows strictly (platform, language, instant) and drops every other member, an old `locked` too', () => {
     const ok = {
       kind: 'missed',
       platform: 'ios',
       language: 'en',
       at: iso(T0.getTime()),
-      locked: true,
     };
     const text = JSON.stringify({
       missed: [
         ok,
-        { ...ok, locked: null },
-        { ...ok, locked: 'yes' },
+        { ...ok },
+        { ...ok, locked: true },
         { ...ok, platform: 'mac' },
         { ...ok, at: 'noon' },
         { ...ok, kind: 'row' },
@@ -175,10 +187,10 @@ describe('reading the stored text', () => {
       ],
     });
     const { missed } = parseLedger(text);
-    expect(missed).toHaveLength(3);
-    expect(
-      missed.every((m) => Object.keys(m).sort().join() === 'at,kind,language,locked,platform'),
-    ).toBe(true);
+    expect(missed).toHaveLength(4);
+    expect(missed.every((m) => Object.keys(m).sort().join() === 'at,kind,language,platform')).toBe(
+      true,
+    );
   });
 
   it('reads an own member only (a polluted prototype gives nothing)', () => {
@@ -220,7 +232,6 @@ describe('making a row', () => {
         platform: 'ios',
         language: 'en',
         at: iso(T0.getTime() + n * MIN),
-        locked: false,
       });
     }
     expect(ledger.missed).toHaveLength(MAX_ROWS);
@@ -377,7 +388,6 @@ describe('the counts and the rates', () => {
       platform: 'ios',
       language: 'en',
       at: at.toISOString(),
-      locked: true,
     });
     const summary = summarize(ledger);
     expect(summary.all).toEqual({
@@ -499,7 +509,6 @@ describe('what a row never holds', () => {
           platform: 'ios',
           language: 'en',
           at: iso(T0.getTime()),
-          locked: false,
           ...extra,
         },
       ],
@@ -507,5 +516,110 @@ describe('what a row never holds', () => {
     const again = serializeLedger(parseLedger(stuffed));
     const members = [...again.matchAll(/"([A-Za-z]+)":/g)].map((match) => match[1] ?? '');
     for (const forbidden of FORBIDDEN) expect(members, forbidden).not.toContain(forbidden);
+  });
+});
+
+describe('when the row was logged, and clocks that are ahead', () => {
+  const NOW = new Date(T0.getTime() + 60 * MIN);
+
+  it('stores loggedAt, defaulting to spokenAt, and reads an old row without it as logged when spoken', () => {
+    const made = withRow(
+      EMPTY_LEDGER,
+      { ...fresh(1), loggedAt: iso(T0.getTime() + 50 * MIN) },
+      NOW,
+    );
+    expect(made.rows[0]?.loggedAt).toBe(iso(T0.getTime() + 50 * MIN));
+    expect(withRow(EMPTY_LEDGER, fresh(1), NOW).rows[0]?.loggedAt).toBe(fresh(1).spokenAt);
+    const old = { ...fresh(2), verdict: 'unchecked' };
+    expect(parseLedger(JSON.stringify({ rows: [old] }), NOW).rows[0]?.loggedAt).toBe(old.spokenAt);
+    expect(parseLedger(serializeLedger(made), NOW)).toEqual(made);
+  });
+
+  it('runs the 24 h window of a delete or an edit from the later of spoken and logged', () => {
+    const spoken = new Date(NOW.getTime() - 40 * 60 * MIN);
+    const ledger = withRow(
+      EMPTY_LEDGER,
+      { ...fresh(1), spokenAt: spoken.toISOString(), loggedAt: NOW.toISOString() },
+      NOW,
+    );
+    expect(windowStart(ledger.rows[0]!)).toBe(NOW.toISOString());
+    for (const signal of ['deleted', 'edited'] as const) {
+      expect(
+        withSignal(ledger, 'e-1', signal, new Date(NOW.getTime() + 23 * 60 * MIN)).rows[0]?.verdict,
+      ).toBe(signal);
+      expect(withSignal(ledger, 'e-1', signal, new Date(NOW.getTime() + 25 * 60 * MIN))).toBe(
+        ledger,
+      );
+    }
+    // A row logged before it was spoken (a clock quirk) still runs from the speech.
+    expect(windowStart({ spokenAt: iso(5), loggedAt: iso(1) })).toBe(iso(5));
+  });
+
+  it('never makes a row spoken beyond the clock tolerance, and ignores one read back from storage', () => {
+    const ahead = new Date(NOW.getTime() + FUTURE_TOLERANCE_MS + MIN).toISOString();
+    expect(withRow(EMPTY_LEDGER, { ...fresh(1), spokenAt: ahead }, NOW)).toBe(EMPTY_LEDGER);
+    expect(withRow(EMPTY_LEDGER, { ...fresh(1), loggedAt: ahead }, NOW)).toBe(EMPTY_LEDGER);
+    const near = new Date(NOW.getTime() + FUTURE_TOLERANCE_MS).toISOString();
+    expect(withRow(EMPTY_LEDGER, { ...fresh(1), spokenAt: near }, NOW).rows).toHaveLength(1);
+    const stored = JSON.stringify({
+      rows: [
+        { ...fresh(1), verdict: 'unchecked', spokenAt: ahead },
+        { ...fresh(2), verdict: 'unchecked' },
+      ],
+      missed: [
+        { kind: 'missed', platform: 'ios', language: 'en', at: ahead },
+        { kind: 'missed', platform: 'ios', language: 'en', at: iso(T0.getTime()) },
+      ],
+    });
+    const read = parseLedger(stored, NOW);
+    expect(read.rows.map((row) => row.eventId)).toEqual(['e-2']);
+    expect(read.missed).toHaveLength(1);
+    expect(withMissed(EMPTY_LEDGER, { platform: 'ios', language: 'en', at: ahead }, NOW)).toBe(
+      EMPTY_LEDGER,
+    );
+  });
+
+  it('a row older than all 500 kept is dropped at once: the same ledger comes back', () => {
+    const NOW = new Date(T0.getTime() + 24 * 60 * MIN);
+    let ledger = EMPTY_LEDGER;
+    for (let n = 10; n < 10 + MAX_ROWS; n += 1) ledger = withRow(ledger, fresh(n), NOW);
+    expect(ledger.rows).toHaveLength(MAX_ROWS);
+    expect(withRow(ledger, fresh(1), NOW)).toBe(ledger);
+    let missed = EMPTY_LEDGER;
+    for (let n = 10; n < 10 + MAX_ROWS; n += 1) {
+      missed = withMissed(
+        missed,
+        { platform: 'ios', language: 'en', at: iso(T0.getTime() + n * MIN) },
+        NOW,
+      );
+    }
+    expect(
+      withMissed(missed, { platform: 'ios', language: 'en', at: iso(T0.getTime()) }, NOW),
+    ).toBe(missed);
+  });
+
+  it('undone and deleted are terminal among automatic signals; a tap still overrides them', () => {
+    const base = ledgerOf(fresh(1));
+    const at = new Date(T0.getTime() + 5 * MIN);
+    const undone = withSignal(base, 'e-1', 'undone', at);
+    expect(withSignal(undone, 'e-1', 'edited', at)).toBe(undone);
+    expect(withSignal(undone, 'e-1', 'deleted', at)).toBe(undone);
+    const deleted = withSignal(base, 'e-1', 'deleted', at);
+    expect(withSignal(deleted, 'e-1', 'edited', at)).toBe(deleted);
+    expect(withSignal(deleted, 'e-1', 'undone', at)).toBe(deleted);
+    expect(verdictOf(withVerdict(undone, 'e-1', 'right', undefined, at), 'e-1')).toBe('right');
+    expect(verdictOf(withVerdict(deleted, 'e-1', 'wrong_value', undefined, at), 'e-1')).toBe(
+      'wrong_value',
+    );
+    // An edit is replaced by a later signal.
+    const edited = withSignal(base, 'e-1', 'edited', at);
+    expect(verdictOf(withSignal(edited, 'e-1', 'undone', at), 'e-1')).toBe('undone');
+  });
+
+  it('the empty ledger is frozen', () => {
+    expect(Object.isFrozen(EMPTY_LEDGER)).toBe(true);
+    expect(Object.isFrozen(EMPTY_LEDGER.rows)).toBe(true);
+    expect(Object.isFrozen(EMPTY_LEDGER.missed)).toBe(true);
+    expect(() => (EMPTY_LEDGER.rows as unknown[]).push(1)).toThrow();
   });
 });

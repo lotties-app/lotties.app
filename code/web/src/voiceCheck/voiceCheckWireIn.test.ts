@@ -17,7 +17,7 @@ import { BABY_ID, testDatabase } from '../test/fakeApi';
 import { withTold } from '../test/handsFreeContexts';
 import { buildWakeSnapshot } from '../handsFree/wakeSnapshot';
 import { wakeAccountKey } from '../wakeWord/wakeHost';
-import { clearLedger, readLedger, rowFor } from './voiceCheckLedger';
+import { autoSignal, clearLedger, readLedger, rowFor } from './voiceCheckLedger';
 
 /*
  * Where the voice check ledger is fed (docs/design/51-wake-word.md section 17.10): the runner records a row when
@@ -115,6 +115,7 @@ describe('the iOS queue drain', () => {
         asked: 'none',
         verdict: 'unchecked',
         spokenAt: new Date(NOW - 10 * MIN).toISOString(),
+        loggedAt: expect.any(String),
       },
     ]);
   });
@@ -125,6 +126,18 @@ describe('the iOS queue drain', () => {
     ]);
     expect((await drain(entry as WakeQueueEntry, 'en')).verdict).toBe('written');
     expect(rowFor(ID(1))).toMatchObject({ asked: 'yes', language: 'en', source: 'wake' });
+  });
+
+  it('an entry the drain writes long after it was spoken still counts a delete a minute later (the window runs from the write)', async () => {
+    // Spoken 30 h before the drain (the drain accepts up to 48 h): 24 h from the speech is long past.
+    const [entry] = await told([queued(1, 30 * 60)]);
+    expect((await drain(entry as WakeQueueEntry)).verdict).toBe('written');
+    const row = rowFor(ID(1));
+    expect(Date.parse(row?.loggedAt ?? '')).toBeGreaterThan(Date.parse(row?.spokenAt ?? ''));
+    expect(autoSignal(ID(1), 'deleted', new Date(Date.parse(row?.loggedAt ?? '') + 60_000))).toBe(
+      true,
+    );
+    expect(rowFor(ID(1))?.verdict).toBe('deleted');
   });
 
   it('a replayed entry makes no second row', async () => {
@@ -192,6 +205,7 @@ describe('tap and speak', () => {
         asked: 'none',
         verdict: 'unchecked',
         spokenAt: new Date(NOW).toISOString(),
+        loggedAt: expect.any(String),
       },
     ]);
     await run('what is the weather');

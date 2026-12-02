@@ -70,7 +70,6 @@ describe('the report text', () => {
         platform: 'ios',
         language: 'pt-BR',
         at: iso(i),
-        locked: i % 3 === 0 ? null : i % 3 === 1,
       });
     }
     ledger = withVerdict(
@@ -119,7 +118,6 @@ describe('the report text', () => {
             platform: 'ios',
             language: 'en',
             at: iso(3),
-            locked: false,
             words: 'Lia nothing',
           },
         ],
@@ -149,12 +147,12 @@ describe('the share helper failure paths', () => {
   const shell = (impl: NativeShell['shareFile']): NativeShell =>
     ({ shareFile: impl }) as unknown as NativeShell;
 
-  it('browser: share rejects with a real error -> failed; AbortError -> reported as "shared"', async () => {
+  it('browser: share rejects with a real error -> failed; AbortError -> cancelled (not "shared")', async () => {
     vi.stubGlobal('navigator', { share: vi.fn().mockRejectedValue(new Error('NotAllowedError')) });
     expect(await shareCheckReport('t', T0, shell(vi.fn()), false)).toBe('failed');
     const abort = Object.assign(new Error('cancelled'), { name: 'AbortError' });
     vi.stubGlobal('navigator', { share: vi.fn().mockRejectedValue(abort) });
-    expect(await shareCheckReport('t', T0, shell(vi.fn()), false)).toBe('shared');
+    expect(await shareCheckReport('t', T0, shell(vi.fn()), false)).toBe('cancelled');
   });
 
   it('browser: share rejects with a plain object named AbortError (not an Error) -> failed', async () => {
@@ -206,9 +204,9 @@ describe('the share helper failure paths', () => {
     ).toBe('failed');
   });
 
-  it('checkFileName with an invalid date does not throw but writes NaN into the name', () => {
+  it('checkFileName with an invalid date does not throw and never writes NaN into the name', () => {
     expect(() => checkFileName(new Date(NaN))).not.toThrow();
-    expect(checkFileName(new Date(NaN))).toContain('NaN');
+    expect(checkFileName(new Date(NaN))).toMatch(/^lotties-voice-check-\d{8}-\d{6}\.txt$/);
   });
 
   it('deleteCheckReportFiles: only our prefix and .txt are removed; list failure and remove failure never throw; web is a no-op', async () => {
@@ -239,36 +237,30 @@ describe('the share helper failure paths', () => {
   });
 });
 
-describe('DEFECTS in the share helper (expected behaviour, fails today)', () => {
-  // Design: "deleted before the next share and when the section closes its result". No caller does the second part.
-  it.fails(
-    'some caller outside voiceCheckShare.ts deletes the cache report file after sharing (grep of the source)',
-    async () => {
-      const { readdirSync, readFileSync, statSync } = await import('node:fs');
-      const { join } = await import('node:path');
-      const walk = (dir: string): string[] =>
-        readdirSync(dir).flatMap((name) => {
-          const path = join(dir, name);
-          return statSync(path).isDirectory() ? walk(path) : [path];
-        });
-      const callers = walk(join(__dirname, '..'))
-        .filter(
-          (p) =>
-            /\.(ts|tsx)$/.test(p) && !/test\.tsx?$/.test(p) && !p.endsWith('voiceCheckShare.ts'),
-        )
-        .filter((p) => readFileSync(p, 'utf8').includes('deleteCheckReportFiles'));
-      expect(callers.length).toBeGreaterThan(0);
-    },
-  );
+describe('the share helper, fixed defects', () => {
+  // Decision: the file stays until the next share, "Clear results", sign-out, account switch and deletion: callers of
+  // `deleteCheckReportFiles` outside voiceCheckShare.ts exist for those (the section, session/deviceState.ts).
+  it('callers outside voiceCheckShare.ts delete the cache report file (clear, sign-out, switch)', async () => {
+    const { readdirSync, readFileSync, statSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const walk = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const path = join(dir, name);
+        return statSync(path).isDirectory() ? walk(path) : [path];
+      });
+    const callers = walk(join(__dirname, '..'))
+      .filter(
+        (p) => /\.(ts|tsx)$/.test(p) && !/test\.tsx?$/.test(p) && !p.endsWith('voiceCheckShare.ts'),
+      )
+      .filter((p) => readFileSync(p, 'utf8').includes('deleteCheckReportFiles'));
+    expect(callers.length).toBeGreaterThan(0);
+  });
 
-  it.fails(
-    'a person who dismisses the browser share sheet is not told "Shared" (AbortError is reported as shared)',
-    async () => {
-      const abort = Object.assign(new Error('cancelled'), { name: 'AbortError' });
-      vi.stubGlobal('navigator', { share: vi.fn().mockRejectedValue(abort) });
-      expect(
-        await shareCheckReport('t', T0, { shareFile: vi.fn() } as unknown as NativeShell, false),
-      ).not.toBe('shared');
-    },
-  );
+  it('a person who dismisses the browser share sheet is not told "Shared" (AbortError is reported as cancelled)', async () => {
+    const abort = Object.assign(new Error('cancelled'), { name: 'AbortError' });
+    vi.stubGlobal('navigator', { share: vi.fn().mockRejectedValue(abort) });
+    expect(
+      await shareCheckReport('t', T0, { shareFile: vi.fn() } as unknown as NativeShell, false),
+    ).toBe('cancelled');
+  });
 });

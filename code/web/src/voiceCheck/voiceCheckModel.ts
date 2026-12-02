@@ -55,6 +55,11 @@ export interface VoiceCheckRow {
   meant?: VoiceCheckEntry;
   /** ISO instant the entry was spoken (the spoken moment). */
   spokenAt: string;
+  /**
+   * ISO instant the row was made (when hands-free wrote the entry, on this device's clock). A late drain writes an entry
+   * spoken up to 48 h earlier: the 24 h window of a delete or an edit runs from the later of `spokenAt` and `loggedAt`.
+   */
+  loggedAt: string;
   /** ISO instant of the person's tap (only with a tap verdict). */
   checkedAt?: string;
 }
@@ -64,10 +69,8 @@ export interface MissedRow {
   kind: 'missed';
   platform: VoiceCheckPlatform;
   language: VoiceCheckLanguage;
-  /** ISO instant of the tap. */
+  /** ISO instant of the tap. (Whether the screen was locked is not stored: the app is in the foreground at a tap.) */
   at: string;
-  /** Whether the screen was locked as far as the app knows; null: not known. */
-  locked: boolean | null;
 }
 
 export interface VoiceCheckLedger {
@@ -84,7 +87,21 @@ export const CHECK_WINDOW_MS = 7 * 24 * 60 * 60_000;
 /** A delete or an edit counts as a signal within this long of the spoken moment. */
 export const SIGNAL_WINDOW_MS = 24 * 60 * 60_000;
 
-export const EMPTY_LEDGER: VoiceCheckLedger = { rows: [], missed: [] };
+/** The ledger with nothing in it (frozen: nothing can add to the one every empty read shares). */
+export const EMPTY_LEDGER: VoiceCheckLedger = Object.freeze({
+  rows: Object.freeze([]) as unknown as VoiceCheckRow[],
+  missed: Object.freeze([]) as unknown as MissedRow[],
+});
+
+/**
+ * A clock this far ahead of the page's own is read as the same moment; further ahead, an instant is not believable: a
+ * row spoken then is never made, and one read back from storage is ignored (it would be listed for ever and, being the
+ * newest, push real rows out of the cap).
+ */
+export const FUTURE_TOLERANCE_MS = 10 * 60_000;
+
+const notAhead = (instant: string, now: Date): boolean =>
+  Date.parse(instant) <= now.getTime() + FUTURE_TOLERANCE_MS;
 
 const isMember = <T extends string>(set: readonly T[], value: unknown): value is T =>
   typeof value === 'string' && (set as readonly string[]).includes(value);
@@ -131,20 +148,25 @@ export function parseRow(value: unknown): VoiceCheckRow | null {
   ) {
     return null;
   }
-  const row: VoiceCheckRow = {
-    eventId,
-    account,
-    source,
-    platform,
-    language,
-    entry,
-    asked,
-    verdict,
-    spokenAt,
-  };
+  // A row stored before `loggedAt` existed was made when it was spoken (the window then runs from `spokenAt`).
+  const storedLogged = own(value, 'loggedAt');
+  const loggedAt = isInstant(storedLogged) ? storedLogged : spokenAt;
+  const base = { eventId, account, source, platform, language, entry, asked, spokenAt, loggedAt };
   const meant = own(value, 'meant');
-  if (verdict === 'wrong_kind' && isMember(ENTRY_KINDS, meant) && meant !== entry)
-    row.meant = meant;
+  if (verdict === 'wrong_kind') {
+    // A "wrong kind" without another kind meant is not an answer: the entry reads as unchecked again.
+    if (!(isMember(ENTRY_KINDS, meant) && meant !== entry))
+      return { ...base, verdict: 'unchecked' };
+    return {
+      ...base,
+      verdict,
+      meant,
+      ...(isInstant(own(value, 'checkedAt'))
+        ? { checkedAt: own(value, 'checkedAt') as string }
+        : {}),
+    };
+  }
+  const row: VoiceCheckRow = { ...base, verdict };
   const checkedAt = own(value, 'checkedAt');
   if (isTapVerdict(verdict) && isInstant(checkedAt)) row.checkedAt = checkedAt;
   return row;
@@ -156,11 +178,9 @@ export function parseMissed(value: unknown): MissedRow | null {
   const platform = own(value, 'platform');
   const language = own(value, 'language');
   const at = own(value, 'at');
-  const locked = own(value, 'locked');
   if (!isMember(PLATFORMS, platform) || !isMember(LANGUAGES, language) || !isInstant(at))
     return null;
-  if (locked !== null && typeof locked !== 'boolean') return null;
-  return { kind: 'missed', platform, language, at, locked };
+  return { kind: 'missed', platform, language, at };
 }
 
 const bySpokenAt = (a: VoiceCheckRow, b: VoiceCheckRow) =>
@@ -177,7 +197,7 @@ function capped<T>(items: T[], order: (a: T, b: T) => number): T[] {
  * The stored text as a ledger: anything that is not valid is dropped (an unreadable text is an empty ledger), the first
  * row of an id wins, and the caps apply. Never trusts storage.
  */
-export function parseLedger(text: string | null): VoiceCheckLedger {
+export function parseLedger(text: string | null, now: Date = new Date()): VoiceCheckLedger {
   if (text === null) return EMPTY_LEDGER;
   let value: unknown;
   try {
@@ -192,13 +212,21 @@ export function parseLedger(text: string | null): VoiceCheckLedger {
   const rows: VoiceCheckRow[] = [];
   for (const item of Array.isArray(storedRows) ? storedRows : []) {
     const row = parseRow(item);
-    if (!row || seen.has(row.eventId)) continue;
+    // A row from a clock far ahead of this one is ignored (see FUTURE_TOLERANCE_MS).
+    if (
+      !row ||
+      seen.has(row.eventId) ||
+      !notAhead(row.spokenAt, now) ||
+      !notAhead(row.loggedAt, now)
+    ) {
+      continue;
+    }
     seen.add(row.eventId);
     rows.push(row);
   }
   const missed = (Array.isArray(storedMissed) ? storedMissed : [])
     .map(parseMissed)
-    .filter((item): item is MissedRow => item !== null);
+    .filter((item): item is MissedRow => item !== null && notAhead(item.at, now));
   if (rows.length === 0 && missed.length === 0) return EMPTY_LEDGER;
   return { rows: capped(rows, bySpokenAt), missed: capped(missed, byAt) };
 }
@@ -217,6 +245,7 @@ export function serializeLedger(ledger: VoiceCheckLedger): string {
       verdict: row.verdict,
       ...(row.meant === undefined ? {} : { meant: row.meant }),
       spokenAt: row.spokenAt,
+      loggedAt: row.loggedAt,
       ...(row.checkedAt === undefined ? {} : { checkedAt: row.checkedAt }),
     })),
     missed: ledger.missed.map((item) => ({
@@ -224,26 +253,40 @@ export function serializeLedger(ledger: VoiceCheckLedger): string {
       platform: item.platform,
       language: item.language,
       at: item.at,
-      locked: item.locked,
     })),
   });
 }
 
-/** What a new row is made of: it starts `unchecked` (`verdict`, `meant` and `checkedAt` are not given). */
-export type NewVoiceCheckRow = Omit<VoiceCheckRow, 'verdict' | 'meant' | 'checkedAt'>;
+/**
+ * What a new row is made of: it starts `unchecked` (`verdict`, `meant` and `checkedAt` are not given). `loggedAt`
+ * defaults to `spokenAt` (the ledger functions give the real clock's instant).
+ */
+export type NewVoiceCheckRow = Omit<
+  VoiceCheckRow,
+  'verdict' | 'meant' | 'checkedAt' | 'loggedAt'
+> & {
+  loggedAt?: string;
+};
 
 /**
- * `ledger` with a new `unchecked` row. The same ledger (the same object) when the row is invalid or its entry id has a
- * row already (a replayed write never makes a second one).
+ * `ledger` with a new `unchecked` row. The same ledger (the same object) when the row is invalid, its entry id has a
+ * row already (a replayed write never makes a second one), it was spoken beyond `FUTURE_TOLERANCE_MS` after `now`, or
+ * it is older than all `MAX_ROWS` rows kept and would be dropped at once.
  */
-export function withRow(ledger: VoiceCheckLedger, row: NewVoiceCheckRow): VoiceCheckLedger {
+export function withRow(
+  ledger: VoiceCheckLedger,
+  row: NewVoiceCheckRow,
+  now: Date = new Date(),
+): VoiceCheckLedger {
   const valid = parseRow({ ...row, verdict: 'unchecked' });
   if (!valid || ledger.rows.some((existing) => existing.eventId === valid.eventId)) return ledger;
-  return { ...ledger, rows: capped([...ledger.rows, valid], bySpokenAt) };
+  if (!notAhead(valid.spokenAt, now) || !notAhead(valid.loggedAt, now)) return ledger;
+  const rows = capped([...ledger.rows, valid], bySpokenAt);
+  return rows.includes(valid) ? { ...ledger, rows } : ledger;
 }
 
 /** A row without its verdict members (`verdict`, `meant`, `checkedAt`): what a new verdict is built on. */
-function core(row: VoiceCheckRow): NewVoiceCheckRow & { verdict: VoiceCheckVerdict } {
+function core(row: VoiceCheckRow): Omit<VoiceCheckRow, 'meant' | 'checkedAt'> {
   return {
     eventId: row.eventId,
     account: row.account,
@@ -254,6 +297,7 @@ function core(row: VoiceCheckRow): NewVoiceCheckRow & { verdict: VoiceCheckVerdi
     asked: row.asked,
     verdict: row.verdict,
     spokenAt: row.spokenAt,
+    loggedAt: row.loggedAt,
   };
 }
 
@@ -290,18 +334,26 @@ export function withVerdict(
   return replaced(ledger, eventId, next);
 }
 
-/** Whether a signal of this kind, at `now`, counts for a row spoken at `spokenAt`. */
-export function signalCounts(signal: AutoSignal, spokenAt: string, now: Date): boolean {
+/** The instant a row's signal window runs from: the later of when it was spoken and when it was logged. */
+export const windowStart = (row: Pick<VoiceCheckRow, 'spokenAt' | 'loggedAt'>): string =>
+  Date.parse(row.loggedAt) > Date.parse(row.spokenAt) ? row.loggedAt : row.spokenAt;
+
+/**
+ * Whether a signal of this kind, at `now`, counts for a row whose window starts at `from` (`windowStart`: a late drain
+ * writes an entry spoken up to 48 h before, and the person deletes it after the write, not after the speech).
+ */
+export function signalCounts(signal: AutoSignal, from: string, now: Date): boolean {
   // The undo has its own 60 minutes (handsFreeRules.ts): when it ran, the signal counts.
   if (signal === 'undone') return true;
-  const age = now.getTime() - Date.parse(spokenAt);
+  const age = now.getTime() - Date.parse(from);
   return Number.isFinite(age) && age <= SIGNAL_WINDOW_MS;
 }
 
 /**
  * `ledger` with an automatic signal on an entry: only on a row without a tap verdict (a tap is never overwritten) and
- * only inside the signal's window (`signalCounts`). A later signal replaces an earlier automatic one. The same ledger
- * when nothing changes.
+ * only inside the signal's window (`signalCounts`, from `windowStart`). `undone` and `deleted` are terminal among the
+ * automatic signals (a stale `edited` never overwrites them, and neither replaces the other); an `edited` is replaced by
+ * a later one. The same ledger when nothing changes.
  */
 export function withSignal(
   ledger: VoiceCheckLedger,
@@ -311,7 +363,9 @@ export function withSignal(
 ): VoiceCheckLedger {
   const row = ledger.rows.find((item) => item.eventId === eventId);
   if (!row || !isMember(AUTO_SIGNALS, signal) || isTapVerdict(row.verdict)) return ledger;
-  if (row.verdict === signal || !signalCounts(signal, row.spokenAt, now)) return ledger;
+  if (row.verdict === 'undone' || row.verdict === 'deleted' || row.verdict === signal)
+    return ledger;
+  if (!signalCounts(signal, windowStart(row), now)) return ledger;
   return replaced(ledger, eventId, { ...core(row), verdict: signal });
 }
 
@@ -319,10 +373,17 @@ export function withSignal(
 export function withMissed(
   ledger: VoiceCheckLedger,
   missed: Omit<MissedRow, 'kind'>,
+  now: Date = new Date(),
 ): VoiceCheckLedger {
-  const valid = parseMissed({ ...missed, kind: 'missed' });
-  if (!valid) return ledger;
-  return { ...ledger, missed: capped([...ledger.missed, valid], byAt) };
+  const valid = parseMissed({
+    platform: missed.platform,
+    language: missed.language,
+    at: missed.at,
+    kind: 'missed',
+  });
+  if (!valid || !notAhead(valid.at, now)) return ledger;
+  const all = capped([...ledger.missed, valid], byAt);
+  return all.includes(valid) ? { ...ledger, missed: all } : ledger;
 }
 
 /** The account's unchecked rows spoken within the last 7 days (not in the future), newest first. */
@@ -336,7 +397,8 @@ export function uncheckedRows(
     .filter((row) => {
       if (row.account !== account || row.verdict !== 'unchecked') return false;
       const age = at - Date.parse(row.spokenAt);
-      return age <= CHECK_WINDOW_MS;
+      // Not in the future (beyond the clock tolerance) and within the 7 days.
+      return age <= CHECK_WINDOW_MS && age >= -FUTURE_TOLERANCE_MS;
     })
     .sort((a, b) => Date.parse(b.spokenAt) - Date.parse(a.spokenAt));
 }
@@ -427,8 +489,8 @@ export function summarize(ledger: VoiceCheckLedger): VoiceCheckSummary {
   };
 }
 
-/** A row as the report prints it: without the entry id and the account. */
-export type ReportRow = Omit<VoiceCheckRow, 'eventId' | 'account'>;
+/** A row as the report prints it: without the entry id, the account and the instant it was logged. */
+export type ReportRow = Omit<VoiceCheckRow, 'eventId' | 'account' | 'loggedAt'>;
 
 /** The rows of the report, newest first, without `eventId` and `account`; missed rows are listed apart. */
 export function reportRows(ledger: VoiceCheckLedger): ReportRow[] {

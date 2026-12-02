@@ -20,6 +20,7 @@ const row = (over: Partial<VoiceCheckRow>): VoiceCheckRow => ({
   asked: 'yes',
   verdict: 'unchecked',
   spokenAt: '2026-11-30T10:00:00Z',
+  loggedAt: '2026-11-30T10:00:00Z',
   ...over,
 });
 
@@ -28,7 +29,6 @@ const missed: MissedRow = {
   platform: 'android',
   language: 'pt-BR',
   at: '2026-11-30T11:00:00Z',
-  locked: false,
 };
 
 const small: VoiceCheckLedger = {
@@ -98,5 +98,22 @@ describe('buildVoiceCheckReport', () => {
   it('formats rates', () => {
     expect(rateText(null)).toBe('n/a');
     expect(rateText(1 / 3)).toBe('33%');
+  });
+});
+
+describe('rateText', () => {
+  it('prints n/a for no rate, exact 0% and 100% only for none and all, and <1% and >99% between', () => {
+    expect(rateText(null)).toBe('n/a');
+    expect(rateText(Number.NaN)).toBe('n/a');
+    expect(rateText(0)).toBe('0%');
+    expect(rateText(1)).toBe('100%');
+    expect(rateText(0.0001)).toBe('<1%');
+    expect(rateText(0.00999)).toBe('<1%');
+    expect(rateText(0.01)).toBe('1%');
+    expect(rateText(0.5)).toBe('50%');
+    expect(rateText(0.99)).toBe('99%');
+    expect(rateText(0.9901)).toBe('>99%');
+    expect(rateText(199 / 200)).toBe('>99%');
+    expect(rateText(1 / 250)).toBe('<1%');
   });
 });

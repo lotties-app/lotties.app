@@ -110,7 +110,7 @@ describe('useVoiceCheckSummary and useVoiceCheckLedger', () => {
       registerWrite(write(1));
       registerWrite(write(2));
       setVerdict('e-1', 'right');
-      addMissed({ platform: 'ios', language: 'en', at: new Date().toISOString(), locked: null });
+      addMissed({ platform: 'ios', language: 'en', at: new Date().toISOString() });
     });
     expect(result.current.all).toMatchObject({ total: 2, checked: 1, right: 1, unchecked: 1 });
     expect(result.current.checkRate).toBe(0.5);
@@ -132,7 +132,6 @@ describe('useVoiceCheckSummary and useVoiceCheckLedger', () => {
       platform: 'android',
       language: 'pt-BR',
       at: new Date().toISOString(),
-      locked: true,
     });
     const { result } = renderHook(() => useVoiceCheckLedger());
     expect(result.current.rows).toHaveLength(1);
