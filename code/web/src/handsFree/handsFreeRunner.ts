@@ -11,6 +11,8 @@ import {
 import type { Baby, BabyEvent } from '../db/models';
 import { eventsStartedSince, eventTypesFor, formulasFor, runningEvents } from '../db/queries';
 import { DAY_MS } from '../now/eventFacts';
+import { currentLocale } from '../i18n/i18n';
+import { nativePlatform } from '../platform/nativeApp';
 import { loadTimeBottles } from '../presets/timeBottlesStorage';
 import type { UnitSystem } from '../units/system';
 import type { HandsFreeCommand } from '../voice/commandParser';
@@ -42,6 +44,8 @@ import {
   type WakeTier,
 } from './wakeRules';
 import type { SessionControl } from './wakeParser';
+import { autoSignal, registerWrite } from '../voiceCheck/voiceCheckLedger';
+import type { VoiceCheckAsked, VoiceCheckSource } from '../voiceCheck/voiceCheckModel';
 
 /*
  * The only writer of hands-free (docs/design/49b-hands-free-logging.md section 4; the guard is
@@ -150,12 +154,59 @@ async function apply(
   return applied;
 }
 
+/**
+ * What the voice check ledger needs to know of an entry a run creates (docs/design/51-wake-word.md section 17.10): where
+ * it came from, whether a spoken "sim" was asked and answered, and the language it was spoken in. Never words or values.
+ */
+interface CheckSeed {
+  source: VoiceCheckSource;
+  asked: VoiceCheckAsked;
+  language: SpeechLocale;
+}
+
+interface RunOptions {
+  /** The drain: the undo slot moves only to a write newer than the one it holds (never back). */
+  onlyNewer?: boolean;
+  /** The entry a run creates gets a row in the voice check ledger (the undo of an entry marks its row, always). */
+  check?: CheckSeed;
+}
+
+/** Records the run in the voice check ledger: a row for the entry created, `undone` for the entries an undo removed. */
+function recordCheck(
+  account: string,
+  plan: HandsFreePlan,
+  applied: Applied,
+  at: Date,
+  seed: CheckSeed | undefined,
+): void {
+  try {
+    if (plan.remember === 'undone') {
+      for (const write of plan.writes) {
+        if (write.op === 'delete') autoSignal(write.id, 'undone', at);
+      }
+    }
+    if (seed && applied.createdId && applied.entry) {
+      registerWrite({
+        eventId: applied.createdId,
+        account,
+        source: seed.source,
+        platform: nativePlatform() ?? 'web',
+        language: seed.language,
+        entry: applied.entry,
+        asked: seed.asked,
+        spokenAt: at.toISOString(),
+      });
+    }
+  } catch {
+    // The check is optional: it never undoes or blocks what was written.
+  }
+}
+
 async function run(
   db: BabyRoutineDb,
   context: RunScope,
   decide: (loaded: HandsFreeContext) => { plan: HandsFreePlan; index: number | null },
-  /** The drain: the undo slot moves only to a write newer than the one it holds (never back). */
-  onlyNewer = false,
+  { onlyNewer = false, check }: RunOptions = {},
 ): Promise<HandsFreeRun> {
   const now = context.options?.now?.() ?? new Date();
   const options: CommandOptions = { ...context.options, now: () => now };
@@ -170,6 +221,7 @@ async function run(
   );
   const { plan, index, applied } = result;
   const at = now.toISOString();
+  recordCheck(db.name, plan, applied, now, check);
   const base = { account: db.name, babyId: context.baby.id, at };
   const slot = readLastWrite();
   if (onlyNewer && slot && Date.parse(slot.at) > now.getTime()) {
@@ -200,24 +252,29 @@ export function runHeard(
   heard: Heard,
   context: HandsFreeRunContext,
 ): Promise<HandsFreeRun> {
-  return run(db, context, (loaded) => {
-    const understood = understand(heard, {
-      locale: context.locale,
-      units: context.units,
-      events: loaded.events,
-      types: loaded.types,
-    });
-    // No spoken "sim" in tap and speak: what the wake mode would ask about first is refused (tapRules.ts).
-    return understood.ok
-      ? {
-          plan: tapGate(planHandsFree(understood.command, loaded), loaded, understood),
-          index: understood.index,
-        }
-      : {
-          plan: { outcome: understood.outcome, writes: [], remember: null },
-          index: understood.index,
-        };
-  });
+  return run(
+    db,
+    context,
+    (loaded) => {
+      const understood = understand(heard, {
+        locale: context.locale,
+        units: context.units,
+        events: loaded.events,
+        types: loaded.types,
+      });
+      // No spoken "sim" in tap and speak: what the wake mode would ask about first is refused (tapRules.ts).
+      return understood.ok
+        ? {
+            plan: tapGate(planHandsFree(understood.command, loaded), loaded, understood),
+            index: understood.index,
+          }
+        : {
+            plan: { outcome: understood.outcome, writes: [], remember: null },
+            index: understood.index,
+          };
+    },
+    { check: { source: 'tap', asked: 'none', language: context.locale } },
+  );
 }
 
 /** One command without speech: the screen's Undo button (the same rules as a spoken "undo"). */
@@ -243,6 +300,8 @@ export interface WakeRunContext extends Omit<HandsFreeRunContext, 'options'> {
   noisy: boolean;
   /** The person's policy "ask before every write" (design 51 section 17, D6): every write is tier B. */
   confirmEveryWrite?: boolean;
+  /** `yes` when this write follows a spoken "sim" the person gave (voice check ledger, 17.10); default `none`. */
+  asked?: Extract<VoiceCheckAsked, 'yes' | 'none'>;
   /** Tests: the page's clock (the plan's "is the spoken moment plausible" check). */
   plannedAt?: () => number;
 }
@@ -351,11 +410,16 @@ export async function writeWake(
     },
   };
   try {
-    const result = await run(db, { ...context, options }, (loaded) => {
-      const again = planWake(command, atSpokenMoment(loaded, moment));
-      if (!samePlan(expected, again)) throw new PlanChanged();
-      return { plan: again, index: null };
-    });
+    const result = await run(
+      db,
+      { ...context, options },
+      (loaded) => {
+        const again = planWake(command, atSpokenMoment(loaded, moment));
+        if (!samePlan(expected, again)) throw new PlanChanged();
+        return { plan: again, index: null };
+      },
+      { check: { source: 'wake', asked: context.asked ?? 'none', language: context.locale } },
+    );
     return { status: 'written', outcome: result.outcome, createdId: result.createdId };
   } catch (error) {
     if (error instanceof PlanChanged) return { status: 'changed', claimed: true };
@@ -398,7 +462,14 @@ class DrainStop extends Error {
 export async function drainWakeEntry(
   db: BabyRoutineDb,
   entry: WakeQueueEntry,
-  context: { accountKey: string; units: UnitSystem; nowMs?: number; maxAgeMs?: number },
+  context: {
+    accountKey: string;
+    units: UnitSystem;
+    nowMs?: number;
+    maxAgeMs?: number;
+    /** The language the entry was spoken in, when known (voice check ledger); default the app's. */
+    language?: SpeechLocale;
+  },
 ): Promise<{ verdict: DrainVerdict; outcome: HandsFreeOutcome | null }> {
   if (entry.account !== context.accountKey) return { verdict: 'not_allowed', outcome: null };
   if (await db.events.get(entry.id)) return { verdict: 'replayed', outcome: null };
@@ -438,7 +509,15 @@ export async function drainWakeEntry(
         if (check !== 'written') throw new DrainStop(check);
         return { plan, index: null };
       },
-      true,
+      {
+        onlyNewer: true,
+        // The entry carries no language (never words): the app's own, as the phone's locked results are shown in.
+        check: {
+          source: 'wake',
+          asked: entry.confirmedAt === null ? 'none' : 'yes',
+          language: context.language ?? currentLocale(),
+        },
+      },
     );
     return { verdict: 'written', outcome: result.outcome };
   } catch (error) {
