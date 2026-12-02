@@ -19,6 +19,7 @@ import {
   writeVoiceTestOptIn,
 } from '../settings/voiceTestOptIn';
 import { SettingsSection } from '../settings/SettingsSection';
+import { VoiceCheckSection } from '../settings/VoiceCheckSection';
 import { SwitchRow } from '../ui/form';
 import { voiceTestOffered } from './featureFlag';
 import { useVoiceTestOptIn } from './useVoiceTestOptIn';
@@ -111,6 +112,8 @@ export function VoiceTestSection({ expanded }: { expanded: boolean }) {
             <WakeWordSetting />
           </Suspense>
         )}
+        {/* Design 51 17.10: check what hands-free logged, share or clear the results. */}
+        {on && <VoiceCheckSection />}
       </Stack>
       {asking && (
         <Explainer
