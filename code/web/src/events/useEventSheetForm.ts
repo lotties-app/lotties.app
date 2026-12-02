@@ -6,6 +6,8 @@ import { editEvent, finishEvent } from '../db/eventCommands';
 import type { EventPayload, EventType } from '../db/models';
 import { PAUSE_KEYS, SEGMENT_START_KEY } from '../timers/pauseMath';
 import { ASSISTANT_KEYS } from './assistantOrigin';
+import { valuesChanged } from './valueChange';
+import { autoSignal } from '../voiceCheck/voiceCheckLedger';
 import { useEventTypeText } from '../i18n/eventTypeText';
 import { getOwn, setOwn, withOwn } from '../util/ownProperty';
 import type { EventSheetProps } from './eventSheetTypes';
@@ -181,6 +183,10 @@ export function useEventSheetForm(props: EventSheetProps) {
     await (event
       ? editFollowingWakeUp(db, event, () => editEvent(db, event.id, data))
       : createEventStoppingFeeding(db, { babyId, ...data }));
+    // A changed value of a voice entry is a weak signal that it was not logged right (no row: nothing happens).
+    if (event && valuesChanged(event, { ...data, endedAt: data.endedAt ?? null })) {
+      autoSignal(event.id, 'edited');
+    }
     return payload;
   };
 
@@ -221,7 +227,9 @@ export function useEventSheetForm(props: EventSheetProps) {
   const remove = async () => {
     if (!event) return null;
     // A night takes its automatic wake-up with it (see `deleteEventWithWakeUp`).
-    return deleteEventWithWakeUp(db, event.id);
+    const removed = await deleteEventWithWakeUp(db, event.id);
+    autoSignal(event.id, 'deleted');
+    return removed;
   };
 
   /** A new history from the sheet's History list; an end level also sets the drunk total. */

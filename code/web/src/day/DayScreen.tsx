@@ -375,6 +375,7 @@ export function DayScreen({ baby, initialDay }: { baby: Baby; initialDay?: Date 
           {...(prescriptions ? { prescriptions } : {})}
           author={access.authorOf(viewing) ?? ''}
           fedToSleep={fedBefore(viewing)}
+          canLog={writable}
           onClose={() => setViewing(null)}
         />
       )}

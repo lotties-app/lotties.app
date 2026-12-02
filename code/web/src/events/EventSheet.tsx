@@ -28,6 +28,7 @@ import { withHistoryTotals } from './bottleHistory';
 import { currentStartLevel, isBuiltInBottle } from './bottleSegments';
 import { FUSSY_KEY } from '../now/fussyPattern';
 import { AssistantOriginNote } from './AssistantOriginNote';
+import { VoiceCheckRow } from './VoiceCheckRow';
 import { ConditionalFields } from './ConditionalFields';
 import { DeleteRequestBanner } from './DeleteRequestBanner';
 import { useDeleteRequestResponse } from './useDeleteRequestResponse';
@@ -443,6 +444,7 @@ export function EventSheet(props: EventSheetProps) {
             />
           )}
           {event && !finishing && <AssistantOriginNote event={event} />}
+          {event && !finishing && <VoiceCheckRow event={event} />}
           {!finishing && (
             <Box data-field-key="notes">
               <NotesRow value={form.notes} onChange={(notes) => state.edit({ notes })} />

@@ -16,6 +16,7 @@ import { CryAnswerRow } from './CryAnswerRow';
 import { DeleteRequestBanner } from './DeleteRequestBanner';
 import { cryAnswer, isAutoDetected } from './cryDetection';
 import { isMedicationType } from './formModel';
+import { VoiceCheckRow } from './VoiceCheckRow';
 
 interface Props {
   event: BabyEvent;
@@ -27,6 +28,8 @@ interface Props {
   author: string;
   /** A sleep that began while she was feeding (`fedToSleep`): a quiet line says so. */
   fedToSleep?: FedToSleep;
+  /** Whether the person logs events (a Viewer is never asked whether a voice entry was right). */
+  canLog?: boolean;
   onClose: () => void;
 }
 
@@ -42,6 +45,7 @@ export function EventReadOnlySheet({
   prescriptions,
   author,
   fedToSleep = null,
+  canLog = false,
   onClose,
 }: Props) {
   const { t } = useTranslation();
@@ -96,6 +100,7 @@ export function EventReadOnlySheet({
           />
         )}
         <AssistantOriginNote event={event} />
+        {canLog && <VoiceCheckRow event={event} />}
         <DeleteRequestBanner event={event} />
         {event.notes && (
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>
