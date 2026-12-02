@@ -412,13 +412,15 @@ describe('the data flows behind the privacy policy', () => {
   /* The ledger of answers about voice entries (design 33 section 24.2, design 51 section 17.10). */
   const VOICE_CHECK_WORDS: Readonly<Record<Locale, Record<string, RegExp>>> = {
     en: {
-      row: /Checking entries: in a phone app[^]*at most 500 rows[^]*never what was said or heard, an amount, a time or a note, a baby or a person, or any sound/,
-      local: /not synced, not in a backup file and not sent anywhere/,
+      row: /Checking entries: in a phone app[^]*at most 500 rows[^]*never holds what was said or heard, the amount or time the entry recorded[^]*a note, a baby or a person, or any sound/,
+      local: /not synced, not in the Lotties backup file or export, and not sent anywhere/,
+      file: /report file the app writes in its own cache for sharing is removed when you tap “Clear results”, share again, sign out, switch account or delete your account/,
       share: /only if you tap “Share results” and choose, in the phone's share sheet, where to send the text report/,
     },
     'pt-BR': {
-      row: /Conferir os registros: em um app de celular[^]*no máximo 500 linhas[^]*nunca o que foi dito ou ouvido, uma quantidade, um horário ou uma observação, um bebê ou uma pessoa, nem qualquer som/,
-      local: /não é sincronizada, não vai para arquivo de backup e não é enviada a lugar nenhum/,
+      row: /Conferir os registros: em um app de celular[^]*no máximo 500 linhas[^]*nunca guarda o que foi dito ou ouvido, a quantidade ou o horário que o registro anotou[^]*uma observação, um bebê ou uma pessoa, nem qualquer som/,
+      local: /não é sincronizada, não vai para o arquivo de backup nem para a exportação do Lotties e não é enviada a lugar nenhum/,
+      file: /arquivo do relatório que o app grava no próprio cache para compartilhar é removido quando você toca em “Limpar resultados”, compartilha de novo, sai da conta, troca de conta ou apaga a sua conta/,
       share: /só sai do celular se você tocar em “Compartilhar resultados” e escolher, na folha de compartilhamento do celular, para onde enviar o relatório em texto/,
     },
   };
@@ -448,8 +450,8 @@ describe('the data flows behind the privacy policy', () => {
         );
         expect(JSON.stringify(sectionOf(locale, 'device-storage'))).toMatch(
           locale === 'en'
-            ? /a list of at most 500 rows[^]*Never any sound, recognised text, amount, note or baby/
-            : /uma lista de no máximo 500 linhas[^]*Nunca som, texto reconhecido, quantidade, observação ou bebê/,
+            ? /a list of at most 500 rows[^]*Never any sound, recognised text, the amount or time an entry recorded, note or baby/
+            : /uma lista de no máximo 500 linhas[^]*Nunca som, texto reconhecido, a quantidade ou o horário que um registro anotou, observação ou bebê/,
         );
       },
     );
