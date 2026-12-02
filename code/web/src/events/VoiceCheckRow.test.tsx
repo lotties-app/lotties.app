@@ -143,6 +143,40 @@ describe('VoiceCheckRow flows', () => {
   });
 });
 
+describe('VoiceCheckRow Back and focus', () => {
+  it('Back returns to the question without recording anything', async () => {
+    const event = await entry();
+    row(event);
+    show(event);
+    press('Wrong');
+    press('Back');
+    expect(screen.getByText('Was this logged right?')).toBeTruthy();
+    expect(stored(event)?.verdict).toBe('unchecked');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Right' }));
+  });
+
+  it('moves focus to the first choice, then to Change after the answer', async () => {
+    const event = await entry();
+    row(event);
+    show(event);
+    expect(document.activeElement).toBe(document.body);
+    press('Wrong');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Bottle' }));
+    press('Bottle');
+    await screen.findByText('Marked: wrong');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change' }));
+  });
+
+  it('speaks Voltar in pt-BR', async () => {
+    await useTestLocale('pt-BR');
+    const event = await entry();
+    row(event);
+    show(event);
+    press('Errado');
+    expect(screen.getByRole('button', { name: 'Voltar' })).toBeTruthy();
+  });
+});
+
 describe('VoiceCheckRow when it stays away', () => {
   it('shows nothing after 7 days', async () => {
     const event = await entry();
