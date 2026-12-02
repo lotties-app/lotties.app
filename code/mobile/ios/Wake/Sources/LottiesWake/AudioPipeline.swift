@@ -2,7 +2,8 @@ import AVFoundation
 import LottiesWakeCore
 
 /// The audio of a wake session (docs/design/51-wake-word.md 3.2, D7, D8), as the prototype runs it
-/// (WakeSpikeController): `AVAudioSession` `.playAndRecord`, mode default, `.mixWithOthers` + `.defaultToSpeaker`,
+/// (WakeSpikeController): `AVAudioSession` `.playAndRecord`, mode default (`.measurement` in a build prepared with
+/// WAKE_AUDIO_MODE=measurement, a test option), `.mixWithOthers` + `.defaultToSpeaker`,
 /// activated from a tap in the foreground; one `AVAudioEngine` whose input tap is converted to 16 kHz mono 16-bit
 /// (`onSamples`, on the tap's thread), and one `AVAudioPlayerNode` on the same engine for everything the phone says
 /// (sentences rendered by `AVSpeechSynthesizer.write`, the tones and the "answer now" cue), so playback goes on with the
@@ -28,10 +29,15 @@ final class AudioPipeline {
 
     var isRunning: Bool { engine?.isRunning == true }
 
+    /// The audio session's mode of this build (N1): `default` unless the wake variant was prepared with
+    /// WAKE_AUDIO_MODE=measurement (scripts/prepare_wake_variant.py writes the Info.plist key).
+    static let audioMode = AudioModeOption.read(Bundle.main.object(forInfoDictionaryKey: AudioModeOption.infoKey))
+
     /// The category and activation (a start from a tap, or a resume).
     func activateSession() throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .defaultToSpeaker])
+        let mode: AVAudioSession.Mode = Self.audioMode == .measurement ? .measurement : .default
+        try session.setCategory(.playAndRecord, mode: mode, options: [.mixWithOthers, .defaultToSpeaker])
         try session.setActive(true)
     }
 

@@ -129,6 +129,37 @@ const input = (includeText: boolean) => ({
 });
 
 describe('the wake word report', () => {
+  it('lists the recogniser counters of an iPhone status as numbers and codes, and none without them', () => {
+    expect(buildReport(input(false)).text).not.toContain('recogniser fed');
+    const withCounters = {
+      ...input(false),
+      status: {
+        ...STATUS,
+        diagnostic: {
+          spotterFedMs: 12_340,
+          lastSpotFeedAtMs: 15_000,
+          spotArms: 3,
+          audioFedMs: 20_000,
+          stalled: true,
+          audioMode: 'measurement' as const,
+        },
+      },
+    };
+    const report = buildReport(withCounters);
+    const line =
+      'recogniser fed 12340 ms of 20000 ms audio, armed 3, last feed 15000 ms into the session, stalled yes, audio mode measurement';
+    expect(report.text).toContain(line);
+    expect((JSON.parse(report.json) as { codes: string[] }).codes).toContain(line);
+    const never = buildReport({
+      ...withCounters,
+      status: {
+        ...withCounters.status,
+        diagnostic: { ...withCounters.status.diagnostic, lastSpotFeedAtMs: null, stalled: false },
+      },
+    });
+    expect(never.text).toContain('last feed none, stalled no');
+  });
+
   it('uses the iPhone prototype format: same keys, ISO times without milliseconds, nulls left out', () => {
     const report = buildReport(input(false));
     const json = JSON.parse(report.json) as Record<string, unknown>;

@@ -9,18 +9,21 @@ Never run for a normal build. It changes the working copy of the runner (nothing
      lotties-wake-core.js (npm --prefix code/web run build:wake-core, checked against its .sha256), build.json (the
      commit, the Vosk pins, each model's name, size and SHA-256, the core's SHA-256) and NOTICES.txt;
   3. CapApp-SPM/Package.swift (rewritten by `cap sync`): adds the LottiesWake package and product;
-  4. App/Info.plist: UIBackgroundModes gains "audio", the marker key LottiesWakeBuild, the display name "Lotties Wake"
-     and the wake variant's microphone purpose string (also in the en and pt-BR InfoPlist.strings); no quick action
-     (the mode starts in Settings).
+  4. App/Info.plist: UIBackgroundModes gains "audio", the marker key LottiesWakeBuild, the display name "Lotties Wake",
+     the audio session mode test option LottiesWakeAudioMode ("default", or "measurement" with --audio-mode or the
+     environment variable WAKE_AUDIO_MODE; read by AudioPipeline, design 51 17.10 N1) and the wake variant's microphone
+     purpose string (also in the en and pt-BR InfoPlist.strings); no quick action (the mode starts in Settings).
 code/mobile/ios/WakeSpike/scripts/check-app.sh <App.app> wake then proves the built app is the wake variant, and
 `default` fails on it. Usage:
   python3 -I prepare_wake_variant.py --vosk <dir> --models <dir> --core <dist-wake-core dir> --commit <git sha>
+      [--audio-mode default|measurement]
 docs/design/51-wake-word.md section 17 (D9).
 """
 
 import argparse
 import hashlib
 import json
+import os
 import pathlib
 import plistlib
 import re
@@ -35,6 +38,10 @@ INFO_PLIST = IOS / "App/App/Info.plist"
 STRINGS = {"en": IOS / "App/App/en.lproj/InfoPlist.strings", "pt-BR": IOS / "App/App/pt-BR.lproj/InfoPlist.strings"}
 CORE_FILE = "lotties-wake-core.js"
 LANGUAGES = ("pt-BR", "en")
+# The audio session mode of the build, a test option (N1): the default is what the app always did; `measurement` turns
+# iOS's input processing off. The Info.plist key is read by AudioPipeline (LottiesWakeCore AudioModeOption).
+AUDIO_MODES = ("default", "measurement")
+AUDIO_MODE_KEY = "LottiesWakeAudioMode"
 
 # What the code does (WakeService, WakeMachine): listening goes on, also with the screen locked, until the person stops
 # or pauses it, the session limit she chose ends or the battery runs low; an interruption pauses it and it may stay
@@ -137,19 +144,28 @@ def patch_package():
     CAP_SPM.write_text(text, encoding="utf-8")
 
 
-def patch_info_plist(commit):
+def audio_mode_of(value):
+    """The mode named by the option or the environment: empty means the default; anything unknown is refused."""
+    mode = (value or "").strip() or "default"
+    if mode not in AUDIO_MODES:
+        raise SystemExit(f"audio mode '{mode}': expected one of {', '.join(AUDIO_MODES)}")
+    return mode
+
+
+def patch_info_plist(commit, audio_mode):
     with open(INFO_PLIST, "rb") as f:
         info = plistlib.load(f)
     modes = info.setdefault("UIBackgroundModes", [])
     if "audio" in modes:
         raise SystemExit("Info.plist already has the audio background mode")
-    for key in ("LottiesWakeSpikeBuild", "LottiesWakeBuild", "UIApplicationShortcutItems"):
+    for key in ("LottiesWakeSpikeBuild", "LottiesWakeBuild", AUDIO_MODE_KEY, "UIApplicationShortcutItems"):
         if key in info:
             raise SystemExit(f"Info.plist already has {key}")
     modes.append("audio")
     info["CFBundleDisplayName"] = "Lotties Wake"
     info["NSMicrophoneUsageDescription"] = MIC_TEXT["en"]
     info["LottiesWakeBuild"] = commit
+    info[AUDIO_MODE_KEY] = audio_mode
     with open(INFO_PLIST, "wb") as f:
         plistlib.dump(info, f)
 
@@ -170,17 +186,22 @@ def main():
     parser.add_argument("--models", required=True, type=pathlib.Path)
     parser.add_argument("--core", required=True, type=pathlib.Path)
     parser.add_argument("--commit", required=True)
+    parser.add_argument(
+        "--audio-mode", default=os.environ.get("WAKE_AUDIO_MODE", ""),
+        help="default (the normal behaviour) or measurement; empty: the WAKE_AUDIO_MODE environment variable, else default")
     args = parser.parse_args()
+    audio_mode = audio_mode_of(args.audio_mode)
     if not re.fullmatch(r"[0-9a-f]{7,40}", args.commit):
         raise SystemExit("--commit must be a git sha")
     place_vosk(args.vosk.resolve())
     core_sha = place_bundle(args.vosk.resolve(), args.models.resolve(), args.core.resolve(), args.commit)
     patch_package()
-    patch_info_plist(args.commit)
+    patch_info_plist(args.commit, audio_mode)
     patch_strings()
     print("Wake variant prepared:")
     print(f"  {CAP_SPM.relative_to(ROOT)}: + LottiesWake")
     print(f"  {INFO_PLIST.relative_to(ROOT)}: UIBackgroundModes + audio, LottiesWakeBuild, name Lotties Wake")
+    print(f"  {INFO_PLIST.relative_to(ROOT)}: {AUDIO_MODE_KEY} = {audio_mode}")
     print(f"  core {CORE_FILE} sha256 {core_sha}")
     for path in sorted((WAKE / "Sources/LottiesWake/Bundle").rglob("*")):
         if path.is_file() and path.stat().st_size > 1_000_000:

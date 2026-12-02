@@ -32,6 +32,11 @@ export function phaseText(status: WakeStatus, locale: Locale): string {
         : t('wakeWord.state.confirming', values);
     case 'paused': {
       const reason = PAUSE_REASONS.find((known) => known === status.reason);
+      // iOS (D8): an interruption that could not be undone yet says how many tries failed (the next one comes when the
+      // app is opened, the interruption ends or the route changes).
+      if (reason === 'interrupted' && (status.resumeTries ?? 0) > 0) {
+        return t('wakeWord.state.pausedInterruptedTries', { ...values, count: status.resumeTries });
+      }
       if (reason) return t(`wakeWord.state.paused.${reason}`, values);
       const time = status.pausedUntil === null ? '' : formatTime(status.pausedUntil, locale);
       return ios()

@@ -117,6 +117,12 @@ final class WakeService {
                 facts.meters = Meters(
                     cpuMs: DeviceMeters.cpuMs(), batteryPercent: DeviceMeters.batteryPercent(),
                     charging: DeviceMeters.charging, rejectedWakes: s.rejectedWakes)
+                if let stages = s.stages {
+                    // N1: what reached the spotter (numbers and codes), and whether it stalled while listening.
+                    facts.diagnostic = SpotterDiagnostic(
+                        counter: stages.spotterCounter, nowMs: stages.elapsedMs(), listening: m.phase == .listening,
+                        audioMode: AudioPipeline.audioMode)
+                }
             }
         } else if let cancelled = cancelledStart {
             facts.accountKey = cancelled.accountKey
@@ -540,7 +546,10 @@ final class WakeService {
                 case .inFlight, .absent: result = .drained
                 case .full, .refused, .duplicate, .failed: result = .failed
                 }
-                if let count, result == .done { self.onQueue?(key, count) }
+                // The change is announced to the page whatever the session is doing now: the event, and the status with the
+                // new count (an entry appended just as an interruption paused listening changes no phase, so nothing
+                // else would publish it: the machine ignores `applied` once it is paused).
+                if let count, result == .done { self.queueChanged(key, count: count) }
                 guard self.session === s else { return }
                 self.run(s.machine.applied(now: self.now, id: id, result: result), s)
             }

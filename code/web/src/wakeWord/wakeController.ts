@@ -5,6 +5,7 @@ import type { NativeShell } from '../platform/nativeShell';
 import {
   isWakeQueuePlatform,
   WakeError,
+  type WakeDiagnostic,
   type WakeLastStop,
   type WakeModelStatus,
   type WakePermissions,
@@ -247,6 +248,16 @@ export class WakeController {
   /** The selected baby, the consent, the role or the units changed (iOS: the snapshot follows). */
   appChanged(): void {
     this.queue?.changed();
+  }
+
+  /**
+   * A fresh read of the wake recogniser's counters (iOS, design 51 17.10), for the diagnostic line: null when the
+   * service sends none, the call fails or the status is of another account. Never rejects.
+   */
+  async readDiagnostic(): Promise<WakeDiagnostic | null> {
+    const status = await this.o.platform.status().catch(() => null);
+    if (!status || status.accountKey !== this.accountKey) return null;
+    return status.diagnostic ?? null;
   }
 
   async refreshPermissions(): Promise<void> {
