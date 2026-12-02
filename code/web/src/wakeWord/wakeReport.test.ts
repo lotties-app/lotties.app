@@ -131,33 +131,48 @@ const input = (includeText: boolean) => ({
 describe('the wake word report', () => {
   it('lists the recogniser counters of an iPhone status as numbers and codes, and none without them', () => {
     expect(buildReport(input(false)).text).not.toContain('recogniser fed');
-    const withCounters = {
-      ...input(false),
-      status: {
-        ...STATUS,
-        diagnostic: {
-          spotterFedMs: 12_340,
-          lastSpotFeedAtMs: 15_000,
-          spotArms: 3,
-          audioFedMs: 20_000,
-          stalled: true,
-          audioMode: 'measurement' as const,
-        },
-      },
+    const diagnostic = {
+      sessionMs: 20_000,
+      spotterFedMs: 12_340,
+      lastSpotFeedAtMs: 15_000,
+      spotArms: 3,
+      audioFedMs: 20_000,
+      audioChunks: 200,
+      silentChunks: 4,
+      inputPeakDb: -23,
+      inputRmsDb: -38,
+      spotterPartials: 17,
+      spotterFinals: 3,
+      rejectedWakes: 1,
+      stalled: true,
+      audioMode: 'measurement' as const,
     };
+    const withCounters = { ...input(false), status: { ...STATUS, diagnostic } };
     const report = buildReport(withCounters);
-    const line =
-      'recogniser fed 12340 ms of 20000 ms audio, armed 3, last feed 15000 ms into the session, stalled yes, audio mode measurement';
-    expect(report.text).toContain(line);
-    expect((JSON.parse(report.json) as { codes: string[] }).codes).toContain(line);
+    const feed =
+      'recogniser fed 12340 ms of 20000 ms audio, armed 3, last feed 15000 ms into the session, session 20000 ms, stalled yes, audio mode measurement';
+    const levels =
+      'recogniser input (last 5 s) peak -23 dBFS, rms -38 dBFS, silent chunks 4 of 200, results partial 17 final 3, rejected wakes 1';
+    expect(report.text).toContain(feed);
+    expect(report.text).toContain(levels);
+    const codes = (JSON.parse(report.json) as { codes: string[] }).codes;
+    expect(codes).toContain(feed);
+    expect(codes).toContain(levels);
     const never = buildReport({
       ...withCounters,
       status: {
-        ...withCounters.status,
-        diagnostic: { ...withCounters.status.diagnostic, lastSpotFeedAtMs: null, stalled: false },
+        ...STATUS,
+        diagnostic: {
+          ...diagnostic,
+          lastSpotFeedAtMs: null,
+          stalled: false,
+          inputPeakDb: null,
+          inputRmsDb: null,
+        },
       },
     });
-    expect(never.text).toContain('last feed none, stalled no');
+    expect(never.text).toContain('last feed none, session 20000 ms, stalled no');
+    expect(never.text).toContain('peak none, rms none');
   });
 
   it('uses the iPhone prototype format: same keys, ISO times without milliseconds, nulls left out', () => {

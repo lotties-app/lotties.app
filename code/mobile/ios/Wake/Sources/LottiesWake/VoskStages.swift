@@ -267,7 +267,9 @@ final class VoskStages {
         ring.append(samples)
         samplesReceived += Int64(samples.count)
         let arrivedAt = elapsedMs()
-        count { $0.audio(samples: samples.count, atMs: arrivedAt) }
+        // The level is measured outside the lock, one pass over the chunk (numbers only).
+        let level = ChunkLevel.measure(samples)
+        count { $0.audio(samples: samples.count, atMs: arrivedAt, level: level) }
         switch mode {
         case .held:
             return
@@ -300,15 +302,17 @@ final class VoskStages {
         if state == 1 {
             debounce.reset()
             let words = VoskResults.words(String(cString: vosk_recognizer_result(wakeRecognizer)))
+            if !words.isEmpty { count { $0.spotterFinal() } }
             if let hit = matcher.find(words, threshold: data.confidenceMin) {
                 wake(hit, partial: false)
             } else if matcher.rejected(words, threshold: data.confidenceMin) {
                 rejectedWakes += 1
-                let count = rejectedWakes
-                post { $0.onRejectedWake?(count) }
+                let total = rejectedWakes
+                post { $0.onRejectedWake?(total) }
             }
         } else if state == 0, chunks % Self.partialEvery == 0 {
             let words = VoskResults.words(String(cString: vosk_recognizer_partial_result(wakeRecognizer)))
+            if !words.isEmpty { count { $0.spotterPartial() } }
             if let hit = debounce.partial(matcher.find(words, threshold: data.confidenceMin)) {
                 wake(hit, partial: true)
             }

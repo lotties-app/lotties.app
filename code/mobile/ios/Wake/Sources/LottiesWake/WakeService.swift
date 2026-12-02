@@ -121,7 +121,8 @@ final class WakeService {
                     // N1: what reached the spotter (numbers and codes), and whether it stalled while listening.
                     facts.diagnostic = SpotterDiagnostic(
                         counter: stages.spotterCounter, nowMs: stages.elapsedMs(), listening: m.phase == .listening,
-                        audioMode: AudioPipeline.audioMode)
+                        audioMode: AudioPipeline.audioMode,
+                        rejectedWakes: s.rejectedWakes)
                 }
             }
         } else if let cancelled = cancelledStart {

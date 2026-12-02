@@ -250,13 +250,22 @@ public enum WakeWire {
         ]
     }
 
-    /// `WakeStatus.diagnostic` (N1): counters in ms and counts, the stall flag and the audio session mode.
+    /// `WakeStatus.diagnostic` (N1): counters in ms and counts, the input level in whole dBFS (null: no audio in the
+    /// last 5 s), the stall flag and the audio session mode. Numbers and codes only.
     static func diagnostic(_ value: SpotterDiagnostic) -> Any {
         [
+            "sessionMs": NSNumber(value: value.sessionMs),
             "spotterFedMs": NSNumber(value: value.spotterFedMs),
             "lastSpotFeedAtMs": orNull(value.lastSpotFeedAtMs.map { NSNumber(value: $0) }),
             "spotArms": NSNumber(value: value.spotArms),
             "audioFedMs": NSNumber(value: value.audioFedMs),
+            "audioChunks": NSNumber(value: value.audioChunks),
+            "silentChunks": NSNumber(value: value.silentChunks),
+            "inputPeakDb": orNull(value.inputPeakDb.map { NSNumber(value: $0) }),
+            "inputRmsDb": orNull(value.inputRmsDb.map { NSNumber(value: $0) }),
+            "spotterPartials": NSNumber(value: value.spotterPartials),
+            "spotterFinals": NSNumber(value: value.spotterFinals),
+            "rejectedWakes": NSNumber(value: value.rejectedWakes),
             "stalled": value.stalled,
             "audioMode": value.audioMode.rawValue,
         ] as [String: Any]

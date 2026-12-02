@@ -294,16 +294,30 @@ export function readMeters(raw: unknown): WakeMeters | null {
 
 const AUDIO_MODE = oneOf<WakeAudioMode>(['default', 'measurement']);
 
+/** A level in whole dBFS: -90 (silence) to 0, else null. */
+const level = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.round(Math.min(0, Math.max(-90, value)))
+    : null;
+
 /** The iOS recogniser counters of a status (design 51 17.10), or null when native sent none (or not an object). */
 export function readDiagnostic(raw: unknown): WakeDiagnostic | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const d = loose(raw);
   const last = amount(d.lastSpotFeedAtMs);
   return {
+    sessionMs: count(d.sessionMs),
     spotterFedMs: count(d.spotterFedMs),
     lastSpotFeedAtMs: last === null ? null : Math.floor(last),
     spotArms: count(d.spotArms),
     audioFedMs: count(d.audioFedMs),
+    audioChunks: count(d.audioChunks),
+    silentChunks: count(d.silentChunks),
+    inputPeakDb: level(d.inputPeakDb),
+    inputRmsDb: level(d.inputRmsDb),
+    spotterPartials: count(d.spotterPartials),
+    spotterFinals: count(d.spotterFinals),
+    rejectedWakes: count(d.rejectedWakes),
     stalled: d.stalled === true,
     audioMode: AUDIO_MODE(d.audioMode),
   };

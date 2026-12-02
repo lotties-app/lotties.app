@@ -213,9 +213,13 @@ final class SpotterCounterTests: XCTestCase {
         XCTAssertEqual(diagnostic?["audioMode"] as? String, "measurement")
         let keys = Set((diagnostic ?? [:]).keys)
         let expected: Set<String> = [
-            "spotterFedMs", "lastSpotFeedAtMs", "spotArms", "audioFedMs", "stalled", "audioMode",
+            "sessionMs", "spotterFedMs", "lastSpotFeedAtMs", "spotArms", "audioFedMs", "audioChunks", "silentChunks",
+            "inputPeakDb", "inputRmsDb", "spotterPartials", "spotterFinals", "rejectedWakes", "stalled", "audioMode",
         ]
         XCTAssertEqual(keys, expected)
+        XCTAssertEqual((diagnostic?["sessionMs"] as? NSNumber)?.intValue, 1_100)
+        XCTAssertTrue(diagnostic?["inputPeakDb"] is NSNull, "no level was measured in this test")
+        XCTAssertEqual((diagnostic?["rejectedWakes"] as? NSNumber)?.intValue, 0)
     }
 
     func testTheLastFeedIsNullBeforeTheFirstOne() {
@@ -225,5 +229,113 @@ final class SpotterCounterTests: XCTestCase {
         let diagnostic = WakeWire.status(facts)["diagnostic"] as? [String: Any]
         XCTAssertTrue(diagnostic?["lastSpotFeedAtMs"] is NSNull)
         XCTAssertEqual(diagnostic?["audioMode"] as? String, "default")
+    }
+
+    // MARK: - The input level and the spotter's results
+
+    private func chunk(_ value: Int16, count: Int = 1_600) -> [Int16] {
+        [Int16](repeating: value, count: count)
+    }
+
+    func testSilenceMeasuresAtTheFloor() {
+        let level = ChunkLevel.measure(chunk(0))
+        XCTAssertEqual(level, ChunkLevel(peak: 0, sumSquares: 0, samples: 1_600))
+        var counter = SpotterCounter()
+        counter.audio(samples: 1_600, atMs: 100, level: level)
+        XCTAssertEqual(counter.inputLevel(nowMs: 100), InputLevel(peakDb: -90, rmsDb: -90))
+        XCTAssertEqual(counter.silentChunks, 1)
+        XCTAssertEqual(counter.audioChunks, 1)
+    }
+
+    func testAFullScaleSquareWaveIsZeroDb() {
+        var counter = SpotterCounter()
+        counter.audio(samples: 1_600, atMs: 100, level: ChunkLevel.measure(chunk(Int16.max)))
+        let level = counter.inputLevel(nowMs: 100)
+        XCTAssertEqual(level?.peakDb, 0)
+        XCTAssertEqual(level?.rmsDb, 0)
+        XCTAssertEqual(counter.silentChunks, 0)
+        let negative = ChunkLevel.measure([Int16.min, 0])
+        XCTAssertEqual(negative.peak, 32_768, "the most negative sample does not overflow")
+        XCTAssertEqual(SpotterCounter.db(32_768), 0)
+    }
+
+    func testAHalfScaleChunkIsAboutMinusSixDbAndALoudPeakWithQuietRmsDiffer() {
+        var counter = SpotterCounter()
+        counter.audio(samples: 1_600, atMs: 100, level: ChunkLevel.measure(chunk(16_384)))
+        XCTAssertEqual(counter.inputLevel(nowMs: 100), InputLevel(peakDb: -6, rmsDb: -6))
+        // One loud sample in a quiet chunk: the peak is loud, the RMS is far below it.
+        var quiet = chunk(100)
+        quiet[0] = 20_000
+        var other = SpotterCounter()
+        other.audio(samples: quiet.count, atMs: 100, level: ChunkLevel.measure(quiet))
+        let level = other.inputLevel(nowMs: 100)
+        XCTAssertEqual(level?.peakDb, -4)
+        XCTAssertEqual(level?.rmsDb, -36)
+    }
+
+    func testTheSilentThresholdIsAboutMinusSixtyDb() {
+        var counter = SpotterCounter()
+        counter.audio(samples: 1_600, atMs: 100, level: ChunkLevel.measure(chunk(32)))
+        counter.audio(samples: 1_600, atMs: 200, level: ChunkLevel.measure(chunk(33)))
+        counter.audio(samples: 1_600, atMs: 300, level: ChunkLevel.measure(chunk(-32)))
+        XCTAssertEqual(counter.silentChunks, 2)
+        XCTAssertEqual(counter.audioChunks, 3)
+    }
+
+    func testTheLevelCoversTheLastFiveSecondsOnly() {
+        var counter = SpotterCounter()
+        counter.audio(samples: 1_600, atMs: 100, level: ChunkLevel.measure(chunk(Int16.max)))
+        counter.audio(samples: 1_600, atMs: 5_000, level: ChunkLevel.measure(chunk(100)))
+        // Still inside the window of 5,100 (100 is exactly 5,000 old: out), only the quiet chunk counts.
+        XCTAssertEqual(counter.inputLevel(nowMs: 5_100), InputLevel(peakDb: -50, rmsDb: -50))
+        // Both inside.
+        XCTAssertEqual(counter.inputLevel(nowMs: 4_999)?.peakDb, 0)
+        // All older than the window: no audio.
+        XCTAssertNil(counter.inputLevel(nowMs: 10_001))
+        // Appending prunes what rolled off, and the silent count is since the session start.
+        counter.audio(samples: 1_600, atMs: 12_000, level: ChunkLevel.measure(chunk(0)))
+        XCTAssertEqual(counter.inputLevel(nowMs: 12_000), InputLevel(peakDb: -90, rmsDb: -90))
+        XCTAssertEqual(counter.silentChunks, 1)
+        XCTAssertEqual(counter.audioChunks, 3)
+    }
+
+    func testAChunkWithoutAMeasureStillCountsAsAudio() {
+        var counter = SpotterCounter()
+        counter.audio(samples: 1_600, atMs: 100)
+        XCTAssertEqual(counter.audioChunks, 1)
+        XCTAssertEqual(counter.silentChunks, 0)
+        XCTAssertNil(counter.inputLevel(nowMs: 100))
+    }
+
+    func testTheSpottersResultsAreCountedWithoutTheirWords() {
+        var counter = SpotterCounter()
+        counter.spotterPartial()
+        counter.spotterPartial()
+        counter.spotterFinal()
+        XCTAssertEqual(counter.spotterPartials, 2)
+        XCTAssertEqual(counter.spotterFinals, 1)
+    }
+
+    func testTheDiagnosticCarriesTheLevelTheResultsTheRejectedWakesAndTheSessionAge() {
+        var counter = SpotterCounter()
+        counter.audio(samples: 1_600, atMs: 100, level: ChunkLevel.measure(chunk(16_384)))
+        counter.spotterPartial()
+        counter.spotterFinal()
+        let diagnostic = SpotterDiagnostic(
+            counter: counter, nowMs: 2_000, listening: true, audioMode: .standard, rejectedWakes: 4)
+        XCTAssertEqual(diagnostic.sessionMs, 2_000)
+        XCTAssertEqual(diagnostic.inputPeakDb, -6)
+        XCTAssertEqual(diagnostic.inputRmsDb, -6)
+        XCTAssertEqual(diagnostic.spotterPartials, 1)
+        XCTAssertEqual(diagnostic.spotterFinals, 1)
+        XCTAssertEqual(diagnostic.rejectedWakes, 4)
+        var facts = StatusFacts()
+        facts.phase = .listening
+        facts.diagnostic = diagnostic
+        let wire = WakeWire.status(facts)["diagnostic"] as? [String: Any]
+        XCTAssertEqual((wire?["inputPeakDb"] as? NSNumber)?.intValue, -6)
+        XCTAssertEqual((wire?["silentChunks"] as? NSNumber)?.intValue, 0)
+        XCTAssertEqual((wire?["audioChunks"] as? NSNumber)?.intValue, 1)
+        XCTAssertEqual((wire?["rejectedWakes"] as? NSNumber)?.intValue, 4)
     }
 }

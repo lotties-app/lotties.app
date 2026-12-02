@@ -226,6 +226,8 @@ export type WakeAudioMode = 'default' | 'measurement';
  * times are ms since the session started (a monotonic clock), not epoch times.
  */
 export interface WakeDiagnostic {
+  /** The session's age when native read the counters, ms: shows how old `lastSpotFeedAtMs` is. */
+  sessionMs: number;
   /** Audio fed to the wake recogniser, ms (only while the stage was spotting). */
   spotterFedMs: number;
   /** When the last chunk went to the recogniser; null before the first. */
@@ -234,6 +236,16 @@ export interface WakeDiagnostic {
   spotArms: number;
   /** All audio that reached the stages, ms, in any mode: compare with `spotterFedMs`. */
   audioFedMs: number;
+  /** Chunks of audio that reached the stages, and how many of them were silent (peak under about -60 dBFS). */
+  audioChunks: number;
+  silentChunks: number;
+  /** Input level of the last 5 s in whole dBFS (-90 floor, 0 full scale); null when no audio arrived in them. */
+  inputPeakDb: number | null;
+  inputRmsDb: number | null;
+  /** Non-empty partial and final results of the wake recogniser (counts only, never the words) and rejected wakes. */
+  spotterPartials: number;
+  spotterFinals: number;
+  rejectedWakes: number;
   /** Listening, audio arriving, yet nothing fed to the recogniser for 5 s. */
   stalled: boolean;
   /** The audio session's mode of this build; null when native did not say. */
