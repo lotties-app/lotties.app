@@ -421,12 +421,14 @@ export function stateCodes(status: WakeStatus | null, lastStop: WakeLastStop | n
   const diagnostic = status?.diagnostic;
   if (diagnostic) {
     // iOS counters (N1): numbers and codes only.
+    const db = (value: number | null) => (value === null ? 'none' : `${value} dBFS`);
     codes.push(
       `recogniser fed ${diagnostic.spotterFedMs} ms of ${diagnostic.audioFedMs} ms audio, armed ${diagnostic.spotArms}, last feed ${
         diagnostic.lastSpotFeedAtMs === null
           ? 'none'
           : `${diagnostic.lastSpotFeedAtMs} ms into the session`
-      }, stalled ${diagnostic.stalled ? 'yes' : 'no'}, audio mode ${diagnostic.audioMode ?? '?'}`,
+      }, session ${diagnostic.sessionMs} ms, stalled ${diagnostic.stalled ? 'yes' : 'no'}, audio mode ${diagnostic.audioMode ?? '?'}`,
+      `recogniser input (last 5 s) peak ${db(diagnostic.inputPeakDb)}, rms ${db(diagnostic.inputRmsDb)}, silent chunks ${diagnostic.silentChunks} of ${diagnostic.audioChunks}, results partial ${diagnostic.spotterPartials} final ${diagnostic.spotterFinals}, rejected wakes ${diagnostic.rejectedWakes}`,
     );
   }
   if (status && status.missingWords.length > 0) {

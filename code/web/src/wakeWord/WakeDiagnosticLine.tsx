@@ -16,9 +16,11 @@ import { useLiveDiagnostic } from './useLiveDiagnostic';
 
 const seconds = (ms: number) => formatNumber(ms / 1000, { maximumFractionDigits: 1 });
 
-function useDiagnosticText(diagnostic: WakeDiagnostic): string {
+const dbfs = (value: number) => `${value} dBFS`;
+
+function useDiagnosticTexts(diagnostic: WakeDiagnostic): { line: string; levels: string } {
   const { t } = useTranslation();
-  return t('wakeLab.diagnostic.line', {
+  const line = t('wakeLab.diagnostic.line', {
     fed: seconds(diagnostic.spotterFedMs),
     audio: seconds(diagnostic.audioFedMs),
     arms: diagnostic.spotArms,
@@ -27,12 +29,24 @@ function useDiagnosticText(diagnostic: WakeDiagnostic): string {
         ? t('wakeLab.diagnostic.lastNever')
         : t('wakeLab.diagnostic.lastAt', { seconds: seconds(diagnostic.lastSpotFeedAtMs) }),
     mode: t(`wakeLab.diagnostic.mode.${diagnostic.audioMode ?? 'unknown'}`),
+    session: t('wakeLab.diagnostic.sessionAge', { seconds: seconds(diagnostic.sessionMs) }),
   });
+  const none = t('wakeLab.diagnostic.levelNone');
+  const levels = t('wakeLab.diagnostic.levels', {
+    peak: diagnostic.inputPeakDb === null ? none : dbfs(diagnostic.inputPeakDb),
+    rms: diagnostic.inputRmsDb === null ? none : dbfs(diagnostic.inputRmsDb),
+    silent: diagnostic.silentChunks,
+    chunks: diagnostic.audioChunks,
+    partials: diagnostic.spotterPartials,
+    finals: diagnostic.spotterFinals,
+    rejected: diagnostic.rejectedWakes,
+  });
+  return { line, levels };
 }
 
-function Line({ diagnostic }: { diagnostic: WakeDiagnostic }) {
+function Line({ diagnostic, stalled }: { diagnostic: WakeDiagnostic; stalled: boolean }) {
   const { t } = useTranslation();
-  const text = useDiagnosticText(diagnostic);
+  const { line, levels } = useDiagnosticTexts(diagnostic);
   return (
     <>
       <Typography
@@ -41,9 +55,17 @@ function Line({ diagnostic }: { diagnostic: WakeDiagnostic }) {
         component="p"
         data-testid="wake-diagnostic"
       >
-        {text}
+        {line}
       </Typography>
-      {diagnostic.stalled && (
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        component="p"
+        data-testid="wake-diagnostic-levels"
+      >
+        {levels}
+      </Typography>
+      {stalled && (
         <Alert severity="warning" data-testid="wake-diagnostic-stalled">
           {t('wakeLab.diagnostic.stalled')}
         </Alert>
@@ -60,6 +82,6 @@ export function WakeDiagnosticLine({
   controller: WakeController;
   status: WakeStatus | null;
 }) {
-  const diagnostic = useLiveDiagnostic(controller, status);
-  return diagnostic ? <Line diagnostic={diagnostic} /> : null;
+  const live = useLiveDiagnostic(controller, status);
+  return live ? <Line diagnostic={live.diagnostic} stalled={live.stalled} /> : null;
 }
