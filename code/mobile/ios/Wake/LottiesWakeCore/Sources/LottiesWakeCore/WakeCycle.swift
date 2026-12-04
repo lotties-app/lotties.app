@@ -118,7 +118,7 @@ public struct WakeCycle: Codable, Equatable {
         self.voice = voice
         steps = []
         tone = false
-        speech = PartialSpeech.none.rawValue
+        speech = PartialSpeech.nothing.rawValue
         heard = []
         result = nil
         rewakes = 0

@@ -55,8 +55,8 @@ public struct CommandResult: Equatable {
 
 /// What a stage 2 partial answer holds (`VoskResults.partialSpeech`).
 public enum PartialSpeech: String, Equatable {
-    /// Nothing yet.
-    case none
+    /// Nothing yet. Not named `none`, which reads as nil (as `ConfirmAnswer.nothing`).
+    case nothing = "none"
     /// Only `[unk]`: noise, not the start of a command.
     case unkOnly = "unk_only"
     /// At least one word of the grammar: the command started.
@@ -119,7 +119,7 @@ public enum VoskResults {
     /// still plays after the silence and the command's time limit does not start from noise.
     public static func partialSpeech(_ partialText: String) -> PartialSpeech {
         let trimmed = partialText.trimmingCharacters(in: .whitespaces)
-        if trimmed.isEmpty { return .none }
+        if trimmed.isEmpty { return .nothing }
         return withoutUnk(trimmed).isEmpty ? .unkOnly : .words
     }
 

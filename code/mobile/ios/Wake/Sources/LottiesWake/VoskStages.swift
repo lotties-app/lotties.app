@@ -362,7 +362,7 @@ final class VoskStages {
             // F2: only a word other than `[unk]` starts the command (noise neither starts its time limit nor skips the
             // wake tone).
             switch VoskResults.partialSpeech(partial) {
-            case .none:
+            case .nothing:
                 return
             case .unkOnly:
                 guard !unkReported else { return }

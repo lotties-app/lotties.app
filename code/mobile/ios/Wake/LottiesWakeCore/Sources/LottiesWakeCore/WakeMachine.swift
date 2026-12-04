@@ -259,7 +259,7 @@ public final class WakeMachine {
         guard phase == .wakeHeard || phase == .command else { return }
         counters.bump(.partialUnkOnly)
         recorder.mark("unk", now: now)
-        recorder.update { if $0.speech == PartialSpeech.none.rawValue { $0.speech = PartialSpeech.unkOnly.rawValue } }
+        recorder.update { if $0.speech == PartialSpeech.nothing.rawValue { $0.speech = PartialSpeech.unkOnly.rawValue } }
     }
 
     /// Stage 2 gave a final answer with words. `decision`: ReWake's reading of it (with `rewakes`);
@@ -277,7 +277,7 @@ public final class WakeMachine {
             recorder.mark("rewake", now: now)
             recorder.update {
                 $0.rewakes += 1
-                $0.speech = PartialSpeech.none.rawValue
+                $0.speech = PartialSpeech.nothing.rawValue
             }
             spokenAt = restartSpokenAt ?? spokenAt
             return [.restartCommand(fromGlobal: candidate.restartGlobal)] + beginWake(now)

@@ -35,8 +35,8 @@ final class WakeCycleTests: XCTestCase {
     // MARK: - F2
 
     func testOnlyAWordOtherThanUnkStartsACommand() {
-        XCTAssertEqual(VoskResults.partialSpeech(""), .none)
-        XCTAssertEqual(VoskResults.partialSpeech("   "), .none)
+        XCTAssertEqual(VoskResults.partialSpeech(""), .nothing)
+        XCTAssertEqual(VoskResults.partialSpeech("   "), .nothing)
         XCTAssertEqual(VoskResults.partialSpeech("[unk]"), .unkOnly)
         XCTAssertEqual(VoskResults.partialSpeech("[unk] [unk]"), .unkOnly)
         XCTAssertEqual(VoskResults.partialSpeech("[unk] dormiu"), .words)
