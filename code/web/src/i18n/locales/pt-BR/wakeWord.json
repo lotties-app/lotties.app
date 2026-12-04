@@ -10,7 +10,7 @@
       "confirmEveryWriteOff": "Comandos claros são anotados direto e o telefone diz o que anotou. O que for duvidoso ainda é perguntado.",
       "confirmEveryWriteOffIos": "Comandos claros são aceitos sem pergunta e o telefone diz o que anotou; enquanto o Lotties não está na tela, eles entram no registro quando você o abre. O que for duvidoso ainda é perguntado.",
       "nightAskWarning": "Com “Perguntar antes de anotar” ligado, o modo só com bipes não anota nada: a pergunta precisa ser falada.",
-      "turnOffNoteIos": "Para de ouvir e apaga o que guardou neste celular: a cópia das anotações recentes, a lista de comandos de voz não anotados e as escolhas feitas aqui.",
+      "turnOffNoteIos": "Para de ouvir e apaga o que guardou neste celular: a cópia das anotações recentes, a lista de comandos de voz não anotados, o registro do relatório de escuta e as escolhas feitas aqui.",
       "on": "Ligado para esta conta neste celular.",
       "language": "Idioma da escuta",
       "languageApp": "O mesmo do app ({{language}})",
@@ -35,7 +35,8 @@
       "stop": "Parar",
       "turnOff": "Desligar a escuta neste celular",
       "turnOffNote": "Para de ouvir e apaga os modelos de fala deste celular.",
-      "speakBlocked": "A escuta de “{{word}}” está ligada: diga “{{word}}” e o comando, em vez de tocar."
+      "speakBlocked": "A escuta de “{{word}}” está ligada: diga “{{word}}” e o comando, em vez de tocar.",
+      "listenOnlyActive": "Só ouvir está ligado: nada é anotado e nada é falado. Pare e comece de novo para anotar pela voz."
     },
     "model": {
       "title": "Modelo de fala ({{language}})",
@@ -376,6 +377,13 @@
         "sleep": "Já existe um sono anotado agora há pouco.",
         "other": "Já existe uma anotação igual de agora há pouco."
       }
+    },
+    "report": {
+      "title": "Relatório de escuta",
+      "intro": "O que o celular ouviu e fez depois de cada “{{word}}” (as últimas 20 vezes, até 24 horas), com os contadores e o estado, para enviar aos desenvolvedores. Fica só neste celular, nunca como áudio, e só sai dele quando você compartilhar.",
+      "preview": "Ver o relatório",
+      "loading": "Lendo…",
+      "holdsText": "Este relatório inclui o que o celular entendeu depois de cada “{{word}}”. Qualquer pessoa falando por perto pode estar nele."
     }
   }
 }

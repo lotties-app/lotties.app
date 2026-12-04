@@ -10,7 +10,7 @@
       "confirmEveryWriteOff": "Clear commands are logged right away and the phone says what it logged. Anything doubtful is still asked.",
       "confirmEveryWriteOffIos": "Clear commands are taken without a question and the phone says what it logged; while Lotties is not on the screen, they enter the log when you open it. Anything doubtful is still asked.",
       "nightAskWarning": "With “Ask before logging” on, tones-only mode logs nothing: the question has to be spoken.",
-      "turnOffNoteIos": "Stops listening and deletes what it kept on this phone: the copy of recent entries, the list of voice commands not logged and the choices made here.",
+      "turnOffNoteIos": "Stops listening and deletes what it kept on this phone: the copy of recent entries, the list of voice commands not logged, the wake report’s log and the choices made here.",
       "on": "On for this account on this phone.",
       "language": "Language of the listening",
       "languageApp": "Same as the app ({{language}})",
@@ -35,7 +35,8 @@
       "stop": "Stop",
       "turnOff": "Turn listening off on this phone",
       "turnOffNote": "Stops listening and deletes the speech models from this phone.",
-      "speakBlocked": "Listening for “{{word}}” is on: say “{{word}}” and the command instead of tapping."
+      "speakBlocked": "Listening for “{{word}}” is on: say “{{word}}” and the command instead of tapping.",
+      "listenOnlyActive": "Listen only is on: nothing is logged and nothing is said. Stop and start again to log by voice."
     },
     "model": {
       "title": "Speech model ({{language}})",
@@ -376,6 +377,13 @@
         "sleep": "There is already a sleep logged just now.",
         "other": "There is already the same entry logged just now."
       }
+    },
+    "report": {
+      "title": "Wake report",
+      "intro": "What the phone heard and did after each “{{word}}” (the last 20 times, up to 24 hours), with the counters and the state, to send to the developers. It is kept only on this phone, never as audio, and leaves it only when you share it.",
+      "preview": "Preview the report",
+      "loading": "Reading…",
+      "holdsText": "This report includes what the phone understood after each “{{word}}”. Anyone speaking nearby may be in it."
     }
   }
 }

@@ -18,7 +18,7 @@ import { addLockedResults, readLockedResults } from './lockedResults';
 import { settleWakeQueue } from './iosQueueHost';
 import { resetDrainFailures } from './queueDrain';
 import { wakeAccountKey } from './wakeHost';
-import { stopWakeWordAtSignOut } from './wakeSignOut';
+import { clearWakeCycles, stopWakeWordAtSignOut } from './wakeSignOut';
 import {
   clearWakeSettings,
   DEFAULT_WAKE_SETTINGS,
@@ -385,6 +385,117 @@ describe('sign-out on iOS', () => {
   it('stops, deletes this account folder, then the last state', async () => {
     await stopWakeWordAtSignOut(db.name);
     expect(fake.calls).toEqual(['stop signed_out', `clearAccount ${key}`, 'deleteModel']);
+  });
+
+  it('deletes every cycle log when another account takes the phone (design 51 17.11)', async () => {
+    ios().cycleFiles.set(key, '{}');
+    await clearWakeCycles();
+    expect(ios().cyclesCleared).toBe(1);
+    expect(ios().cycleFiles.size).toBe(0);
+    fake = new FakeWakePlatform();
+    await expect(clearWakeCycles()).resolves.toBeUndefined();
+  });
+});
+
+describe('the wake report on iOS (design 51 17.11)', () => {
+  const cycle = (at: number) => ({
+    wakeAt: at,
+    heardAt: at + 50,
+    endedAt: at + 9_000,
+    phrase: 'lotis',
+    confidence: 0.9,
+    partial: false,
+    screenLocked: true,
+    listenOnly: false,
+    night: false,
+    voice: true,
+    steps: [{ step: 'wake', ms: 0 }],
+    tone: true,
+    speech: 'words',
+    heard: ['acaba de dormir'],
+    result: 'text',
+    rewakes: 0,
+    decide: { kind: 'ask', code: 'sleep_started' },
+    question: 'spoken',
+    cue: 'played',
+    answer: { text: '[unk]', reading: 'none', windowOpened: true },
+    outcome: 'not_confirmed',
+    code: 'none',
+  });
+
+  it('previews what was heard after each wake while no session runs, warns, and copies it', async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    try {
+      optedIn();
+      const at = Date.now() - 60_000;
+      ios().cycleFiles.set(
+        key,
+        JSON.stringify({
+          format: 'lotties-wake-cycles',
+          version: 1,
+          accountKey: key,
+          cycles: [cycle(at)],
+          diagnostic: {
+            savedAt: at + 10_000,
+            sessionId: 'secret-session',
+            language: 'en',
+            running: false,
+            stopReason: 'user',
+            listenOnly: false,
+            night: false,
+            counters: { wakes: 1, answer_none: 1 },
+            spotter: { spotterFedMs: 1000 },
+            stalled: false,
+            audioMode: 'default',
+          },
+        }),
+      );
+      renderScreens();
+      const panel = await screen.findByTestId('wake-report-panel');
+      expect(within(panel).getByText('Wake report')).toBeTruthy();
+      fireEvent.click(within(panel).getByRole('button', { name: 'Preview the report' }));
+      const dialog = await screen.findByRole('dialog');
+      const text = within(dialog).getByTestId('wake-report-preview').textContent ?? '';
+      expect(text).toMatch(/^Lotties wake word report \(iPhone\)/);
+      expect(text).toContain('heard "acaba de dormir"');
+      expect(text).toContain('-> not_confirmed none');
+      expect(text).toContain('counters: wakes 1, answer_none 1');
+      expect(text).not.toContain(key);
+      expect(text).not.toContain('secret-session');
+      expect(
+        within(dialog).getByText(/includes what the phone understood after each “Lotties”/),
+      ).toBeTruthy();
+      expect(fake.calls).toContain('readCycles');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Copy' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(text));
+      expect(await within(dialog).findByText('Copied.')).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    } finally {
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('says so while a session only listens', async () => {
+    optedIn();
+    renderScreens();
+    await screen.findByTestId('wake-word-settings');
+    expect(screen.queryByTestId('wake-listen-only-active')).toBeNull();
+    act(() => fake.running(key, 'en', { listenOnly: true }));
+    expect((await screen.findByTestId('wake-listen-only-active')).textContent).toContain(
+      'nothing is logged and nothing is said',
+    );
+    act(() => fake.emitState({ phase: 'stopped', reason: 'user' }));
+    await waitFor(() => expect(screen.queryByTestId('wake-listen-only-active')).toBeNull());
+  });
+
+  it('turning off says the report log goes too', async () => {
+    optedIn();
+    renderScreens();
+    expect((await screen.findByTestId('wake-word-settings')).textContent).toContain(
+      'the wake report’s log',
+    );
   });
 });
 

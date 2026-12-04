@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConsentContext, SIGNED_OUT_CONSENT, type ConsentApi } from '../consent/ConsentContext';
 import type { BabyRoutineDb } from '../db/database';
@@ -76,6 +77,45 @@ describe('the wake word lab', () => {
     expect(screen.getByTestId('wake-lab-summary').textContent).toMatch(/Woke on 1 of 2 steps/);
     expect(fake.claims).toEqual([]);
     expect(await db.events.count()).toBe(0);
+  });
+
+  // F3 (design 51 17.11): normal listening is never left silently listen-only by a guided test.
+  it('stops the listen-only session of the guided test when the lab is left', async () => {
+    function LeavableLab() {
+      const [shown, setShown] = useState(true);
+      return (
+        <>
+          {shown && <WakeLab />}
+          <button onClick={() => setShown(false)}>Leave the lab</button>
+        </>
+      );
+    }
+    renderWithDb(
+      db,
+      <ConsentContext value={consent}>
+        <HandsFreeWakeHost />
+        <LeavableLab />
+      </ConsentContext>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Start the guided test' }));
+    await waitFor(() => expect(fake.starts).toHaveLength(1));
+    act(() => fake.emitState({ phase: 'listening', since: Date.now() }));
+    await screen.findByTestId('wake-lab-prompt');
+    fireEvent.click(screen.getByRole('button', { name: 'Leave the lab' }));
+    await waitFor(() => expect(fake.stops).toEqual(['user']));
+  });
+
+  it('stops the listen-only session once the last prompt is done', async () => {
+    renderLab();
+    fireEvent.click(await screen.findByRole('button', { name: 'Start the guided test' }));
+    await waitFor(() => expect(fake.starts).toHaveLength(1));
+    act(() => fake.emitState({ phase: 'listening', since: Date.now() }));
+    await screen.findByTestId('wake-lab-prompt');
+    for (let i = 0; i < 40 && screen.queryByRole('button', { name: 'Skip' }); i += 1) {
+      fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    }
+    await waitFor(() => expect(fake.stops).toEqual(['user']));
+    expect(await screen.findByTestId('wake-lab-summary')).toBeTruthy();
   });
 
   it('shows the notice of the recognised-text switch', async () => {

@@ -1,16 +1,6 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Alert,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Alert, Button, Stack, Typography } from '@mui/material';
 import { readBuildInfo } from '../config/buildInfo';
 import { formatDateTime, formatDuration, formatNumber } from '../i18n/format';
 import { useLocale } from '../i18n/useLocale';
@@ -28,6 +18,7 @@ import {
   shareWakeReport,
   type ShareOutcome,
 } from './wakeReportShare';
+import { WakeReportDialog } from './WakeReportDialog';
 import { phaseText } from './wakeStateText';
 
 /*
@@ -74,9 +65,20 @@ function Guided({ controller, view }: { controller: WakeController; view: WakeVi
   }
 
   async function end() {
-    const owned = measure.endGuided();
-    if (owned && controller.running()) await controller.stop('user');
+    await controller.endGuided();
   }
+
+  // F3: the listen-only session of a guided test ends with the test, when its last prompt is done or the lab is left.
+  const finished = run?.finished === true;
+  useEffect(() => {
+    if (finished) void controller.endGuided();
+  }, [controller, finished]);
+  useEffect(
+    () => () => {
+      if (controller.measure.active) void controller.endGuided();
+    },
+    [controller],
+  );
 
   function toggleText(on: boolean) {
     setIncludeText(on);
@@ -365,55 +367,14 @@ function Report({
       <Button variant="outlined" sx={{ alignSelf: 'flex-start', minHeight: 44 }} onClick={preview}>
         {t('wakeLab.report.preview')}
       </Button>
-      <Dialog open={report !== null} onClose={close} fullWidth maxWidth="md" scroll="paper">
-        <DialogTitle>{t('wakeLab.report.previewTitle')}</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={1.5}>
-            {report?.holdsText && <Alert severity="warning">{t('wakeLab.report.holdsText')}</Alert>}
-            <Typography variant="body2">{t('wakeLab.report.review')}</Typography>
-            <Box
-              component="pre"
-              data-testid="wake-report-preview"
-              sx={{
-                m: 0,
-                p: 1,
-                fontFamily: 'monospace',
-                fontSize: 12,
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-                bgcolor: 'action.hover',
-                borderRadius: 1,
-              }}
-            >
-              {report?.text}
-            </Box>
-            {result && (
-              <Typography
-                variant="body2"
-                role="status"
-                color={result === 'failed' ? 'error' : undefined}
-              >
-                {t(`wakeLab.report.${result}`)}
-              </Typography>
-            )}
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
-          <Button
-            variant="contained"
-            onClick={async () => report && setResult(await (share ?? shareWakeReport)(report.text))}
-          >
-            {t('wakeLab.report.share')}
-          </Button>
-          <Button
-            variant="outlined"
-            onClick={async () => report && setResult(await (copy ?? copyWakeReport)(report.text))}
-          >
-            {t('wakeLab.report.copy')}
-          </Button>
-          <Button onClick={close}>{t('wakeLab.report.close')}</Button>
-        </DialogActions>
-      </Dialog>
+      <WakeReportDialog
+        report={report}
+        holdsTextWarning={t('wakeLab.report.holdsText')}
+        result={result}
+        onShare={async () => report && setResult(await (share ?? shareWakeReport)(report.text))}
+        onCopy={async () => report && setResult(await (copy ?? copyWakeReport)(report.text))}
+        onClose={close}
+      />
     </Stack>
   );
 }

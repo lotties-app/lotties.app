@@ -12,6 +12,7 @@ import { WakeDiagnosticLine } from './WakeDiagnosticLine';
 import type { WakeController, WakeView } from './wakeController';
 import { WakeExplainer } from './WakeExplainer';
 import { WakeModelPanel } from './WakeModelPanel';
+import { WakeReportPanel } from './WakeReportPanel';
 import { wakePhrases } from './wakePhrases';
 import { phaseText } from './wakeStateText';
 import { limitChoices, type WakeLanguageChoice, type WakeSettings } from './wakeSettings';
@@ -22,8 +23,9 @@ import { limitChoices, type WakeLanguageChoice, type WakeSettings } from './wake
  * iOS wake build, section 17), under the hands-free switch. Off until the explainer's two boxes are ticked; then the
  * session language, the speech model, the permissions, the battery guide, the session limit, "Ask before logging"
  * (D6), night tones, listen-only, Start / Pause / Stop and the state. On iOS: no model download (the models are part
- * of the app), no notifications row, no battery guide, no listen-only, and the "Said while the phone was locked" list
- * under the state.
+ * of the app), no notifications row, no battery guide, no listen-only, the "Said while the phone was locked" list
+ * under the state, and the "Wake report" (design 51 17.11: the wake test build's cycle log, preview, share, copy). A
+ * listen-only session (the guided test's) says so while it runs: it logs nothing and says nothing (F3).
  */
 
 const START_PROBLEMS = new Set([
@@ -81,6 +83,11 @@ function Controls({
   return (
     <Stack spacing={1}>
       {status && running && <Typography variant="body2">{phaseText(status, locale)}</Typography>}
+      {running && status?.listenOnly && (
+        <Alert severity="warning" data-testid="wake-listen-only-active">
+          {t('wakeWord.settings.listenOnlyActive')}
+        </Alert>
+      )}
       {running && <WakeDiagnosticLine controller={controller} status={status} />}
       {controller.ios && <LockedResults accountKey={controller.accountKey} />}
       {view.startProblem && (
@@ -292,6 +299,7 @@ function Opted({
         </Stack>
       )}
       <Controls controller={controller} view={view} language={language} />
+      {ios && <WakeReportPanel controller={controller} view={view} />}
       <Stack spacing={0.5}>
         <Button
           color="error"
