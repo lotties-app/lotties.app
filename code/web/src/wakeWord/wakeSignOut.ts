@@ -13,6 +13,17 @@ import { clearWakeSettings } from './wakeSettings';
  * screen's decline (no current consent: deleted without a drain, as D4 intends) and the account deletion. Loaded
  * lazily by session/endSession.ts only in builds with VITE_WAKE_WORD.
  */
+/**
+ * Deletes every account's cycle log on this iPhone (the wake test build's log of what was heard after each wake,
+ * design 51 17.11): the device-state clean-up when another account takes this phone. Android keeps none. Never
+ * rejects.
+ */
+export async function clearWakeCycles(): Promise<void> {
+  const platform = wakeWordPlatform();
+  if (!isWakeQueuePlatform(platform)) return;
+  await platform.clearCycles().catch(() => undefined);
+}
+
 export async function stopWakeWordAtSignOut(accountDatabaseName?: string): Promise<void> {
   // First: with the choices gone the mode is off, so no snapshot is written from here on.
   clearWakeSettings();

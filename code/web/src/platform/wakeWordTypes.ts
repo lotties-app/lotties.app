@@ -250,6 +250,12 @@ export interface WakeDiagnostic {
   stalled: boolean;
   /** The audio session's mode of this build; null when native did not say. */
   audioMode: WakeAudioMode | null;
+  /**
+   * Stage 2, the core's decisions and the yes/no stage of this session, counted (iOS wake test build, design 51
+   * 17.11, F1): `wakes`, `stage2_began`, `speech_words`, `partial_unk_only`, `decide_ask`, `answer_yes`... Codes and
+   * counts only. Absent from builds that do not send them.
+   */
+  cycles?: Record<string, number> | null;
 }
 
 export interface WakeQueueInfo {
@@ -524,6 +530,13 @@ export interface WakeQueuePlatform {
   clearOthers(accountKey: string): Promise<void>;
   /** Queue changes of every account (the listener filters by its own key); returns the removal. */
   onQueue(listener: (change: WakeQueueChange) => void): () => void;
+  /**
+   * The wake test build's cycle log of this account (design 51 17.11): the file's text, an empty one when none; the
+   * page reads it strictly (wakeWord/wakeCycles.ts). It holds text the recognisers heard: read only for the report.
+   */
+  readCycles(accountKey: string): Promise<unknown>;
+  /** Deletes every account's cycle log on this phone (the clean-up of a former account's data). */
+  clearCycles(): Promise<void>;
 }
 
 export type IosWakeWordPlatform = WakeWordPlatform & WakeQueuePlatform;

@@ -300,11 +300,26 @@ const level = (value: unknown): number | null =>
     ? Math.round(Math.min(0, Math.max(-90, value)))
     : null;
 
+/** The most counters a status may carry, and the shape of their codes (F1, design 51 17.11). */
+const MAX_COUNTERS = 64;
+const COUNTER_CODE = /^[a-z][a-z0-9_]{0,39}$/;
+
+/** The stage 2, decision and answer counters of a diagnostic: codes and whole counts only, anything else dropped. */
+export function readCycleCounters(raw: unknown): Record<string, number> | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const counters: Record<string, number> = {};
+  for (const [code, value] of Object.entries(raw as Loose).slice(0, MAX_COUNTERS)) {
+    if (COUNTER_CODE.test(code)) counters[code] = count(value);
+  }
+  return counters;
+}
+
 /** The iOS recogniser counters of a status (design 51 17.10), or null when native sent none (or not an object). */
 export function readDiagnostic(raw: unknown): WakeDiagnostic | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const d = loose(raw);
   const last = amount(d.lastSpotFeedAtMs);
+  const cycles = readCycleCounters(d.cycles);
   return {
     sessionMs: count(d.sessionMs),
     spotterFedMs: count(d.spotterFedMs),
@@ -320,6 +335,7 @@ export function readDiagnostic(raw: unknown): WakeDiagnostic | null {
     rejectedWakes: count(d.rejectedWakes),
     stalled: d.stalled === true,
     audioMode: AUDIO_MODE(d.audioMode),
+    ...(cycles ? { cycles } : {}),
   };
 }
 

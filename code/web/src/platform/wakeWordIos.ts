@@ -24,7 +24,7 @@ import {
  * readers as Android's (injected by platform/wakeWord.ts, which owns them); an error reply is a string that starts with
  * a `WakeErrorCode` and ": ". Events arrive as `window` `CustomEvent('lotties:wake', {detail})`: a status (`state`,
  * filtered by account as Android's subscription is) or a queue change (`queue`). No reply or event holds recognised
- * text or a sentence.
+ * text or a sentence, except `wakeCycles` (the wake test build's cycle log, read only for the wake report).
  */
 
 /** The readers platform/wakeWord.ts owns (passed in, so the two files do not import each other). */
@@ -201,6 +201,11 @@ export function iosWakeWord(readers: WakeReaders): IosWakeWordPlatform {
     },
     async clearOthers(accountKey) {
       await post('wakeClearOthers', { accountKey });
+    },
+    // The wake test build's cycle log (design 51 17.11): text the recognisers heard, read only for the report.
+    readCycles: (accountKey) => post('wakeCycles', { accountKey }),
+    async clearCycles() {
+      await post('wakeClearCycles');
     },
     onQueue(listener) {
       return listen((detail) => {

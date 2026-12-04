@@ -56,6 +56,8 @@ const GUARDED: readonly { file: string; target: string; kind: 'lazy' | 'import' 
   { file: 'voiceLab/VoiceTestSetting.tsx', target: '../wakeWord/WakeWordSetting', kind: 'lazy' },
   { file: 'session/endSession.ts', target: '../wakeWord/wakeSignOut', kind: 'import' },
   { file: 'session/deviceState.ts', target: '../wakeWord/wakeSettings', kind: 'import' },
+  // Design 51 17.11: the iPhone wake test build's cycle log goes with the account's other device state.
+  { file: 'session/deviceState.ts', target: '../wakeWord/wakeSignOut', kind: 'import' },
   { file: 'voiceLab/useWakeMicHold.ts', target: '../wakeWord/wakeActivity', kind: 'import' },
   { file: 'voiceLab/VoiceLabPage.tsx', target: '../wakeWord/WakeLab', kind: 'lazy' },
   // T10 (design 51 section 17, D4): sign-out and an ended session drain the iOS queue before counting.

@@ -21,6 +21,7 @@ import {
   writeConsentBlockedSnapshot,
 } from './iosQueueHost';
 import { phaseHoldsMicrophone } from './wakeActivity';
+import { EMPTY_CYCLE_LOG, readCycleLog, type WakeCycleLog } from './wakeCycles';
 import { WakeHost, wakeAccountKey, type WakeAppState } from './wakeHost';
 import { WakeMeasure, type WakeMeasureOptions } from './wakeMeasure';
 import { deleteWakeReportFiles } from './wakeReportShare';
@@ -258,6 +259,29 @@ export class WakeController {
     const status = await this.o.platform.status().catch(() => null);
     if (!status || status.accountKey !== this.accountKey) return null;
     return status.diagnostic ?? null;
+  }
+
+  /**
+   * The iPhone wake test build's cycle log of this account (design 51 17.11), for the wake report only: null where
+   * the platform has none (Android), empty when native kept none or the call failed. Never rejects.
+   */
+  async readCycles(): Promise<WakeCycleLog | null> {
+    const platform = this.o.platform;
+    if (!isWakeQueuePlatform(platform)) return null;
+    try {
+      return readCycleLog(await platform.readCycles(this.accountKey), this.accountKey);
+    } catch {
+      return EMPTY_CYCLE_LOG;
+    }
+  }
+
+  /**
+   * Ends the guided wake test (its End, its last prompt done, or the lab left: F3) and stops the listen-only session it
+   * started itself, so normal listening is never left silently listen-only. Never rejects.
+   */
+  async endGuided(): Promise<void> {
+    const owned = this.measure.endGuided();
+    if (owned && this.running()) await this.stop('user');
   }
 
   async refreshPermissions(): Promise<void> {

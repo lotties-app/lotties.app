@@ -171,6 +171,54 @@ describe('the iOS wake platform', () => {
     });
   });
 
+  it('reads the stage 2, decision and answer counters of a diagnostic (F1), codes and counts only', async () => {
+    const diagnostic = {
+      sessionMs: 1,
+      spotterFedMs: 1,
+      spotArms: 1,
+      audioFedMs: 1,
+      audioChunks: 1,
+      silentChunks: 0,
+      spotterPartials: 0,
+      spotterFinals: 0,
+      rejectedWakes: 0,
+      stalled: false,
+      audioMode: 'default',
+    };
+    replies.wakeStatus = () => ({
+      ...STATUS,
+      diagnostic: {
+        ...diagnostic,
+        cycles: {
+          wakes: 3,
+          partial_unk_only: 2.7,
+          'Not a code': 9,
+          answer_yes: -1,
+          decide_ask: 'x',
+        },
+      },
+    });
+    expect((await ios().status()).diagnostic?.cycles).toEqual({
+      wakes: 3,
+      partial_unk_only: 2,
+      answer_yes: 0,
+      decide_ask: 0,
+    });
+    replies.wakeStatus = () => ({ ...STATUS, diagnostic });
+    expect((await ios().status()).diagnostic).not.toHaveProperty('cycles');
+  });
+
+  it('reads the cycle log of an account and deletes every one (design 51 17.11)', async () => {
+    replies.wakeCycles = () => '{"format":"lotties-wake-cycles"}';
+    replies.wakeClearCycles = () => 'ok';
+    expect(await ios().readCycles(KEY)).toBe('{"format":"lotties-wake-cycles"}');
+    await ios().clearCycles();
+    expect(posted).toEqual([
+      { method: 'wakeCycles', accountKey: KEY },
+      { method: 'wakeClearCycles' },
+    ]);
+  });
+
   it('answers off when the build has no wake package (every wake method is unavailable)', async () => {
     await expect(ios().status()).resolves.toMatchObject({ available: false, phase: 'off' });
     await expect(ios().pause()).rejects.toMatchObject({ code: 'unavailable' });

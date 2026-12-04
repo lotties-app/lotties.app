@@ -69,6 +69,12 @@ export function clearAccountDeviceState(): void {
       .then(({ clearWakeSettings }) => clearWakeSettings())
       .catch(() => undefined);
   }
+  // The iPhone wake test build's cycle log of every account on this phone (design 51 17.11: text heard after each wake).
+  if (import.meta.env.VITE_WAKE_WORD === 'true') {
+    void import('../wakeWord/wakeSignOut')
+      .then(({ clearWakeCycles }) => clearWakeCycles())
+      .catch(() => undefined);
+  }
   try {
     window.localStorage.removeItem(ACCOUNT_KEY);
   } catch {

@@ -278,6 +278,9 @@ export class FakeIosWakePlatform extends FakeWakePlatform implements WakeQueuePl
   readonly acks: { accountKey: string; ids: string[] }[] = [];
   readonly cleared: string[] = [];
   readonly clearedOthers: string[] = [];
+  /** Native's cycle log files per account (their text), and how often all of them were deleted. */
+  readonly cycleFiles = new Map<string, string>();
+  cyclesCleared = 0;
   reads = 0;
   private readonly queueListeners = new Set<(change: WakeQueueChange) => void>();
 
@@ -319,12 +322,29 @@ export class FakeIosWakePlatform extends FakeWakePlatform implements WakeQueuePl
     this.calls.push(`clearAccount ${accountKey}`);
     this.cleared.push(accountKey);
     this.queues.delete(accountKey);
+    this.cycleFiles.delete(accountKey);
   }
 
   async clearOthers(accountKey: string) {
     this.calls.push(`clearOthers ${accountKey}`);
     this.clearedOthers.push(accountKey);
     for (const key of [...this.queues.keys()]) if (key !== accountKey) this.queues.delete(key);
+    for (const key of [...this.cycleFiles.keys()])
+      if (key !== accountKey) this.cycleFiles.delete(key);
+  }
+
+  async readCycles(accountKey: string) {
+    this.calls.push('readCycles');
+    return (
+      this.cycleFiles.get(accountKey) ??
+      JSON.stringify({ format: 'lotties-wake-cycles', version: 1, accountKey, cycles: [] })
+    );
+  }
+
+  async clearCycles() {
+    this.calls.push('clearCycles');
+    this.cyclesCleared += 1;
+    this.cycleFiles.clear();
   }
 
   onQueue(listener: (change: WakeQueueChange) => void) {
