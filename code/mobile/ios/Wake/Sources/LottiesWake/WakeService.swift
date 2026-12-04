@@ -114,6 +114,8 @@ final class WakeService {
             facts.lastWake = m.lastWake
             facts.resumeTries = m.resumeTries
             if m.isRunning {
+                // F1: stage 2, the core's decisions and the yes/no stage, counted (codes and counts only).
+                facts.cycleCounters = m.counters
                 facts.meters = Meters(
                     cpuMs: DeviceMeters.cpuMs(), batteryPercent: DeviceMeters.batteryPercent(),
                     charging: DeviceMeters.charging, rejectedWakes: s.rejectedWakes)
@@ -449,6 +451,51 @@ final class WakeService {
             }
         }
         if changed { publish() }
+        saveCycles(s)
+    }
+
+    // MARK: - The cycle log (the wake test build only, design 51 17.11)
+
+    /// The session's diagnostic as it is now, saved with the cycle log so the report has it while no session runs.
+    private func savedDiagnostic(_ s: Session) -> SavedDiagnostic {
+        let m = s.machine
+        let spotter = s.stages.map {
+            SpotterDiagnostic(
+                counter: $0.spotterCounter, nowMs: $0.elapsedMs(), listening: m.phase == .listening,
+                audioMode: AudioPipeline.audioMode, rejectedWakes: s.rejectedWakes)
+        }
+        return SavedDiagnostic(
+            savedAt: now, sessionId: s.id, language: s.options.language.rawValue, running: m.isRunning,
+            stopReason: m.stopReason?.rawValue, listenOnly: s.options.listenOnly, night: s.options.night,
+            counters: m.counters, spotter: spotter, audioMode: AudioPipeline.audioMode, lastWake: m.lastWake)
+    }
+
+    /// The cycles that ended (and, with `force`, the diagnostic alone) into this account's `cycles.json`, on the file
+    /// queue: in order with the folder's deletion at sign-out, opt-out and account switch, which is always sent after
+    /// the stop that ends the last cycle.
+    private func saveCycles(_ s: Session, force: Bool = false) {
+        let ended = s.machine.takeEndedCycles()
+        guard !ended.isEmpty || force else { return }
+        let key = s.options.accountKey
+        let diagnostic = savedDiagnostic(s)
+        let time = now
+        let files = self.files
+        fileQueue.async {
+            let next = CycleLog.appending(
+                ended, diagnostic: diagnostic, to: files.readCycles(accountKey: key), accountKey: key, now: time)
+            guard !next.isEmpty else { return }
+            try? files.writeCycles(accountKey: key, data: Data(next.utf8))
+        }
+    }
+
+    /// `wakeCycles`: this account's cycle log, pruned (an empty one when none). Read on the file queue.
+    func cycles(accountKey: String, done: @escaping (String) -> Void) {
+        let files = self.files
+        let time = now
+        fileQueue.async {
+            let text = CycleLog.read(files.readCycles(accountKey: accountKey), accountKey: accountKey, now: time)
+            DispatchQueue.main.async { done(text) }
+        }
     }
 
     /// Work on the session's stages, on their queue.
@@ -458,6 +505,8 @@ final class WakeService {
     }
 
     private func teardown(_ s: Session, _ reason: StopReason) {
+        // The cycle the stop ended and the session's last diagnostic, while the stages still exist.
+        saveCycles(s, force: true)
         s.interruptions.stop()
         s.speaker.cancel(notify: false)
         s.pipeline.onSamples = nil
@@ -523,6 +572,9 @@ final class WakeService {
 
     /// Reads the yes/no stage's answer with the core (`parseConfirmation`), after native's overlap rule.
     private func confirmation(_ report: VoskStages.ConfirmReport, _ s: Session) {
+        s.machine.answerHeard(
+            now: now, text: report.rawText, afterOpenMs: report.afterOpenMs, early: report.early,
+            windowOpened: report.opened)
         guard report.counted else { return run(s.machine.confirmHeard(now: now, answer: .nothing), s) }
         let input = CoreCalls.confirmationInput(
             language: s.options.language, rawText: report.rawText, lowestConfidence: report.lowestConfidence)
@@ -578,6 +630,10 @@ final class WakeService {
             guard let self, let s, self.session === s else { return }
             self.run(s.machine.speechStarted(now: self.now), s)
         }
+        stages.onUnkOnly = { [weak self, weak s] in
+            guard let self, let s, self.session === s else { return }
+            s.machine.unkHeard(now: self.now)
+        }
         stages.onCommand = { [weak self, weak s] report in
             guard let self, let s, self.session === s else { return }
             let rate = VoskStages.sampleRate
@@ -600,7 +656,10 @@ final class WakeService {
         }
         stages.onPlayCue = { [weak self, weak s, weak stages] in
             guard let self, let s, self.session === s, let stages else { return }
-            s.speaker.playCue { played in stages.queue.async { stages.cuePlayed(played) } }
+            s.speaker.playCue { [weak self] played in
+                if let self, self.session === s { s.machine.cuePlayed(now: self.now, played: played) }
+                stages.queue.async { stages.cuePlayed(played) }
+            }
         }
         stages.onConfirm = { [weak self, weak s] report in
             guard let self, let s, self.session === s else { return }
@@ -706,6 +765,7 @@ final class WakeService {
             s.lastBeatAt = time
             s.lastState = s.lastState.beat(at: time, uptime: DeviceMeters.uptime)
             saveLastState(s.lastState)
+            saveCycles(s, force: true)
         }
         if time - s.lastBatteryAt >= Self.batteryCheckMs {
             s.lastBatteryAt = time

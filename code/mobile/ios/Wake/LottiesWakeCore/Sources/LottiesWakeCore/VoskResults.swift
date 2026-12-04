@@ -53,6 +53,16 @@ public struct CommandResult: Equatable {
     public var isEmpty: Bool { texts.isEmpty }
 }
 
+/// What a stage 2 partial answer holds (`VoskResults.partialSpeech`).
+public enum PartialSpeech: String, Equatable {
+    /// Nothing yet.
+    case none
+    /// Only `[unk]`: noise, not the start of a command.
+    case unkOnly = "unk_only"
+    /// At least one word of the grammar: the command started.
+    case words
+}
+
 /// Reading Vosk's JSON answers; the same rules as the Android engine (VoskResults.kt).
 public enum VoskResults {
     public static let unk = "[unk]"
@@ -102,6 +112,15 @@ public enum VoskResults {
         let bestTokens = (best["text"] as? String ?? "").split(separator: " ").map(String.init)
         let bestWords = wordsOf(best["result"] as? [[String: Any]] ?? [])
         return CommandResult(texts: texts, bestWords: bestWords, bestTokens: bestTokens)
+    }
+
+    /// What a stage 2 partial answer holds (F2, build 63.5): only a partial with a word other than `[unk]` is the start
+    /// of a command. A partial of `[unk]` alone is noise (breath, the TV, a fan): it starts nothing, so the wake tone
+    /// still plays after the silence and the command's time limit does not start from noise.
+    public static func partialSpeech(_ partialText: String) -> PartialSpeech {
+        let trimmed = partialText.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty { return .none }
+        return withoutUnk(trimmed).isEmpty ? .unkOnly : .words
     }
 
     static func withoutUnk(_ text: String) -> String {

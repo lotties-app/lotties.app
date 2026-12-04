@@ -38,6 +38,12 @@ final class VoskStages {
         let lowestConfidence: Double?
         /// The window never opened (no cue played back, an interruption).
         let opened: Bool
+        /// The wake test build's cycle log only (memory, then the device file; never sent): when the first counted word
+        /// began, ms after the window opened (150 ms after the cue ended); nil when nothing counted.
+        let afterOpenMs: Int?
+        /// The last result with words that did not count because it began inside the overlap (too soon after the cue),
+        /// as Vosk gave it; empty when none. For the cycle log only.
+        let early: String
     }
 
     enum LoadError: Error {
@@ -66,6 +72,8 @@ final class VoskStages {
     // Callbacks, posted to the main thread.
     var onWake: ((WakeReport) -> Void)?
     var onSpeech: (() -> Void)?
+    /// Stage 2 gave a partial of `[unk]` only (noise): reported once per stage 2, for the counters and the cycle log.
+    var onUnkOnly: (() -> Void)?
     var onCommand: ((CommandReport) -> Void)?
     var onCommandEnded: (() -> Void)?
     var onPlayCue: (() -> Void)?
@@ -93,12 +101,15 @@ final class VoskStages {
     private var stageStartGlobal: Int64 = 0
     private var clockAtStart: Int64 = 0
     private var speechReported = false
+    private var unkReported = false
 
     // Stage 3.
     private var sequence = ConfirmSequence(echoGuardMs: 0, cueGuardMs: 0, listenMs: 0, cueMaxMs: 0)
     private var confirmFed: Int64 = 0
     private var windowStartSeconds = -1.0
     private var windowOpened = false
+    /// The cycle log's "too soon after the cue" text of the current yes/no stage (memory only).
+    private var early = ""
 
     /// Samples received since the session started (the audio clock), read on `queue`.
     private(set) var samplesReceived: Int64 = 0
@@ -200,6 +211,7 @@ final class VoskStages {
         stageStartGlobal = start
         clockAtStart = commandFed
         speechReported = false
+        unkReported = false
         mode = .command
         let replay = ring.samples(from: start)
         if !replay.isEmpty { feedCommand(replay) }
@@ -215,7 +227,11 @@ final class VoskStages {
     /// The yes/no stage after a question spoken to its end.
     func beginConfirm(echoGuardMs: Int, cueGuardMs: Int, listenMs: Int, cueMaxMs: Int) {
         guard let confirmRecognizer else {
-            post { $0.onConfirm?(ConfirmReport(counted: false, rawText: "", lowestConfidence: nil, opened: false)) }
+            post {
+                $0.onConfirm?(
+                    ConfirmReport(
+                        counted: false, rawText: "", lowestConfidence: nil, opened: false, afterOpenMs: nil, early: ""))
+            }
             return
         }
         vosk_recognizer_reset(confirmRecognizer)
@@ -224,6 +240,7 @@ final class VoskStages {
         sequence.begin(nowMs: audioMs)
         windowStartSeconds = -1
         windowOpened = false
+        early = ""
         mode = .confirm
     }
 
@@ -342,9 +359,19 @@ final class VoskStages {
             report(result)
         } else if state == 0, !speechReported, chunks % Self.partialEvery == 0 {
             let partial = VoskResults.partialText(String(cString: vosk_recognizer_partial_result(commandRecognizer)))
-            guard !partial.isEmpty else { return }
-            speechReported = true
-            post { $0.onSpeech?() }
+            // F2: only a word other than `[unk]` starts the command (noise neither starts its time limit nor skips the
+            // wake tone).
+            switch VoskResults.partialSpeech(partial) {
+            case .none:
+                return
+            case .unkOnly:
+                guard !unkReported else { return }
+                unkReported = true
+                post { $0.onUnkOnly?() }
+            case .words:
+                speechReported = true
+                post { $0.onSpeech?() }
+            }
         }
     }
 
@@ -381,12 +408,18 @@ final class VoskStages {
             let words = VoskResults.words(json)
             // Silence, noise only (`[unk]`), or leftover audio right at the opening (the overlap rule): it counts as
             // none and the window goes on for its remaining time.
-            guard Self.counts(words, windowStartSeconds: windowStartSeconds) else { return }
+            guard Self.counts(words, windowStartSeconds: windowStartSeconds) else {
+                noteEarly(words, json)
+                return
+            }
             finishConfirm(words: words, rawText: VoskResults.rawText(json))
         case .end:
             let json = String(cString: vosk_recognizer_final_result(confirmRecognizer))
             let words = VoskResults.words(json)
-            guard Self.counts(words, windowStartSeconds: windowStartSeconds) else { return finishNothing() }
+            guard Self.counts(words, windowStartSeconds: windowStartSeconds) else {
+                noteEarly(words, json)
+                return finishNothing()
+            }
             finishConfirm(words: words, rawText: VoskResults.rawText(json))
         }
     }
@@ -397,13 +430,21 @@ final class VoskStages {
         return ConfirmWindow.accepts(words, windowStartSeconds: windowStartSeconds)
     }
 
+    /// A result with words that the overlap rule dropped (the cycle log's "too soon after the cue").
+    private func noteEarly(_ words: [HeardWord], _ json: String) {
+        guard words.contains(where: { $0.word != VoskResults.unk }) else { return }
+        early = VoskResults.rawText(json)
+    }
+
     private func finishConfirm(words: [HeardWord], rawText: String) {
         sequence.finish()
         mode = .held
         if let confirmRecognizer { vosk_recognizer_reset(confirmRecognizer) }
+        let first = words.first { $0.word != VoskResults.unk }?.start
+        let afterOpen = first.map { max(0, Int((($0 - windowStartSeconds) * 1000).rounded())) }
         let report = ConfirmReport(
             counted: !rawText.isEmpty, rawText: rawText, lowestConfidence: words.map(\.conf).min(),
-            opened: windowOpened)
+            opened: windowOpened, afterOpenMs: windowStartSeconds >= 0 ? afterOpen : nil, early: early)
         post { $0.onConfirm?(report) }
     }
 
@@ -412,7 +453,8 @@ final class VoskStages {
         sequence.finish()
         mode = .held
         if let confirmRecognizer { vosk_recognizer_reset(confirmRecognizer) }
-        let report = ConfirmReport(counted: false, rawText: "", lowestConfidence: nil, opened: windowOpened)
+        let report = ConfirmReport(
+            counted: false, rawText: "", lowestConfidence: nil, opened: windowOpened, afterOpenMs: nil, early: early)
         post { $0.onConfirm?(report) }
     }
 

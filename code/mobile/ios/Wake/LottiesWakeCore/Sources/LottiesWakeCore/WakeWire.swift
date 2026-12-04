@@ -184,6 +184,8 @@ public struct StatusFacts: Equatable {
     public var resumeTries = 0
     /// The spotter's counters of the running session (N1), none with no session.
     public var diagnostic: SpotterDiagnostic?
+    /// Stage 2, decision and confirmation counters of the running session (F1), sent inside `diagnostic` as `cycles`.
+    public var cycleCounters: CycleCounters?
 
     public init() {}
 }
@@ -246,14 +248,14 @@ public enum WakeWire {
             "meters": facts.meters.map(meters) ?? NSNull(),
             "queue": queue,
             "resumeTries": NSNumber(value: facts.resumeTries),
-            "diagnostic": facts.diagnostic.map(diagnostic) ?? NSNull(),
+            "diagnostic": facts.diagnostic.map { diagnostic($0, cycles: facts.cycleCounters) } ?? NSNull(),
         ]
     }
 
     /// `WakeStatus.diagnostic` (N1): counters in ms and counts, the input level in whole dBFS (null: no audio in the
     /// last 5 s), the stall flag and the audio session mode. Numbers and codes only.
-    static func diagnostic(_ value: SpotterDiagnostic) -> Any {
-        [
+    static func diagnostic(_ value: SpotterDiagnostic, cycles: CycleCounters? = nil) -> Any {
+        var fields: [String: Any] = [
             "sessionMs": NSNumber(value: value.sessionMs),
             "spotterFedMs": NSNumber(value: value.spotterFedMs),
             "lastSpotFeedAtMs": orNull(value.lastSpotFeedAtMs.map { NSNumber(value: $0) }),
@@ -268,7 +270,12 @@ public enum WakeWire {
             "rejectedWakes": NSNumber(value: value.rejectedWakes),
             "stalled": value.stalled,
             "audioMode": value.audioMode.rawValue,
-        ] as [String: Any]
+        ]
+        // F1 (additive): codes and counts of stage 2, the core's decisions and the yes/no stage.
+        if let cycles {
+            fields["cycles"] = cycles.dictionary.mapValues { NSNumber(value: $0) }
+        }
+        return fields
     }
 
     static func wakeMoment(_ moment: WakeMoment) -> Any {

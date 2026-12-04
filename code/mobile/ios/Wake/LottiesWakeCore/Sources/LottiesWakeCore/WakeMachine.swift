@@ -155,6 +155,13 @@ public final class WakeMachine {
     public private(set) var rewakes = 0
     /// Tries to resume in the current interruption.
     public private(set) var resumeTries = 0
+    /// The stage 2, decision and confirmation counters of this session (F1).
+    public private(set) var counters = CycleCounters()
+    /// The wake cycle in progress (the wake test build's cycle log, WakeCycle.swift); never an effect.
+    public private(set) var recorder = CycleRecorder()
+    private var endedCycles: [WakeCycle] = []
+    /// The write in progress appends (`queued`) or removes (`removed`), with its code.
+    private var writeOutcome: (outcome: String, code: String)?
 
     private var wakeAt: Int64 = 0
     private var spokenAt: Int64 = 0
@@ -202,6 +209,8 @@ public final class WakeMachine {
 
     public func stop(now: Int64, reason: StopReason) -> [MachineEffect] {
         guard phase != .stopped else { return [] }
+        if reason == .coreProblem { counters.bump(.coreFailure) }
+        closeCycle(now, fallback: "stopped", code: reason.rawValue)
         currentId = nil
         stopReason = reason
         return enter(.stopped, now) + [.stop(reason)]
@@ -215,6 +224,14 @@ public final class WakeMachine {
         lastWake = moment
         spokenAt = moment.at
         rewakes = 0
+        closeCycle(now, fallback: "silent_return")
+        recorder.begin(
+            WakeCycle(
+                wakeAt: moment.at, heardAt: now, phrase: moment.phrase, confidence: moment.confidence,
+                partial: moment.partial, screenLocked: moment.screenLocked, listenOnly: listenOnly, night: night,
+                voice: voice))
+        counters.bump(.wakes)
+        counters.bump(.stage2Began)
         return [.beginCommand] + beginWake(now)
     }
 
@@ -227,11 +244,22 @@ public final class WakeMachine {
         return enter(.wakeHeard, now)
     }
 
-    /// Stage 2's partial answer holds something: the command started.
+    /// Stage 2's partial answer holds a word other than `[unk]` (F2, `VoskResults.partialSpeech`): the command started.
     public func speechStarted(now: Int64) -> [MachineEffect] {
         guard phase == .wakeHeard else { return [] }
         speechAt = now
+        counters.bump(.speechWords)
+        recorder.mark("speech", now: now)
+        recorder.update { $0.speech = PartialSpeech.words.rawValue }
         return enter(.command, now)
+    }
+
+    /// Stage 2 gave a partial of `[unk]` only (noise): it starts nothing (F2); counted and logged only.
+    public func unkHeard(now: Int64) {
+        guard phase == .wakeHeard || phase == .command else { return }
+        counters.bump(.partialUnkOnly)
+        recorder.mark("unk", now: now)
+        recorder.update { if $0.speech == PartialSpeech.none.rawValue { $0.speech = PartialSpeech.unkOnly.rawValue } }
     }
 
     /// Stage 2 gave a final answer with words. `decision`: ReWake's reading of it (with `rewakes`);
@@ -240,15 +268,35 @@ public final class WakeMachine {
         now: Int64, texts: [String], decision: ReWake.Decision, restartSpokenAt: Int64? = nil
     ) -> [MachineEffect] {
         guard phase == .wakeHeard || phase == .command else { return [] }
+        recorder.update { $0.heard = texts }
         switch decision {
         case .rewake(let candidate):
             rewakes += 1
+            counters.bump(.rewake)
+            counters.bump(.stage2Began)
+            recorder.mark("rewake", now: now)
+            recorder.update {
+                $0.rewakes += 1
+                $0.speech = PartialSpeech.none.rawValue
+            }
             spokenAt = restartSpokenAt ?? spokenAt
             return [.restartCommand(fromGlobal: candidate.restartGlobal)] + beginWake(now)
         case .nothingHeard:
+            counters.bump(.nothingHeard)
+            recorder.mark("result", now: now)
+            recorder.update { $0.result = "nothing" }
+            recorder.outcome("nothing_heard")
             return listen(now)
         case .command:
-            guard !texts.isEmpty, !listenOnly else { return listen(now) }
+            recorder.mark("result", now: now)
+            recorder.update { $0.result = texts.isEmpty ? "empty" : "text" }
+            counters.bump(texts.isEmpty ? .resultEmpty : .resultText)
+            guard !texts.isEmpty else { return listen(now) }
+            guard !listenOnly else {
+                counters.bump(.listenOnly)
+                recorder.outcome("listen_only")
+                return listen(now)
+            }
             let utterance = Utterance(id: newId().lowercased(), spokenAt: spokenAt, alternatives: texts)
             currentId = utterance.id
             deadline = now + Self.decideMs
@@ -259,6 +307,9 @@ public final class WakeMachine {
     /// Stage 2 ended with nothing (forced to end, or stopped).
     public func commandEnded(now: Int64) -> [MachineEffect] {
         guard phase == .wakeHeard || phase == .command else { return [] }
+        counters.bump(.resultEmpty)
+        recorder.mark("empty", now: now)
+        recorder.update { $0.result = "empty" }
         return listen(now)
     }
 
@@ -267,51 +318,108 @@ public final class WakeMachine {
     /// The core's answer for `id` (nil: a core error, an unreadable or unexpected answer).
     public func decided(now: Int64, id: String, decision: CoreDecision?) -> [MachineEffect] {
         guard phase == .waitingPage, currentId == id else { return [] }
-        guard let decision else { return refuse(now, settings.openApp) }
+        record(decision, now: now)
+        guard let decision else {
+            recorder.outcome("core_error", code: "unreadable")
+            return refuse(now, settings.openApp)
+        }
         switch decision {
         case .ignored:
+            recorder.outcome("ignored")
             return listen(now)
-        case .info(_, let speech):
-            guard allowed(speech, asking: false) else { return refuse(now, settings.openApp) }
+        case .info(let code, let speech):
+            guard allowed(speech, asking: false) else { return sentenceRefused(now, code) }
+            recorder.outcome("info", code: code)
             return respond(now, speech, toneBefore: nil, toneAfter: nil, next: .listen)
-        case .refused(_, let speech):
+        case .refused(let code, let speech):
+            recorder.outcome("refused", code: code)
             return refuse(now, allowed(speech, asking: false) ? speech : settings.openApp)
         case .control(let pause, let speech):
+            recorder.outcome("control", code: pause ? "pause" : "stop")
             let said = allowed(speech, asking: false) ? speech : nil
             return respond(now, said, toneBefore: nil, toneAfter: nil, next: pause ? .pause : .stop(.voice))
         case .append(_, let entry, let speech):
-            return write(now, speech, effect: .append(id: id, entry: entry))
+            let code = CycleDecision(decision).code ?? ""
+            return write(now, speech, effect: .append(id: id, entry: entry), outcome: ("queued", code))
         case .remove(_, let target, let speech):
+            let code = CycleDecision(decision).code ?? ""
             // Only `confirm` returns a removal (an undo is always asked first).
-            guard confirmed else { return refuse(now, settings.openApp) }
-            return write(now, speech, effect: .remove(id: id, target: target))
-        case .ask(_, let speech, let pending):
+            guard confirmed else {
+                recorder.outcome("core_error", code: "unexpected")
+                return refuse(now, settings.openApp)
+            }
+            return write(now, speech, effect: .remove(id: id, target: target), outcome: ("removed", code))
+        case .ask(let code, let speech, let pending):
             // One question per command; never after a "yes".
-            guard !confirmed else { return refuse(now, settings.openApp) }
+            guard !confirmed else {
+                recorder.outcome("core_error", code: "unexpected")
+                return refuse(now, settings.openApp)
+            }
             // A question nobody can hear is never asked (night, no offline voice): nothing is appended.
-            guard !night, voice else { return respond(now, nil, toneBefore: .refusal, toneAfter: nil, next: .listen) }
-            guard allowed(speech, asking: true) else { return refuse(now, settings.openApp) }
+            guard !night, voice else {
+                counters.bump(.questionUnheard)
+                recorder.update { $0.question = "unheard" }
+                recorder.outcome("question_unheard", code: night ? "night" : "no_voice")
+                return respond(now, nil, toneBefore: .refusal, toneAfter: nil, next: .listen)
+            }
+            guard allowed(speech, asking: true) else { return sentenceRefused(now, code) }
+            recorder.mark("question", now: now)
             return respond(now, speech, toneBefore: nil, toneAfter: nil, next: .confirm(id: id, pending: pending))
         }
     }
 
-    private func write(_ now: Int64, _ speech: String, effect: MachineEffect) -> [MachineEffect] {
+    /// The core's answer in the counters and the cycle (the first one, or the one after a "yes").
+    private func record(_ decision: CoreDecision?, now: Int64) {
+        let read = CycleDecision(decision)
+        let afterYes = confirmed
+        recorder.mark(afterYes ? "confirm_decided" : "decided", now: now)
+        recorder.update {
+            if afterYes { $0.confirmDecide = read } else { $0.decide = read }
+        }
+        switch decision {
+        case .none: counters.bump(.decideUnreadable)
+        case .some(.ignored): counters.bump(.decideIgnored)
+        case .some(.info): counters.bump(.decideInfo)
+        case .some(.refused): counters.bump(.decideRefused)
+        case .some(.control): counters.bump(.decideControl)
+        case .some(.append), .some(.remove): counters.bump(.decideWrite)
+        case .some(.ask): counters.bump(.decideAsk)
+        }
+    }
+
+    /// Native's own check refused the core's sentence: "open the app".
+    private func sentenceRefused(_ now: Int64, _ code: String) -> [MachineEffect] {
+        recorder.outcome("sentence_refused", code: code)
+        return refuse(now, settings.openApp)
+    }
+
+    private func write(
+        _ now: Int64, _ speech: String, effect: MachineEffect, outcome: (outcome: String, code: String)
+    ) -> [MachineEffect] {
         // The sentence is checked before anything is written: a write is never followed by silence about it.
-        guard allowed(speech, asking: false) else { return refuse(now, settings.openApp) }
+        guard allowed(speech, asking: false) else { return sentenceRefused(now, outcome.code) }
         writeSpeech = speech
+        writeOutcome = outcome
         deadline = now + Self.writeMs
+        recorder.mark("write", now: now)
         return [effect] + enter(.writing, now)
     }
 
     /// The queue change for `id` went `result`.
     public func applied(now: Int64, id: String, result: ApplyResult) -> [MachineEffect] {
         guard phase == .writing, currentId == id else { return [] }
+        recorder.mark("written", now: now)
         switch result {
         case .done:
+            counters.bump(.queued)
+            recorder.outcome(writeOutcome?.outcome ?? "queued", code: writeOutcome?.code)
             return respond(now, writeSpeech, toneBefore: nil, toneAfter: .success, next: .listen)
         case .drained:
+            recorder.outcome("drained", code: writeOutcome?.code)
             return refuse(now, settings.checkInApp)
         case .failed:
+            counters.bump(.writeFailed)
+            recorder.outcome("write_failed", code: writeOutcome?.code)
             return refuse(now, settings.openApp)
         }
     }
@@ -322,11 +430,19 @@ public final class WakeMachine {
     /// yes/no stage (nothing can be confirmed unheard): the refusal tone, nothing appended.
     public func speakingDone(now: Int64, spoke: Bool) -> [MachineEffect] {
         guard phase == .answering else { return [] }
+        recorder.mark(spoke ? "said" : "not_said", now: now)
         switch after {
         case .listen:
             return listen(now)
         case .confirm:
-            guard spoke else { return respond(now, nil, toneBefore: .refusal, toneAfter: nil, next: .listen) }
+            guard spoke else {
+                counters.bump(.questionCut)
+                recorder.update { $0.question = "cut" }
+                recorder.outcome("question_cut")
+                return respond(now, nil, toneBefore: .refusal, toneAfter: nil, next: .listen)
+            }
+            counters.bump(.questionSpoken)
+            recorder.update { $0.question = "spoken" }
             confirmAt = now
             return [.beginConfirm] + enter(.confirming, now)
         case .pause:
@@ -340,12 +456,54 @@ public final class WakeMachine {
     /// the core plans again on the files as they are now (`confirm`).
     public func confirmHeard(now: Int64, answer: ConfirmAnswer) -> [MachineEffect] {
         guard phase == .confirming, case .confirm(let id, let pending) = after else { return [] }
-        guard answer == .yes else { return refuse(now, settings.notConfirmed) }
+        switch answer {
+        case .yes: counters.bump(.answerYes)
+        case .no: counters.bump(.answerNo)
+        case .nothing: counters.bump(.answerNone)
+        }
+        recorder.mark("answer_read", now: now)
+        recorder.update {
+            var heard = $0.answer
+                ?? CycleAnswer(text: "", reading: nil, afterOpenMs: nil, early: nil, windowOpened: false)
+            heard.reading = answer.rawValue
+            $0.answer = heard
+        }
+        guard answer == .yes else {
+            counters.bump(.notConfirmed)
+            recorder.outcome("not_confirmed", code: answer.rawValue)
+            return refuse(now, settings.notConfirmed)
+        }
         currentId = id
         confirmed = true
         deadline = now + Self.decideMs
         after = .listen
         return [.mute, .confirm(id: id, pending: pending)] + enter(.waitingPage, now)
+    }
+
+    /// The "answer now" cue was played back (`played`), or could not be played.
+    public func cuePlayed(now: Int64, played: Bool) {
+        guard phase == .confirming else { return }
+        counters.bump(played ? .cuePlayed : .cueFailed)
+        recorder.mark(played ? "cue" : "cue_failed", now: now)
+        recorder.update { $0.cue = played ? "played" : "failed" }
+    }
+
+    /// What the yes/no recogniser heard, before the core reads it (the cycle log only; `confirmHeard` follows).
+    public func answerHeard(now: Int64, text: String, afterOpenMs: Int?, early: String, windowOpened: Bool) {
+        guard phase == .confirming else { return }
+        recorder.mark("answer", now: now)
+        recorder.update {
+            $0.answer = CycleAnswer(
+                text: text, reading: nil, afterOpenMs: afterOpenMs, early: early.isEmpty ? nil : early,
+                windowOpened: windowOpened)
+        }
+    }
+
+    /// The cycles that ended since the last call (the service saves them on the phone). Never an effect.
+    public func takeEndedCycles() -> [WakeCycle] {
+        let ended = endedCycles
+        endedCycles = []
+        return ended
     }
 
     /// The longest the yes/no stage may take before it counts as none: the sequence (echo guard, cue, its guard, the
@@ -370,13 +528,17 @@ public final class WakeMachine {
             return commandTick(now)
         case .waitingPage:
             guard now >= deadline else { return [] }
+            counters.bump(.coreTimeout)
+            recorder.outcome("core_timeout")
             return refuse(now, settings.openApp)
         case .writing:
             // It may have been written: "check in the app".
             guard now >= deadline else { return [] }
+            recorder.outcome("write_timeout", code: writeOutcome?.code)
             return refuse(now, settings.checkInApp)
         case .confirming:
             guard now - confirmAt > confirmTimeoutMs else { return [] }
+            recorder.mark("confirm_timeout", now: now)
             return confirmHeard(now: now, answer: .nothing)
         case .answering:
             guard now - since > Self.answerMaxMs else { return [] }
@@ -400,6 +562,9 @@ public final class WakeMachine {
         // Nothing yet: the wake tone, then the window after it (stage 2 keeps listening).
         toneAt = now
         soundSinceSpot = true
+        counters.bump(.wakeTone)
+        recorder.mark("tone", now: now)
+        recorder.update { $0.tone = true }
         return [.playTone(.wake), .stateChanged]
     }
 
@@ -426,6 +591,7 @@ public final class WakeMachine {
     public func pause(now: Int64) -> [MachineEffect] {
         guard isRunning else { return [] }
         if phase == .paused && pauseReason == .user { return [] }
+        closeCycle(now, fallback: "paused")
         currentId = nil
         after = .listen
         acquiring = false
@@ -450,6 +616,8 @@ public final class WakeMachine {
     /// A call, Siri, an alarm or another app took the audio: everything in progress is dropped (nothing appended).
     public func interrupted(now: Int64) -> [MachineEffect] {
         guard isRunning, phase != .starting, phase != .paused else { return [] }
+        if recorder.isOpen { counters.bump(.interrupted) }
+        closeCycle(now, fallback: "interrupted")
         currentId = nil
         after = .listen
         pauseReason = .interrupted
@@ -512,8 +680,11 @@ public final class WakeMachine {
     }
 
     private func listen(_ now: Int64) -> [MachineEffect] {
+        if recorder.isOpen, recorder.current?.outcome.isEmpty == true { counters.bump(.silentReturn) }
+        closeCycle(now, fallback: "silent_return")
         currentId = nil
         writeSpeech = nil
+        writeOutcome = nil
         toneAt = nil
         speechAt = nil
         endAskedAt = nil
@@ -522,6 +693,11 @@ public final class WakeMachine {
         let echo = soundSinceSpot
         soundSinceSpot = false
         return [.spot(echoGuard: echo)] + enter(.listening, now)
+    }
+
+    /// Ends the cycle in progress (if any) into the list `takeEndedCycles` hands out.
+    private func closeCycle(_ now: Int64, fallback: String, code: String? = nil) {
+        if let cycle = recorder.end(now: now, fallback: fallback, code: code) { endedCycles.append(cycle) }
     }
 
     private func enter(_ next: Phase, _ now: Int64, keepPause: Bool = false) -> [MachineEffect] {

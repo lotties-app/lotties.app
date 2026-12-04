@@ -9,7 +9,8 @@ import WebKit
 /// `WakeErrorCode` and ": ". Events go to the page as `window` `CustomEvent('lotties:wake', {detail})`, sent with
 /// `callAsyncJavaScript(_:arguments:in:in:)` (no string building): `{type: 'state', status}` and
 /// `{type: 'queue', accountKey, count}`; the page drops other accounts' statuses itself. No reply or event holds
-/// recognised text or a sentence.
+/// recognised text or a sentence, except `wakeCycles`: the wake test build's cycle log (design 51 17.11, owner decision
+/// 2026-12-04), read only when the person opens the wake report, never in an event.
 public final class LottiesWakeBridge {
     public static let shared = LottiesWakeBridge()
 
@@ -88,7 +89,11 @@ public final class LottiesWakeBridge {
         case "wakeClearLastStop":
             service.clearLastStop()
             return ("ok", nil)
-        case "wakeWriteSnapshot", "wakeReadQueue", "wakeAckQueue", "wakeClearAccount", "wakeClearOthers":
+        case "wakeClearCycles":
+            let files = service.files
+            await onFiles { files.deleteAllCycles() }
+            return ("ok", nil)
+        case "wakeWriteSnapshot", "wakeReadQueue", "wakeAckQueue", "wakeClearAccount", "wakeClearOthers", "wakeCycles":
             guard let accountKey = body["accountKey"] as? String, AccountKey.isValid(accountKey) else {
                 return Self.refuse("invalid", "accountKey")
             }
@@ -137,6 +142,11 @@ public final class LottiesWakeBridge {
             }
             service.queueChanged(accountKey, count: 0)
             return ("ok", nil)
+        case "wakeCycles":
+            let text = await withCheckedContinuation { (continuation: CheckedContinuation<String, Never>) in
+                service.cycles(accountKey: accountKey) { continuation.resume(returning: $0) }
+            }
+            return (text, nil)
         case "wakeClearOthers":
             service.stopOthers(than: accountKey)
             await onFiles {
