@@ -104,6 +104,14 @@
       "material": false,
       "date": "2026-11-29",
       "textDigest": "e16dbdacf2ad1e6842d64c6bd70f48f655e06c348c5cb5cbee29345ebb4d4978"
+    },
+    {
+      "version": "2026-12-01.1",
+      "terms": "1",
+      "privacyPolicy": "22",
+      "material": false,
+      "date": "2026-12-01",
+      "textDigest": "e1c4a27ee6a0bf8239705a02b2c5e44875d62bbb8d1778317079e5d03fdcda1d"
     }
   ]
 }

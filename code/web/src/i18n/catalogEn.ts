@@ -53,8 +53,11 @@ export type Catalog = typeof import('./locales/en/account.json') &
   typeof import('./locales/en/ui.json') &
   typeof import('./locales/en/units.json') &
   typeof import('./locales/en/vaccines.json') &
+  typeof import('./locales/en/voiceCheck.json') &
   typeof import('./locales/en/voiceCommands.json') &
+  typeof import('./locales/en/voiceCheckSettings.json') &
   typeof import('./locales/en/voiceLab.json') &
+  typeof import('./locales/en/wakeCore.json') &
   typeof import('./locales/en/wakeLab.json') &
   typeof import('./locales/en/wakeWord.json');
 

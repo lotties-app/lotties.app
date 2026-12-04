@@ -113,7 +113,25 @@ export type TierReason =
   /** Worded as a statement that could be a question asked by intonation (no "?" from the recogniser). */
   | 'may_be_question'
   /** The same entry (no conflicting value) was created for this baby a moment ago, by anyone (a repeat). */
-  | 'duplicate';
+  | 'duplicate'
+  /**
+   * The person's policy "ask before every write" (design 51 section 17, D6; `WakeSettings.confirmEveryWrite`, default
+   * on): every plan that writes asks. Only at speak time: the iOS queue's drain never adds it (wakeQueue.ts).
+   */
+  | 'always_ask';
+
+/** Every tier reason, in the order `wakeTier` lists them (readers of stored reasons check against it). */
+export const TIER_REASONS: readonly TierReason[] = [
+  'undo',
+  'others_entry',
+  'large_bottle',
+  'small_bottle',
+  'amounts_disagree',
+  'noisy',
+  'may_be_question',
+  'duplicate',
+  'always_ask',
+];
 
 /**
  * `none`: the plan writes nothing (a question, a refusal): the answer is said at once. `A`: written at once, then said,
@@ -130,6 +148,8 @@ export interface TierSignals {
   statement?: boolean;
   /** Ask when anyone created a like entry a moment ago (`recentTwin`; the wake mode only). */
   checkTwins?: boolean;
+  /** The policy "ask before every write" (D6): true makes every write tier B (`always_ask`). */
+  confirmEveryWrite?: boolean;
 }
 
 const isOthers = (context: Pick<HandsFreeContext, 'baby'>, stored: BabyEvent | undefined) =>
@@ -141,6 +161,7 @@ const isOthers = (context: Pick<HandsFreeContext, 'baby'>, stored: BabyEvent | u
  * The tier of a plan (design 51 section 4.3, owner answer Q3), from the plan and the entries it touches: tier B for the
  * undo, any stop, pause or resume of an entry another origin or person made, a bottle above 300 ml, of 20 ml or less,
  * or one whose n-best list disagrees on the amount, and anything that writes after a wake in the noisy state; every other write is tier A.
+ * With the policy "ask before every write" (`confirmEveryWrite`, design 51 D6) every write is tier B (`always_ask`).
  * Session controls are not plans: they are said and done at once.
  */
 export function wakeTier(
@@ -170,6 +191,7 @@ export function wakeTier(
   if (signals.noisy) reasons.add('noisy');
   if (signals.statement) reasons.add('may_be_question');
   if (signals.checkTwins && recentTwin(plan, context)) reasons.add('duplicate');
+  if (signals.confirmEveryWrite) reasons.add('always_ask');
   return reasons.size === 0 ? { tier: 'A' } : { tier: 'B', reasons: [...reasons] };
 }
 
@@ -211,9 +233,9 @@ export function recentTwin(
 ): BabyEvent | null {
   for (const write of plan.writes) {
     if (write.op !== 'create') continue;
-    const window = TWIN_WINDOW_MS[write.undoable ?? 'other'];
+    const windowMs = TWIN_WINDOW_MS[write.undoable ?? 'other'];
     const at = Date.parse(write.startedAt);
-    const near = (iso: string) => Math.abs(Date.parse(iso) - at) <= window;
+    const near = (iso: string) => Math.abs(Date.parse(iso) - at) <= windowMs;
     const values = entryValues(write.payload);
     const twin = context.events.find((event) => {
       if (event.deletedAt !== null || event.typeId !== write.typeId) return false;

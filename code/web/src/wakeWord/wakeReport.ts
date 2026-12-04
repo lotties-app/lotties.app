@@ -2,6 +2,13 @@ import type { WakeLanguage } from '../handsFree/wakeConfig';
 import type { UnitSystem } from '../units/system';
 import type { WakeLastStop, WakeStatus } from '../platform/wakeWordTypes';
 import {
+  countersText,
+  cycleJson,
+  cycleLines,
+  cyclesHoldText,
+  type WakeCycleLog,
+} from './wakeCycles';
+import {
   recognisedSomething,
   stepOutcome,
   stepRunning,
@@ -26,15 +33,23 @@ import type { Soak, SoakBattery, SoakSession } from './wakeSoak';
  * parser would have done) and the soak counters. Recognised text only for guided steps (and false wakes during a guided
  * test), and only while the tester's switch was on. Never audio, an account, a member, a baby, a session id or the
  * device's name. The technical file is in English, as the iPhone prototype's; the screens around it are translated.
+ *
+ * On the iPhone wake test build (design 51 17.11) the same report also carries the cycle log native keeps: after each
+ * wake, the phase trail, the tone, stage 2's text and n-best, the core's decision, the question, the answer heard and
+ * the outcome, with the session's last saved counters. That text was heard near the phone: the preview warns.
  */
 
 export const REPORT_FORMAT = 'lotties-wake-guided';
 export const REPORT_VERSION = 1;
 
+export type ReportPlatform = 'android' | 'ios';
+
 export interface ReportDevice {
   /** The phone model as the WebView's user agent gives it (may be reduced to a placeholder); null when absent. */
   model: string | null;
   android: string | null;
+  /** The iOS version of an iPhone's WebView ("18.2"); absent or null elsewhere. */
+  ios?: string | null;
 }
 
 export interface ReportInput {
@@ -47,18 +62,29 @@ export interface ReportInput {
   generatedAt: number;
   build: { version: string; commit: string };
   device: ReportDevice;
+  /** Where the report is made (the header and `meta.platform`); Android when absent. */
+  platform?: ReportPlatform;
+  /** The iPhone wake test build's cycle log (wakeCycles.ts); absent on Android. */
+  cycles?: WakeCycleLog | null;
 }
 
 export interface WakeReport {
   /** The summary, then the JSON block. */
   text: string;
   json: string;
-  /** Recognised text of a guided step is in it (the preview warns). */
+  /** Recognised text of a guided step, or of the cycle log, is in it (the preview warns). */
   holdsText: boolean;
 }
 
-/** The phone model and Android version from a user agent ("Linux; Android 14; Pixel 7 Build/..."). */
+/**
+ * The phone model and Android version from a user agent ("Linux; Android 14; Pixel 7 Build/..."), or, on an iPhone
+ * ("iPhone; CPU iPhone OS 18_2 like Mac OS X"), the iOS version (the model is not in it).
+ */
 export function deviceFromUserAgent(userAgent: string): ReportDevice {
+  const iphone = /\((iPhone|iPad|iPod);[^)]*?OS (\d+(?:_\d+)*)/.exec(userAgent);
+  if (iphone) {
+    return { model: iphone[1], android: null, ios: iphone[2].replace(/_/g, '.') };
+  }
   const android = /Android (\d+(?:\.\d+)*)/.exec(userAgent)?.[1] ?? null;
   const model =
     /Android [^;)]*;\s*([^;)]+?)(?:\s+Build\/[^;)]*)?(?:;|\))/.exec(userAgent)?.[1] ?? null;
@@ -418,6 +444,31 @@ export function stateCodes(status: WakeStatus | null, lastStop: WakeLastStop | n
         }, speech ${status.speech}, listen only ${status.listenOnly ? 'yes' : 'no'}, night ${status.night ? 'yes' : 'no'}`
       : 'state unknown',
   ];
+  const diagnostic = status?.diagnostic;
+  if (diagnostic) {
+    // iOS counters (N1): numbers and codes only.
+    const db = (value: number | null) => (value === null ? 'none' : `${value} dBFS`);
+    codes.push(
+      `recogniser fed ${diagnostic.spotterFedMs} ms of ${diagnostic.audioFedMs} ms audio, armed ${diagnostic.spotArms}, last feed ${
+        diagnostic.lastSpotFeedAtMs === null
+          ? 'none'
+          : `${diagnostic.lastSpotFeedAtMs} ms into the session`
+      }, session ${diagnostic.sessionMs} ms, stalled ${diagnostic.stalled ? 'yes' : 'no'}, audio mode ${diagnostic.audioMode ?? '?'}`,
+      `recogniser input (last 5 s) peak ${db(diagnostic.inputPeakDb)}, rms ${db(diagnostic.inputRmsDb)}, silent chunks ${diagnostic.silentChunks} of ${diagnostic.audioChunks}, results partial ${diagnostic.spotterPartials} final ${diagnostic.spotterFinals}, rejected wakes ${diagnostic.rejectedWakes}`,
+    );
+  }
+  if (diagnostic?.cycles) {
+    // F1 (iOS): stage 2, the core's decisions and the yes/no stage of the running session, counts only.
+    codes.push(`session counters: ${countersText(diagnostic.cycles)}`);
+  }
+  const wake = status?.lastWake;
+  if (wake) {
+    codes.push(
+      `last wake ${isoTime(wake.at)} ${wake.phrase} ${conf(wake.confidence)} ${
+        wake.partial ? 'partial' : 'final'
+      }, ${wake.screenLocked === null ? 'lock unknown' : wake.screenLocked ? 'locked' : 'unlocked'}`,
+    );
+  }
   if (status && status.missingWords.length > 0) {
     codes.push(`words missing from the model: ${status.missingWords.join(' ')}`);
   }
@@ -432,13 +483,17 @@ export function stateCodes(status: WakeStatus | null, lastStop: WakeLastStop | n
 }
 
 export function buildReport(input: ReportInput): WakeReport {
-  const holdsText = input.runs.some((run) => run.holdsText);
+  const platform = input.platform ?? 'android';
+  const ios = platform === 'ios';
+  const cycles = input.cycles ?? null;
+  const cyclesText = cycles !== null && cyclesHoldText(cycles);
+  const holdsText = input.runs.some((run) => run.holdsText) || cyclesText;
   const codes = stateCodes(input.status, input.lastStop);
   const generated = isoTime(input.generatedAt);
   const meta = {
-    platform: 'android',
+    platform,
     device: input.device.model ?? '?',
-    android: input.device.android ?? '?',
+    ...(ios ? { ios: input.device.ios ?? '?' } : { android: input.device.android ?? '?' }),
     app: input.build.version,
     build: input.build.commit || '?',
     language: input.language ?? '?',
@@ -452,20 +507,29 @@ export function buildReport(input: ReportInput): WakeReport {
     codes,
     runs: input.runs.map(runJson),
     soak: soakJson(input.soak),
+    cycleLog: cycleJson(cycles),
   });
   const lines = [
-    'Lotties wake word report (Android)',
+    `Lotties wake word report (${ios ? 'iPhone' : 'Android'})`,
     `generated ${generated}`,
-    `device ${meta.device} Android ${meta.android} (as the WebView reports it)`,
+    ios
+      ? `device ${meta.device} iOS ${input.device.ios ?? '?'} (as the WebView reports it)`
+      : `device ${meta.device} Android ${input.device.android ?? '?'} (as the WebView reports it)`,
     `app ${meta.app} build ${meta.build}`,
     `language ${meta.language}, units ${meta.units}`,
     ...codes,
   ];
-  if (holdsText) {
+  if (input.runs.some((run) => run.holdsText)) {
     lines.push(
       'NOTE: this report includes text recognised during guided test steps (the tester turned it on); anyone speaking nearby may be in it.',
     );
   }
+  if (cyclesText) {
+    lines.push(
+      'NOTE: this report includes what the recognisers heard after each wake (wake test build only); anyone speaking nearby may be in it.',
+    );
+  }
+  if (cycles !== null) lines.push('', ...cycleLines(cycles));
   lines.push('', ...guidedLines(input.runs), '', ...soakLines(input.soak), '');
   lines.push(`---- JSON (${REPORT_FORMAT} ${REPORT_VERSION}) ----`, json);
   return { text: lines.join('\n'), json, holdsText };

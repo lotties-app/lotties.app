@@ -27,9 +27,11 @@ const HANDS_FREE_SAFETY = [
 /** The hands-free tab: only in the phone app of a build with it (the inline flag keeps others free of it). */
 const handsFreeHere = () => import.meta.env.VITE_VOICE_LAB === 'true' && isNativeApp();
 
-/** The wake word tab: only in the Android app of a build with VITE_WAKE_WORD (docs/design/51-wake-word.md). */
+/** The wake word tab: only in the Android or iPhone app of a build with VITE_WAKE_WORD (docs/design/51-wake-word.md). */
 const wakeHere = () =>
-  import.meta.env.VITE_WAKE_WORD === 'true' && isNativeApp() && nativePlatform() === 'android';
+  import.meta.env.VITE_WAKE_WORD === 'true' &&
+  isNativeApp() &&
+  (nativePlatform() === 'android' || nativePlatform() === 'ios');
 
 /** The wake word mode's own notes: it listens all the time, some commands ask "yes", anyone is heard. */
 const WAKE_SAFETY = [

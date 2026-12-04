@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useApiClient } from '../api/ApiClientContext';
 import { CONSENT_REQUIRED_EVENT } from '../api/apiClient';
 import { ApiError } from '../api/ApiError';
@@ -27,6 +35,7 @@ import {
   type ConsentApi,
   type ConsentStatus,
 } from './ConsentContext';
+import { publishConsentStatus } from './consentStatusStore';
 import {
   loadAcceptedConsent,
   loadPendingOptionalConsents,
@@ -51,7 +60,11 @@ import {
  */
 export function ConsentProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, accountId } = useAuth();
-  if (!isAuthenticated || !accountId) {
+  const signedIn = isAuthenticated && !!accountId;
+  useLayoutEffect(() => {
+    if (!signedIn) publishConsentStatus('signed-out');
+  }, [signedIn]);
+  if (!signedIn) {
     return <ConsentContext value={SIGNED_OUT_CONSENT}>{children}</ConsentContext>;
   }
   return (
@@ -95,6 +108,8 @@ function AccountConsent({ accountId, children }: { accountId: string; children: 
     return initialStanding();
   });
   const [seen, setSeen] = useState(loadSeenConsentVersion);
+  // Outside React too (consentStatusStore.ts): current before any timer of this commit runs.
+  useLayoutEffect(() => publishConsentStatus(standing.status), [standing.status]);
 
   const adopt = useCallback((view: ConsentsView) => {
     if (view.requiresAcceptance || !view.core?.capacity) {

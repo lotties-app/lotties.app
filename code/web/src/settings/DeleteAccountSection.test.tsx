@@ -6,6 +6,7 @@ import { fakeApi, httpError, testDatabase } from '../test/fakeApi';
 import { fakeAuth } from '../test/fakeAuth';
 import { renderWithDb, settleSync } from '../test/renderApp';
 import { DeleteAccountSection } from './DeleteAccountSection';
+import { readStoredVoiceCheck, writeStoredVoiceCheck } from './voiceCheckStorage';
 
 /* Settings > Account and data: preview of what is deleted, the confirmation and the finish step. */
 
@@ -91,6 +92,29 @@ describe('delete account in settings', () => {
     await waitFor(() => expect(auth.logout).toHaveBeenCalled());
   });
 
+  it('clears the voice check results when the deletion ends in Finish (design 51 17.10)', async () => {
+    writeStoredVoiceCheck('{"rows":[],"missed":[]}');
+    const auth = fakeAuth();
+    renderSection(
+      (path, method) =>
+        method === 'DELETE' && path === '/api/v1/me'
+          ? { identityRemoved: true }
+          : path === '/api/v1/me/deletion-preview'
+            ? preview()
+            : undefined,
+      auth,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete my account…' }));
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'I understand that this is permanent.' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    expect(await screen.findByText('Account deleted')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    await waitFor(() => expect(auth.logout).toHaveBeenCalled());
+    expect(readStoredVoiceCheck()).toBeNull();
+  });
+
   it.each([
     [true, /sign-in account at our sign-in server \(name, email and password\) is deleted too/],
     [false, /This server does not delete your sign-in account/],
@@ -168,9 +192,7 @@ describe('delete account in settings', () => {
         name: "Also delete these babies' records in my own database",
       });
       expect((wipe as HTMLInputElement).checked).toBe(false);
-      expect(
-        screen.getByText(/The records of these babies are in your own database/),
-      ).toBeTruthy();
+      expect(screen.getByText(/The records of these babies are in your own database/)).toBeTruthy();
       if (tick) fireEvent.click(wipe);
       fireEvent.click(
         screen.getByRole('checkbox', { name: 'I understand that this is permanent.' }),
@@ -205,9 +227,7 @@ describe('delete account in settings', () => {
         name: "Also delete these babies' records in my own database",
       }),
     );
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'I understand that this is permanent.' }),
-    );
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I understand that this is permanent.' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
 
     expect(await screen.findByText('Account deleted')).toBeTruthy();

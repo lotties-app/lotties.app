@@ -18,14 +18,14 @@
       "alexa": "Works on Alexa devices and the Alexa app once the Lotties skill is available to you and you link your Lotties account in the Alexa app. The night panel needs an Echo with a screen.",
       "android": "Android only, in the Lotties app: connect voice first in Settings, Voice assistants. Touch and hold the Lotties icon to see these shortcuts, or add one to your home screen. Saying “Hey Google, open wet diaper in Lotties” depends on Google and is not confirmed to work; on phones where Gemini replaced Google Assistant it may not work at all.",
       "handsfree": "Experimental, in the iPhone and Android apps only: turn it on in Settings, Experimental, Hands-free. Speech is recognised on the phone and it works offline. Not yet tried on real phones: Lotties can mishear you, so check what it shows.",
-      "wake": "Experimental, in the Android app only, in versions that have it: turn it on in Settings, Experimental, Hands-free, Listen for “Lotties”. It listens all the time while it is on, screen locked included, and works offline. Not yet tried on real phones: Lotties can mishear you, so check what it logged."
+      "wake": "Experimental, in the Android app and the iPhone app, in versions that have it: turn it on in Settings, Experimental, Hands-free, Listen for “Lotties”. It listens all the time while it is on, screen locked included, and works offline. Not yet tried on real phones (on the iPhone, not yet run at all): Lotties can mishear you, so check what it logged."
     },
     "start": {
       "siri": "Say “Hey Siri” (or hold the side button), then the phrase. Siri asks for numbers, such as ml, minutes or a temperature, after the phrase.",
       "alexa": "Say “Alexa, open lotties” and then the phrase, or all at once: “Alexa, tell lotties the baby fell asleep”.",
       "android": "Tap a shortcut. When it needs a choice (amount, activity, question), Lotties shows a list, then shows the answer and reads it aloud. Started from Google Assistant, a log asks you to confirm with one tap.",
       "handsfree": "On Now, tap Hands-free, then Tap to speak and say one thing. It logs at once for the baby on screen and shows what it did, with Undo. Nothing is spoken back.",
-      "wake": "Say “Lotties”, then the command, in one breath or after the tone. The phone answers with a short sentence (or a tone at night). In English, if someone at home is called Lottie, do not turn it on."
+      "wake": "Say “Lotties”, then the command, in one breath or after the tone. The phone answers with a short sentence (or a tone at night). On the iPhone, after a question wait for the beep, then answer. In English, if someone at home is called Lottie, do not turn it on."
     },
     "labels": {
       "say": "Say",
@@ -55,9 +55,9 @@
       "handsFreeOffline": "It works offline: what it logs is saved on the phone and synced later, marked “Added by Hands-free”.",
       "handsFreeExperimental": "Experimental and not yet tried on real phones: check what it shows after each command.",
       "handsFreeStrict": "Say only the command, as written here. A sentence with other words (a name, a story, a medicine), a description such as “she is sleeping”, a comment such as “a lot” or “today”, an order such as “change the diaper”, a bare “stop” or “done”, or a sentence that could be a question asked without its question mark (“she fell asleep”, “woke up”, “she pooped”, “done nursing”) logs nothing, and the screen says what to say instead.",
-      "wakeAlways": "While it is on, the microphone listens all the time, screen locked included, and a notification shows it. Stop it in the app, in the notification or by voice.",
+      "wakeAlways": "While it is on, the microphone listens all the time, screen locked included: Android shows a notification, the iPhone its microphone indicator. Stop it in the app or by voice (on Android, also in the notification).",
       "wakeAnyone": "Anyone near the phone, and the TV, can give a command: entries are marked “Added by Hands-free”.",
-      "wakeYes": "Undo, a timer someone else started, an unusual amount, an entry like one logged by anyone in the last 2 minutes, a sentence that could also be a question (“she woke up”: speech recognition writes no question mark), or a command heard in a noisy room is logged only after you say “yes”.",
+      "wakeYes": "With “Ask before logging” on (the default), every command is logged only after you say “yes”. With it off, undo, a timer someone else started, an unusual amount, an entry like one logged by anyone in the last 2 minutes, a sentence that could also be a question (“she woke up”: speech recognition writes no question mark), or a command heard in a noisy room is logged only after you say “yes”.",
       "wakeSpoken": "Answers are spoken, short, in the language you chose for the listening, and never say the baby's name. What the phone heard is not saved or sent.",
       "wakeExperimental": "Experimental and not yet tried on real phones: check what it logged."
     },
@@ -145,8 +145,8 @@
       "wakeNursingStop": "“Lotties, stop nursing”",
       "wakePause": "“Lotties, pause nursing”, “Lotties, pause sleep”",
       "wakeResume": "“Lotties, resume nursing”, “Lotties, resume sleep”",
-      "wakeSleepStart": "“Lotties, log that she fell asleep”, “Lotties, fell asleep” (this one asks for a yes first)",
-      "wakeSleepEnd": "“Lotties, log that she woke up”, “Lotties, woke up” (this one asks for a yes first)",
+      "wakeSleepStart": "“Lotties, log that she fell asleep”; “Lotties, fell asleep”, “Lotties, she just fell asleep” (each of these asks for a yes first)",
+      "wakeSleepEnd": "“Lotties, log that she woke up”; “Lotties, woke up”, “Lotties, she just woke up” (each of these asks for a yes first)",
       "wakeDiaper": "“Lotties, wet diaper”, “Lotties, dirty diaper”",
       "wakeLastFeed": "“Lotties, when was the last feed”",
       "wakeMilkToday": "“Lotties, how much milk today”",
@@ -433,11 +433,11 @@
         "answer": "Breastfeed resumed."
       },
       "wakeSleepStart": {
-        "does": "Starts a sleep timer (a nap or the night, as the app decides). Said as a statement, which could also be a question (“fell asleep”, “she fell asleep”), it asks for a “yes” first: speech recognition writes no question mark.",
+        "does": "Starts a sleep timer (a nap or the night, as the app decides). Said as a statement, which could also be a question (“fell asleep”, “she fell asleep”, “she just fell asleep”), it asks for a “yes” first: speech recognition writes no question mark.",
         "answer": "Nap started."
       },
       "wakeSleepEnd": {
-        "does": "Stops the sleep that is running and logs the wake-up. Said as a statement (“woke up”, “she woke up”), or for a sleep someone else started, it asks for a “yes” first.",
+        "does": "Stops the sleep that is running and logs the wake-up. Said as a statement (“woke up”, “she woke up”, “she just woke up”), or for a sleep someone else started, it asks for a “yes” first.",
         "answer": "Woke up, after 1 hour and 15 minutes of sleep."
       },
       "wakeDiaper": {

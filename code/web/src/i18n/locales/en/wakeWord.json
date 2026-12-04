@@ -3,6 +3,14 @@
     "settings": {
       "title": "Listen for “{{word}}” (experimental)",
       "description": "Say “{{word}}” and a command, screen locked included, without tapping. Android only.",
+      "descriptionIos": "Say “{{word}}” and a command, screen locked included, without tapping.",
+      "confirmEveryWrite": "Ask before logging",
+      "confirmEveryWriteOn": "The phone repeats what it understood and logs only after your “yes”.",
+      "confirmEveryWriteOnIos": "The phone repeats what it understood and logs only after your “yes”. Answer after the beep.",
+      "confirmEveryWriteOff": "Clear commands are logged right away and the phone says what it logged. Anything doubtful is still asked.",
+      "confirmEveryWriteOffIos": "Clear commands are taken without a question and the phone says what it logged; while Lotties is not on the screen, they enter the log when you open it. Anything doubtful is still asked.",
+      "nightAskWarning": "With “Ask before logging” on, tones-only mode logs nothing: the question has to be spoken.",
+      "turnOffNoteIos": "Stops listening and deletes what it kept on this phone: the copy of recent entries, the list of voice commands not logged, the wake report’s log and the choices made here.",
       "on": "On for this account on this phone.",
       "language": "Language of the listening",
       "languageApp": "Same as the app ({{language}})",
@@ -27,7 +35,8 @@
       "stop": "Stop",
       "turnOff": "Turn listening off on this phone",
       "turnOffNote": "Stops listening and deletes the speech models from this phone.",
-      "speakBlocked": "Listening for “{{word}}” is on: say “{{word}}” and the command instead of tapping."
+      "speakBlocked": "Listening for “{{word}}” is on: say “{{word}}” and the command instead of tapping.",
+      "listenOnlyActive": "Listen only is on: nothing is logged and nothing is said. Stop and start again to log by voice."
     },
     "model": {
       "title": "Speech model ({{language}})",
@@ -70,9 +79,18 @@
         "always": "While it is on, the microphone stays on, screen locked included, until you stop it, pause it or the time you chose ends. A notification shows the whole time.",
         "onPhone": "The sound is analysed inside the Lotties app on this phone to notice “{{word}}” and then the command. If the phone's own on-device recognition is used for the command, its sound goes to that service on the phone. Nothing is recorded, stored or sent, and the recognised text is dropped at once.",
         "anyone": "Anyone near the phone is heard and can give a command, and so can the TV. Entries are marked as made by hands-free.",
-        "logs": "It logs what it understands at once, as a tap does. For some commands (undo, a timer someone else started, an unusual amount) it first asks you to say “{{yes}}”. It never logs a medicine.",
+        "logs": "By default it repeats what it understood and logs only after you say “{{yes}}”. You can turn that off: then clear commands are logged at once, and some (undo, a timer someone else started, an unusual amount) still ask first. It never logs a medicine.",
         "model": "A speech model of {{size}} MB is downloaded from the Lotties server the first time. Nothing about you or the baby is sent with it.",
         "stop": "Stop it in the app, in the notification, or by saying “{{word}}, {{stopPhrase}}”."
+      },
+      "pointsIos": {
+        "experimental": "Experimental, in a test version of the iPhone app.",
+        "always": "While it is on, the microphone stays on, screen locked included, until you stop it, pause it or the time you chose ends. The iPhone shows its microphone indicator the whole time.",
+        "onPhone": "The sound is analysed inside the Lotties app on this phone to notice “{{word}}” and then the command. Nothing is recorded, stored or sent, and the recognised text is dropped at once. So that it can answer with the screen locked, a copy of the selected baby's recent entries is kept in a file on this phone, and an understood command (its kind and values, never the words) waits in a file until Lotties is open on the screen. Lotties then checks it against the log: it is logged, or listed as not logged with the reason. Both files are deleted when you turn this off or sign out.",
+        "anyone": "Anyone near the phone is heard and can give a command, and so can the TV. Entries are marked as made by hands-free.",
+        "logs": "By default it repeats what it understood and takes it only after you say “{{yes}}”: answer after the beep. You can turn that off: then clear commands are taken without a question, and some (undo, a timer someone else started, an unusual amount) still ask first. While Lotties is not on the screen, what it took enters the log when you open Lotties. It never logs a medicine.",
+        "model": "The speech models are part of this version of the app: nothing is downloaded.",
+        "stop": "Stop it in the app or by saying “{{word}}, {{stopPhrase}}”."
       },
       "checkListens": "I understand that Lotties listens all the time while this is on, screen locked included.",
       "checkHousehold": "I will tell the people at home that the phone is listening.",
@@ -89,14 +107,22 @@
       "writing": "Logging…",
       "answering": "Answering…",
       "confirming": "Waiting for “{{yes}}”…",
+      "confirmingIos": "Waiting for “{{yes}}”: answer after the beep…",
       "paused": {
         "user": "Paused until {{time}}.",
         "call": "Paused during a call.",
-        "mic_taken": "Paused: another app is using the microphone."
+        "mic_taken": "Paused: another app is using the microphone.",
+        "interrupted": "Paused: a call, Siri, an alarm or another app's audio interrupted it. It tries to resume by itself and when you open the app."
+      },
+      "pausedInterruptedTries_one": "Paused: a call, Siri, an alarm or another app's audio interrupted it. {{count}} try to resume failed so far; it tries again by itself and when you open the app.",
+      "pausedInterruptedTries_other": "Paused: a call, Siri, an alarm or another app's audio interrupted it. {{count}} tries to resume failed so far; it tries again by itself and when you open the app.",
+      "pausedIos": {
+        "user": "Paused until {{time}}. Listening comes back when you open the app after that."
       },
       "night": "Night: tones only.",
       "noisy": "It is noisy here: every command asks for a “{{yes}}” first.",
       "tonesOnly": "This phone has no offline voice for {{language}}: you will hear tones only, and commands that need a “{{yes}}” are not logged.",
+      "tonesOnlyAsk": "This phone has no offline voice for {{language}}: you will hear tones only, and with “Ask before logging” on nothing is logged.",
       "endsAt": "Listens until {{time}}.",
       "stopped": "Listening stopped: {{reason}}",
       "lastStop": "Listening stopped at {{time}}: {{reason}}",
@@ -119,9 +145,11 @@
       "microphone_denied": "the microphone is not allowed.",
       "notifications_denied": "notifications are off, and it never listens without its notification.",
       "audio_error": "the microphone could not be used.",
+      "core_problem": "the part of the app that understands commands did not work.",
       "error": "something went wrong.",
       "reboot": "the phone restarted.",
-      "killed": "Android closed the app."
+      "killed": "Android closed the app.",
+      "killedIos": "the app was closed."
     },
     "startError": {
       "busy": "Listening is still stopping. Try again in a moment.",
@@ -133,7 +161,31 @@
       "command_engine_unavailable": "This phone cannot recognise commands offline.",
       "battery": "The battery is too low to start.",
       "invalid": "These settings cannot be used.",
+      "core_problem": "The part of the app that understands commands did not load.",
       "other": "Listening could not start."
+    },
+    "startErrorIos": {
+      "model_absent": "This version of the app has no speech model for this language.",
+      "model_problem": "The speech model in this version of the app has a problem."
+    },
+    "locked": {
+      "title": "Voice commands not logged",
+      "note": "The phone understood these commands, with the screen locked or not, but they were not written to the log. They stay here until you dismiss them.",
+      "when": "{{date}}, {{time}}",
+      "detail": "{{when}}: {{reason}}",
+      "reason": {
+        "changed": "the log changed after it was said.",
+        "needs_confirmation": "it needed a confirmation first.",
+        "duplicate": "the same kind of entry had just been logged.",
+        "not_allowed": "the baby is no longer here, or your role cannot log.",
+        "expired": "said more than 48 hours before the app opened.",
+        "failed": "it could not be saved on this phone."
+      },
+      "dismissOne": "Dismiss: {{what}}",
+      "dismissAll": "Dismiss all",
+      "notice_one": "{{count}} command was not logged",
+      "notice_other": "{{count}} commands were not logged",
+      "view": "View"
     },
     "speech": {
       "ml_one": "{{count}} milliliter",
@@ -325,6 +377,13 @@
         "sleep": "There is already a sleep logged just now.",
         "other": "There is already the same entry logged just now."
       }
+    },
+    "report": {
+      "title": "Wake report",
+      "intro": "What the phone heard and did after each “{{word}}” (the last 20 times, up to 24 hours), with the counters and the state, to send to the developers. It is kept only on this phone, never as audio, and leaves it only when you share it.",
+      "preview": "Preview the report",
+      "loading": "Reading…",
+      "holdsText": "This report includes what the phone understood after each “{{word}}”. Anyone speaking nearby may be in it."
     }
   }
 }

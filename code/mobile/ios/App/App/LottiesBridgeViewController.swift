@@ -3,6 +3,9 @@ import Capacitor
 import UIKit
 import WebKit
 import WidgetKit
+#if canImport(LottiesWake)
+import LottiesWake
+#endif
 
 /// The WebView controller of the app: Capacitor's own, plus the two ways the web app reaches the App Group container:
 /// the `LottiesShared` Capacitor plugin and a plain WebKit message handler (`webkit.messageHandlers.lotties`), which
@@ -33,6 +36,22 @@ private final class LottiesMessageHandler: NSObject, WKScriptMessageHandlerWithR
                 let result = await LottiesSilentPush.shared.handle(method, body)
                 replyHandler(result.0, result.1)
             }
+            return
+        }
+        // The wake word of the iPhone (docs/design/51-wake-word.md section 17.3.2): only the wake variant has the
+        // LottiesWake package (added on a CI runner by code/mobile/ios/Wake/scripts/prepare_wake_variant.py); every
+        // other build answers `unavailable` and the page reads `available: false`.
+        if method.hasPrefix("wake") {
+            #if canImport(LottiesWake)
+            #warning("Wake word build: LottiesBridgeViewController routes the wake methods to the wake package")
+            let webView = message.webView
+            Task { @MainActor in
+                let result = await LottiesWakeBridge.shared.handle(method, body, webView: webView)
+                replyHandler(result.0, result.1)
+            }
+            #else
+            Task { @MainActor in replyHandler(nil, "unavailable: this build has no wake word service") }
+            #endif
             return
         }
         if method.hasPrefix("siri") {

@@ -3,6 +3,20 @@
     "unavailable": "Listening for the wake word is not available on this phone.",
     "optInFirst": "First turn on Listen for “{{word}}” in Settings > Experimental > Hands-free.",
     "intro": "Test how well the phone hears “{{word}}”, then send us the report. Nothing here logs an entry or speaks.",
+    "diagnostic": {
+      "line": "Recogniser: fed {{fed}} s of {{audio}} s of audio; armed {{arms}}x; last feed {{last}}; audio mode {{mode}}; {{session}}.",
+      "levels": "Input, last 5 s: peak {{peak}}, level {{rms}}; silent chunks {{silent}} of {{chunks}}. Recogniser results: {{partials}} partial, {{finals}} final, {{rejected}} rejected wakes.",
+      "levelNone": "no audio",
+      "sessionAge": "session {{seconds}} s",
+      "lastNever": "none yet",
+      "lastAt": "{{seconds}} s into the session",
+      "mode": {
+        "default": "default",
+        "measurement": "measurement",
+        "unknown": "unknown"
+      },
+      "stalled": "Stalled: audio is arriving, but the recogniser was fed nothing for 5 s."
+    },
     "guided": {
       "title": "Guided wake test",
       "intro": "Read each prompt aloud as you would at home, then tap Next. Listening runs in listen-only mode: nothing is logged and nothing is said.",

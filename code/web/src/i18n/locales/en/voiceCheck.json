@@ -1,0 +1,14 @@
+{
+  "voiceCheck": {
+    "question": "Was this logged right?",
+    "right": "Right",
+    "wrong": "Wrong",
+    "meantQuestion": "What should it have been?",
+    "notRequested": "Nothing, I did not ask for this",
+    "wrongValue": "Right kind, a value is wrong",
+    "markedRight": "Marked: right",
+    "markedWrong": "Marked: wrong",
+    "back": "Back",
+    "change": "Change"
+  }
+}

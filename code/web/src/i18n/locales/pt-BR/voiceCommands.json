@@ -18,14 +18,14 @@
       "alexa": "Funciona nos aparelhos Alexa e no app Alexa quando a skill do Lotties estiver disponível para você e você vincular a sua conta do Lotties no app Alexa. O painel noturno precisa de um Echo com tela.",
       "android": "Só no Android, no app Lotties: conecte a voz antes em Configurações, Assistentes de voz. Toque e segure o ícone do Lotties para ver estes atalhos, ou adicione um à tela inicial. Dizer “Ok Google, abrir xixi no Lotties” depende do Google e não está confirmado; nos celulares em que o Gemini substituiu o Google Assistente, pode não funcionar.",
       "handsfree": "Experimental, só nos apps de iPhone e Android: ligue em Ajustes, Experimental, Mãos livres. A fala é reconhecida no celular e funciona sem internet. Ainda não testado em celulares de verdade: o Lotties pode entender errado, então confira o que ele mostra.",
-      "wake": "Experimental, só no app de Android, nas versões que o têm: ligue em Ajustes, Experimental, Mãos livres, Ouvir “lótis”. Ele ouve o tempo todo enquanto estiver ligado, com a tela bloqueada também, e funciona offline. Ainda não testado em celulares de verdade: o Lotties pode entender errado, então confira o que ele anotou."
+      "wake": "Experimental, no app de Android e no app de iPhone, nas versões que o têm: ligue em Ajustes, Experimental, Mãos livres, Ouvir “lótis”. Ele ouve o tempo todo enquanto estiver ligado, com a tela bloqueada também, e funciona offline. Ainda não testado em celulares de verdade (no iPhone, ainda nem rodou): o Lotties pode entender errado, então confira o que ele anotou."
     },
     "start": {
       "siri": "Diga “E aí, Siri” (ou segure o botão lateral) e depois a frase. A Siri pergunta os números, como ml, minutos ou temperatura, depois da frase.",
       "alexa": "Diga “Alexa, abrir lotes” e depois a frase. A frase inteira de uma vez (“Alexa, peça ao lotes: o bebê dormiu”) é reconhecida com menos frequência.",
       "android": "Toque em um atalho. Quando precisa de uma escolha (quantidade, atividade, pergunta), o Lotties mostra uma lista, depois mostra a resposta e a lê em voz alta. Pelo Google Assistente, um registro pede um toque para confirmar.",
       "handsfree": "Em Agora, toque em Mãos livres, depois em Tocar para falar, e fale uma coisa. Ele registra na hora para o bebê da tela e mostra o que fez, com Desfazer. Nada é falado de volta.",
-      "wake": "Diga “lótis” e depois o comando, de uma vez ou depois do sinal sonoro. O celular responde com uma frase curta (ou um sinal sonoro à noite)."
+      "wake": "Diga “lótis” e depois o comando, de uma vez ou depois do sinal sonoro. O celular responde com uma frase curta (ou um sinal sonoro à noite). No iPhone, depois de uma pergunta espere o bipe e então responda."
     },
     "labels": {
       "say": "Diga",
@@ -55,9 +55,9 @@
       "handsFreeOffline": "Funciona sem internet: o que ele registra fica salvo no celular e é sincronizado depois, marcado como “Adicionado por Mãos livres”.",
       "handsFreeExperimental": "Experimental e ainda não testado em celulares de verdade: confira o que ele mostra depois de cada comando.",
       "handsFreeStrict": "Fale só o comando, como está escrito aqui. Uma frase com outras palavras (um nome, uma história, um remédio), uma descrição como “ela está dormindo”, um comentário como “muito” ou “hoje”, um pedido como “troca a fralda”, só “parou” ou “acabou”, ou uma frase que pode ser uma pergunta feita sem o ponto de interrogação (“dormiu”, “ela acordou”, “fez xixi”, “parou de mamar”) não registra nada, e a tela diz o que falar no lugar.",
-      "wakeAlways": "Enquanto estiver ligado, o microfone ouve o tempo todo, com a tela bloqueada também, e uma notificação mostra isso. Pare no app, na notificação ou por voz.",
+      "wakeAlways": "Enquanto estiver ligado, o microfone ouve o tempo todo, com a tela bloqueada também: o Android mostra uma notificação, o iPhone o indicador de microfone. Pare no app ou por voz (no Android, também na notificação).",
       "wakeAnyone": "Qualquer pessoa perto do celular, e a TV, pode dar um comando: as anotações ficam marcadas “Feito pelo Mãos livres”.",
-      "wakeYes": "Desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum, uma anotação igual a uma feita por qualquer pessoa nos últimos 2 minutos, uma frase que também pode ser pergunta (“ela acordou”: o reconhecimento de fala não escreve ponto de interrogação) ou um comando ouvido em um lugar barulhento só são anotados depois que você diz “sim”.",
+      "wakeYes": "Com “Perguntar antes de anotar” ligado (o padrão), todo comando só é anotado depois que você diz “sim”. Com ele desligado, desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum, uma anotação igual a uma feita por qualquer pessoa nos últimos 2 minutos, uma frase que também pode ser pergunta (“ela acordou”: o reconhecimento de fala não escreve ponto de interrogação) ou um comando ouvido em um lugar barulhento só são anotados depois que você diz “sim”.",
       "wakeSpoken": "As respostas são faladas, curtas, no idioma que você escolheu para a escuta, e nunca dizem o nome do bebê. O que o celular ouviu não é guardado nem enviado.",
       "wakeExperimental": "Experimental e ainda não testado em celulares de verdade: confira o que ele anotou."
     },
@@ -145,8 +145,8 @@
       "wakeNursingStop": "“Lótis, marque que parou de mamar”, “lótis, parou de mamar” (este pede um sim antes)",
       "wakePause": "“Lótis, pausa a mamada”, “lótis, pausa o sono”",
       "wakeResume": "“Lótis, retoma a mamada”, “lótis, retoma o sono”",
-      "wakeSleepStart": "“Lótis, marque que dormiu”, “lótis, dormiu” (este pede um sim antes)",
-      "wakeSleepEnd": "“Lótis, marque que acordou”, “lótis, acordou” (este pede um sim antes)",
+      "wakeSleepStart": "“Lótis, marque que dormiu”; “lótis, dormiu”, “lótis, acaba de dormir” (cada um destes pede um sim antes)",
+      "wakeSleepEnd": "“Lótis, marque que acordou”; “lótis, acordou”, “lótis, acaba de acordar” (cada um destes pede um sim antes)",
       "wakeDiaper": "“Lótis, fralda de xixi”, “lótis, fralda de cocô”",
       "wakeLastFeed": "“Lótis, quando foi a última mamada”",
       "wakeMilkToday": "“Lótis, quanto leite hoje”",
@@ -433,11 +433,11 @@
         "answer": "Mamada retomada."
       },
       "wakeSleepStart": {
-        "does": "Começa o cronômetro do sono (soneca ou noite, como o app decide). Dito como afirmação, que também pode ser pergunta (“dormiu”, “ela dormiu”), pede um “sim” antes: o reconhecimento de fala não escreve ponto de interrogação.",
+        "does": "Começa o cronômetro do sono (soneca ou noite, como o app decide). Dito como afirmação, que também pode ser pergunta (“dormiu”, “ela dormiu”, “ela acaba de dormir”), pede um “sim” antes: o reconhecimento de fala não escreve ponto de interrogação.",
         "answer": "Soneca iniciada."
       },
       "wakeSleepEnd": {
-        "does": "Para o sono em andamento e anota o despertar. Dito como afirmação (“acordou”, “ela acordou”), ou para um sono que outra pessoa começou, pede um “sim” antes.",
+        "does": "Para o sono em andamento e anota o despertar. Dito como afirmação (“acordou”, “ela acordou”, “acaba de acordar”), ou para um sono que outra pessoa começou, pede um “sim” antes.",
         "answer": "Acordou, depois de 1 hora e 15 minutos de sono."
       },
       "wakeDiaper": {

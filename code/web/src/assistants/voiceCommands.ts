@@ -12,8 +12,9 @@
  *   pipeline (handsFree/tapPipeline.test.ts), in English and in Portuguese (experimental, phone apps
  *   only, docs/design/49b-hands-free-logging.md; the tab shows only where hands-free exists);
  * - `wake`: the command or session control of the wake word mode ("lótis" / "Lotties") that every quoted
- *   phrase gives through the wake parser (handsFree/wakeParser.ts), in the catalog's own language (Android app
- *   only, in builds with VITE_WAKE_WORD, docs/design/51-wake-word.md; not yet run on a real phone).
+ *   phrase gives through the wake parser (handsFree/wakeParser.ts), in the catalog's own language (Android app,
+ *   and the iPhone wake variant of design 51 section 17, in builds with VITE_WAKE_WORD, docs/design/51-wake-word.md;
+ *   not yet run on a real phone, the iPhone not even compiled).
  * Texts live in the catalog: `voiceCommands.say.<say>` (the phrase or shortcut, per assistant) and
  * `voiceCommands.actions.<action>.does|answer` (shared: the same server sentence answers every
  * assistant). Static content: nothing here reads or sends data.
@@ -455,8 +456,9 @@ export const VOICE_COMMANDS = {
 
 /**
  * The assistants whose tab shows here: hands-free only in the phone app of a build that has it
- * (VITE_VOICE_LAB, docs/design/49b-hands-free-logging.md), the wake word only in the Android app of a build that
- * also has VITE_WAKE_WORD (docs/design/51-wake-word.md), the others everywhere.
+ * (VITE_VOICE_LAB, docs/design/49b-hands-free-logging.md), the wake word where the caller says it is here (today
+ * VoiceCommandsScreen's `wakeHere`: the Android app of a build that also has VITE_WAKE_WORD, not yet the iPhone
+ * variant; docs/design/51-wake-word.md), the others everywhere.
  */
 export function shownAssistants(handsFreeHere: boolean, wakeHere = false): VoiceAssistant[] {
   return VOICE_ASSISTANTS.filter(

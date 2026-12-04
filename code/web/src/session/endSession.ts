@@ -17,11 +17,12 @@ async function wipeWidgetData(): Promise<void> {
  * The wake word session stops and its models go (docs/design/51-wake-word.md section 3.6 step 7): first of all, so
  * nothing heard is written while the account's data is deleted. Only builds with VITE_WAKE_WORD hold this code.
  */
-async function stopWakeWord(): Promise<void> {
+async function stopWakeWord(accountDatabaseName: string): Promise<void> {
   if (import.meta.env.VITE_WAKE_WORD !== 'true') return;
   try {
     const { stopWakeWordAtSignOut } = await import('../wakeWord/wakeSignOut');
-    await stopWakeWordAtSignOut();
+    // The account's database name: on iOS its wake folder is deleted too (design 51 section 17, D4).
+    await stopWakeWordAtSignOut(accountDatabaseName);
   } catch {
     // Best effort, like the push release: sign out anyway.
   }
@@ -39,7 +40,7 @@ export async function endAccountSession(
   logout: () => Promise<void>,
   releaseDevice?: () => Promise<void>,
 ): Promise<void> {
-  await stopWakeWord();
+  await stopWakeWord(db.name);
   try {
     await releaseDevice?.();
   } catch {

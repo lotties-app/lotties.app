@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BabyRoutineDb } from '../db/database';
+import { readStoredVoiceCheck, writeStoredVoiceCheck } from '../settings/voiceCheckStorage';
 import { endAccountSession } from './endSession';
 
 function fakeDb(order: string[]): BabyRoutineDb {
@@ -37,5 +38,11 @@ describe('endAccountSession', () => {
       },
     );
     expect(order).toEqual(['db', 'logout']);
+  });
+
+  it('clears the voice check results with the account (sign-out and account deletion both end here)', async () => {
+    writeStoredVoiceCheck('{"rows":[],"missed":[]}');
+    await endAccountSession(fakeDb([]), async () => undefined);
+    expect(readStoredVoiceCheck()).toBeNull();
   });
 });

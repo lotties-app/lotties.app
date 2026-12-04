@@ -1,0 +1,117 @@
+import { canLog } from '../baby/permissions';
+import type { BabyRoutineDb } from '../db/database';
+import type { Baby, BabyEvent } from '../db/models';
+import { eventsStartedSince, eventTypesFor, formulasFor, runningEvents } from '../db/queries';
+import { DAY_MS } from '../now/eventFacts';
+import { loadTimeBottles } from '../presets/timeBottlesStorage';
+import type { UnitSystem } from '../units/system';
+import { LOOKBACK_DAYS, type HandsFreeContext } from './handsFreeRules';
+import { readLastWrite } from './lastWrite';
+import { planningSlice } from './planningSlice';
+import {
+  WAKE_FILE_VERSION,
+  WAKE_SNAPSHOT_FORMAT,
+  type WakeBlocked,
+  type WakeSnapshotFile,
+} from './wakeQueue';
+
+/*
+ * The snapshot file the iOS core plans on (docs/design/51-wake-word.md section 17, D4 and 17.3.4), built by the page
+ * from the local store. Read-only: it reads what the runner reads (the selected baby's last 30 days and running
+ * entries, its event types and formulas, "Time bottle feedings", the undo slot) and keeps only the slice the rules
+ * need (planningSlice.ts), with the account written as the opaque account key, never the device database name. Blocked
+ * (no current core consent, no baby, a role that cannot log): no slice at all. The page writes it (wakeWord/, P3);
+ * nothing here writes.
+ */
+
+export type { WakeBlocked, WakeSnapshotFile } from './wakeQueue';
+
+export interface WakeSnapshotInput {
+  /** The opaque account key (wakeWord/wakeHost.ts `wakeAccountKey(db.name)`). */
+  accountKey: string;
+  /** The selected baby, null when none. */
+  baby: Pick<Baby, 'id' | 'role' | 'userId'> | null;
+  /** A current core consent (design 38). */
+  consentOk: boolean;
+  units: UnitSystem;
+  /** The person's policy "ask before every write" (wakeWord/wakeSettings.ts, design 51 D6). */
+  confirmEveryWrite: boolean;
+  /** The page's clock (epoch ms): the slice's "now" and `writtenAt`. */
+  nowMs: number;
+  /** Tests: "Time bottle feedings" (default: this device's setting). */
+  timeBottles?: boolean;
+}
+
+/** Why the core may not write now, in the order the Android host checks it (wakeHost.ts `notReady`). */
+function blockedOf(input: WakeSnapshotInput): WakeBlocked | null {
+  if (!input.consentOk) return 'consent_required';
+  if (!input.baby) return 'no_baby';
+  if (!canLog(input.baby)) return 'role_cannot_log';
+  return null;
+}
+
+async function readEvents(db: BabyRoutineDb, babyId: string, now: Date): Promise<BabyEvent[]> {
+  const since = new Date(now.getTime() - LOOKBACK_DAYS * DAY_MS).toISOString();
+  const byId = new Map<string, BabyEvent>();
+  for (const event of [
+    ...(await eventsStartedSince(db, babyId, since)),
+    ...(await runningEvents(db, babyId)),
+  ]) {
+    byId.set(event.id, event);
+  }
+  return [...byId.values()];
+}
+
+/** The hands-free context of the selected baby, read as the runner reads it, with the account key as the account. */
+async function readContext(
+  db: BabyRoutineDb,
+  baby: Pick<Baby, 'id' | 'role' | 'userId'>,
+  input: WakeSnapshotInput,
+): Promise<HandsFreeContext> {
+  const now = new Date(input.nowMs);
+  return db.transaction('r', [db.events, db.eventTypes, db.formulas], async () => {
+    const stored = readLastWrite();
+    // Only this account's slot for this baby, rewritten to the account key; another one is no slot here.
+    const last =
+      stored && stored.account === db.name && stored.babyId === baby.id
+        ? { ...stored, account: input.accountKey }
+        : null;
+    const lastStored =
+      last?.kind === 'created' ? ((await db.events.get(last.eventId)) ?? null) : null;
+    return {
+      baby,
+      types: await eventTypesFor(db, baby.id),
+      events: await readEvents(db, baby.id, now),
+      formulas: await formulasFor(db, baby.id),
+      timeBottles: input.timeBottles ?? loadTimeBottles(),
+      now,
+      account: input.accountKey,
+      last,
+      lastStored,
+    };
+  });
+}
+
+/** The snapshot file of this account now (design 51 section 17.3.4). */
+export async function buildWakeSnapshot(
+  db: BabyRoutineDb,
+  input: WakeSnapshotInput,
+): Promise<WakeSnapshotFile> {
+  const base = {
+    format: WAKE_SNAPSHOT_FORMAT,
+    version: WAKE_FILE_VERSION,
+    accountKey: input.accountKey,
+    writtenAt: input.nowMs,
+    confirmEveryWrite: input.confirmEveryWrite,
+  } as const;
+  const blocked = blockedOf(input);
+  if (blocked !== null || !input.baby) {
+    return { ...base, blocked: blocked ?? 'no_baby', slice: null };
+  }
+  const context = await readContext(db, input.baby, input);
+  return {
+    ...base,
+    blocked: null,
+    slice: planningSlice(context, { units: input.units, consentOk: true }),
+  };
+}

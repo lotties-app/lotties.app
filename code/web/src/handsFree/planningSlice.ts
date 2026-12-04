@@ -1,11 +1,18 @@
-import type { BabyEvent, EventPayload, EventType, Formula } from '../db/models';
+import type {
+  BabyEvent,
+  BabyRole,
+  EventFieldDefinition,
+  EventPayload,
+  EventType,
+  Formula,
+} from '../db/models';
 import { currentFormula } from '../formulas/formulaModel';
 import { DAY_MS, HOUR_MS, pastLiveEvents, typeForKey } from '../now/eventFacts';
-import { isNursingEvent } from '../now/nursing';
+import { isNursingEvent } from '../now/nursingFacts';
 import { PAUSE_KEYS } from '../timers/pauseMath';
 import type { UnitSystem } from '../units/system';
 import { getOwn } from '../util/ownProperty';
-import type { HandsFreeContext } from './handsFreeRules';
+import type { EntryKind, HandsFreeContext, LastWrite } from './handsFreeRules';
 
 /*
  * The snapshot the native core plans on while the phone is locked (docs/design/51-wake-word.md section 3.3): of the
@@ -13,7 +20,8 @@ import type { HandsFreeContext } from './handsFreeRules';
  * Pure. Kept: the baby's id, role and the person's id; the built-in kinds the rules use (feeding, sleep, diaper); the
  * running events (a timer the rules do not touch keeps only its pause state); the last feed; today's finished
  * bottles; feeds and sleeps dated after now (another phone's clock); the last finished breastfeed of the last 7 days;
- * the bed-time markers of the last 3 hours (the sleep kind reads them); the undo slot and the entry it names; the
+ * the bed-time markers of the last 3 hours (the sleep kind reads them); entries of those kinds created in the last 2
+ * minutes (the repeat check reads them); the undo slot and the entry it names; the
  * current formula (its id and name go into a bottle); "Time bottle feedings"; the unit system and whether the core
  * consent is current. Never a note or the family's words (`FREE_TEXT_KEYS`: a plan on the slice equals the real one
  * apart from them), another kind of entry, an older entry, another formula or anything about other members. The guard
@@ -26,6 +34,11 @@ export const PLANNING_SLICE_VERSION = 1;
 const BEDTIME_WINDOW_MS = 3 * HOUR_MS;
 /** The side look-back of a nursing start (handsFreeRules.ts planNursingStart). */
 const NURSING_SIDE_WINDOW_MS = 7 * DAY_MS;
+/**
+ * Entries of the rules' kinds created this recently before now are kept: the repeat check (wakeRules.ts `recentTwin`,
+ * `TWIN_WINDOW_MS`, at most this long) reads them; planningSlice.test.ts keeps the two equal.
+ */
+export const RECENT_CREATED_MS = 2 * 60_000;
 /** The kinds the rules plan on. */
 const RULE_KINDS: ReadonlySet<string> = new Set(['feeding', 'sleep', 'diaper']);
 
@@ -66,6 +79,7 @@ function eventsTheRulesRead(context: HandsFreeContext): BabyEvent[] {
   const now = context.now.getTime();
   const feedingId = typeForKey(context.types, 'feeding')?.id;
   const sleepId = typeForKey(context.types, 'sleep')?.id;
+  const diaperId = typeForKey(context.types, 'diaper')?.id;
   const latestStart = (events: readonly BabyEvent[]) =>
     events.reduce<string | null>(
       (max, e) => (max === null || e.startedAt > max ? e.startedAt : max),
@@ -107,7 +121,11 @@ function eventsTheRulesRead(context: HandsFreeContext): BabyEvent[] {
     // Dated after now (another phone's clock): the rules read it once the spoken moment reaches it.
     (e.deletedAt === null &&
       (e.typeId === feedingId || e.typeId === sleepId) &&
-      Date.parse(e.startedAt) > now);
+      Date.parse(e.startedAt) > now) ||
+    // Created a moment ago (or later, by another phone's clock): a repeat of it asks first (T10).
+    (e.deletedAt === null &&
+      (e.typeId === feedingId || e.typeId === sleepId || e.typeId === diaperId) &&
+      Date.parse(e.createdAt) >= now - RECENT_CREATED_MS);
   return context.events.filter(keep);
 }
 
@@ -124,9 +142,41 @@ export function withoutFreeText(payload: EventPayload): EventPayload {
   );
 }
 
+/** The members of an entry the snapshot keeps (exactly these: the reader `planningSliceOf` refuses any other). */
+function entryOf(event: BabyEvent): BabyEvent {
+  return {
+    id: event.id,
+    babyId: event.babyId,
+    typeId: event.typeId,
+    startedAt: event.startedAt,
+    endedAt: event.endedAt,
+    payload: withoutFreeText(event.payload),
+    notes: null,
+    createdBy: event.createdBy,
+    createdAt: event.createdAt,
+    updatedAt: event.updatedAt,
+    ...(event.clientUpdatedAt === undefined ? {} : { clientUpdatedAt: event.clientUpdatedAt }),
+    deletedAt: event.deletedAt,
+  };
+}
+
+/** The members of an event type the snapshot keeps. */
+function typeOf(type: EventType): EventType {
+  return {
+    id: type.id,
+    babyId: type.babyId,
+    key: type.key,
+    name: type.name,
+    icon: type.icon,
+    color: type.color,
+    hasDuration: type.hasDuration,
+    fields: type.fields.map((field) => ({ ...field })),
+  };
+}
+
 /** A running timer of a kind the rules never write keeps only its pause state (it only makes a bare pause ambiguous). */
 function trimmed(event: BabyEvent, ruleTypeIds: ReadonlySet<string>): BabyEvent {
-  const base = { ...event, notes: null, payload: withoutFreeText(event.payload) };
+  const base = entryOf(event);
   if (ruleTypeIds.has(event.typeId)) return base;
   const payload = Object.fromEntries(
     PAUSE_KEYS.filter((k) => Object.hasOwn(event.payload, k)).map((k) => [
@@ -167,7 +217,7 @@ export function planningSlice(
   context: HandsFreeContext,
   extras: { units: UnitSystem; consentOk: boolean },
 ): PlanningSlice {
-  const types = context.types.filter((type) => RULE_KINDS.has(type.key));
+  const types = context.types.filter((type) => RULE_KINDS.has(type.key)).map(typeOf);
   const ruleTypeIds = new Set(types.map((type) => type.id));
   return {
     version: PLANNING_SLICE_VERSION,
@@ -178,9 +228,7 @@ export function planningSlice(
     formulas: formulaSlice(context.formulas),
     timeBottles: context.timeBottles,
     last: context.last,
-    lastStored: context.lastStored
-      ? { ...context.lastStored, notes: null, payload: withoutFreeText(context.lastStored.payload) }
-      : null,
+    lastStored: context.lastStored ? entryOf(context.lastStored) : null,
     units: extras.units,
     consentOk: extras.consentOk,
   };
@@ -199,4 +247,221 @@ export function contextFromSlice(slice: PlanningSlice, now: Date): HandsFreeCont
     last: slice.last,
     lastStored: slice.lastStored,
   };
+}
+
+/* ---------- reading the slice back (the snapshot file, design 51 section 17.3.4) ---------- */
+
+type Loose = Record<string, unknown>;
+const isRecord = (value: unknown): value is Loose =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const hasOnly = (record: Loose, keys: readonly string[]) =>
+  Object.keys(record).every((key) => keys.includes(key));
+const hasAll = (record: Loose, keys: readonly string[]) =>
+  keys.every((key) => Object.hasOwn(record, key));
+const text = (value: unknown): value is string => typeof value === 'string' && value !== '';
+const textOrNull = (value: unknown): value is string | null => value === null || text(value);
+const instant = (value: unknown): value is string =>
+  text(value) && Number.isFinite(Date.parse(value));
+const instantOrNull = (value: unknown): value is string | null => value === null || instant(value);
+const numberOrNull = (value: unknown) =>
+  value === null || (typeof value === 'number' && Number.isFinite(value));
+const ROLES: readonly BabyRole[] = ['Owner', 'Parent', 'Caregiver', 'Viewer', 'Doctor'];
+const ENTRY_KINDS: readonly EntryKind[] = ['bottle', 'nursing', 'sleep', 'diaper'];
+
+const EVENT_KEYS = [
+  'id',
+  'babyId',
+  'typeId',
+  'startedAt',
+  'endedAt',
+  'payload',
+  'notes',
+  'createdBy',
+  'createdAt',
+  'updatedAt',
+  'clientUpdatedAt',
+  'deletedAt',
+];
+
+/** An entry as `entryOf` writes it, else null. */
+function eventOf(value: unknown): BabyEvent | null {
+  if (!isRecord(value) || !hasOnly(value, EVENT_KEYS)) return null;
+  if (
+    !hasAll(
+      value,
+      EVENT_KEYS.filter((key) => key !== 'clientUpdatedAt'),
+    )
+  )
+    return null;
+  const v = value as unknown as BabyEvent;
+  const ok =
+    text(v.id) &&
+    text(v.babyId) &&
+    text(v.typeId) &&
+    instant(v.startedAt) &&
+    instantOrNull(v.endedAt) &&
+    isRecord(v.payload) &&
+    v.notes === null &&
+    textOrNull(v.createdBy) &&
+    instant(v.createdAt) &&
+    instant(v.updatedAt) &&
+    (!Object.hasOwn(value, 'clientUpdatedAt') || instant(v.clientUpdatedAt)) &&
+    instantOrNull(v.deletedAt);
+  return ok ? v : null;
+}
+
+const FIELD_KEYS = [
+  'key',
+  'label',
+  'kind',
+  'isRequired',
+  'options',
+  'min',
+  'max',
+  'unit',
+  'visibleWhen',
+  'hidden',
+  'integer',
+  'decimals',
+];
+
+function fieldOk(value: unknown): value is EventFieldDefinition {
+  if (!isRecord(value) || !hasOnly(value, FIELD_KEYS)) return false;
+  const f = value as unknown as EventFieldDefinition;
+  const visible = f.visibleWhen;
+  const visibleOk =
+    visible === undefined ||
+    visible === null ||
+    (isRecord(visible) &&
+      text(visible.field) &&
+      Array.isArray(visible.equals) &&
+      visible.equals.every((item) => typeof item === 'string'));
+  return (
+    text(f.key) &&
+    typeof f.label === 'string' &&
+    text(f.kind) &&
+    typeof f.isRequired === 'boolean' &&
+    Array.isArray(f.options) &&
+    f.options.every((option) => typeof option === 'string') &&
+    numberOrNull(f.min) &&
+    numberOrNull(f.max) &&
+    (f.unit === null || typeof f.unit === 'string') &&
+    visibleOk &&
+    (f.hidden === undefined || typeof f.hidden === 'boolean') &&
+    (f.integer === undefined || typeof f.integer === 'boolean') &&
+    (f.decimals === undefined || (typeof f.decimals === 'number' && Number.isInteger(f.decimals)))
+  );
+}
+
+const TYPE_KEYS = ['id', 'babyId', 'key', 'name', 'icon', 'color', 'hasDuration', 'fields'];
+
+function typeOk(value: unknown): value is EventType {
+  if (!isRecord(value) || !hasOnly(value, TYPE_KEYS) || !hasAll(value, TYPE_KEYS)) return false;
+  const t = value as unknown as EventType;
+  return (
+    text(t.id) &&
+    textOrNull(t.babyId) &&
+    RULE_KINDS.has(t.key) &&
+    typeof t.name === 'string' &&
+    typeof t.icon === 'string' &&
+    typeof t.color === 'string' &&
+    typeof t.hasDuration === 'boolean' &&
+    Array.isArray(t.fields) &&
+    t.fields.every(fieldOk)
+  );
+}
+
+const FORMULA_KEYS = [
+  'id',
+  'babyId',
+  'name',
+  'brand',
+  'stage',
+  'notes',
+  'startedOn',
+  'isCurrent',
+  'archived',
+  'createdBy',
+  'createdAt',
+  'updatedAt',
+  'clientUpdatedAt',
+];
+
+function formulaOk(value: unknown): value is Formula {
+  if (!isRecord(value) || !hasOnly(value, FORMULA_KEYS)) return false;
+  if (
+    !hasAll(
+      value,
+      FORMULA_KEYS.filter((key) => key !== 'clientUpdatedAt'),
+    )
+  )
+    return false;
+  const f = value as unknown as Formula;
+  return (
+    text(f.id) &&
+    text(f.babyId) &&
+    text(f.name) &&
+    f.brand === null &&
+    f.stage === null &&
+    f.notes === null &&
+    f.startedOn === null &&
+    f.isCurrent === true &&
+    f.archived === false &&
+    f.createdBy === null &&
+    instant(f.createdAt) &&
+    instant(f.updatedAt) &&
+    (!Object.hasOwn(value, 'clientUpdatedAt') || instant(f.clientUpdatedAt))
+  );
+}
+
+/** The undo slot as the snapshot holds it (lastWrite.ts `parseLastWrite`, on a value), else undefined. */
+function lastWriteOf(value: unknown): LastWrite | null | undefined {
+  if (value === null) return null;
+  if (!isRecord(value)) return undefined;
+  const { kind, account, babyId, at } = value;
+  if (!text(account) || !text(babyId) || !instant(at)) return undefined;
+  if (kind === 'stopped' || kind === 'paused' || kind === 'resumed') {
+    return hasOnly(value, ['kind', 'account', 'babyId', 'at'])
+      ? { kind, account, babyId, at }
+      : undefined;
+  }
+  if (kind !== 'created') return undefined;
+  const { eventId, entry, stamp } = value;
+  if (!hasOnly(value, ['kind', 'account', 'babyId', 'at', 'eventId', 'entry', 'stamp'])) {
+    return undefined;
+  }
+  if (!text(eventId) || !ENTRY_KINDS.includes(entry as EntryKind) || !instant(stamp)) {
+    return undefined;
+  }
+  return { kind, account, babyId, at, eventId, entry: entry as EntryKind, stamp };
+}
+
+/**
+ * A planning slice read back from the snapshot file (design 51 section 17.3.4): exactly the members `planningSlice`
+ * writes, each of its type (entries, event types and the formula as `planningSlice` keeps them, the undo slot as
+ * lastWrite.ts stores it), else null. The core plans nothing on anything else.
+ */
+export function planningSliceOf(value: unknown): PlanningSlice | null {
+  if (!isRecord(value) || !hasOnly(value, PLANNING_SLICE_KEYS)) return null;
+  if (!hasAll(value, PLANNING_SLICE_KEYS)) return null;
+  const v = value as unknown as PlanningSlice;
+  if (v.version !== PLANNING_SLICE_VERSION || !text(v.account)) return null;
+  const baby = value.baby;
+  if (!isRecord(baby) || !hasOnly(baby, ['id', 'role', 'userId'])) return null;
+  if (!text(baby.id) || !ROLES.includes(baby.role as BabyRole)) return null;
+  if (baby.userId !== undefined && !textOrNull(baby.userId)) return null;
+  if (!Array.isArray(v.types) || !v.types.every(typeOk)) return null;
+  if (!Array.isArray(v.events)) return null;
+  const events = v.events.map(eventOf);
+  if (events.some((event) => event === null || event.babyId !== baby.id)) return null;
+  if (!Array.isArray(v.formulas) || v.formulas.length > 1 || !v.formulas.every(formulaOk)) {
+    return null;
+  }
+  if (typeof v.timeBottles !== 'boolean' || typeof v.consentOk !== 'boolean') return null;
+  if (v.units !== 'metric' && v.units !== 'us') return null;
+  const last = lastWriteOf(value.last);
+  if (last === undefined) return null;
+  const lastStored = value.lastStored === null ? null : eventOf(value.lastStored);
+  if (value.lastStored !== null && lastStored === null) return null;
+  return v;
 }

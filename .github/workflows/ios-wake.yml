@@ -1,0 +1,456 @@
+name: iOS wake word (T10)
+
+# T10, hands-free logging on a locked iPhone (docs/design/51-wake-word.md section 17, package P2). Separate from the normal
+# builds on purpose: the iOS compile check and the mobile release never build the wake variant, and both fail if a build
+# contains it (code/mobile/ios/WakeSpike/scripts/check-app.sh default). This workflow:
+#   vosk     builds the Vosk engine for iOS from pinned sources (the prototype's recipe and cache key,
+#            code/mobile/ios/WakeSpike/vosk);
+#   models   downloads the pt-BR and English Vosk models and checks size, MD5 and the pinned SHA-256;
+#   core     runs the Swift tests of the pure native logic (code/mobile/ios/Wake/LottiesWakeCore: the state machine, the
+#            answer-now cue and the yes/no window, the queue file and its ids in flight, the re-wake rule, the guards)
+#            on Linux, against the repository's wake data;
+#   js       builds the TypeScript core bundle, writes the vector file of the same commit in UTC and in
+#            America/Sao_Paulo, and runs every vector through the real JavaScriptCore of macOS (`swift test` of
+#            code/mobile/ios/Wake/LottiesWakeJS) and of an iOS simulator (`xcodebuild test`): byte-equal answers;
+#   variant  builds the web app with VITE_WAKE_WORD=true, adds the wake package to a copy of the iOS project
+#            (Wake/scripts/prepare_wake_variant.py), compiles it without signing, checks it is the wake variant
+#            (check-app.sh wake) and that the normal guard refuses it (check-app.sh default must fail); ONLY when run by
+#            hand with upload_testflight, it signs and uploads it to TestFlight (the owner's approval: section 15.6).
+# No model, library, core bundle, vector file or app is committed; the artifacts expire.
+on:
+  workflow_dispatch:
+    inputs:
+      upload_testflight:
+        description: 'Sign the WAKE variant and upload it to TestFlight (owner approval needed; on a phone it replaces the installed Lotties)'
+        type: boolean
+        default: false
+      build_number:
+        description: 'Build number for the upload: the latest normal build number, a dot and a counter (for example 41.2). Required to upload'
+        required: false
+        type: string
+      version:
+        description: 'Marketing version X.Y.Z (empty: the version in code/mobile/package.json)'
+        required: false
+        type: string
+      audio_mode:
+        description: 'Audio session mode of this build (a test option): default is the normal behaviour; measurement switches the iPhone input processing off'
+        required: false
+        type: choice
+        options:
+          - default
+          - measurement
+        default: default
+  pull_request:
+    paths:
+      - 'code/mobile/ios/Wake/**'
+      - 'code/mobile/ios/App/App/LottiesBridgeViewController.swift'
+      - 'code/mobile/ios/WakeSpike/scripts/check-app.sh'
+      - 'code/web/src/wakeWord/core/**'
+      - 'code/web/src/handsFree/**'
+      - '.github/workflows/ios-wake.yml'
+
+permissions:
+  contents: read
+
+# A started Vosk build is never cancelled: its result is cached for the next run.
+concurrency:
+  group: ios-wake-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  XCODE_PATH: /Applications/Xcode_26.5.app
+  NODE_VERSION: '22'
+
+jobs:
+  vosk:
+    name: Build Vosk for iOS from source
+    runs-on: macos-26
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
+          xcodebuild -version
+      - id: cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/vosk-ios
+          # The prototype's key: both workflows share one build of the same pins.
+          key: vosk-ios-${{ hashFiles('code/mobile/ios/WakeSpike/vosk/**') }}-xcode-26.5
+      - name: Build tools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          for formula in autoconf automake libtool; do
+            brew list --versions "$formula" >/dev/null 2>&1 || brew install "$formula"
+          done
+      - name: Build OpenFST, Kaldi and Vosk (pinned commits, Accelerate)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash code/mobile/ios/WakeSpike/vosk/build-vosk-ios.sh "$HOME/vosk-ios" "$RUNNER_TEMP/vosk-work"
+      - name: Summary
+        run: |
+          set -euo pipefail
+          test -f "$HOME/vosk-ios/libvosk.xcframework/Info.plist"
+          grep -q vosk_recognizer_set_max_alternatives "$HOME/vosk-ios/include/vosk_api.h" \
+            || { echo "::error::vosk_api.h has no vosk_recognizer_set_max_alternatives"; exit 1; }
+          cat "$HOME/vosk-ios/BUILDINFO.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vosk-ios
+          path: ~/vosk-ios
+          if-no-files-found: error
+          retention-days: 14
+
+  models:
+    name: Download and check the wake models
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Download, verify (size, MD5, pinned SHA-256) and unpack
+        run: python3 -I code/mobile/ios/WakeSpike/scripts/fetch_models.py "$RUNNER_TEMP/wake-models"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: wake-models
+          path: ${{ runner.temp }}/wake-models
+          if-no-files-found: error
+          retention-days: 7
+
+  core:
+    name: Test the pure native logic (Swift on Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: swift test (LottiesWakeCore)
+        run: |
+          set -euo pipefail
+          swift --version
+          swift test --package-path code/mobile/ios/Wake/LottiesWakeCore
+
+  js:
+    name: The core through JavaScriptCore (macOS and an iOS simulator)
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: code/web/package-lock.json
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
+          xcodebuild -version
+      - run: npm ci
+        working-directory: code/web
+      - name: Build the core bundle
+        run: npm run build:wake-core
+        working-directory: code/web
+      - name: Write the vector files (UTC and America/Sao_Paulo)
+        working-directory: code/web
+        run: |
+          set -euo pipefail
+          for zone in UTC America/Sao_Paulo; do
+            name="$(printf '%s' "$zone" | tr '/' '-')"
+            TZ="$zone" WRITE_WAKE_CORE_VECTORS="$RUNNER_TEMP/vectors-$name.json" \
+              npx vitest run src/wakeWord/core/wakeCore.bundle.test.ts
+            test -s "$RUNNER_TEMP/vectors-$name.json"
+          done
+          # The vectors must be of the bundle the Swift tests load (Vite builds it the same way twice).
+          shasum -a 256 dist-wake-core/lotties-wake-core.js
+          cat dist-wake-core/lotties-wake-core.js.sha256
+          ls -l "$RUNNER_TEMP"/vectors-*.json
+      - name: swift test (LottiesWakeJS, macOS JavaScriptCore)
+        run: |
+          set -euo pipefail
+          for zone in UTC America/Sao_Paulo; do
+            name="$(printf '%s' "$zone" | tr '/' '-')"
+            TZ="$zone" \
+            LOTTIES_WAKE_CORE_REQUIRED=1 \
+            LOTTIES_WAKE_CORE_BUNDLE="$GITHUB_WORKSPACE/code/web/dist-wake-core/lotties-wake-core.js" \
+            LOTTIES_WAKE_CORE_VECTORS="$RUNNER_TEMP/vectors-$name.json" \
+              swift test --package-path code/mobile/ios/Wake/LottiesWakeJS
+          done
+      - name: xcodebuild test (LottiesWakeJS, an iOS simulator's JavaScriptCore)
+        working-directory: code/mobile/ios/Wake/LottiesWakeJS
+        run: |
+          set -euo pipefail
+          # The simulator runtime of the SDK this job builds with (major.minor compared as numbers); never another one.
+          sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+          udid="$(xcrun simctl list -j | python3 -I -c '
+          import json, sys
+
+          def major_minor(text):
+              parts = (text.split(".") + ["0"])[:2]
+              return tuple(int(part) for part in parts)
+
+          sdk = sys.argv[1]
+          want = major_minor(sdk)
+          listing = json.load(sys.stdin)
+          ios = [r for r in listing["runtimes"]
+                 if r.get("isAvailable") and (r.get("platform") == "iOS" or r.get("name", "").startswith("iOS "))]
+          matching = [r for r in ios if major_minor(r["version"]) == want]
+          if not matching:
+              found = ", ".join(sorted(r["version"] for r in ios)) or "none"
+              sys.exit(f"No available iOS simulator runtime {sdk} (the SDK of this Xcode); available: {found}")
+          for runtime in matching:
+              for device in listing["devices"].get(runtime["identifier"], []):
+                  if device.get("isAvailable") and device["name"].startswith("iPhone"):
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit(f"No available iPhone simulator on the iOS {sdk} runtime")
+          ' "$sdk")" || { echo "::error::No iPhone simulator for the iOS $sdk SDK"; exit 1; }
+          schemes="$(xcodebuild -list -json)"
+          scheme="LottiesWakeJS"
+          # grep without -q reads all of its input, so printf never dies of a closed pipe (pipefail is on).
+          if printf '%s' "$schemes" | grep '"LottiesWakeJS-Package"' >/dev/null; then scheme="LottiesWakeJS-Package"; fi
+          echo "Simulator $udid (iOS $sdk), scheme $scheme"
+          for zone in UTC America/Sao_Paulo; do
+            name="$(printf '%s' "$zone" | tr '/' '-')"
+            # xcodebuild hands TEST_RUNNER_<NAME> to the test process as <NAME>.
+            TEST_RUNNER_TZ="$zone" \
+            TEST_RUNNER_LOTTIES_WAKE_CORE_REQUIRED=1 \
+            TEST_RUNNER_LOTTIES_WAKE_CORE_BUNDLE="$GITHUB_WORKSPACE/code/web/dist-wake-core/lotties-wake-core.js" \
+            TEST_RUNNER_LOTTIES_WAKE_CORE_VECTORS="$RUNNER_TEMP/vectors-$name.json" \
+              xcodebuild test -scheme "$scheme" -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/dd-js"
+          done
+
+  variant:
+    name: Compile the wake variant
+    needs: [vosk, models, core, js]
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      UPLOAD: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_testflight && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Resolve version and build number
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BUILD: ${{ inputs.build_number }}
+          INPUT_AUDIO_MODE: ${{ inputs.audio_mode }}
+        run: |
+          set -euo pipefail
+          version="${INPUT_VERSION:-$(node -p "require('./code/mobile/package.json').version")}"
+          printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::Version '$version' is not X.Y.Z"; exit 1; }
+          build="${INPUT_BUILD:-0.$GITHUB_RUN_NUMBER}"
+          if [ "$UPLOAD" = true ]; then
+            # A sub-build of the latest normal build (41.2 after 41): higher than it, lower than the next normal (42).
+            printf '%s' "${INPUT_BUILD:-}" | grep -Eq '^[0-9]+\.[0-9]+$' \
+              || { echo "::error::To upload, build_number must be <latest normal build>.<n>, for example 41.2"; exit 1; }
+          fi
+          echo "LOTTIES_VERSION_NAME=$version" >> "$GITHUB_ENV"
+          echo "LOTTIES_VERSION_CODE=$build" >> "$GITHUB_ENV"
+          echo "Wake variant $version ($build), upload: $UPLOAD, audio mode: ${INPUT_AUDIO_MODE:-default}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            code/web/package-lock.json
+            code/mobile/package-lock.json
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
+          xcodebuild -version
+      - run: npm ci
+        working-directory: code/web
+      - run: npm ci
+        working-directory: code/mobile
+      - name: Build the core bundle
+        run: npm run build:wake-core
+        working-directory: code/web
+      - name: Build the web app with the wake word screens (Vite mode native) and sync it into the iOS project
+        env:
+          VITE_OIDC_CLIENT_ID: ${{ env.UPLOAD == 'true' && vars.LOTTIES_OIDC_CLIENT_ID || 'compile-check' }}
+          VITE_WAKE_WORD: 'true'
+        run: |
+          set -euo pipefail
+          test -n "$VITE_OIDC_CLIENT_ID" || { echo "::error::Repository variable LOTTIES_OIDC_CLIENT_ID is not set"; exit 1; }
+          npm run build:web
+          npm run sync -- ios
+          # The core bundle never travels in the web app.
+          if [ -n "$(find ../web/dist -name 'lotties-wake-core.js*' -print)" ]; then
+            echo "::error::The web build carries the wake core bundle"; exit 1
+          fi
+        working-directory: code/mobile
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: vosk-ios
+          path: ${{ runner.temp }}/vosk-ios
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: wake-models
+          path: ${{ runner.temp }}/wake-models
+      - name: Turn this copy of the iOS project into the wake variant
+        env:
+          # A choice input (default, measurement); empty on pull requests, which means default.
+          WAKE_AUDIO_MODE: ${{ inputs.audio_mode }}
+        run: >-
+          python3 -I code/mobile/ios/Wake/scripts/prepare_wake_variant.py
+          --vosk "$RUNNER_TEMP/vosk-ios" --models "$RUNNER_TEMP/wake-models"
+          --core code/web/dist-wake-core --commit "$GITHUB_SHA"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/dd/SourcePackages
+          key: spm-wake-t10-${{ runner.os }}-${{ hashFiles('code/mobile/ios/App/CapApp-SPM/Package.swift', 'code/mobile/package-lock.json') }}
+      - name: Build (no signing)
+        run: |
+          set -euo pipefail
+          xcodebuild build \
+            -project code/mobile/ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            MARKETING_VERSION="$LOTTIES_VERSION_NAME" \
+            CURRENT_PROJECT_VERSION="$LOTTIES_VERSION_CODE" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          # The bridge's `#if canImport(LottiesWake)` block was compiled in (its #warning is in the log).
+          grep "Wake word build: LottiesBridgeViewController routes the wake methods" "$RUNNER_TEMP/build.log" >/dev/null \
+            || { echo "::error::LottiesBridgeViewController did not see the LottiesWake module: every wake method would answer unavailable"; exit 1; }
+      - name: The built app is the wake variant, and the normal guard refuses it
+        env:
+          WAKE_AUDIO_MODE: ${{ inputs.audio_mode }}
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/App.app"
+          bash code/mobile/ios/WakeSpike/scripts/check-app.sh "$app" wake
+          if bash code/mobile/ios/WakeSpike/scripts/check-app.sh "$app" default; then
+            echo "::error::check-app.sh default accepted the wake variant"; exit 1
+          fi
+          echo "App size: $(du -sh "$app" | cut -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
+          /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' "$app/Info.plist"
+          # The audio session mode test option (N1) is what was asked for (empty on pull requests: default).
+          want="${WAKE_AUDIO_MODE:-default}"
+          got="$(/usr/libexec/PlistBuddy -c 'Print :LottiesWakeAudioMode' "$app/Info.plist" || echo MISSING)"
+          test "$got" = "$want" || { echo "::error::The built app has audio mode '$got', expected '$want' (MISSING means the key LottiesWakeAudioMode is not in Info.plist)"; exit 1; }
+          echo "Audio mode: $got" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # ---- Only by hand, with upload_testflight: sign and upload the wake variant (same signing as mobile-release.yml).
+      - name: Install the signing certificate and the provisioning profiles
+        if: env.UPLOAD == 'true'
+        env:
+          IOS_DIST_P12_BASE64: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          IOS_WIDGET_PROFILE_BASE64: ${{ secrets.IOS_WIDGET_PROFILE_BASE64 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$IOS_DIST_P12_BASE64" && test -n "$IOS_DIST_P12_PASSWORD" && test -n "$IOS_PROFILE_BASE64" \
+            || { echo "::error::Secrets IOS_DIST_P12_BASE64, IOS_DIST_P12_PASSWORD and IOS_PROFILE_BASE64 are not all set (docs/MOBILE-RELEASE.md 4.3)"; exit 1; }
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -base64 24)"
+          echo "::add-mask::$keychain_password"
+          printf '%s' "$IOS_DIST_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          printf '%s' "$IOS_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/app.mobileprovision"
+          printf '%s' "$IOS_WIDGET_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/widget.mobileprovision"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/dist.p12" -P "$IOS_DIST_P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | sed 's/"//g')
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          install_profile() {
+            file="$1"; bundle_id="$2"; var="$3"
+            security cms -D -i "$file" > "$file.plist"
+            uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$file.plist")"
+            name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$file.plist")"
+            app_id="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$file.plist")"
+            test "$app_id" = "${APPLE_TEAM_ID}.${bundle_id}" || { echo "::error::The profile is for '$app_id', expected ${APPLE_TEAM_ID}.${bundle_id}"; exit 1; }
+            cp "$file" "$HOME/Library/MobileDevice/Provisioning Profiles/$uuid.mobileprovision"
+            echo "$var=$name" >> "$GITHUB_ENV"
+          }
+          install_profile "$RUNNER_TEMP/app.mobileprovision" app.lotties.app IOS_PROFILE_NAME
+          install_profile "$RUNNER_TEMP/widget.mobileprovision" app.lotties.app.widgets IOS_WIDGET_PROFILE_NAME
+          echo "IOS_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+      - name: Archive the wake variant
+        if: env.UPLOAD == 'true'
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project code/mobile/ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -archivePath "$RUNNER_TEMP/LottiesWake.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            LOTTIES_PROFILE_App="$IOS_PROFILE_NAME" \
+            LOTTIES_PROFILE_LottiesWidgets="$IOS_WIDGET_PROFILE_NAME" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $IOS_KEYCHAIN" \
+            MARKETING_VERSION="$LOTTIES_VERSION_NAME" \
+            CURRENT_PROJECT_VERSION="$LOTTIES_VERSION_CODE"
+          bash code/mobile/ios/WakeSpike/scripts/check-app.sh "$RUNNER_TEMP/LottiesWake.xcarchive/Products/Applications/App.app" wake
+      - name: Upload the wake variant to TestFlight
+        if: env.UPLOAD == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$ASC_KEY_ID" && test -n "$ASC_KEY_P8" || { echo "::error::Secrets ASC_KEY_ID and ASC_KEY_P8 are not set"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>app.lotties.app</key><string>${IOS_PROFILE_NAME}</string>
+              <key>app.lotties.app.widgets</key><string>${IOS_WIDGET_PROFILE_NAME}</string>
+            </dict>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/LottiesWake.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Uploaded the WAKE variant $LOTTIES_VERSION_NAME ($LOTTIES_VERSION_CODE) to TestFlight." >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove the signing material and the API key
+        if: always() && env.UPLOAD == 'true'
+        run: |
+          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/app.mobileprovision" "$RUNNER_TEMP/widget.mobileprovision" "$RUNNER_TEMP"/*.plist
+          rm -f "$HOME"/Library/MobileDevice/Provisioning\ Profiles/*.mobileprovision
+          if [ -n "${IOS_KEYCHAIN:-}" ]; then security delete-keychain "$IOS_KEYCHAIN" || true; fi

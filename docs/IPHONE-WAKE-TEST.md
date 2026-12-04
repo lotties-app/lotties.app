@@ -9,7 +9,12 @@ que acontece depois de uma ligação, da Siri, de um alarme ou de outro app de �
 
 **O que ela nunca faz.** Não registra nada (nenhuma mamadeira, fralda ou dado do bebê), não envia nada ao servidor, não
 grava áudio. O que ela ouve depois da palavra aparece só na tela e some ao fechar a tela. No iPhone fica só um registro
-de horários e códigos (sem nada do que foi dito), que você pode apagar.
+de horários e códigos (sem nada do que foi dito), que você pode apagar. O texto ouvido só entra no relatório do **teste
+guiado** se você ligar a opção "Incluir no relatório o texto reconhecido" (veja abaixo).
+
+**Versão 62.2 em diante.** A 62.1 tinha as palavras antigas do inglês ("lottie's", que não existe no modelo): pelo
+código, em English ela devia parar em "Problema no modelo" com "Fora do modelo: lottie's" e não ouvir nada. A 62.2 tem
+as palavras finais (lottie, lot ease, hey lottie, ask lottie) e o teste guiado com relatório.
 
 ## Antes de começar
 
@@ -24,6 +29,204 @@ de horários e códigos (sem nada do que foi dito), que você pode apagar.
    ligado, o celular apita baixinho cada vez que ouve a palavra.
 5. Fechar a tela de teste para a escuta. Para usar o resto do app, pare o teste antes.
 
+## Teste guiado (comece por ele)
+
+O teste guiado mostra uma frase por vez e anota sozinho o que aconteceu. Faça uma vez em Português e uma vez em
+English, com a tela aberta, em silêncio, a meio metro do celular.
+
+1. Abra a tela de teste e escolha o idioma no alto.
+2. Na seção **Teste guiado**, decida a opção **"Incluir no relatório o texto reconhecido"**:
+   - **desligada** (padrão): o relatório tem só horários, códigos, a grafia que o reconhecedor usou e a confiança;
+   - **ligada**: o relatório guarda também o que o reconhecedor ouviu depois da palavra, só durante as etapas do teste
+     guiado. É isso que mais ajuda a melhorar os comandos. Atenção: qualquer pessoa falando perto do celular durante uma
+     etapa pode ser transcrita. O texto fica só na memória do iPhone, não vai para o registro de eventos, não é enviado
+     a lugar nenhum e some ao fechar a tela.
+3. Toque em **Começar o teste guiado**. Se a escuta estava parada, ela começa sozinha (na primeira vez, permita o
+   microfone).
+4. Para cada frase: diga a frase mostrada, espere o bipe (ou uns 3 segundos se não apitar) e toque em **Próxima**.
+   - **Repetir**: tenta a mesma frase de novo (as duas tentativas ficam no relatório).
+   - **Pular**: passa para a próxima sem contar.
+   - Em "Observação desta etapa" você pode escrever algo curto (por exemplo "falei baixo"). Não escreva nomes.
+5. As frases vêm nesta ordem: a palavra sozinha (6 vezes), a palavra com um comando (fralda, mamadeira de 120 ml e de
+   4 onças, dormiu, acordou, peito, duas perguntas), frases que **não** devem ativar ("lotes de terreno", "loteria",
+   "olha o pote"...) e 1 minuto de silêncio ou TV ligada (passa sozinho; não diga a palavra). "A flor de lótus" pode
+   ativar, porque "lótus" é uma das grafias da palavra: o teste mede quantas vezes.
+6. Se o celular ativar numa frase que não devia, ou entre as frases, aparece em **Ativações falsas no teste guiado**,
+   com a hora.
+7. No fim aparece o resumo (quantas ativou, ativações falsas, puladas). Se quiser, escreva uma observação do teste todo.
+8. Pare, troque o idioma e repita do passo 2. Os dois testes ficam no mesmo relatório até você fechar a tela.
+
+### Comparar o fim do comando (Atual e Paciente)
+
+Alguns comandos saíram cortados ("mamadeira de quatro" em vez de "mamadeira de quatro onças", "quanto leite" em vez de
+"quanto leite hoje") ou vazios ("fralda de xixi" não deu nada). Este teste mostra por quê: o reconhecedor pode estar
+fechando o comando numa pausa curta. Faça o teste guiado **duas vezes seguidas, em Português**, uma com o fim do
+comando **Atual** e outra com **Paciente**, e mande **um** relatório com os dois.
+
+1. Abra a tela de teste e escolha **Português** no alto.
+2. Ligue **"Incluir no relatório o texto reconhecido"**. Sem ela o relatório mostra só números (quantos pedaços o
+   reconhecedor fechou, quantas palavras desconhecidas e conhecidas, quando), sem o que foi ouvido.
+3. Em **Fim do comando**, escolha **Atual**.
+4. Toque em **Começar o teste guiado**. **Não** use "Começar a ouvir" para isso: a escuta sozinha não faz o teste
+   guiado, e fora do teste guiado o fim do comando é sempre o Paciente (desde a versão da sonda do T10, abaixo).
+5. Faça todas as frases como no roteiro acima. Depois de dizer um comando, espere aparecer na tela a linha "Depois da
+   palavra: ..." antes de tocar em **Próxima** (enquanto o celular ouve o comando, ele não ouve a palavra da frase
+   seguinte).
+6. No fim (ou em **Encerrar o teste guiado**), o resumo aparece como "Português, atual: ...".
+7. **Sem fechar a tela**, em **Fim do comando** escolha **Paciente** (só dá para trocar entre um teste e outro, nunca no
+   meio) e toque de novo em **Começar o teste guiado**. Fale do mesmo jeito e na mesma distância. No Paciente o
+   reconhecedor espera uma pausa mais longa antes de fechar o comando, então a linha "Depois da palavra" demora mais a
+   aparecer (até uns 8 segundos): espere por ela.
+8. No fim aparecem os dois resumos, "Português, atual" e "Português, paciente". Toque em **Ver e compartilhar o
+   relatório** e confira que ele tem **dois** "guided test pt-BR", um com "command endpoint mode current" e outro com
+   "command endpoint mode patient". Compartilhe esse relatório.
+9. Se a escuta parar no meio (ligação, por exemplo), toque em **Continuar**: o teste segue no mesmo modo. Fechar a tela
+   apaga os dois testes: só feche depois de compartilhar.
+
+Para cada comando o relatório mostra, logo abaixo da etapa, uma linha "stage 2 detail" (o modo, quanto áudio foi
+repassado de antes da palavra, onde a palavra terminou e quanto áudio o reconhecedor da palavra tinha recebido) e cada
+pedaço que o reconhecedor fechou: em que momento (ms desde o início do comando), se veio do áudio repassado ou do vivo,
+por que fechou (pausa ou tempo máximo) e quantas palavras desconhecidas (`[unk]`) e conhecidas tinha, inclusive os
+pedaços vazios. Com o texto ligado ele mostra também o texto de cada pedaço com os `[unk]`, o tempo e a confiança de
+cada palavra e o texto conforme ele mudava enquanto você falava. Desligar a opção apaga tudo isso dos testes já feitos.
+
+### Enviar o relatório
+
+1. Toque em **Ver e compartilhar o relatório**. Aparece o relatório inteiro na tela: leia antes de enviar
+   (principalmente se o texto reconhecido estiver ligado).
+2. Toque em **Compartilhar** (no alto) e escolha onde mandar (WhatsApp, e-mail, Arquivos...). O arquivo
+   `lotties-wake-report-....txt` é criado só para isso e apagado quando a janela de compartilhar fecha.
+3. Ou toque em **Copiar relatório** e cole numa mensagem.
+4. Mande para o desenvolvedor. **Não feche a tela de teste antes de enviar**: fechar apaga o teste guiado.
+
+O relatório tem: o resumo por idioma (acertos, erros, ativações falsas), cada etapa (frase, se ativou, grafia,
+confiança, tempo desde o início da etapa, o que aconteceu depois da palavra, tela bloqueada ou não), as ativações
+falsas, o estado e os códigos de erro (inclusive palavras que faltam no modelo), a versão (modelo, commit, versão do
+app), o modelo do iPhone e a versão do iOS (sem o nome do aparelho), o registro de eventos e, no fim, os mesmos dados em
+JSON. Nunca tem áudio, conta, nome ou dado do bebê.
+
+## Sonda do T10: falar e perguntar com o celular bloqueado
+
+Antes de construir o T10 (anotar com o celular bloqueado), precisamos saber se o iPhone consegue **falar uma pergunta e
+ouvir o "sim"** com a tela bloqueada. Sem isso, com a confirmação ligada (o padrão), nada seria anotado com o celular
+bloqueado. Desenho: docs/design/51-wake-word.md, seção 17.4 ("P0") e a lista de verificação no aparelho, itens 1 a 6.
+
+**O que a sonda faz.** Com **"Depois de cada ativação, falar e perguntar"** ligado, depois de cada comando ("lótis,
+fralda de xixi") o celular diz uma frase fixa de teste ("Este é um teste de voz do aplicativo. Diga sim para responder a
+este teste.") e escuta 4 segundos por "sim" ou "não". Ela **não registra nada** (nenhuma fralda, nenhum dado do bebê). O
+registro de eventos guarda só códigos e horários: se a frase foi tocada até o fim, se ouviu sim, não ou nada, a confiança
+e quanto tempo levou. Nunca o que foi dito. Enquanto o celular fala, ele não ouve a palavra (para não ouvir a própria
+voz). Fora do teste guiado o comando agora termina no modo Paciente.
+
+**Importante.** O celular saber que "tocou a frase até o fim" não prova que alguém ouviu. Em cada teste, **anote você
+mesmo** se ouviu a frase inteira, só um pedaço ou nada, e de onde o som saiu (alto-falante do celular ou AirPods).
+
+### Preparar
+
+1. Abra a tela de teste (toque e segure o ícone > "Teste da palavra de ativação") e escolha **Português**.
+2. Toque em **Apagar o registro de eventos**, para o relatório ter só esta sonda.
+3. Ligue **"Depois de cada ativação, falar e perguntar"**. Deixe **"Falar com speak() em vez de write (controle)"**
+   desligado (é o modo que o T10 usaria). As chaves só mudam com a escuta parada.
+4. Deixe "Bipe ao ouvir a palavra" ligado e o volume do celular na metade.
+5. Toque em **Começar a ouvir**. Faça um teste com a tela aberta: diga "lótis, fralda de xixi", espere a frase de teste e
+   diga "sim". Em **Eventos** devem aparecer `probe_speech` (com `write full played`) e `probe_confirm` (começando por
+   `yes`).
+
+O que os códigos querem dizer: `probe_speech` começa com o modo (`write` ou `speak`), o resultado (`full` = tocou até o
+fim, `cut` = cortou no meio, `failed` = não tocou, `no_voice` = sem voz do idioma) e o motivo; depois os tempos em ms,
+`locked 1` se a tela estava bloqueada e `out` (para onde o som foi: `Speaker` é o alto-falante). `probe_confirm` começa
+com a resposta (`yes`, `no` ou `none` = nada claro).
+
+### Item 1: a frase com a tela bloqueada (5 minutos e depois 1 hora)
+
+1. Com a escuta ligada, bloqueie o celular (botão lateral) e espere **5 minutos**.
+2. Diga "lótis, fralda de xixi" e espere. Anote: ouviu a frase de teste **inteira**, cortada ou nada? Responda "sim".
+3. Repita 3 vezes, com uns 20 segundos entre uma e outra.
+4. Deixe bloqueado por **1 hora** e repita os passos 2 e 3.
+5. **Com música:** abra um app de música (ou ruído branco), toque algo, volte, comece a ouvir, bloqueie e repita o passo
+   2 duas vezes. Anote se a música continuou e se a frase foi ouvida por cima dela.
+6. **Com AirPods:** conecte os AirPods, comece a ouvir, bloqueie e repita o passo 2 duas vezes. Anote **de onde** saiu a
+   frase (AirPods ou alto-falante do celular).
+7. **Controle:** pare a escuta, ligue "Falar com speak() em vez de write (controle)", comece a ouvir de novo e repita os
+   passos 1 a 3 (5 minutos bloqueado). Anote do mesmo jeito. Depois desligue o controle.
+
+### Item 2: a resposta logo depois da frase (bloqueado)
+
+Com a escuta ligada (controle desligado) e o celular bloqueado, faça cada linha 2 vezes, com o celular no alto-falante e
+depois com os AirPods:
+
+1. Comando, frase, e você diz **"sim"** logo depois que a frase termina.
+2. Comando, frase, e você diz **"não"**.
+3. Comando, frase, e você fica em **silêncio**.
+4. Comando, frase, com a **TV ligada** perto e você em silêncio.
+
+Anote para cada um o que você fez. No relatório, o `probe_confirm` deve dizer `yes`, `no`, `none` e `none`. Se aparecer
+`yes` ou `no` quando você ficou em silêncio, o celular pode ter ouvido a própria voz: anote isso com destaque.
+
+### Item 3: interrupções com o celular bloqueado
+
+Com a escuta ligada e o celular bloqueado, faça cada uma **duas vezes**: uma enquanto ele só está ouvindo e outra
+**durante a frase de teste** (diga o comando e provoque a interrupção logo que a frase começar):
+
+1. Uma ligação recusada.
+2. Uma ligação atendida (fale 1 minuto e desligue).
+3. A Siri (pergunte as horas).
+4. Um alarme ou timer do app Relógio (deixe tocar e pare).
+5. Um app de áudio que não mistura (por exemplo um vídeo ou podcast tocando em outro app).
+
+Depois de cada uma, **sem desbloquear**, diga "lótis, fralda de xixi": a frase de teste veio? Anote se a escuta voltou
+sozinha. Se não voltou, desbloqueie, abra o Lotties e anote se voltou ao abrir. Em Eventos aparecem
+`interruption_began`, `interruption_ended`, `resume ok` ou `resume no`, e um `probe_speech` com
+`cancelled_interrupted` se a interrupção cortou a frase.
+
+### Item 4: as vozes do celular
+
+Nada a fazer: ao tocar em **Começar a ouvir** com a sonda ligada, o registro ganha dois `probe_voices` (Português e
+English) com quantas vozes o celular tem de cada qualidade (`default`, `enhanced`, `premium`) e qual a sonda usa. Não
+baixe vozes novas antes deste teste. Se quiser, anote também o que aparece em Ajustes > Acessibilidade > Conteúdo
+Falado > Vozes > Português (Brasil) e Inglês.
+
+### Item 5: o JavaScriptCore depois de 1 hora bloqueado
+
+Nada a fazer além de deixar a escuta ligada e o celular bloqueado por pelo menos 1 hora (pode ser junto com o item 1 ou
+o 6). A cada 5 minutos o registro ganha um `probe_js` (`ok` e o tempo em ms). No relatório, a linha `probe js` diz
+quantos deram certo e o mais lento.
+
+### Item 6: bateria por hora com a frase depois de cada ativação
+
+1. Carregue o celular, desligue o carregador e anote a bateria.
+2. Comece a ouvir com a sonda ligada e bloqueie o celular.
+3. Durante **2 horas**, diga "lótis, fralda de xixi" a cada 10 minutos (12 vezes) e responda "sim".
+4. No fim, anote a bateria e o tempo ouvindo. O relatório mostra a bateria no início e agora, e cada `alive` (a cada 5
+   minutos) traz a bateria.
+
+### Exportar o relatório da sonda
+
+1. Desbloqueie, abra a tela de teste e toque em **Parar**.
+2. Toque em **Ver e compartilhar o relatório**. Confira no topo a linha `speak and ask after each wake on` e, mais abaixo,
+   as linhas `probe speech`, `probe answers`, `probe js` e `probe voices`.
+3. Toque em **Compartilhar** e mande para o desenvolvedor junto com as suas anotações (a tabela abaixo).
+
+### Tabela da sonda
+
+| Item | Hora | Bloqueado há quanto tempo | Modo (write ou speak) | Som saiu de (celular ou AirPods) | Ouvi a frase (inteira, cortada, nada) | O que eu respondi | Observação |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 (5 min) | | | | | | | |
+| 1 (1 h) | | | | | | | |
+| 1 música | | | | | | | |
+| 1 AirPods | | | | | | | |
+| 1 controle | | | | | | | |
+| 2 sim | | | | | | | |
+| 2 não | | | | | | | |
+| 2 silêncio | | | | | | | |
+| 2 TV | | | | | | | |
+| 3 ligação recusada | | | | | | | |
+| 3 ligação atendida | | | | | | | |
+| 3 Siri | | | | | | | |
+| 3 alarme | | | | | | | |
+| 3 outro app de áudio | | | | | | | |
+| 6 bateria | | | | | | | |
+
 ## Os testes
 
 Para cada teste, anote na tabela do fim: a hora, o que você fez e o que a tela mostrou depois. Diga sempre **"lótis"**
@@ -35,7 +238,8 @@ Para cada teste, anote na tabela do fim: a hora, o que você fez e o que a tela 
 2. **Coisas que não devem ativar.** Diga "lotes de terreno", "lótus", "loteria", "olha o pote"; deixe uma conversa normal
    por 5 minutos e a TV ligada por 10 minutos. Anote cada ativação falsa (a hora aparece na lista).
 3. **Inglês.** Pare, troque para English e repita 1 e 2 com "lotties", "hey lotties, log a wet diaper",
-   "ask lotties to log a bottle of 4 ounces".
+   "ask lotties to log a bottle of 4 ounces" (a tela mostra a grafia do reconhecedor: "lottie", "lot ease",
+   "hey lottie", "ask lottie"; isso é esperado).
 4. **Tela bloqueada.** Comece a ouvir e bloqueie o celular (botão lateral). Espere 2 minutos e diga "lótis" 5 vezes:
    ouviu o bipe com a tela bloqueada? Desbloqueie e confira se as ativações apareceram e se o estado continua "Ouvindo".
 5. **Ligação.** Com a escuta ligada e a tela bloqueada, peça para alguém ligar: (a) recuse a ligação; (b) em outra
@@ -57,8 +261,9 @@ Para cada teste, anote na tabela do fim: a hora, o que você fez e o que a tela 
 
 ## Depois de cada teste
 
-- Toque em **Copiar relatório** e cole numa nota ou mensagem para o desenvolvedor. O relatório tem só horários, códigos,
-  as grafias configuradas que dispararam, confianças e contagens; nunca o que foi dito.
+- Toque em **Ver e compartilhar o relatório** (ou **Copiar relatório**) e mande para o desenvolvedor. Fora do teste
+  guiado, o relatório tem só horários, códigos, as grafias configuradas que dispararam, confianças e contagens; nunca o
+  que foi dito.
 - Se quiser separar os testes, toque em **Apagar o registro de eventos** antes do próximo.
 
 ## Tabela para anotar
@@ -92,4 +297,6 @@ Para cada teste, anote na tabela do fim: a hora, o que você fez e o que a tela 
 
 O som é analisado dentro do app, no iPhone, e nunca é gravado nem enviado. Qualquer pessoa perto do celular é ouvida
 enquanto o teste está ligado: avise quem estiver em casa. O indicador laranja do microfone fica aceso enquanto ele
-ouve.
+ouve. Com "Incluir no relatório o texto reconhecido" ligado, o que alguém disser perto do celular durante uma etapa do
+teste guiado pode aparecer no relatório: leia o relatório antes de compartilhar. O app não envia o relatório: ele só sai
+do celular quando você compartilha ou copia.

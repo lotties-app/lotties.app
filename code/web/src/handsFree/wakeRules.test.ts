@@ -7,6 +7,7 @@ import {
   BABY,
   context,
   entry,
+  EVERY_COMMAND,
   ME,
   MIN,
   OTHER,
@@ -27,6 +28,7 @@ import {
   parseConfirmation,
   samePlan,
   spokenMoment,
+  TIER_REASONS,
   understandWake,
   wakeTier,
   type TierSignals,
@@ -496,5 +498,52 @@ describe('fix round 1: tiers, guards of the spoken moment, consent', () => {
     expect(planOnSlice({ kind: 'diaper', diaper: 'wet' }, withConsent, NOW).outcome.code).toBe(
       'diaper_logged',
     );
+  });
+});
+
+describe('T10 D6: the policy "ask before every write"', () => {
+  const POLICY: TierSignals = { ...CALM, confirmEveryWrite: true };
+
+  it('makes every plan that writes tier B (always_ask), in every log, with every command', () => {
+    for (const [name, ctx] of allContexts()) {
+      for (const command of EVERY_COMMAND) {
+        const plan = planWake(command, ctx);
+        const tier = wakeTier(plan, ctx, POLICY);
+        if (plan.writes.length === 0) {
+          expect(tier, `${name} ${command.kind}`).toEqual({ tier: 'none' });
+        } else {
+          expect(tier.tier, `${name} ${command.kind}`).toBe('B');
+          expect(tier.tier === 'B' && tier.reasons.at(-1), `${name} ${command.kind}`).toBe(
+            'always_ask',
+          );
+        }
+      }
+    }
+  });
+
+  it('keeps the other reasons, so the question still says there is one already', () => {
+    const twin = entry(DIAPER_TYPE.id, new Date(NOW.getTime() - MIN), {}, { content: 'WET' });
+    const ctx = context(NOW, [twin]);
+    const plan = planWake({ kind: 'diaper', diaper: 'wet' }, ctx);
+    expect(wakeTier(plan, ctx, { ...POLICY, checkTwins: true })).toEqual({
+      tier: 'B',
+      reasons: ['duplicate', 'always_ask'],
+    });
+  });
+
+  it('off (or absent): the tiers are what they were', () => {
+    for (const [, ctx] of allContexts()) {
+      for (const command of EVERY_COMMAND) {
+        const plan = planWake(command, ctx);
+        expect(wakeTier(plan, ctx, { ...CALM, confirmEveryWrite: false })).toEqual(
+          wakeTier(plan, ctx, CALM),
+        );
+      }
+    }
+  });
+
+  it('lists every reason once in TIER_REASONS', () => {
+    expect(new Set(TIER_REASONS).size).toBe(TIER_REASONS.length);
+    expect(TIER_REASONS).toContain('always_ask');
   });
 });

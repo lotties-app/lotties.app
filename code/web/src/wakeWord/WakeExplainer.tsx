@@ -22,14 +22,18 @@ const POINTS = ['experimental', 'always', 'onPhone', 'anyone', 'logs', 'model', 
 
 /**
  * Shown before the wake word mode turns on (design 51 section 7): what it does and does not, the household point, and
- * for English the Lottie warning; both boxes must be ticked before "Turn on". Asks for no permission itself.
+ * for English the Lottie warning; both boxes must be ticked before "Turn on". Asks for no permission itself. On iOS
+ * (design 51 section 17) the points say what differs there (`wakeWord.explainer.pointsIos.*`): the microphone indicator
+ * instead of a notification, the files kept on the phone, the beep before the "yes", no download.
  */
 export function WakeExplainer({
   language,
+  ios = false,
   onCancel,
   onConfirm,
 }: {
   language: WakeLanguage;
+  ios?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -51,7 +55,9 @@ export function WakeExplainer({
           <Box component="ul" sx={{ m: 0, pl: 3 }}>
             {POINTS.map((point) => (
               <Typography key={point} component="li" variant="body2" sx={{ mb: 1 }}>
-                {t(`wakeWord.explainer.points.${point}`, values)}
+                {ios
+                  ? t(`wakeWord.explainer.pointsIos.${point}`, values)
+                  : t(`wakeWord.explainer.points.${point}`, values)}
               </Typography>
             ))}
           </Box>

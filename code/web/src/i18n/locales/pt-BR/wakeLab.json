@@ -3,6 +3,20 @@
     "unavailable": "Ouvir a palavra de ativação não está disponível neste celular.",
     "optInFirst": "Primeiro ligue Ouvir “{{word}}” em Ajustes > Experimental > Mãos livres.",
     "intro": "Teste se o celular ouve bem “{{word}}” e depois nos envie o relatório. Nada aqui registra um evento ou fala.",
+    "diagnostic": {
+      "line": "Reconhecedor: recebeu {{fed}} s de {{audio}} s de áudio; armado {{arms}}x; última entrada {{last}}; modo de áudio {{mode}}; {{session}}.",
+      "levels": "Entrada, últimos 5 s: pico {{peak}}, nível {{rms}}; trechos silenciosos {{silent}} de {{chunks}}. Resultados do reconhecedor: {{partials}} parciais, {{finals}} finais, {{rejected}} ativações rejeitadas.",
+      "levelNone": "sem áudio",
+      "sessionAge": "sessão {{seconds}} s",
+      "lastNever": "nenhuma ainda",
+      "lastAt": "{{seconds}} s após o início da sessão",
+      "mode": {
+        "default": "padrão",
+        "measurement": "medição",
+        "unknown": "desconhecido"
+      },
+      "stalled": "Travado: o áudio está chegando, mas o reconhecedor não recebeu nada por 5 s."
+    },
     "guided": {
       "title": "Teste guiado da ativação",
       "intro": "Leia cada frase em voz alta como faria em casa e toque em Próxima. A escuta roda no modo só ouvir: nada é registrado e nada é dito.",

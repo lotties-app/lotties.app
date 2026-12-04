@@ -31,6 +31,8 @@ public enum WakeSpikeEntry {
         let host = UIHostingController(rootView: AnyView(EmptyView()))
         host.rootView = AnyView(WakeSpikeScreen(controller: WakeSpikeController.shared) { [weak host] in
             WakeSpikeController.shared.stop()
+            // What was heard (lists, guided tests, their text) is forgotten when the screen closes, as it promises.
+            WakeSpikeController.shared.forgetScreen()
             host?.dismiss(animated: true)
         })
         host.modalPresentationStyle = .fullScreen
