@@ -2535,3 +2535,66 @@ Owner question (the only real blocker, and only if P0 fails):
 
 Gates, not questions: each TestFlight upload (P0, then T10) needs the owner's approval (15.6: it replaces the installed
 Lotties); the policy version (22, or 21 in place) depends on whether 21 is live, which the orchestrator checks.
+
+### 17.11 As built: the wake cycle log and the iPhone wake report (build 63.5 follow-up, 2026-12-04)
+
+**Why.** On build 63.5 (iPhone, pt-BR) the owner said "lótis", heard the beep, said a command, and nothing was logged
+and nothing explained why. The iPhone had no shareable wake report (the `/lab/voice` wake mode is Android only) and the
+diagnostic line covered stage 1 only, and only while a session ran.
+
+**Owner decision (2026-12-04).** In the wake test build only (`VITE_WAKE_WORD` and the `LottiesWake` package, which store
+builds refuse), the phone records **what the recognisers heard** after each wake, on the device only, never audio. No
+privacy policy change now: only the owner and his wife use this TestFlight build. **Before any store build or a merge
+of this to main, the privacy policy (design 33 section 24.1, `legal/dataFlows.ts` `wakeWordIphone`) must name it**:
+text heard after each wake (up to 20 cycles, 24 h) kept on the phone and in a report the person shares.
+
+**Cycle log (native).** `LottiesWakeCore/WakeCycle.swift`: `WakeMachine` feeds a `CycleRecorder` at every transition
+(never an effect: the machine's effects and their tests are unchanged) and hands each ended cycle out with
+`takeEndedCycles()`. One record per wake: wake time (spoken moment), when it was reported, spelling, confidence,
+final/partial, `screenLocked`, `listenOnly`, night, voice; a trail of steps with ms after the wake (`wake`, `unk`,
+`tone`, `speech`, `rewake`, `result`, `empty`, `decided`, `question`, `write`, `written`, `said`/`not_said`, `cue`,
+`answer`, `answer_read`, `confirm_decided`, `confirm_timeout`, `end`); whether the wake tone played; the speech start
+(`none`, `unk_only`, `words`); stage 2's n-best text and its end (`text`, `empty`, `nothing`), re-wakes; the core's
+decision (kind and code) and the one after a "yes"; the question (`spoken`, `cut`, `unheard`); the cue (`played`,
+`failed`); the answer as the yes/no recogniser gave it, the core's reading, ms from the window's opening to the first
+counted word, and words dropped as too soon after the beep; the outcome and its code (`queued`, `removed`, `refused`,
+`ignored`, `info`, `control`, `not_confirmed`, `question_cut`, `question_unheard` night/no_voice, `sentence_refused`,
+`nothing_heard`, `silent_return`, `listen_only`, `core_error` unreadable/unexpected, `core_timeout`, `write_failed`,
+`write_timeout`, `drained`, `interrupted`, `paused`, `stopped` with the stop reason, e.g. `core_problem`). Never a
+sentence the phone said, never audio.
+
+**Storage choice: native, `Application Support/LottiesWake/<accountKey>/cycles.json`** (WakeFiles: atomic,
+`completeUntilFirstUserAuthentication`, excluded from backup), written by `WakeService` on its file queue at each
+cycle's end, every 60 s and at the stop, with the session's last diagnostic (`SavedDiagnostic`: F1 counters, the
+spotter's numbers, audio mode, last wake). Why native and not web storage: the cycles happen while the phone is locked
+and the WebView is suspended, and the app may be closed before the page runs again; native already owns a per-account
+folder that is deleted at sign-out and opt-out (`wakeClearAccount`) and at an account switch (`wakeClearOthers`), so the
+log goes with it without a new clean-up path. `CycleLog` keeps the last 20 cycles and nothing that ended more than 24 h
+ago (also pruned on read). `session/deviceState.ts` `clearAccountDeviceState` also deletes every account's log
+(`wakeClearCycles`, through `wakeWord/wakeSignOut.ts` `clearWakeCycles`). Bridge: `wakeCycles {accountKey}` returns the
+pruned file text (the only reply that holds heard text; never in an event), `wakeClearCycles`.
+
+**F1 counters.** `CycleCounters` (codes and counts) go in `status.diagnostic.cycles`: `wakes`, `stage2_began`,
+`wake_tone`, `speech_words`, `partial_unk_only`, `result_text`, `result_empty`, `rewake`, `nothing_heard`,
+`listen_only`, `decide_*` (ignored, info, refused, control, write, ask, unreadable), `core_timeout`, `core_failure`,
+`question_spoken`, `question_cut`, `question_unheard`, `cue_played`, `cue_failed`, `answer_yes`, `answer_no`,
+`answer_none`, `queued`, `not_confirmed`, `write_failed`, `silent_return`, `interrupted`. The report prints them, and
+now also `status.lastWake` (with `screenLocked`).
+
+**iPhone wake report.** Settings > Experimental > Hands-free > "Ouvir “lótis”", iOS only: "Wake report"
+(`WakeReportPanel.tsx`), preview, Share (the app's share sheet), Copy (also the way out when sharing fails), also when
+no session runs (the saved diagnostic). The preview warns that people speaking nearby may appear. `wakeReport.ts` takes
+`platform` (header and `meta.platform` now say iPhone or Android; `meta.ios` from the user agent) and `cycles`
+(`cycleLog` in the JSON); it never holds the account key or a session id.
+
+**F2.** `VoskResults.partialSpeech`: only a stage 2 partial with a word other than `[unk]` starts the command; an
+`[unk]`-only partial is counted and logged (`unk`) and starts nothing, so noise neither skips the wake tone nor starts
+the 8 s command limit (investigation path 2). Linux-tested in `WakeCycleTests.swift`.
+
+**F3.** The guided wake test's listen-only session (`WakeController.endGuided`) stops when the test is ended, when its
+last prompt is done and when the lab is left; Settings shows "Listen only is on" while a session only listens. On the
+iPhone the guided test cannot start at all (`WakeLab` is hidden on iOS, `/lab/voice`'s wake mode is Android only), so
+investigation path 1 cannot be the 63.5 cause; the guard is for Android and any future iOS lab.
+
+**Unverified.** No Swift of this has compiled or run (no Mac; `ios-wake.yml` runs `LottiesWakeCore` on Linux); the
+cycle log, the counters, the bridge methods and the panel on a real iPhone are device checks.
