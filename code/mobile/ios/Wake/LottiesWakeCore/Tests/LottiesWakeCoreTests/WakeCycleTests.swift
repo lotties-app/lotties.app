@@ -103,7 +103,7 @@ final class WakeCycleTests: XCTestCase {
         _ = m.wake(now: t0 + 1_000, moment: moment(t0 + 900))
         _ = m.speechStarted(now: t0 + 1_200)
         _ = m.commandHeard(now: t0 + 3_000, texts: ["dormiu"], decision: .command)
-        _ = m.decided(now: t0 + 3_100, id: id, decision: .ask(code: "sleep_started", speech: "Diga sim.", pending: "{}"))
+        _ = m.decided(now: t0 + 3_100, id: id, decision: .ask(code: "sleep_started", speech: "Diga sim para anotar que dormiu.", pending: "{}"))
         _ = m.speakingDone(now: t0 + 5_000, spoke: true)
         m.answerHeard(now: t0 + 6_000, text: "sim", afterOpenMs: 420, early: "", windowOpened: true)
         _ = m.confirmHeard(now: t0 + 6_100, answer: .yes)
@@ -144,11 +144,24 @@ final class WakeCycleTests: XCTestCase {
         XCTAssertEqual(m.takeEndedCycles().first?.outcome, "ignored")
     }
 
+    /// Native's own sentence check (a question must not end with a confirm word) is named, not silent.
+    func testAQuestionEndingWithAConfirmWordIsNamedSentenceRefused() throws {
+        let m = machine()
+        _ = m.wake(now: t0 + 1_000, moment: moment(t0 + 900))
+        _ = m.commandHeard(now: t0 + 2_000, texts: ["dormiu"], decision: .command)
+        _ = m.decided(now: t0 + 2_100, id: id, decision: .ask(code: "sleep_started", speech: "Diga sim.", pending: "{}"))
+        _ = m.speakingDone(now: t0 + 4_000, spoke: true)
+        let cycle = try XCTUnwrap(m.takeEndedCycles().first)
+        XCTAssertEqual(cycle.outcome, "sentence_refused")
+        XCTAssertEqual(cycle.code, "sleep_started")
+        XCTAssertNil(cycle.question, "never asked")
+    }
+
     func testANightQuestionAndACoreFailureAreNamed() throws {
         let night = machine(night: true)
         _ = night.wake(now: t0 + 1_000, moment: moment(t0 + 900))
         _ = night.commandHeard(now: t0 + 2_000, texts: ["dormiu"], decision: .command)
-        _ = night.decided(now: t0 + 2_100, id: id, decision: .ask(code: "c", speech: "Diga sim.", pending: "{}"))
+        _ = night.decided(now: t0 + 2_100, id: id, decision: .ask(code: "c", speech: "Diga sim para anotar que dormiu.", pending: "{}"))
         _ = night.speakingDone(now: t0 + 2_500, spoke: false)
         let cycle = try XCTUnwrap(night.takeEndedCycles().first)
         XCTAssertEqual(cycle.outcome, "question_unheard")
