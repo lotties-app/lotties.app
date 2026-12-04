@@ -476,6 +476,9 @@ describe('?date= on the Day tab', () => {
   }
 
   it('today is shown for no date, junk, a script, a long value, wrong digit counts and trailing text', async () => {
+    // The first ?date= wins, so the repeated-key case uses today's date (the test must not depend on the day it runs).
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     for (const value of [
       '',
       'abc',
@@ -485,7 +488,7 @@ describe('?date= on the Day tab', () => {
       '2026-12-01%0A',
       '99999-01-01',
       `${'9'.repeat(5000)}`,
-      '2026-12-01&date=1999-01-01',
+      `${today}&date=1999-01-01`,
     ]) {
       expect(await dayAt(`?date=${value}`), value).toContain('Showing Today');
     }
