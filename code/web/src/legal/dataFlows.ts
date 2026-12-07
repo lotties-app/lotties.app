@@ -121,8 +121,8 @@ export interface OnDeviceFlow {
   /**
    * Night mode's notification (the wake word mode on the iPhone, design 51 section 18): with tones only, the sentence the phone
    * did not say is shown as one local notification made on the phone (no push, no server, no recipient), quiet (no sound,
-   * passive), replacing the previous one, posted only when notifications are allowed (iOS provisional permission is asked for
-   * at the start of a night session, with no dialog), removed at sign-out, account switch and opt-out. Its text follows the
+   * passive), replacing the previous one, posted only when notifications are allowed (the iOS permission dialog is shown
+   * at the start of the first night session), removed at sign-out, account switch and opt-out. Its text follows the
    * spoken rules (no baby name unless `sayBabyName`). `localQuiet`.
    */
   nightNotice?: 'localQuiet';
@@ -195,7 +195,7 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     // models inside the app, Vosk only; no guided test or listen-only counters on the iPhone (design 51 D10).
     id: 'wakeWordIphone',
     status: 'notPublic',
-    permissions: ['microphone'],
+    permissions: ['microphone', 'notifications'],
     trigger: 'optIn',
     defaultOn: false,
     consentBy: 'self',

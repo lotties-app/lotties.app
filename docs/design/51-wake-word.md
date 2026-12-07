@@ -2650,7 +2650,7 @@ sentence `notLoggedNight` ("Nada anotado: no modo noturno não posso pedir confi
 logged: in night mode I can't ask you to confirm. Please log it in the app."); an older core without it keeps tones only.
 Listen-only and the day never notify. `WakeNotifications.swift` posts one local notification (fixed identifier, so it
 replaces the last; no sound; `.passive`; `trigger: nil`) only when notifications are authorized, provisional or ephemeral;
-at the start of a night session with the status not determined it requests **provisional** permission (no dialog). It is
+at the start of a night session with the status not determined it shows the iOS permission dialog (owner decision 2026-12-07). It is
 removed at sign-out, account switch, opt-out, a consent stop and `wakeClearOthers`. Successful writes notify too: it cost
 nothing more (the same path). Privacy: design 33 section 24.3 (policy 22 extended before release).
 

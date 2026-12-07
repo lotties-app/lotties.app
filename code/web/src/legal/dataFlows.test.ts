@@ -378,7 +378,7 @@ describe('the data flows behind the privacy policy', () => {
     it('is iPhone only, in no published build, keeps parsed commands on the phone and sends nothing new', () => {
       expect(flow.status).toBe('notPublic');
       expect(flow.platforms).toEqual(['ios']);
-      expect(flow.permissions).toEqual(['microphone']);
+      expect(flow.permissions).toEqual(['microphone', 'notifications']);
       expect(flow.modelFrom).toBe('insideApp');
       expect(flow.listening).toBe('background');
       // Recognised text is parsed in memory and dropped; no guided test on the iPhone (design 51 D10).

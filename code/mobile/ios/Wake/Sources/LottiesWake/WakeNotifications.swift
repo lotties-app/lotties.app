@@ -10,15 +10,14 @@ import UserNotifications
 enum WakeNotifications {
     static let identifier = "app.lotties.wake.answer"
 
-    /// At the start of a night session: when the person never chose, ask for provisional permission (no system dialog;
-    /// the notifications go quietly to the Notification Center until the person keeps or turns them off). A person who
-    /// said no is never asked again here.
+    /// At the start of a night session: when the person never chose, ask for notification permission with the system
+    /// dialog, so the answer can show on the lock screen. A person who said no is never asked again here.
     static func prepare(night: Bool) {
         guard night else { return }
         let center = UNUserNotificationCenter.current()
         center.getNotificationSettings { settings in
             guard settings.authorizationStatus == .notDetermined else { return }
-            center.requestAuthorization(options: [.alert, .provisional]) { _, _ in }
+            center.requestAuthorization(options: [.alert]) { _, _ in }
         }
     }
 
