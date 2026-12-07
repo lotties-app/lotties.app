@@ -17,6 +17,7 @@ import { decideTapAlternatives, tapReadingOf, type TapWordReason } from '../voic
 import { tokenize } from '../voice/tokens';
 import { committedWakeWords, wakeKey, type WakeLexicon, type WakeWords } from './wakeLexicon';
 import { statementShaped } from '../voice/statementShape';
+import { pooledIntent } from './wakeIntent';
 
 /*
  * The parser of the wake word mode (docs/design/51-wake-word.md sections 4.1, 4.4, 5.1 and 16): what the command
@@ -33,6 +34,10 @@ import { statementShaped } from '../voice/statementShape';
  * (`decideTapAlternatives`: no leniency for an unexplained word, the noise rule). Only the bottle limits differ: where
  * tap and speak refuses a bottle of 20 ml or less, above 300 ml or one the list disagrees on, the wake mode asks for a
  * spoken "yes" (tier B, handsFree/wakeRules.ts). pt-BR keeps the strict reading and n-best rule it had.
+ *
+ * When the n-best rule refuses only for fragments, near words or a list that says one thing in pieces, the evidence of
+ * the whole list is pooled (wakeIntent.ts, design 51 section 18): a question it reads is answered, a write it reads is
+ * `loose` and always asks for a spoken "sim"; an exact strict match is never changed by it.
  */
 
 export type WakeReason = NotUnderstoodReason | StrictReason | TapWordReason;
@@ -195,7 +200,22 @@ export interface WakeAlternativesResult {
    * a write then needs a spoken "sim" (tier B `may_be_question`, voice/statementShape.ts).
    */
   statement: boolean;
+  /**
+   * The command was read by pooling the evidence of the whole list (wakeIntent.ts), not by the strict n-best rule: a
+   * write then always needs a spoken "sim" (tier B `heard_loosely`); a question is answered.
+   */
+  loose: boolean;
 }
+
+/** Strict refusals of the whole list that the pooled reading may look past (design 51 section 18). */
+const POOLABLE: ReadonlySet<string> = new Set([
+  'alternatives_disagree',
+  'fragment',
+  'unknown_word',
+  'no_intent',
+  'question',
+  'cut_short',
+]);
 
 const junk = (result: ParseResult) =>
   result.outcome === 'not_understood' &&
@@ -230,9 +250,15 @@ export function parseWakeAlternatives(
   const read = alternatives.map((text) => parseDetailed(text, context, words));
   const decided =
     context.locale === 'en' ? decideTapAlternatives(read, 'en') : withoutNumberNoise(read);
-  return {
-    ...decided,
-    result: decided.result as WakeParseResult,
-    statement: read.some((reading) => reading.statement),
-  };
+  const statement = read.some((reading) => reading.statement);
+  const strict = decided.result as WakeParseResult;
+  if (strict.outcome !== 'not_understood' || !POOLABLE.has(strict.reason)) {
+    return { ...decided, result: strict, statement, loose: false };
+  }
+  const pooled = pooledIntent(read, context.locale, words.wake.spellings, (text) =>
+    commandReading(text, context, words),
+  );
+  if (!pooled) return { ...decided, result: strict, statement, loose: false };
+  const result: WakeParseResult = { outcome: 'command', command: pooled.command };
+  return { ...decided, result, index: pooled.index, statement, loose: true };
 }

@@ -449,3 +449,60 @@ describe('call, wakeData, selfCheck', () => {
     expect(selfCheck()).toEqual({ ok: true, problems: [] });
   });
 });
+
+describe('decide: a list read by pooling it (design 51 section 18)', () => {
+  const sayList = (alternatives: string[], options: { snapshot?: unknown } = {}) => {
+    const spokenAt = NOW.getTime() + 1000;
+    return decide({
+      language: 'pt-BR',
+      nowMs: spokenAt + 1500,
+      accountKey: ACCOUNT,
+      utterance: {
+        id: nextId(),
+        spokenAt,
+        alternatives,
+        confidences: alternatives.map(() => null),
+      },
+      snapshot: options.snapshot === undefined ? snapshot() : options.snapshot,
+      queue: null,
+    });
+  };
+
+  it('a write read loosely asks for a "sim" even with the policy off, and says what it would log', () => {
+    const d = sayList(['lótis, fralda de cocô', 'lótis, de cocô', 'lótis, a fralda de cocô']);
+    expect(d).toMatchObject({ kind: 'ask', code: 'diaper_logged' });
+    if (d.kind !== 'ask') throw new Error('not asked');
+    expect(d.pending.asked).toContain('heard_loosely');
+    expect(d.speech).toMatch(/^Diga sim para anotar/);
+  });
+
+  it('the same words in one clear alternative stay a tier A write with the policy off', () => {
+    expect(sayList(['lótis, fralda de cocô'])).toMatchObject({ kind: 'write' });
+  });
+
+  it('a question read loosely is answered at once', () => {
+    const d = sayList(['lótis, quanto leite hoje', 'lótis, quanto', 'lótis, quanto dois']);
+    expect(d).toMatchObject({ kind: 'info', code: 'no_milk_today' });
+  });
+
+  it('a question the app cannot answer says so', () => {
+    const d = sayList(['lótis, quando foi a última', 'lótis, quando foi a última parou de']);
+    expect(d).toMatchObject({ kind: 'refused', code: 'question' });
+    expect((d as { speech: string }).speech).toMatch(/^Ainda não sei responder isso\./);
+  });
+
+  it('answers the last diaper and the last sleep from the snapshot', () => {
+    const events = [
+      entry(DIAPER_TYPE.id, new Date(NOW.getTime() - 40 * MIN), {}, { content: 'DIRTY' }),
+      entry(SLEEP_TYPE.id, new Date(NOW.getTime() - 30 * MIN), {}, { kind: 'nap' }),
+    ];
+    const file = snapshot(events);
+    expect(
+      sayList(['lótis, quando foi a última fralda de cocô'], { snapshot: file }),
+    ).toMatchObject({ kind: 'info', code: 'last_diaper' });
+    expect(sayList(['lótis, quando ela dormiu'], { snapshot: file })).toMatchObject({
+      kind: 'info',
+      code: 'last_sleep',
+    });
+  });
+});

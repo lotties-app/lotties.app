@@ -54,6 +54,8 @@ export type WakeUnderstood =
       amountsAgree: boolean;
       /** Worded as a statement that could be a question by intonation (voice/statementShape.ts): tier B. */
       statement: boolean;
+      /** Read by pooling the whole n-best list (wakeIntent.ts), not by the strict rule: a write is tier B. */
+      loose: boolean;
     }
   | { ok: true; session: SessionControl; index: number | null }
   | { ok: false; outcome: WakeRefusal; index: number | null };
@@ -64,7 +66,7 @@ export type WakeUnderstood =
  */
 export function understandWake(heard: Heard, context: UnderstandContext): WakeUnderstood {
   const timers = runningTimersOf(context.events, context.types);
-  const { result, index, amountsMl, statement } = parseWakeAlternatives(heard.alternatives, {
+  const { result, index, amountsMl, statement, loose } = parseWakeAlternatives(heard.alternatives, {
     locale: context.locale,
     units: context.units,
     running: { nursing: timers.nursing.length > 0, sleep: timers.sleep.length > 0 },
@@ -83,6 +85,7 @@ export function understandWake(heard: Heard, context: UnderstandContext): WakeUn
         index,
         amountsAgree: amountsMl.length <= 1,
         statement,
+        loose,
       };
     }
     case 'needs_amount':
@@ -118,7 +121,12 @@ export type TierReason =
    * The person's policy "ask before every write" (design 51 section 17, D6; `WakeSettings.confirmEveryWrite`, default
    * on): every plan that writes asks. Only at speak time: the iOS queue's drain never adds it (wakeQueue.ts).
    */
-  | 'always_ask';
+  | 'always_ask'
+  /**
+   * Read by pooling the evidence of the whole n-best list (wakeIntent.ts, design 51 section 18), not by the strict
+   * rule: every write it reads asks, whatever the policy.
+   */
+  | 'heard_loosely';
 
 /** Every tier reason, in the order `wakeTier` lists them (readers of stored reasons check against it). */
 export const TIER_REASONS: readonly TierReason[] = [
@@ -131,6 +139,7 @@ export const TIER_REASONS: readonly TierReason[] = [
   'may_be_question',
   'duplicate',
   'always_ask',
+  'heard_loosely',
 ];
 
 /**
@@ -150,6 +159,8 @@ export interface TierSignals {
   checkTwins?: boolean;
   /** The policy "ask before every write" (D6): true makes every write tier B (`always_ask`). */
   confirmEveryWrite?: boolean;
+  /** From `understandWake`: read by pooling the n-best list (the wake mode only): every write is tier B. */
+  loose?: boolean;
 }
 
 const isOthers = (context: Pick<HandsFreeContext, 'baby'>, stored: BabyEvent | undefined) =>
@@ -192,6 +203,7 @@ export function wakeTier(
   if (signals.statement) reasons.add('may_be_question');
   if (signals.checkTwins && recentTwin(plan, context)) reasons.add('duplicate');
   if (signals.confirmEveryWrite) reasons.add('always_ask');
+  if (signals.loose) reasons.add('heard_loosely');
   return reasons.size === 0 ? { tier: 'A' } : { tier: 'B', reasons: [...reasons] };
 }
 

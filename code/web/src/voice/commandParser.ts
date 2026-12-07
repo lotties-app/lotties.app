@@ -194,6 +194,15 @@ function askCommand(words: readonly string[], lexicon: Lexicon): ParseResult | n
   return null;
 }
 
+/**
+ * The question normalized `words` ask, as the parser reads it (the last feed, the milk of today, the last diaper, the
+ * last sleep), or null. For the wake mode's pooled reading of an n-best list (handsFree/wakeIntent.ts).
+ */
+export function questionIn(words: readonly string[], locale: SpeechLocale): HandsFreeCommand | null {
+  const ask = askCommand(words, LEXICONS[locale]);
+  return ask?.outcome === 'command' ? ask.command : null;
+}
+
 /** "para a mamada", "pare de mamar": "para" is a stop verb only right before a feed word. */
 function weakStopBeforeFeed(words: readonly string[], lexicon: Lexicon): boolean {
   const feedWord = (word: string | undefined) =>

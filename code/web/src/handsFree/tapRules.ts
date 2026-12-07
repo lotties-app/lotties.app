@@ -36,6 +36,8 @@ export const TAP_TIER_B: Readonly<Record<TierReason, HandsFreeOutcome | null>> =
   // Never reached: the wake mode's "ask before every write" policy (design 51 section 17, D6) is not a tap and speak
   // setting and `tapGate` does not pass it. Refused if ever reached.
   always_ask: { code: 'low_confidence' },
+  // Never reached: tap and speak reads the list strictly, never by pooling it (wakeIntent.ts is the wake mode's only).
+  heard_loosely: { code: 'low_confidence' },
 };
 
 /** What `understand` read in the n-best list that the tier check needs. */

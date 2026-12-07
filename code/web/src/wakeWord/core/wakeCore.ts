@@ -340,6 +340,7 @@ export function decide(input: unknown): CoreDecision {
     statement: understood.statement,
     checkTwins: true,
     confirmEveryWrite: snapshot.confirmEveryWrite,
+    loose: understood.loose,
   });
   if (tier.tier === 'none' || plan.writes.length === 0) {
     const info = infoSpeech(plan.outcome, speech);
