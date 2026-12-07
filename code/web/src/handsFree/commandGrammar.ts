@@ -31,13 +31,15 @@ import {
  * T10 (design 51 section 17, D2): pt-BR version 3 adds "acaba de dormir", "ela acaba de dormir", "acaba de acordar",
  * "acaba de mamar"; English version 2 adds "just fell asleep", "she just fell asleep", "just woke up", "she just woke
  * up". Each is worded as a statement, so it always asks first (tier B `may_be_question`), whatever the policy.
+ * Design 51 section 18: pt-BR version 4 and English version 3 add the last-diaper and last-sleep questions, built only
+ * from words the previous versions had (a test pins it), so no new word can be missing from a model.
  */
 
 /** The pt-BR grammar's version. */
-export const COMMAND_GRAMMAR_VERSION = 3;
+export const COMMAND_GRAMMAR_VERSION = 4;
 export const COMMAND_GRAMMAR_VERSIONS: Readonly<Record<WakeLanguage, number>> = {
   'pt-BR': COMMAND_GRAMMAR_VERSION,
-  en: 2,
+  en: 3,
 };
 export const COMMAND_GRAMMAR_MAX_PHRASES = 20_000;
 export const UNK = '[unk]';
@@ -166,7 +168,17 @@ const DIAPER = [
   'troquei a fralda de cocô',
 ];
 
-const QUESTIONS = ['quando foi a última mamada', 'quanto leite hoje', 'quanto ela tomou hoje'];
+const QUESTIONS = [
+  'quando foi a última mamada',
+  'quanto leite hoje',
+  'quanto ela tomou hoje',
+  // Version 4 (design 51 section 18): the last diaper and the last sleep, only with words version 3 already had.
+  'quando foi a última fralda',
+  'quando foi a última fralda de xixi',
+  'quando foi a última fralda de cocô',
+  'quando ela dormiu',
+  'quando ela acordou',
+];
 
 const UNDO = ['desfazer', 'desfazer isso', 'desfaz', 'desfazer o último registro'];
 
@@ -309,6 +321,12 @@ const EN_QUESTIONS = [
   'when was the last feed',
   'how much milk today',
   'how much did she drink today',
+  // Version 3 (design 51 section 18): the last diaper and the last sleep, only with words version 2 already had.
+  'when was the last diaper',
+  'when was the last wet diaper',
+  'when was the last dirty diaper',
+  'when was the last nap',
+  'when was the last sleep',
 ];
 
 const EN_UNDO = ['undo', 'undo that', 'undo the last entry', 'cancel that', 'scratch that'];

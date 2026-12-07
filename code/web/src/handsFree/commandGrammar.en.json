@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "model": "vosk-model-small-en-us-0.15",
   "language": "en",
   "phrases": [
@@ -1681,6 +1681,11 @@
     "when was the last feed",
     "how much milk today",
     "how much did she drink today",
+    "when was the last diaper",
+    "when was the last wet diaper",
+    "when was the last dirty diaper",
+    "when was the last nap",
+    "when was the last sleep",
     "undo",
     "undo that",
     "undo the last entry",

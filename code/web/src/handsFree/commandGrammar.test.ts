@@ -9,6 +9,7 @@ import {
   spellPtNumber,
   UNK,
 } from './commandGrammar';
+import { isReadOnlyCommand } from '../voice/commandParser';
 import { allContexts } from '../test/handsFreeContexts';
 import { WAKE_CONFIG, WAKE_CONFIGS, wakeGrammarWords } from './wakeConfig';
 import { parseWakeAlternatives, parseWakeCommand } from './wakeParser';
@@ -96,6 +97,41 @@ describe('every phrase is a command the parser understands (the grammar never dr
   });
 });
 
+describe('design 51 section 18: the question phrases add no word to either grammar', () => {
+  const BEFORE = { 'pt-BR': 3, en: 2 } as const;
+  it.each(Object.keys(BEFORE) as (keyof typeof BEFORE)[])(
+    '%s: every word was in the previous version, and every new phrase is a question that only reads',
+    (language) => {
+      const grammar = commandGrammar(language);
+      expect(grammar.version).toBe(BEFORE[language] + 1);
+      const questions =
+        language === 'pt-BR'
+          ? [
+              'quando foi a última fralda',
+              'quando foi a última fralda de xixi',
+              'quando foi a última fralda de cocô',
+              'quando ela dormiu',
+              'quando ela acordou',
+            ]
+          : [
+              'when was the last diaper',
+              'when was the last wet diaper',
+              'when was the last dirty diaper',
+              'when was the last nap',
+              'when was the last sleep',
+            ];
+      const others = grammar.phrases.filter((phrase) => !questions.includes(phrase));
+      const known = new Set(others.flatMap((phrase) => phrase.split(' ')));
+      for (const phrase of questions) {
+        expect(grammar.phrases).toContain(phrase);
+        for (const word of phrase.split(' ')) expect(known.has(word), `${phrase}: ${word}`).toBe(true);
+        const result = parseWakeAlternatives([phrase], { locale: language, units: 'metric' }).result;
+        expect(result.outcome === 'command' && isReadOnlyCommand(result.command), phrase).toBe(true);
+      }
+    },
+  );
+});
+
 describe('T10 D2: nothing in either grammar writes at once when it reads as a statement (policy off)', () => {
   const D2 = {
     'pt-BR': ['acaba de dormir', 'ela acaba de dormir', 'acaba de acordar', 'acaba de mamar'],
@@ -112,7 +148,7 @@ describe('T10 D2: nothing in either grammar writes at once when it reads as a st
         version: number;
         phrases: string[];
       };
-      expect(committed.version).toBe(language === 'pt-BR' ? 3 : 2);
+      expect(committed.version).toBeGreaterThanOrEqual(language === 'pt-BR' ? 3 : 2);
       const words = commandGrammarWords(commandGrammar(language));
       expect(words).toContain(language === 'pt-BR' ? 'acaba' : 'just');
       for (const phrase of D2[language]) {

@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "model": "vosk-model-small-pt-0.3",
   "language": "pt-BR",
   "phrases": [
@@ -1629,6 +1629,11 @@
     "quando foi a última mamada",
     "quanto leite hoje",
     "quanto ela tomou hoje",
+    "quando foi a última fralda",
+    "quando foi a última fralda de xixi",
+    "quando foi a última fralda de cocô",
+    "quando ela dormiu",
+    "quando ela acordou",
     "desfazer",
     "desfazer isso",
     "desfaz",
