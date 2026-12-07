@@ -67,6 +67,9 @@ final class CoreCallsTests: XCTestCase {
                     : "Não consegui anotar agora. Abra o aplicativo.")),
                 ("checkInApp", JSONText.string(code == "en"
                     ? "Please check the app to see if it was logged." : "Confira no aplicativo se foi anotado.")),
+                ("notLoggedNight", JSONText.string(code == "en"
+                    ? "Nothing logged: in night mode I can't ask you to confirm. Please log it in the app."
+                    : "Nada anotado: no modo noturno não posso pedir confirmação. Anote no aplicativo.")),
             ])),
         ])
         return JSONText.object([("ok", "true"), ("value", value)])
@@ -89,6 +92,8 @@ final class CoreCallsTests: XCTestCase {
         let en = try Self.wakeData("en")
         XCTAssertEqual(en.wakeGrammar.prefix(5), ["lottie", "lot ease", "hey lottie", "ask lottie", "[unk]"])
         XCTAssertTrue(en.allowUntilStopped)
+        XCTAssertEqual(pt.notLoggedNight, "Nada anotado: no modo noturno não posso pedir confirmação. Anote no aplicativo.")
+        XCTAssertEqual(MachineSettings(pt).notLoggedNight, pt.notLoggedNight)
         // Another language's answer is not this one's.
         XCTAssertNil(CoreCalls.wakeData(try Self.wakeDataAnswer("en"), language: .ptBR))
         XCTAssertNil(CoreCalls.wakeData(#"{"ok":true,"value":{"language":"en"}}"#, language: .en))

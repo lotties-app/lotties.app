@@ -464,10 +464,16 @@ export function controlSpeech(
  * The sentences of the iOS phone itself (design 51 section 17, D7; catalog wakeCore.speech.*): `notConfirmed` after a
  * "não" or silence, `openApp` when it cannot log now, `checkInApp` when what an undo would remove was written
  * meanwhile, `asOfPhone` after an answer read from a snapshot older than 15 minutes, `pauseUntilOpened` for "pausa a
- * escuta" (on iOS listening comes back only when the app is opened after the pause).
+ * escuta" (on iOS listening comes back only when the app is opened after the pause), `notLoggedNight` the night mode's
+ * notification when a question could not be asked (design 51 section 18: shown, never spoken).
  */
 export type CoreSentence =
-  'notConfirmed' | 'openApp' | 'checkInApp' | 'asOfPhone' | 'pauseUntilOpened';
+  | 'notConfirmed'
+  | 'openApp'
+  | 'checkInApp'
+  | 'asOfPhone'
+  | 'pauseUntilOpened'
+  | 'notLoggedNight';
 
 export const CORE_SENTENCES: readonly CoreSentence[] = [
   'notConfirmed',
@@ -475,6 +481,7 @@ export const CORE_SENTENCES: readonly CoreSentence[] = [
   'checkInApp',
   'asOfPhone',
   'pauseUntilOpened',
+  'notLoggedNight',
 ];
 
 export function coreSpeech(

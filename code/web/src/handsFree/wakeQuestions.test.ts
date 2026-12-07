@@ -187,7 +187,7 @@ describe('a question the app cannot answer says so (design 51 section 18)', () =
     [
       'pt-BR',
       'quando foi a última',
-      /^Ainda não sei responder isso\. Posso dizer a última mamada, o leite de hoje, a última fralda e o último sono\.$/,
+      /^Ainda não sei responder isso\. Sei a última mamada, o leite de hoje, a última fralda e o último sono\.$/,
     ],
     [
       'en',

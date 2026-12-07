@@ -61,8 +61,11 @@ export interface CoreWakeData {
   commandGrammar: WakeCommandGrammar;
   /** Native compares it with the bundled model. */
   modelPin: { name: string; sha256: string | null; bytes: number };
-  /** Native's own sentences, from the catalog (wakeCore.speech). */
-  sentences: { notConfirmed: string; openApp: string; checkInApp: string };
+  /**
+   * Native's own sentences, from the catalog (wakeCore.speech). `notLoggedNight`: the night mode's notification when a
+   * question could not be asked (design 51 section 18; shown, never spoken).
+   */
+  sentences: { notConfirmed: string; openApp: string; checkInApp: string; notLoggedNight: string };
 }
 
 /** `call('decide', CoreDecideInput)`. */

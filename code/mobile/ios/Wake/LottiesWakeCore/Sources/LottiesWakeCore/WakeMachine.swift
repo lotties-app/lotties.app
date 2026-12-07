@@ -23,11 +23,13 @@ public struct MachineSettings: Equatable {
     public let notConfirmed: String
     public let openApp: String
     public let checkInApp: String
+    /// Night mode: the notification instead of a question that cannot be asked ("nothing was logged"); nil: none.
+    public let notLoggedNight: String?
 
     public init(
         commandStartWindowMs: Int, toneAfterSilenceMs: Int, afterToneWindowMs: Int, commandMaxMs: Int, pauseMinutes: Int,
         confirmListenMs: Int, selfWake: [String], confirmWords: [String], notConfirmed: String, openApp: String,
-        checkInApp: String
+        checkInApp: String, notLoggedNight: String? = nil
     ) {
         self.commandStartWindowMs = commandStartWindowMs
         self.toneAfterSilenceMs = toneAfterSilenceMs
@@ -40,6 +42,7 @@ public struct MachineSettings: Equatable {
         self.notConfirmed = notConfirmed
         self.openApp = openApp
         self.checkInApp = checkInApp
+        self.notLoggedNight = notLoggedNight
     }
 
     public init(_ data: CoreWakeData) {
@@ -48,7 +51,7 @@ public struct MachineSettings: Equatable {
             afterToneWindowMs: data.afterToneWindowMs, commandMaxMs: data.commandMaxMs,
             pauseMinutes: data.pauseMinutes, confirmListenMs: data.listenMs, selfWake: data.selfWake,
             confirmWords: data.confirmWords, notConfirmed: data.notConfirmed, openApp: data.openApp,
-            checkInApp: data.checkInApp)
+            checkInApp: data.checkInApp, notLoggedNight: data.notLoggedNight)
     }
 }
 
@@ -94,6 +97,9 @@ public enum MachineEffect: Equatable {
     /// Plays `toneBefore`, speaks `text` (nil: nothing), plays `toneAfter`, then reports `speakingDone(spoke:)`: whether
     /// `text` was spoken to its end.
     case say(text: String?, toneBefore: Tone?, toneAfter: Tone?)
+    /// Night mode (design 51 section 18): the sentence that was not spoken, as a local notification on the phone that
+    /// replaces the previous one; the service posts it only when notifications are allowed (tones stay either way).
+    case notify(text: String)
     /// Ask the core's `decide` (async); `decided` follows.
     case decide(Utterance)
     /// Ask the core's `confirm` with the pending question as it returned it (async); `decided` follows.
@@ -134,7 +140,8 @@ public final class WakeMachine {
 
     public let settings: MachineSettings
     public let listenOnly: Bool
-    /// Tones only: no sentence, every question becomes the refusal tone.
+    /// Tones only: no sentence, every question becomes the refusal tone; what was not said becomes a local notification
+    /// (`notify`, design 51 section 18). Listen-only stays silent.
     public let night: Bool
     /// An offline voice of the session language exists; without one, tones only.
     public let voice: Bool
@@ -355,12 +362,14 @@ public final class WakeMachine {
                 recorder.outcome("core_error", code: "unexpected")
                 return refuse(now, settings.openApp)
             }
-            // A question nobody can hear is never asked (night, no offline voice): nothing is appended.
+            // A question nobody can hear is never asked (night, no offline voice): nothing is appended. At night the
+            // notification says that nothing was logged (design 51 section 18).
             guard !night, voice else {
                 counters.bump(.questionUnheard)
                 recorder.update { $0.question = "unheard" }
                 recorder.outcome("question_unheard", code: night ? "night" : "no_voice")
-                return respond(now, nil, toneBefore: .refusal, toneAfter: nil, next: .listen)
+                let effects = respond(now, nil, toneBefore: .refusal, toneAfter: nil, next: .listen)
+                return night && !listenOnly ? notified(effects, settings.notLoggedNight) : effects
             }
             guard allowed(speech, asking: true) else { return sentenceRefused(now, code) }
             recorder.mark("question", now: now)
@@ -676,7 +685,21 @@ public final class WakeMachine {
         let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let spoken = night || !voice || trimmed.isEmpty ? nil : text
         soundSinceSpot = true
-        return [.mute, .say(text: spoken, toneBefore: toneBefore, toneAfter: toneAfter)] + enter(.answering, now)
+        let effects: [MachineEffect] =
+            [.mute, .say(text: spoken, toneBefore: toneBefore, toneAfter: toneAfter)] + enter(.answering, now)
+        // Night mode: what was not said is shown instead (an answer, a refusal, a write, a control).
+        return night ? notified(effects, trimmed.isEmpty ? nil : trimmed) : effects
+    }
+
+    /// `effects` with the night notification of `text` right after the `say` (nothing when `text` is nil or empty).
+    private func notified(_ effects: [MachineEffect], _ text: String?) -> [MachineEffect] {
+        guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return effects }
+        guard let at = effects.firstIndex(where: { if case .say = $0 { return true } else { return false } }) else {
+            return effects
+        }
+        var out = effects
+        out.insert(.notify(text: text), at: at + 1)
+        return out
     }
 
     private func listen(_ now: Int64) -> [MachineEffect] {

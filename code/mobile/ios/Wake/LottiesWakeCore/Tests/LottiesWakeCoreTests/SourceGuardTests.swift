@@ -110,3 +110,17 @@ final class SourceGuardTests: XCTestCase {
         }
     }
 }
+
+/// Night mode's notification (design 51 section 18): one file posts it, locally, quietly. Unverified on this machine.
+extension SourceGuardTests {
+    func testOnlyWakeNotificationsPostsAndItIsQuietAndLocal() throws {
+        let all = try sources()
+        for source in all where source.name != "WakeNotifications.swift" {
+            XCTAssertEqual(matches(#"\bUNUserNotificationCenter\b|\bimport UserNotifications\b"#, code(source.text)), 0, source.name)
+        }
+        let notifications = code(try XCTUnwrap(all.first { $0.name == "WakeNotifications.swift" }).text)
+        XCTAssertEqual(matches(#"\.sound\b|UNNotificationSound|registerForRemoteNotifications|\.timeSensitive|\.critical"#, notifications), 0)
+        XCTAssertEqual(matches(#"trigger: nil"#, notifications), 1, "shown now, never scheduled")
+        XCTAssertEqual(matches(#"\.passive"#, notifications), 1)
+    }
+}

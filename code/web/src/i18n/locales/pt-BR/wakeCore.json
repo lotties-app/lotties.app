@@ -5,7 +5,8 @@
       "openApp": "Não consegui anotar agora. Abra o aplicativo.",
       "checkInApp": "Confira no aplicativo se foi anotado.",
       "asOfPhone": "Pelo que este celular sabe.",
-      "pauseUntilOpened": "Escuta pausada por {{minutes}} minutos. Ela volta quando você abrir o aplicativo depois disso."
+      "pauseUntilOpened": "Escuta pausada por {{minutes}} minutos. Ela volta quando você abrir o aplicativo depois disso.",
+      "notLoggedNight": "Nada anotado: no modo noturno não posso pedir confirmação. Anote no aplicativo."
     }
   }
 }

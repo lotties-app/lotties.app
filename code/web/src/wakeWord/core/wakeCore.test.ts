@@ -441,6 +441,7 @@ describe('call, wakeData, selfCheck', () => {
       notConfirmed: 'Não anotei.',
       openApp: 'Não consegui anotar agora. Abra o aplicativo.',
       checkInApp: 'Confira no aplicativo se foi anotado.',
+      notLoggedNight: 'Nada anotado: no modo noturno não posso pedir confirmação. Anote no aplicativo.',
     });
     expect(wakeData('en').sentences.notConfirmed).toBe("Okay, I didn't log it.");
   });

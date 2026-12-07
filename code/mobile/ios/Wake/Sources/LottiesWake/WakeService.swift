@@ -231,6 +231,7 @@ final class WakeService {
         pageAccountKey = options.accountKey
         saveLastState(s.lastState)
         _ = s.machine.start(now: now, limit: options.limit)
+        WakeNotifications.prepare(night: options.night)
         startTimer()
         publish()
         guard let modelURL = WakeBundle.modelURL(options.language) else { return finish(s, .modelProblem) }
@@ -291,6 +292,7 @@ final class WakeService {
 
     /// `wakeStop`: the page's reasons only; also cancels a start whose core is still loading.
     func stop(_ reason: StopReason) {
+        if WakeNotifications.clears(after: reason) { WakeNotifications.clear() }
         if startToken != nil {
             startToken = nil
             if let pending {
@@ -307,6 +309,7 @@ final class WakeService {
 
     /// Stops a running (or starting) session of `accountKey` (nil: any), with `reason`.
     func stop(accountKey: String?, reason: StopReason) {
+        if WakeNotifications.clears(after: reason) { WakeNotifications.clear() }
         if startToken != nil, accountKey == nil || accountKey == pending?.accountKey {
             stop(reason)
             return
@@ -318,6 +321,7 @@ final class WakeService {
 
     /// Stops a session that is not `accountKey`'s.
     func stopOthers(than accountKey: String) {
+        WakeNotifications.clear()
         if startToken != nil, let pending, pending.accountKey != accountKey {
             stop(.accountSwitch)
             return
@@ -341,6 +345,7 @@ final class WakeService {
     /// `wakeDeleteModel`: with a language, stops a session in it; without, stops any and deletes the last state. The
     /// bundled models stay (D9).
     func deleteModel(_ language: WakeLanguageCode?) {
+        if language == nil { WakeNotifications.clear() }
         if let s = session, s.machine.isRunning, language == nil || s.options.language == language {
             finish(s, .optedOut)
         } else if startToken != nil, language == nil || language == pending?.language {
@@ -416,6 +421,8 @@ final class WakeService {
                 onStages(s) { stages in stages.endCommand() }
             case .playTone(let tone):
                 s.speaker.playTone(tone)
+            case .notify(let text):
+                WakeNotifications.post(text)
             case .say(let text, let before, let after):
                 s.speaker.say(text: text, toneBefore: before, toneAfter: after) { [weak self] spoke in
                     guard let self, self.session === s else { return }
@@ -515,6 +522,7 @@ final class WakeService {
         let stages = s.stages
         s.stages = nil
         stages?.queue.async { _ = stages }
+        if WakeNotifications.clears(after: reason) { WakeNotifications.clear() }
         s.lastState = s.lastState.stopped(at: now, reason: reason.rawValue)
         saveLastState(s.lastState)
         stopTimerIfIdle()

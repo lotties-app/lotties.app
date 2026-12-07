@@ -164,6 +164,7 @@ export function wakeData(language: Lang): CoreWakeData {
       notConfirmed: coreSpeech('notConfirmed', say),
       openApp: coreSpeech('openApp', say),
       checkInApp: coreSpeech('checkInApp', say),
+      notLoggedNight: coreSpeech('notLoggedNight', say),
     },
   };
 }

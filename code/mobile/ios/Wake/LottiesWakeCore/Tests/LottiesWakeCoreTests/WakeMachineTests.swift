@@ -424,3 +424,85 @@ final class WakeMachineTests: XCTestCase {
         XCTAssertFalse(touchesQueue(all))
     }
 }
+
+/// Night mode's notification (design 51 section 18): what was not said is shown as one local notification, right after
+/// the tones; listen-only and the day never notify. Unverified: Swift does not build on the development machine.
+extension WakeMachineTests {
+    private static let nightSettings = MachineSettings(
+        commandStartWindowMs: 1_500, toneAfterSilenceMs: 1_000, afterToneWindowMs: 5_000, commandMaxMs: 8_000,
+        pauseMinutes: 30, confirmListenMs: 4_000, selfWake: settings.selfWake, confirmWords: settings.confirmWords,
+        notConfirmed: settings.notConfirmed, openApp: settings.openApp, checkInApp: settings.checkInApp,
+        notLoggedNight: "Nada anotado: no modo noturno não posso pedir confirmação. Anote no aplicativo.")
+
+    private func nightMachine(listenOnly: Bool = false, night: Bool = true) -> WakeMachine {
+        let machine = WakeMachine(
+            settings: Self.nightSettings, listenOnly: listenOnly, night: night, voice: true,
+            newId: { QueueStoreTests.id(1).uppercased() })
+        _ = machine.start(now: t0, limit: .until(ms: 2 * SessionRules.hourMs))
+        _ = machine.ready(now: t0)
+        return machine
+    }
+
+    private func notifies(_ effects: [MachineEffect]) -> [String] {
+        effects.compactMap { if case .notify(let text) = $0 { return text } else { return nil } }
+    }
+
+    func testAtNightAnAnswerIsShownNotSaid() {
+        let m = nightMachine()
+        _ = deciding(m)
+        let info = m.decided(now: t0 + 3_100, id: id, decision: .info(code: "last_feed", speech: "Mamou às duas."))
+        XCTAssertEqual(says(info), .say(text: nil, toneBefore: nil, toneAfter: nil))
+        XCTAssertEqual(notifies(info), ["Mamou às duas."])
+        let at = info.firstIndex(of: .notify(text: "Mamou às duas."))
+        XCTAssertEqual(at, 2, "right after the say")
+    }
+
+    func testAtNightARefusalAndAWriteAreShown() {
+        let refused = nightMachine()
+        _ = deciding(refused)
+        let effects = refused.decided(now: t0 + 3_100, id: id, decision: .refused(code: "question", speech: "Ainda não sei responder isso."))
+        XCTAssertEqual(says(effects), .say(text: nil, toneBefore: .refusal, toneAfter: nil))
+        XCTAssertEqual(notifies(effects), ["Ainda não sei responder isso."])
+
+        let write = nightMachine()
+        _ = deciding(write)
+        let queued = write.decided(now: t0 + 3_100, id: id, decision: .append(code: "c", entry: entry, speech: "Anotei."))
+        XCTAssertEqual(notifies(queued), [], "nothing before the queue said done")
+        let done = write.applied(now: t0 + 3_200, id: id, result: .done)
+        XCTAssertEqual(says(done), .say(text: nil, toneBefore: nil, toneAfter: .success))
+        XCTAssertEqual(notifies(done), ["Anotei."])
+    }
+
+    func testAtNightAQuestionThatCannotBeAskedSaysNothingWasLogged() {
+        let m = nightMachine()
+        _ = deciding(m)
+        let ask = m.decided(now: t0 + 3_100, id: id, decision: .ask(code: "c", speech: "Diga sim para anotar.", pending: "{}"))
+        XCTAssertEqual(says(ask), .say(text: nil, toneBefore: .refusal, toneAfter: nil))
+        XCTAssertEqual(notifies(ask), [Self.nightSettings.notLoggedNight!])
+        XCTAssertFalse(ask.contains(.beginConfirm))
+        XCTAssertFalse(touchesQueue(ask))
+    }
+
+    func testTheDayAndListenOnlyNeverNotify() {
+        let day = nightMachine(night: false)
+        _ = deciding(day)
+        let info = day.decided(now: t0 + 3_100, id: id, decision: .info(code: "last_feed", speech: "Mamou às duas."))
+        XCTAssertEqual(says(info), .say(text: "Mamou às duas.", toneBefore: nil, toneAfter: nil))
+        XCTAssertEqual(notifies(info), [])
+
+        let listening = nightMachine(listenOnly: true)
+        var all = listening.wake(now: t0 + 1_000, moment: moment(t0 + 900))
+        all += listening.speechStarted(now: t0 + 1_200)
+        all += listening.commandHeard(now: t0 + 3_000, texts: ["acaba de dormir"], decision: .command)
+        all += listening.tick(now: t0 + 20_000, appActive: false)
+        XCTAssertEqual(notifies(all), [])
+    }
+
+    func testWithoutTheSentenceAnUnaskedQuestionStaysTonesOnly() {
+        // An older core without `notLoggedNight`: the refusal tone only, as before.
+        let m = machine(night: true)
+        _ = deciding(m)
+        let ask = m.decided(now: t0 + 3_100, id: id, decision: .ask(code: "c", speech: "Diga sim para anotar.", pending: "{}"))
+        XCTAssertEqual(ask, [.mute, .say(text: nil, toneBefore: .refusal, toneAfter: nil), .stateChanged])
+    }
+}

@@ -42,6 +42,8 @@ public struct CoreWakeData: Equatable {
     public let notConfirmed: String
     public let openApp: String
     public let checkInApp: String
+    /// Night mode's notification when a question could not be asked; nil when the core has none (an older core).
+    public let notLoggedNight: String?
 
     /// The spotter's grammar: the wake phrases, `[unk]` and the distractors.
     public var wakeGrammar: [String] { wakePhrases + [unk] + distractors }
@@ -107,7 +109,7 @@ public struct CoreWakeData: Equatable {
             allowUntilStopped: untilStopped, stopBelowBatteryPercent: floor, grammarVersion: grammarVersion,
             grammarModel: grammarModel, grammarPhrases: grammarPhrases, modelName: modelName,
             modelSha256: pin["sha256"] as? String, modelBytes: modelBytes, notConfirmed: notConfirmed,
-            openApp: openApp, checkInApp: checkInApp)
+            openApp: openApp, checkInApp: checkInApp, notLoggedNight: sentences["notLoggedNight"] as? String)
     }
 }
 

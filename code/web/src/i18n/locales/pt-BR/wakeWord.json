@@ -369,7 +369,7 @@
           "empty": "Não ouvi um comando.",
           "no_intent": "Não anotei: não entendi.",
           "negation": "Não anotei: pareceu um não.",
-          "question": "Ainda não sei responder isso. Posso dizer a última mamada, o leite de hoje, a última fralda e o último sono.",
+          "question": "Ainda não sei responder isso. Sei a última mamada, o leite de hoje, a última fralda e o último sono.",
           "may_be_question": "Não anotei: pode ter sido uma pergunta.",
           "report": "Não anotei: diga como um comando.",
           "time": "Não anotei: só anoto o que acontece agora.",
