@@ -2620,9 +2620,10 @@ model (test).
 
 ### 18.2 A question it cannot answer says so
 
-`refused.reason.question` (wake) and `voiceLab.reason.question` (tap and speak) now say "I can't answer that yet. I can
-tell you the last feed, the milk today, the last diaper and the last sleep." / "Ainda não sei responder isso. Sei a última
-mamada, o leite de hoje, a última fralda e o último sono." (sentence cap 110 characters kept).
+The wake answer `refused.reason.question` now says "I can't answer that yet. I can tell you the last feed, the milk today,
+the last diaper and the last sleep." / "Ainda não sei responder isso. Sei a última mamada, o leite de hoje, a última fralda
+e o último sono." (sentence cap 110 characters kept); tap and speak's `voiceLab.reason.question` says the same inside its
+"Nothing logged (...)" line.
 
 ### 18.3 Reading the whole n-best list (`handsFree/wakeIntent.ts`, wake only)
 
