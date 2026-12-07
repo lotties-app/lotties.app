@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { VOICE_COMMANDS, type WakeKind } from '../assistants/voiceCommands';
+import { VOICE_COMMANDS, type VoiceCommandShape, type WakeKind } from '../assistants/voiceCommands';
 
 /*
  * The wake mode's coverage of the Alexa intents (docs/design/51-wake-word.md section 18.6): every intent of both Alexa
@@ -87,7 +87,8 @@ describe('the wake mode against the Alexa intents (design 51 section 18.6)', () 
   });
 
   it('points every covered intent at wake commands the catalog lists', () => {
-    const listed = new Set(VOICE_COMMANDS.wake.map((command) => command.wake));
+    const wake: readonly VoiceCommandShape[] = VOICE_COMMANDS.wake;
+    const listed = new Set(wake.map((command) => command.wake));
     for (const [intent, coverage] of Object.entries(ALEXA_TO_WAKE)) {
       if (coverage.state !== 'covered') continue;
       for (const kind of coverage.wake) expect(listed.has(kind), `${intent}: ${kind}`).toBe(true);
