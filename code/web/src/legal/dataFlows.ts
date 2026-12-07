@@ -118,6 +118,14 @@ export interface OnDeviceFlow {
    * opt-out); it leaves the phone only in the text report the person shares herself through the system share sheet.
    */
   voiceCheckResults?: 'deviceUntilCleared';
+  /**
+   * Night mode's notification (the wake word mode on the iPhone, design 51 section 18): with tones only, the sentence the phone
+   * did not say is shown as one local notification made on the phone (no push, no server, no recipient), quiet (no sound,
+   * passive), replacing the previous one, posted only when notifications are allowed (iOS provisional permission is asked for
+   * at the start of a night session, with no dialog), removed at sign-out, account switch and opt-out. Its text follows the
+   * spoken rules (no baby name unless `sayBabyName`). `localQuiet`.
+   */
+  nightNotice?: 'localQuiet';
   /** Companies that receive something because of it from Lotties (the cry monitor: the encrypted alert to opted-in family members). */
   recipients: readonly ThirdPartyId[];
   /** The platforms that offer it. */
@@ -199,6 +207,8 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     listening: 'background',
     queuedCommands: 'deviceUntilApplied',
     voiceCheckResults: 'deviceUntilCleared',
+    // Policy 22 as extended before release: the night-mode notification (design 51 section 18), local to the iPhone.
+    nightNotice: 'localQuiet',
     recipients: [],
     platforms: ['ios'],
   },

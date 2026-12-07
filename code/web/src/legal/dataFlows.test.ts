@@ -336,6 +336,10 @@ describe('the data flows behind the privacy policy', () => {
       expired:
         /if your session expires, they stay on the iPhone until you sign in again with the same account/,
       noTests: /The guided test and the listen-only mode are not on the iPhone/,
+      nightNotice:
+        /what the phone did not say \(its answer, or that nothing was logged\) is shown instead as one quiet notification made on the iPhone itself, which replaces the previous one and is sent nowhere/,
+      nightNoticeAllowed: /it shows only if Lotties may post notifications/,
+      nightNoticeRemoved: /it is removed when you sign out, switch account or turn the mode off/,
     },
     'pt-BR': {
       micOnly: /No iPhone, ela pede só o microfone, sem notificação/,
@@ -359,6 +363,10 @@ describe('the data flows behind the privacy policy', () => {
       expired:
         /se a sua sessão expirar, eles ficam no iPhone até você entrar de novo com a mesma conta/,
       noTests: /O teste guiado e o modo só ouvir não existem no iPhone/,
+      nightNotice:
+        /o que o celular não falou \(a resposta, ou que nada foi anotado\) aparece no lugar como uma notificação silenciosa feita no próprio iPhone, que substitui a anterior e não é enviada a lugar nenhum/,
+      nightNoticeAllowed: /ela só aparece se o Lotties puder mostrar notificações/,
+      nightNoticeRemoved: /ela é removida quando você sai da conta, troca de conta ou desliga o modo/,
     },
   };
 
@@ -377,6 +385,8 @@ describe('the data flows behind the privacy policy', () => {
       expect(flow.derivedText).toBe('memoryOnly');
       expect(flow.testCounters).toBeUndefined();
       expect(flow.queuedCommands).toBe('deviceUntilApplied');
+      // Night mode's answer as a local notification (policy 22, extended before release): local and quiet, no new recipient.
+      expect(flow.nightNotice).toBe('localQuiet');
       expect(flow.savedEntries).toBe('spokenCommands');
       expect(flow.recipients).toEqual([]);
       // "Not available to the public" stays true only while no published build turns the mode on.
@@ -538,7 +548,7 @@ describe('the data flows behind the privacy policy', () => {
       askedAgain:
         /if you had turned on the earlier voice test, which logged nothing, or an earlier hands-free that could not pause or resume, you are asked again/,
       purpose:
-        /used to log entries by speaking, to stop, pause or resume a running timer, to answer two questions/,
+        /used to log entries by speaking, to stop, pause or resume a running timer, to answer four questions/,
       noAskOnSwitch: /Turning it on asks for no permission/,
       askOnTap: /only when you tap to speak and the permission was not given yet/,
       onDevice: /on the phone itself \(on-device mode\)/,
@@ -576,7 +586,7 @@ describe('the data flows behind the privacy policy', () => {
       askedAgain:
         /se você tinha ligado o teste de voz anterior, que não registrava nada, ou uma versão anterior do Mãos livres, que não pausava nem retomava, ele pergunta de novo/,
       purpose:
-        /Serve para registrar falando, para parar, pausar ou retomar um cronômetro em andamento, para responder duas perguntas/,
+        /Serve para registrar falando, para parar, pausar ou retomar um cronômetro em andamento, para responder quatro perguntas/,
       noAskOnSwitch: /Ao ligar, nenhuma permissão é pedida/,
       askOnTap: /quando você toca para falar e a permissão ainda não foi dada/,
       onDevice: /no próprio aparelho \(modo no aparelho\)/,

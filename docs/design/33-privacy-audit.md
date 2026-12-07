@@ -1087,3 +1087,35 @@ nothing happened") and the words must match the screens (en and pt-BR); a change
 (`dataFlows.ts`, this section, the version); the report may be forwarded by the person to anyone, and holds only the closed
 fields.
 
+
+### 24.3 Night notification, two new questions, pooled reading (2026-12-07, policy 22 extended before release, design 51 section 18)
+
+Status: built on the branch `feat/wake-intent`; the Swift side has not compiled or run (Windows), nothing is verified on a
+device.
+
+- **Night notification (iPhone wake variant only).** With tones only, the sentence the phone did not say (an answer, a
+  refusal, "logged", or "nothing logged: in night mode I can't ask you to confirm") is posted as one local notification by
+  `Sources/LottiesWake/WakeNotifications.swift` (`UNUserNotificationCenter`, `trigger: nil`, fixed identifier, so a new one
+  replaces the last; no sound, `interruptionLevel .passive`). No push, no server, no APNs token, no recipient: the text is
+  made and shown on the phone. Posted only when the status is authorized, provisional or ephemeral; at the start of a night
+  session with the status not determined the app asks iOS for **provisional** permission (no dialog; delivered quietly to
+  the Notification Center, the person can keep or turn them off). Removed at sign-out, account switch, opt-out and a
+  consent stop (and at `wakeClearOthers`). Its text is the speech sentence, under the same rules (no baby name unless
+  `sayBabyName`, no formula or medicine name, never the wake word). What is new for privacy: the text can be read on the
+  lock screen or in the Notification Center by anyone holding the phone, depending on the iPhone's own "Show Previews"
+  setting; a spoken answer was heard by the room once, a notification stays until removed or replaced. Listen-only and the
+  day never notify. `dataFlows.ts` `nightNotice: 'localQuiet'` on `wakeWordIphone`; `permissions` stays `['microphone']`
+  (the provisional request shows nothing to the person; the owner may prefer to list `notifications`).
+- **Two more read-only questions** (tap and speak and the wake word, both platforms): the last diaper (optionally of a
+  kind) and the running or last sleep, answered from data the phone already holds (the local store; on the iPhone the
+  snapshot, which already listed "the last ... sleeps and diaper changes": it now keeps the newest past diaper of each
+  stored content and the newest past sleep session, nothing else). No new kind of data, no new recipient.
+- **Pooled reading of the recogniser's alternatives** (`handsFree/wakeIntent.ts`): in memory only, same inputs as before;
+  nothing stored or sent.
+
+Policy 22 (both languages) is extended in place, as section 24.2 was (main is still at 21, so no version is spent): the
+hands-free row says "four questions" with the two new ones, and the iPhone part gets the night notification sentence;
+`dataFlows.test.ts` pins the new words; `textDigest` of `2026-12-01.1` updated (the C# `ConsentVersions` holds no digest).
+Classified **minor**: a local, quiet notification of a sentence the person asked for, with no new recipient. If policy 22
+had already reached people outside internal TestFlight, this would instead need a new minor entry (23) in
+`consentVersions.json` and `ConsentVersions.cs`.
