@@ -29,6 +29,7 @@ import type { WakeController } from './wakeController';
  */
 
 const PAUSE_TARGET = { nursing: 'Nursing', bottle: 'Bottle', sleep: 'Sleep', none: '' } as const;
+const DIAPER_ASKED = { wet: 'Wet', dirty: 'Dirty', both: 'Both', any: '' } as const;
 
 /** What the command was, in the app's words and the person's units. */
 function lockedCommandText(command: HandsFreeCommand, units: UnitSystem, locale: Locale): string {
@@ -60,6 +61,10 @@ function lockedCommandText(command: HandsFreeCommand, units: UnitSystem, locale:
       return translate('voiceLab.command.askMilkToday', lng);
     case 'ask_last_feed':
       return translate('voiceLab.command.askLastFeed', lng);
+    case 'ask_last_diaper':
+      return translate(`voiceLab.command.askLastDiaper${DIAPER_ASKED[command.diaper ?? 'any']}`, lng);
+    case 'ask_last_sleep':
+      return translate('voiceLab.command.askLastSleep', lng);
     case 'undo':
       return translate('voiceLab.command.undo', lng);
     case 'pause':

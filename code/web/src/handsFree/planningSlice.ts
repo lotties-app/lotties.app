@@ -20,7 +20,8 @@ import type { EntryKind, HandsFreeContext, LastWrite } from './handsFreeRules';
  * Pure. Kept: the baby's id, role and the person's id; the built-in kinds the rules use (feeding, sleep, diaper); the
  * running events (a timer the rules do not touch keeps only its pause state); the last feed; today's finished
  * bottles; feeds and sleeps dated after now (another phone's clock); the last finished breastfeed of the last 7 days;
- * the bed-time markers of the last 3 hours (the sleep kind reads them); entries of those kinds created in the last 2
+ * the bed-time markers of the last 3 hours (the sleep kind reads them); the newest past diaper of each stored kind and the
+ * newest past sleep (nap or night: the last-diaper and last-sleep questions); entries of those kinds created in the last 2
  * minutes (the repeat check reads them); the undo slot and the entry it names; the
  * current formula (its id and name go into a bottle); "Time bottle feedings"; the unit system and whether the core
  * consent is current. Never a note or the family's words (`FREE_TEXT_KEYS`: a plan on the slice equals the real one
@@ -80,6 +81,10 @@ function eventsTheRulesRead(context: HandsFreeContext): BabyEvent[] {
   const feedingId = typeForKey(context.types, 'feeding')?.id;
   const sleepId = typeForKey(context.types, 'sleep')?.id;
   const diaperId = typeForKey(context.types, 'diaper')?.id;
+  const isSleepSession = (e: BabyEvent) => {
+    const kind = getOwn(e.payload, 'kind');
+    return kind === undefined || kind === null || kind === 'nap' || kind === 'night';
+  };
   const latestStart = (events: readonly BabyEvent[]) =>
     events.reduce<string | null>(
       (max, e) => (max === null || e.startedAt > max ? e.startedAt : max),
@@ -109,8 +114,25 @@ function eventsTheRulesRead(context: HandsFreeContext): BabyEvent[] {
       t <= now
     );
   };
+  // The two questions of design 51 section 18: the newest past diaper of each stored kind (any question about a kind
+  // reads one of them) and the newest past sleep timer (nap or night).
+  const past = pastLiveEvents(context.events, context.now);
+  const diapers = past.filter((e) => e.typeId === diaperId);
+  const newestDiaperOf = new Map<string, string>();
+  for (const e of diapers) {
+    const content = String(getOwn(e.payload, 'content') ?? '');
+    const seen = newestDiaperOf.get(content);
+    if (seen === undefined || e.startedAt > seen) newestDiaperOf.set(content, e.startedAt);
+  }
+  const isNewestDiaper = (e: BabyEvent) =>
+    diapers.includes(e) &&
+    newestDiaperOf.get(String(getOwn(e.payload, 'content') ?? '')) === e.startedAt;
+  const sleeps = past.filter((e) => e.typeId === sleepId && isSleepSession(e));
+  const lastSleepAt = latestStart(sleeps);
   const keep = (e: BabyEvent) =>
     isRunning(e) ||
+    isNewestDiaper(e) ||
+    (sleeps.includes(e) && e.startedAt === lastSleepAt) ||
     (feeds.includes(e) && e.startedAt === lastFeedAt) ||
     (feeds.includes(e) &&
       e.endedAt !== null &&

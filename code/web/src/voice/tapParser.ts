@@ -1,5 +1,7 @@
 import {
+  isReadOnlyCommand,
   parseCommand,
+  READ_ONLY_KINDS,
   type NotUnderstoodReason,
   type ParseContext,
   type ParseResult,
@@ -132,7 +134,7 @@ const TAP_WORDS: Readonly<Record<SpeechLocale, TapWords>> = {
 };
 
 /** The commands that only read: worded as a statement they still answer ("quanto leite ela tomou hoje"). */
-const READS_ONLY: ReadonlySet<string> = new Set(['ask_last_feed', 'ask_milk_today']);
+const READS_ONLY: ReadonlySet<string> = READ_ONLY_KINDS;
 
 const LOGGING = new Set([
   'bottle',
@@ -182,7 +184,7 @@ export function tapRefusal(
   // "0.25 liters" and "1,000" are not.
   if (locale === 'en' && unitlessDecimal(text)) return 'invalid_number';
   const command = result.outcome === 'command' ? result.command : null;
-  if (command?.kind === 'ask_last_feed' || command?.kind === 'ask_milk_today') return null;
+  if (command !== null && isReadOnlyCommand(command)) return null;
   if (words.some((w) => tap.already.has(w))) return 'question';
   // "she woke up right": a question tag, unless it is the side of a breastfeed.
   if (last !== undefined && tap.tags.has(last) && command?.kind !== 'nursing_start')

@@ -258,7 +258,55 @@ export function twinAskSpeech(outcome: PlannedOutcome, context: SpeechContext): 
   });
 }
 
-/** The answer to one of the two questions. Null for any other code. */
+/**
+ * The answers of the last-diaper and last-sleep questions (design 51 section 18): when, and the kind of what was found;
+ * facts only. A diaper asked by kind names its own kind when it differs (a mixed one answers "the last dirty diaper").
+ */
+function lastAnswer(
+  outcome: Extract<
+    PlannedOutcome,
+    { code: 'last_diaper' | 'no_diapers' | 'last_sleep' | 'no_sleeps' }
+  >,
+  context: SpeechContext,
+): string {
+  const lng = context.language;
+  const { t } = context.text;
+  const when = (iso: string) => ({
+    time: context.text.time(iso, lng),
+    ago: context.text.relative(Date.parse(iso), context.now.getTime(), lng),
+  });
+  switch (outcome.code) {
+    case 'no_diapers':
+      return t(`wakeWord.speech.answer.noDiapers.${outcome.asked ?? 'any'}`, { lng });
+    case 'no_sleeps':
+      return t('wakeWord.speech.answer.noSleeps', { lng });
+    case 'last_diaper': {
+      const values = { ...when(outcome.at), lng };
+      const asked = outcome.asked;
+      if (asked === null) return t(`wakeWord.speech.answer.lastDiaper.${outcome.diaper}`, values);
+      const said = t(`wakeWord.speech.answer.lastDiaperOf.${asked}`, values);
+      return outcome.diaper === asked || outcome.diaper === 'other'
+        ? said
+        : `${said} ${t(`wakeWord.speech.answer.diaperWas.${outcome.diaper}`, { lng })}`;
+    }
+    case 'last_sleep': {
+      if (outcome.endedAt === null) {
+        return t(`wakeWord.speech.answer.sleepRunning.${outcome.sleepKind}`, {
+          ...when(outcome.at),
+          lng,
+        });
+      }
+      return t(`wakeWord.speech.answer.lastSleep.${outcome.sleepKind}`, {
+        start: context.text.time(outcome.at, lng),
+        end: context.text.time(outcome.endedAt, lng),
+        ago: when(outcome.endedAt).ago,
+        lng,
+      });
+    }
+  }
+}
+
+/** The answer to one of the questions. Null for any other code. */
 export function infoSpeech(outcome: PlannedOutcome, context: SpeechContext): string | null {
   const lng = context.language;
   const { t } = context.text;
@@ -286,6 +334,11 @@ export function infoSpeech(outcome: PlannedOutcome, context: SpeechContext): str
     case 'no_feeds':
     case 'no_milk_today':
       return t(`wakeWord.speech.answer.${outcome.code}`, { lng });
+    case 'last_diaper':
+    case 'no_diapers':
+    case 'last_sleep':
+    case 'no_sleeps':
+      return lastAnswer(outcome, context);
     case 'milk_today':
       return outcome.preparedMl > outcome.drunkMl
         ? t('wakeWord.speech.answer.milkTodayPrepared', {
@@ -368,6 +421,10 @@ export function refusedSpeech(
     case 'no_feeds':
     case 'milk_today':
     case 'no_milk_today':
+    case 'last_diaper':
+    case 'no_diapers':
+    case 'last_sleep':
+    case 'no_sleeps':
       return infoSpeech(outcome, context) ?? safeRefusal(context);
     case 'bottle_logged':
     case 'bottle_started':

@@ -9,7 +9,7 @@ import { BREAST_MILK, FORMULA, tokenize } from './tokens';
  * sentence (or the recogniser's n-best list) to one v1 command, or to a reason why nothing may be logged.
  * Pure: no I/O, no clock, nothing stored; the text is dropped by the caller after parsing. Shared
  * vectors: handsFreeCommandVectors.json. Rules:
- * - a negation, a question that is not one of the two v1 questions, another time ("ontem", "às 3",
+ * - a negation, a question that is not one of the questions (READ_ONLY_KINDS), another time ("ontem", "às 3",
  *   "há 10 minutos"), an intention ("vai dormir"), a habit, a hedge or a comment ("dormiu bem") never
  *   logs;
  * - two commands in one sentence, two amounts, two sides or two contents: nothing is guessed;
@@ -39,6 +39,10 @@ export type HandsFreeCommand =
   | { kind: 'diaper'; diaper: DiaperKind }
   | { kind: 'ask_milk_today' }
   | { kind: 'ask_last_feed' }
+  /** When the last diaper was (of a kind when one is named: "the last dirty diaper"); read only. */
+  | { kind: 'ask_last_diaper'; diaper: DiaperKind | null }
+  /** When the last sleep began and ended, or since when the running one runs; read only. */
+  | { kind: 'ask_last_sleep' }
   /** Removes the last entry hands-free made, under the undo rules (handsFree/handsFreeRules.ts). */
   | { kind: 'undo' }
   /** Pauses the running timer named (or the only one), as the Pause tap (handsFree/handsFreeRules.ts). */
@@ -131,16 +135,60 @@ function isQuestion(words: readonly string[], questionMark: boolean, lexicon: Le
   return first !== undefined && lexicon.questionOpeners.has(first);
 }
 
-/** The two v1 questions (asked or said as a statement: "última mamada"), about today only. */
+/** English openers of a question about the sleep as it is now or just was ("is she asleep", "did she sleep"). */
+const SLEEP_NOW_OPENERS: ReadonlySet<string> = new Set(['is', 'was', 'did', 'has']);
+
+/** The commands that only read the log (questions): never a write, never asked to confirm. */
+export const READ_ONLY_KINDS: ReadonlySet<CommandKind> = new Set<CommandKind>([
+  'ask_last_feed',
+  'ask_milk_today',
+  'ask_last_diaper',
+  'ask_last_sleep',
+]);
+
+/** Whether `value` is one of the questions (it only reads). */
+export const isReadOnlyCommand = (value: HandsFreeCommand): boolean => READ_ONLY_KINDS.has(value.kind);
+
+/** The kind of diaper the words name ("cocô", "fralda molhada", "xixi e cocô"), or null. */
+function diaperKindIn(words: readonly string[], lexicon: Lexicon): DiaperKind | null {
+  const diaperWord = anyIn(words, lexicon.diaper);
+  const wet = anyIn(words, lexicon.wet) || (diaperWord && anyIn(words, lexicon.wetWithDiaper));
+  const dirty =
+    anyIn(words, lexicon.dirty) || (diaperWord && anyIn(words, lexicon.dirtyWithDiaper));
+  const both = (diaperWord && anyIn(words, lexicon.bothWithDiaper)) || (wet && dirty);
+  return both ? 'both' : wet ? 'wet' : dirty ? 'dirty' : null;
+}
+
+/**
+ * The questions (asked or said as a statement: "última mamada"), about the past only: the last feed, the milk of
+ * today, the last diaper (of a kind when one is named), the last sleep. A question about what comes next ("próxima",
+ * "next") or about more than one topic answers nothing here (the caller says what it can answer). The last diaper and
+ * the last sleep need "última" / "last", "quando" / "when" or "há quanto tempo" / "how long"; the last sleep never with
+ * "hoje" / "today" ("quanto tempo ela dormiu hoje" asks for a total, which is not answered); "is she sleeping" (an
+ * English question opener) asks for the last sleep too.
+ */
 function askCommand(words: readonly string[], lexicon: Lexicon): ParseResult | null {
   if (anyIn(words, lexicon.otherDays) || anySeq(words, lexicon.otherDaySeqs)) return null;
+  if (anyIn(words, lexicon.next)) return null;
+  const last = anyIn(words, lexicon.last);
+  const lastOrSince = last || anySeq(words, lexicon.sinceQuestion) || anyIn(words, lexicon.when);
   const aboutFeeds = anyIn(words, lexicon.feedTopic);
-  const lastOrSince =
-    anyIn(words, lexicon.last) ||
-    anySeq(words, lexicon.sinceQuestion) ||
-    anyIn(words, lexicon.when);
-  if (aboutFeeds && lastOrSince) return command({ kind: 'ask_last_feed' });
-  if (anySeq(words, lexicon.amountQuestion) && anyIn(words, lexicon.milkTopic)) {
+  const diaper = diaperKindIn(words, lexicon);
+  const aboutDiapers = anyIn(words, lexicon.diaper) || diaper !== null;
+  const aboutSleep = anyIn(words, lexicon.sleepTopic) && !anyIn(words, lexicon.today);
+  const topics = [aboutFeeds, aboutDiapers, aboutSleep].filter(Boolean).length;
+  // "is she sleeping", "is the baby awake": an English question opener asks about the sleep as it is now.
+  const first = words.find((word) => !OPENERS.has(word));
+  const opensQuestion = first !== undefined && SLEEP_NOW_OPENERS.has(first);
+  if (topics === 1 && aboutSleep && opensQuestion && !lastOrSince) {
+    return command({ kind: 'ask_last_sleep' });
+  }
+  if (topics === 1 && lastOrSince) {
+    if (aboutFeeds) return command({ kind: 'ask_last_feed' });
+    if (aboutDiapers) return command({ kind: 'ask_last_diaper', diaper });
+    return command({ kind: 'ask_last_sleep' });
+  }
+  if (anySeq(words, lexicon.amountQuestion) && anyIn(words, lexicon.milkTopic) && !aboutDiapers) {
     return command({ kind: 'ask_milk_today' });
   }
   return null;
@@ -379,11 +427,11 @@ export function parseAlternatives(
 }
 
 /**
- * Whether a command writes to the log: a new entry, or a pause or resume of a running timer (the two questions only
+ * Whether a command writes to the log: a new entry, or a pause or resume of a running timer (the questions only
  * read; undo only removes).
  */
 export function isLoggingCommand(value: HandsFreeCommand): boolean {
-  return value.kind !== 'ask_milk_today' && value.kind !== 'ask_last_feed' && value.kind !== 'undo';
+  return !isReadOnlyCommand(value) && value.kind !== 'undo';
 }
 
 /** Same kind and every slot equal. */
@@ -396,6 +444,8 @@ export function sameCommand(a: HandsFreeCommand, b: HandsFreeCommand): boolean {
       return b.kind === 'nursing_start' && a.side === b.side;
     case 'diaper':
       return b.kind === 'diaper' && a.diaper === b.diaper;
+    case 'ask_last_diaper':
+      return b.kind === 'ask_last_diaper' && a.diaper === b.diaper;
     case 'pause':
       return b.kind === 'pause' && a.target === b.target;
     case 'resume':

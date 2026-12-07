@@ -143,6 +143,12 @@ export type HandsFreeOutcome =
   | { code: 'no_feeds' }
   | { code: 'milk_today'; drunkMl: number; preparedMl: number }
   | { code: 'no_milk_today' }
+  /** The newest diaper (of the kind asked about: a mixed one counts as wet and as dirty); `diaper` is its own kind. */
+  | { code: 'last_diaper'; at: string; diaper: DiaperKind | 'other'; asked: DiaperKind | null }
+  | { code: 'no_diapers'; asked: DiaperKind | null }
+  /** The newest sleep (nap or night): running (`endedAt` null) or finished. */
+  | { code: 'last_sleep'; at: string; endedAt: string | null; sleepKind: 'nap' | 'night' }
+  | { code: 'no_sleeps' }
   // Nothing written: the input
   | { code: 'needs_amount' }
   | { code: 'out_of_range'; amountMl: number }
@@ -747,6 +753,60 @@ function planLastFeed(context: HandsFreeContext): HandsFreePlan {
   });
 }
 
+/** The kind of a stored diaper (`content`): WET, DIRTY, MIXED; anything else (DRY, none) is `other`. */
+function storedDiaperKind(event: BabyEvent): DiaperKind | 'other' {
+  const content = payloadString(event, 'content');
+  if (content === 'WET') return 'wet';
+  if (content === 'DIRTY') return 'dirty';
+  if (content === 'MIXED') return 'both';
+  return 'other';
+}
+
+/** A stored kind answers a question about `asked`: a mixed diaper had both, so it answers "wet" and "dirty". */
+function diaperAnswers(stored: DiaperKind | 'other', asked: DiaperKind | null): boolean {
+  if (asked === null) return true;
+  if (stored === asked) return true;
+  return stored === 'both' && asked !== 'both';
+}
+
+/** "Quando foi a última fralda (de cocô)": the newest past diaper of that kind; facts only. */
+function planLastDiaper(
+  command: Extract<HandsFreeCommand, { kind: 'ask_last_diaper' }>,
+  context: HandsFreeContext,
+): HandsFreePlan {
+  const type = typeForKey(context.types, 'diaper');
+  const diapers = pastLiveEvents(context.events, context.now).filter(
+    (e) => e.typeId === type?.id && diaperAnswers(storedDiaperKind(e), command.diaper),
+  );
+  const last = diapers.sort((a, b) => byText(b.startedAt, a.startedAt))[0];
+  if (!last) return nothing({ code: 'no_diapers', asked: command.diaper });
+  return nothing({
+    code: 'last_diaper',
+    at: last.startedAt,
+    diaper: storedDiaperKind(last),
+    asked: command.diaper,
+  });
+}
+
+/** "Quando ela dormiu", "quando ela acordou", "há quanto tempo ela dorme": the newest past sleep (nap or night). */
+function planLastSleep(context: HandsFreeContext): HandsFreePlan {
+  const sleepTypeId = typeForKey(context.types, 'sleep')?.id;
+  const sleeps = pastLiveEvents(context.events, context.now).filter((e) =>
+    isSleepTimer(e, sleepTypeId),
+  );
+  const last = sleeps.sort((a, b) => byText(b.startedAt, a.startedAt))[0];
+  if (!last) return nothing({ code: 'no_sleeps' });
+  const nowIso = context.now.toISOString();
+  // An end after now (another phone's clock) is not over yet as far as this moment knows.
+  const endedAt = last.endedAt !== null && last.endedAt <= nowIso ? last.endedAt : null;
+  return nothing({
+    code: 'last_sleep',
+    at: last.startedAt,
+    endedAt,
+    sleepKind: getOwn(last.payload, 'kind') === 'night' ? 'night' : 'nap',
+  });
+}
+
 function planMilkToday(context: HandsFreeContext): HandsFreePlan {
   const type = typeForKey(context.types, 'feeding');
   const now = context.now;
@@ -863,6 +923,10 @@ export function planHandsFree(command: HandsFreeCommand, context: HandsFreeConte
       return planLastFeed(context);
     case 'ask_milk_today':
       return planMilkToday(context);
+    case 'ask_last_diaper':
+      return planLastDiaper(command, context);
+    case 'ask_last_sleep':
+      return planLastSleep(context);
     case 'undo':
       return planUndo(context);
     default:

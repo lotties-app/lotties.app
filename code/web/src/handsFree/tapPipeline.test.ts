@@ -689,7 +689,8 @@ describe('the tap vectors through tap and speak', () => {
   const commands = (vectors.cases as VectorCase[]).filter((c) => c.expect.kind !== undefined);
 
   it('reads every command vector as before, except the ones listed', () => {
-    expect(commands).toHaveLength(155);
+    // Five question vectors read as the last-sleep question since design 51 section 18 (155 before).
+    expect(commands).toHaveLength(160);
     const refused: Record<string, string> = {};
     for (const c of commands) {
       const events = [

@@ -78,6 +78,26 @@ const READ: HandsFreeOutcome[] = [
   { code: 'milk_today', drunkMl: 400, preparedMl: 450 },
   { code: 'milk_today', drunkMl: 400, preparedMl: 400 },
   { code: 'no_milk_today' },
+  // The last-diaper and last-sleep questions (design 51 section 18).
+  ...(['wet', 'dirty', 'both', 'other'] as const).map((diaper) => ({
+    code: 'last_diaper' as const,
+    at: AT,
+    diaper,
+    asked: null,
+  })),
+  { code: 'last_diaper', at: AT, diaper: 'dirty', asked: 'dirty' },
+  { code: 'last_diaper', at: AT, diaper: 'both', asked: 'dirty' },
+  { code: 'last_diaper', at: AT, diaper: 'both', asked: 'wet' },
+  { code: 'last_diaper', at: AT, diaper: 'both', asked: 'both' },
+  ...([null, 'wet', 'dirty', 'both'] as const).map((asked) => ({
+    code: 'no_diapers' as const,
+    asked,
+  })),
+  { code: 'last_sleep', at: AT, endedAt: null, sleepKind: 'nap' },
+  { code: 'last_sleep', at: AT, endedAt: null, sleepKind: 'night' },
+  { code: 'last_sleep', at: '2026-11-28T07:00:00.000Z', endedAt: AT, sleepKind: 'nap' },
+  { code: 'last_sleep', at: '2026-11-27T23:00:00.000Z', endedAt: AT, sleepKind: 'night' },
+  { code: 'no_sleeps' },
 ];
 
 const NOTHING: HandsFreeOutcome[] = [

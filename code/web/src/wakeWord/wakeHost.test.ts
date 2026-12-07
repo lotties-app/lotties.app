@@ -448,7 +448,10 @@ describe('the wake host: fix round 1', () => {
     for (const text of ['did she poop', 'has he pooped', 'is she asleep', 'did she fall asleep']) {
       await say(utterance(`Lotties, ${text}`, session, {}, 'en'));
     }
-    expect(fake.answers.map((a) => a.kind).every((kind) => kind === 'refused')).toBe(true);
+    // "quando ela dormiu", "is she asleep", "did she fall asleep" ask for the last sleep: answered, never written.
+    expect(fake.answers.map((a) => a.kind).every((kind) => kind === 'refused' || kind === 'info')).toBe(
+      true,
+    );
     expect(fake.claims).toEqual([]);
     expect(await live()).toEqual([]);
   });

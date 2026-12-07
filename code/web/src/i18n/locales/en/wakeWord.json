@@ -251,7 +251,38 @@
         "no_feeds": "No feed logged in the last 30 days.",
         "milkToday": "Today: {{drunk}} of milk drunk.",
         "milkTodayPrepared": "Today: {{drunk}} of milk drunk, of {{prepared}} prepared.",
-        "no_milk_today": "No finished bottle with an amount today."
+        "no_milk_today": "No finished bottle with an amount today.",
+        "lastDiaper": {
+          "wet": "The last diaper was wet, at {{time}}, {{ago}}.",
+          "dirty": "The last diaper was dirty, at {{time}}, {{ago}}.",
+          "both": "The last diaper was wet and dirty, at {{time}}, {{ago}}.",
+          "other": "The last diaper was at {{time}}, {{ago}}."
+        },
+        "lastDiaperOf": {
+          "wet": "The last wet diaper was at {{time}}, {{ago}}.",
+          "dirty": "The last dirty diaper was at {{time}}, {{ago}}.",
+          "both": "The last wet and dirty diaper was at {{time}}, {{ago}}."
+        },
+        "diaperWas": {
+          "wet": "It was wet.",
+          "dirty": "It was dirty.",
+          "both": "It was wet and dirty."
+        },
+        "noDiapers": {
+          "any": "No diaper logged in the last 30 days.",
+          "wet": "No wet diaper logged in the last 30 days.",
+          "dirty": "No dirty diaper logged in the last 30 days.",
+          "both": "No wet and dirty diaper logged in the last 30 days."
+        },
+        "sleepRunning": {
+          "nap": "A nap is running since {{time}}, {{ago}}.",
+          "night": "The night sleep is running since {{time}}, {{ago}}."
+        },
+        "lastSleep": {
+          "nap": "The last nap was from {{start}} to {{end}}, it ended {{ago}}.",
+          "night": "The last night sleep was from {{start}} to {{end}}, it ended {{ago}}."
+        },
+        "noSleeps": "No sleep logged in the last 30 days."
       },
       "ask": {
         "bottle": "Say yes to log a bottle of {{amount}}.",
@@ -338,7 +369,7 @@
           "empty": "I didn't hear a command.",
           "no_intent": "I didn't log it: I did not understand.",
           "negation": "I didn't log it: that sounded like a no.",
-          "question": "I didn't log it: that sounded like a question.",
+          "question": "I can't answer that yet. I can tell you the last feed, the milk today, the last diaper and the last sleep.",
           "may_be_question": "I didn't log it: that may have been a question.",
           "report": "I didn't log it: say it as a command.",
           "time": "I didn't log it: I only log what happens now.",

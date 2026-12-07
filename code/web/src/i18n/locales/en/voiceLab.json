@@ -180,6 +180,11 @@
       "diaperBoth": "Diaper, wet and dirty",
       "askMilkToday": "Question: milk today",
       "askLastFeed": "Question: last feed",
+      "askLastDiaper": "Question: last diaper",
+      "askLastDiaperWet": "Question: last wet diaper",
+      "askLastDiaperDirty": "Question: last dirty diaper",
+      "askLastDiaperBoth": "Question: last wet and dirty diaper",
+      "askLastSleep": "Question: last sleep",
       "undo": "Undo",
       "pause": "Pause",
       "pauseNursing": "Pause nursing",
@@ -324,7 +329,38 @@
         "no_feeds": "No feed logged in the last 30 days.",
         "milkToday": "Milk today: {{drunk}} drunk.",
         "milkTodayPrepared": "Milk today: {{drunk}} drunk, of {{prepared}} prepared.",
-        "no_milk_today": "No finished bottle with an amount today."
+        "no_milk_today": "No finished bottle with an amount today.",
+        "lastDiaper": {
+          "wet": "The last diaper was wet, at {{time}}, {{ago}}.",
+          "dirty": "The last diaper was dirty, at {{time}}, {{ago}}.",
+          "both": "The last diaper was wet and dirty, at {{time}}, {{ago}}.",
+          "other": "The last diaper was at {{time}}, {{ago}}."
+        },
+        "lastDiaperOf": {
+          "wet": "The last wet diaper was at {{time}}, {{ago}}.",
+          "dirty": "The last dirty diaper was at {{time}}, {{ago}}.",
+          "both": "The last wet and dirty diaper was at {{time}}, {{ago}}."
+        },
+        "diaperWas": {
+          "wet": "It was wet.",
+          "dirty": "It was dirty.",
+          "both": "It was wet and dirty."
+        },
+        "noDiapers": {
+          "any": "No diaper logged in the last 30 days.",
+          "wet": "No wet diaper logged in the last 30 days.",
+          "dirty": "No dirty diaper logged in the last 30 days.",
+          "both": "No wet and dirty diaper logged in the last 30 days."
+        },
+        "sleepRunning": {
+          "nap": "A nap is running since {{time}}, {{ago}}.",
+          "night": "The night sleep is running since {{time}}, {{ago}}."
+        },
+        "lastSleep": {
+          "nap": "The last nap was from {{start}} to {{end}}, it ended {{ago}}.",
+          "night": "The last night sleep was from {{start}} to {{end}}, it ended {{ago}}."
+        },
+        "noSleeps": "No sleep logged in the last 30 days."
       },
       "nothing": {
         "needs_amount": "Nothing logged: say the amount, such as “bottle of 120 ml”.",

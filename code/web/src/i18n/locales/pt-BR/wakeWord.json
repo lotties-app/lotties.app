@@ -251,7 +251,38 @@
         "no_feeds": "Nenhuma mamada anotada nos últimos 30 dias.",
         "milkToday": "Hoje: {{drunk}} de leite tomados.",
         "milkTodayPrepared": "Hoje: {{drunk}} de leite tomados, de {{prepared}} preparados.",
-        "no_milk_today": "Nenhuma mamadeira terminada com quantidade hoje."
+        "no_milk_today": "Nenhuma mamadeira terminada com quantidade hoje.",
+        "lastDiaper": {
+          "wet": "A última fralda foi de xixi, às {{time}}, {{ago}}.",
+          "dirty": "A última fralda foi de cocô, às {{time}}, {{ago}}.",
+          "both": "A última fralda foi de xixi e cocô, às {{time}}, {{ago}}.",
+          "other": "A última fralda foi às {{time}}, {{ago}}."
+        },
+        "lastDiaperOf": {
+          "wet": "A última fralda de xixi foi às {{time}}, {{ago}}.",
+          "dirty": "A última fralda de cocô foi às {{time}}, {{ago}}.",
+          "both": "A última fralda de xixi e cocô foi às {{time}}, {{ago}}."
+        },
+        "diaperWas": {
+          "wet": "Era de xixi.",
+          "dirty": "Era de cocô.",
+          "both": "Era de xixi e cocô."
+        },
+        "noDiapers": {
+          "any": "Nenhuma fralda anotada nos últimos 30 dias.",
+          "wet": "Nenhuma fralda de xixi anotada nos últimos 30 dias.",
+          "dirty": "Nenhuma fralda de cocô anotada nos últimos 30 dias.",
+          "both": "Nenhuma fralda de xixi e cocô anotada nos últimos 30 dias."
+        },
+        "sleepRunning": {
+          "nap": "Uma soneca está em andamento desde as {{time}}, {{ago}}.",
+          "night": "O sono da noite está em andamento desde as {{time}}, {{ago}}."
+        },
+        "lastSleep": {
+          "nap": "A última soneca foi das {{start}} às {{end}}, terminou {{ago}}.",
+          "night": "O último sono da noite foi das {{start}} às {{end}}, terminou {{ago}}."
+        },
+        "noSleeps": "Nenhum sono anotado nos últimos 30 dias."
       },
       "ask": {
         "bottle": "Diga sim para anotar uma mamadeira de {{amount}}.",
@@ -338,7 +369,7 @@
           "empty": "Não ouvi um comando.",
           "no_intent": "Não anotei: não entendi.",
           "negation": "Não anotei: pareceu um não.",
-          "question": "Não anotei: pareceu uma pergunta.",
+          "question": "Ainda não sei responder isso. Posso dizer a última mamada, o leite de hoje, a última fralda e o último sono.",
           "may_be_question": "Não anotei: pode ter sido uma pergunta.",
           "report": "Não anotei: diga como um comando.",
           "time": "Não anotei: só anoto o que acontece agora.",

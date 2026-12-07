@@ -129,8 +129,9 @@ describe('planningSlice holds nothing more than design 51 section 3.3 lists', ()
       context.events.filter(test).map((e) => e.id);
     const of = (key: string, value: unknown) => (e: BabyEvent) => e.payload[key] === value;
     // Kept: today's two finished bottles, the running breastfeed, the last breastfeed of the week, the bottle timer
-    // that starts later (running, as the rules count it), the bed time 100 minutes ago, the running pump; dropped: the deleted bottle, yesterday's bottle and nap, the old breastfeed, the
-    // bed time 5 hours ago, both diapers (the undo entry travels as `lastStored`), the deleted timer.
+    // that starts later (running, as the rules count it), the bed time 100 minutes ago, the running pump, yesterday's
+    // nap (the newest sleep: the last-sleep question), the newest diaper of each kind (the last-diaper question);
+    // dropped: the deleted bottle, yesterday's bottle, the old breastfeed, the bed time 5 hours ago, the deleted timer.
     expect(context.events.filter((e) => kept.has(e.id)).map((e) => e.payload)).toEqual([
       { method: 'bottle', amount_ml: 120, drunk_ml: 100 },
       { method: 'bottle', amount_ml: 90, formula_id: 'f-now', formula_name: 'Stage 1' },
@@ -138,11 +139,13 @@ describe('planningSlice holds nothing more than design 51 section 3.3 lists', ()
       expect.objectContaining({ method: 'breast', last_side: 'right' }),
       { method: 'bottle', amount_ml: 80 },
       { method: 'bottle', amount_ml: 70 },
+      { kind: 'nap' },
       { kind: 'bed_time' },
+      { content: 'DIRTY' },
       { amount_left_ml: 40, note_text: 'family words' },
+      { content: 'WET', via: 'handsfree' },
     ]);
     expect(byPayload(of('amount_ml', 150)).some((id) => kept.has(id))).toBe(false);
-    expect(byPayload(of('content', 'DIRTY')).some((id) => kept.has(id))).toBe(false);
   });
 
   it("keeps only the pause state of a timer the rules never write (its fields are the family's)", () => {
@@ -251,11 +254,12 @@ describe('T10: the snapshot a locked phone plans on for a whole night', () => {
       { endedAt: at(1).toISOString(), createdAt: at(1).toISOString() },
       { method: 'bottle', amount_ml: 120 },
     );
+    // An older wet diaper: not the newest of its kind (the last-diaper question reads `recentDiaper`).
     const older = entry(
       DIAPER_TYPE.id,
       at(3),
       { endedAt: at(3).toISOString() },
-      { content: 'DIRTY' },
+      { content: 'WET' },
     );
     const context = { ...base, events: [...base.events, recentDiaper, recentBottle, older] };
     const kept = sliceOf(context).events.map((e) => e.id);
