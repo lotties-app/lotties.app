@@ -2598,3 +2598,99 @@ investigation path 1 cannot be the 63.5 cause; the guard is for Android and any 
 
 **Unverified.** No Swift of this has compiled or run (no Mac; `ios-wake.yml` runs `LottiesWakeCore` on Linux); the
 cycle log, the counters, the bridge methods and the panel on a real iPhone are device checks.
+
+## 18. Understanding more: four questions, pooled reading, night notifications (2026-12-07, branch `feat/wake-intent`)
+
+Field lists from TestFlight build 63.6 showed three gaps: questions about diapers and sleep were refused as "a question";
+an unsure recogniser (a fragment as the best guess, "frauda" for "fralda") made the strict rule refuse a clear command; and
+in night mode a refused or unasked command was only a tone, so nobody knew what happened. Deterministic and on device
+only: no cloud, no model, nothing new leaves the phone. Nothing here has run on a phone; the Swift part has not compiled.
+
+### 18.1 Two more read-only questions
+
+`voice/commandParser.ts` `askCommand` gives `ask_last_diaper` (optionally a kind: wet, dirty, both) and `ask_last_sleep`, for
+tap and speak and the wake word, in pt-BR and en, from the same question shape as the last feed (a question opener or
+"last"/"since", exactly one topic among feed, diaper, sleep; never with another day or "next"/"próxima"). "Quando é a
+próxima mamada" is no longer read as the last feed (it is refused). English "is she asleep", "did she wake up" ask the last
+sleep. `handsFreeRules.ts` answers `last_diaper` / `no_diapers` (a mixed diaper answers wet and dirty) and `last_sleep`
+(running, or the last that ended; nap or night) / `no_sleeps`; the iPhone snapshot (`planningSlice.ts`) keeps only the
+newest past diaper of each stored content and the newest past sleep session, so the slice gives the same plan as the full
+context (guard test). The command grammar is pt-BR version 4 and en version 3: new phrases use only words already in the
+model (test).
+
+### 18.2 A question it cannot answer says so
+
+`refused.reason.question` (wake) and `voiceLab.reason.question` (tap and speak) now say "I can't answer that yet. I can
+tell you the last feed, the milk today, the last diaper and the last sleep." / "Ainda não sei responder isso. Sei a última
+mamada, o leite de hoje, a última fralda e o último sono." (sentence cap 110 characters kept).
+
+### 18.3 Reading the whole n-best list (`handsFree/wakeIntent.ts`, wake only)
+
+Only when the strict n-best rule refuses for a soft reason (`alternatives_disagree`, `fragment`, `unknown_word`,
+`no_intent`, `question`, `cut_short`). Words of five or more letters outside the vocabulary that are one edit (OSA) from a
+single near word ("frauda", "ultma") are corrected and the alternative is read again. Never pooled: a single alternative
+with nothing corrected (tap and wake keep the same answers on the adversarial corpus); a list with the wake spelling inside
+an alternative; any medicine, negation or delete word, also as a near word; a hard refusal reason.
+
+- **Questions** are answered when every alternative that reads an intent reads the same read-only question.
+- **Writes** need the best alternative itself to read the command, every command in the list equal, no number, dose verb,
+  out-of-vocabulary word or question anywhere, and every other alternative a subset of the best one's words plus linking
+  words. Such a write is never written directly: it carries `loose`, and `wakeTier` makes it tier B with the new reason
+  `heard_loosely`, so it is logged only after a spoken "sim" / "yes", whatever "Ask before logging" says. At night (no
+  question can be asked) it is not logged and the night notification says so.
+- Vectors: `handsFree/wakeFieldVectors.json` (the owner's field lists, pooling cases and 24 adversarial lists: "madeira",
+  "lotes" on TV, two kinds, two intents, negation, medicine, "água de coco", "my husband fell asleep", a cut sentence...).
+
+### 18.4 Night notifications (iPhone)
+
+With tones only, `WakeMachine.respond` adds `notify(text:)` right after its `say(nil)`: the answer, the refusal, the
+"logged" sentence or the control sentence that was not spoken. A question that cannot be asked at night notifies the core
+sentence `notLoggedNight` ("Nada anotado: no modo noturno não posso pedir confirmação. Anote no aplicativo." / "Nothing
+logged: in night mode I can't ask you to confirm. Please log it in the app."); an older core without it keeps tones only.
+Listen-only and the day never notify. `WakeNotifications.swift` posts one local notification (fixed identifier, so it
+replaces the last; no sound; `.passive`; `trigger: nil`) only when notifications are authorized, provisional or ephemeral;
+at the start of a night session with the status not determined it requests **provisional** permission (no dialog). It is
+removed at sign-out, account switch, opt-out, a consent stop and `wakeClearOthers`. Successful writes notify too: it cost
+nothing more (the same path). Privacy: design 33 section 24.3 (policy 22 extended before release).
+
+Android is not changed: its machine (`WakeMachine.kt`) is separate and already has the listening notification; showing the
+night answer there (update that notification's text, or a second one) is a follow-up decision.
+
+### 18.5 Behaviour changes to know
+
+"Quando é a próxima mamada" no longer answers the last feed; five former question refusals ("há quanto tempo ela está
+dormindo", "is she asleep", "did she wake up"...) now answer the last sleep; a loose write asks even with "Ask before
+logging" off; grammar versions changed (a phone with an older bundled core keeps working: native reads the grammar from the
+core it ships with).
+
+### 18.6 The Alexa intents, mapped (`handsFree/wakeAlexaCoverage.test.ts` fails on a new Alexa intent)
+
+| State | Intents |
+| --- | --- |
+| Covered | SleepStart, SleepEnd, Bottle, Nursing (start and stop), Diaper, LastFeed, SleepStatus (`ask_last_sleep`), LastDiaper (`ask_last_diaper`), BottleToday (`ask_milk_today`), RequestDeleteLast (only "undo" of its own last entry) |
+| Question missing | DiapersToday, FeedsToday, SleepToday (need today's entries of that kind in the snapshot), BabyProfile (birth date), DiapersAverage, BottleAverage (several days), NextFeed, NextNapWindow, NextDiaper (estimates: the Domain predictions do not run in the core), MedicationReminder (18.7) |
+| Write missing | Bath, TummyTime, BreastPump, NasalSuction, BellyMassage, Fussy, NailTrim, SpitUp, Teething, Outdoor, SkinCare (new tier B writes and grammar words), BellyPain, Temperature, Symptom (health values: owner decision first), Milestone, Medication (18.7) |
+| Excluded | NextAppointment, DueVaccines (not on the phone for the core), CryReasons (answer and red flags too long), DaySummary, WeekSummary (long), Panel (Echo Show), SetBabyHelp, ListBabies (the wake mode logs for the baby selected in the app and says no names) |
+
+Next cheapest: DiapersToday, FeedsToday and SleepToday (the snapshot already holds today's bottles; it would add today's
+diapers, feeds and sleeps as times and kinds only).
+
+### 18.7 Medication (owner decision 2026-12-07: include, with Alexa's limits; NOT built, plan)
+
+Deferred from this pass so the rest could be finished safely. The plan:
+
+1. **Snapshot**: the baby's medicines with a prescription active on her local today: an opaque id, whether a schedule
+   exists and the next scheduled time and due count from the app's own `MedicationStatusCalculator` port (or computed by
+   the page when it writes the snapshot), and the name only for matching on the phone; never a dose, unit or interval.
+2. **Recognition**: names are free text and not in the bundled Vosk vocabulary (native fails closed on missing words), so
+   v1 matches only "dei o remédio" / "gave the medicine" when exactly **one** medicine is active, else refuses ("abra o
+   app"); a name, a number or a negation never becomes a dose. Named matching needs grammar words per family (later).
+3. **Write** (`LogMedication`): exactly what the app's "given" writes (the registered medicine, prescription and dose copied,
+   nothing computed); **always tier B** with its own reason, even on an exact match and whatever "Ask before logging" says;
+   the question names no amount, and the medicine only with `sayMedicineNames`. Roles as the app's dose logging. Undo rule
+   unchanged. At night: not logged, the notification says so.
+4. **Reminder** (`ReadMedicationReminder`): due count and next time only, every answer ending with the "reminders you
+   registered, not recommendations" sentence; that sentence alone is near the 110-character cap, so the answer becomes two
+   sentences or the cap is raised for it (a decision).
+5. Then: CLAUDE.md medication wording, design 49b, VOICE-COMMANDS and the catalog, design 33 and the policy (a new kind
+   of data in the iPhone snapshot; likely minor), `onlyWriter` and a medication guard test.
