@@ -206,7 +206,7 @@
       "empty": "no text",
       "no_intent": "no command words",
       "negation": "a negation",
-      "question": "a question",
+      "question": "a question it cannot answer yet; it can tell the last feed, the milk today, the last diaper and the last sleep",
       "may_be_question": "it could be a question; to log it, say only the command, such as “asleep”, “end of sleep”, “wet diaper” or “stop nursing”",
       "report": "another time, a plan or a comment",
       "time": "a time or a duration",

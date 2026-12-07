@@ -199,6 +199,8 @@ describe('voice commands catalog', () => {
         'diaper',
         'ask_milk_today',
         'ask_last_feed',
+        'ask_last_diaper',
+        'ask_last_sleep',
         'undo',
         'pause',
         'resume',
@@ -253,6 +255,8 @@ describe('voice commands catalog', () => {
           const writes = ![
             'ask_last_feed',
             'ask_milk_today',
+            'ask_last_diaper',
+            'ask_last_sleep',
             'stop_listening',
             'pause_listening',
           ].includes(kind);
@@ -274,6 +278,8 @@ describe('voice commands catalog', () => {
         'diaper',
         'ask_milk_today',
         'ask_last_feed',
+        'ask_last_diaper',
+        'ask_last_sleep',
         'undo',
         'pause',
         'resume',

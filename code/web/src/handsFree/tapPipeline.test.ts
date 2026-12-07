@@ -835,7 +835,16 @@ function logFor(say: string, text: string): HandsFreeContext {
   return context(NOW, []);
 }
 
-const ANSWERS = new Set(['last_feed', 'milk_today', 'no_feeds', 'no_milk_today']);
+const ANSWERS = new Set([
+  'last_feed',
+  'milk_today',
+  'no_feeds',
+  'no_milk_today',
+  'last_diaper',
+  'no_diapers',
+  'last_sleep',
+  'no_sleeps',
+]);
 
 describe('every phrase the voice commands page advertises logs or answers', () => {
   const says = Object.keys(

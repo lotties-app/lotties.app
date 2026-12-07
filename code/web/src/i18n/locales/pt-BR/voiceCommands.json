@@ -138,6 +138,8 @@
       "handsFreeDiaper": "“Fralda de xixi”, “fralda de cocô”, “xixi e cocô”",
       "handsFreeLastFeed": "“Quando foi a última mamada”",
       "handsFreeMilkToday": "“Quanto leite hoje”",
+      "handsFreeLastDiaper": "“Quando foi a última fralda”, “quando foi a última fralda de xixi”, “quando foi a última fralda de cocô”",
+      "handsFreeLastSleep": "“Quando foi a última soneca”, “quando ela acordou”, “há quanto tempo ela está dormindo”",
       "handsFreeUndo": "“Desfazer”",
       "handsFreeNoMedication": "Nada: não existe comando de remédio",
       "wakeBottle": "“Lótis, mamadeira de 120 ml”, “lótis, marque uma mamadeira de 120 ml”",
@@ -150,6 +152,8 @@
       "wakeDiaper": "“Lótis, fralda de xixi”, “lótis, fralda de cocô”",
       "wakeLastFeed": "“Lótis, quando foi a última mamada”",
       "wakeMilkToday": "“Lótis, quanto leite hoje”",
+      "wakeLastDiaper": "“Lótis, quando foi a última fralda”, “lótis, quando foi a última fralda de cocô”",
+      "wakeLastSleep": "“Lótis, quando foi a última soneca”, “lótis, quando ela acordou”",
       "wakeUndo": "“Lótis, desfazer”",
       "wakeStopListening": "“Lótis, pare de ouvir”",
       "wakePauseListening": "“Lótis, pausa a escuta”",
@@ -404,6 +408,14 @@
         "does": "Diz quanto leite tinham as mamadeiras terminadas de hoje.",
         "answer": "Leite hoje: 340 ml tomados, de 360 ml preparados."
       },
+      "handsFreeLastDiaper": {
+        "does": "Diz a última troca de fralda (do tipo dito, se foi dito) pela cópia do registro deste celular. Novo: ainda não testado num celular.",
+        "answer": "A última fralda foi de cocô, às 15:15, há 40 minutos."
+      },
+      "handsFreeLastSleep": {
+        "does": "Diz o sono em andamento, ou o último que terminou, pela cópia do registro deste celular. Novo: ainda não testado num celular.",
+        "answer": "A última soneca foi das 13:05 às 14:20, terminou há 40 minutos."
+      },
       "handsFreeUndo": {
         "does": "Remove o último registro que o Mãos livres fez neste celular, se foi feito nos últimos 60 minutos e ninguém o mudou depois. Só um: falar de novo não encontra nada. Nunca volta uma parada, uma pausa ou uma retomada, e nunca remove o que outra pessoa registrou.",
         "answer": "Removi a fralda das 15:15 que o Mãos livres registrou."
@@ -451,6 +463,14 @@
       "wakeMilkToday": {
         "does": "Diz quanto leite as mamadeiras terminadas de hoje tinham.",
         "answer": "Hoje: 340 mililitros de leite tomados, de 360 mililitros preparados."
+      },
+      "wakeLastDiaper": {
+        "does": "Diz a última troca de fralda (do tipo dito, se foi dito) pela cópia do registro neste celular. Novo: ainda não testado num celular.",
+        "answer": "A última fralda foi de cocô, às 15:15, há 40 minutos."
+      },
+      "wakeLastSleep": {
+        "does": "Diz o sono em andamento, ou o último que terminou, pela cópia do registro neste celular. Novo: ainda não testado num celular.",
+        "answer": "Uma soneca está em andamento desde as 13:05, há 40 minutos."
       },
       "wakeUndo": {
         "does": "Pergunta antes e depois remove a última anotação do Mãos livres neste celular, de até 60 minutos e só se ninguém a mudou.",

@@ -138,6 +138,8 @@
       "handsFreeDiaper": "“Wet diaper”, “dirty diaper”, “wet and dirty diaper”",
       "handsFreeLastFeed": "“When was the last feed”",
       "handsFreeMilkToday": "“How much milk today”",
+      "handsFreeLastDiaper": "“When was the last diaper”, “when was the last wet diaper”, “when was the last dirty diaper”",
+      "handsFreeLastSleep": "“When was the last nap”, “when did she wake up”, “how long has she been sleeping”",
       "handsFreeUndo": "“Undo”, “cancel that”, “scratch that”",
       "handsFreeNoMedication": "Nothing: there is no medicine command",
       "wakeBottle": "“Lotties, bottle of 120 ml”, “Lotties, log a bottle of 120 ml”",
@@ -150,6 +152,8 @@
       "wakeDiaper": "“Lotties, wet diaper”, “Lotties, dirty diaper”",
       "wakeLastFeed": "“Lotties, when was the last feed”",
       "wakeMilkToday": "“Lotties, how much milk today”",
+      "wakeLastDiaper": "“Lotties, when was the last diaper”, “Lotties, when was the last dirty diaper”",
+      "wakeLastSleep": "“Lotties, when was the last nap”, “Lotties, when did she wake up”",
       "wakeUndo": "“Lotties, undo”",
       "wakeStopListening": "“Lotties, stop listening”",
       "wakePauseListening": "“Lotties, pause listening”",
@@ -404,6 +408,14 @@
         "does": "Tells how much milk the finished bottles of today held.",
         "answer": "Milk today: 340 ml drunk, of 360 ml prepared."
       },
+      "handsFreeLastDiaper": {
+        "does": "Tells the last diaper change (of the kind said, if one was said) from this phone's copy of the log. New: not yet tried on a phone.",
+        "answer": "The last diaper was dirty, at 3:15 PM, 40 minutes ago."
+      },
+      "handsFreeLastSleep": {
+        "does": "Tells the running sleep, or the last one that ended, from this phone's copy of the log. New: not yet tried on a phone.",
+        "answer": "The last nap was from 1:05 PM to 2:20 PM, it ended 40 minutes ago."
+      },
       "handsFreeUndo": {
         "does": "Removes the last entry hands-free logged on this phone, if it was logged in the last 60 minutes and nobody changed it since. Only one: saying it again finds nothing. It never reverts a stop, a pause or a resume, and never removes what someone else logged.",
         "answer": "Removed the diaper of 3:15 PM that hands-free logged."
@@ -451,6 +463,14 @@
       "wakeMilkToday": {
         "does": "Tells how much milk the finished bottles of today held.",
         "answer": "Today: 340 milliliters of milk drunk, of 360 milliliters prepared."
+      },
+      "wakeLastDiaper": {
+        "does": "Tells the last diaper change (of the kind said, if one was said) from this phone's copy of the log. New: not yet tried on a phone.",
+        "answer": "The last diaper was dirty, at 15:15, 40 minutes ago."
+      },
+      "wakeLastSleep": {
+        "does": "Tells the running sleep, or the last one that ended, from this phone's copy of the log. New: not yet tried on a phone.",
+        "answer": "A nap is running since 13:05, 40 minutes ago."
       },
       "wakeUndo": {
         "does": "Asks first, then removes the last entry hands-free logged on this phone, within 60 minutes and only if nobody changed it.",

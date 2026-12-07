@@ -206,7 +206,7 @@
       "empty": "sem texto",
       "no_intent": "sem palavras de comando",
       "negation": "uma negação",
-      "question": "uma pergunta",
+      "question": "uma pergunta que ainda não sei responder; sei a última mamada, o leite de hoje, a última fralda e o último sono",
       "may_be_question": "pode ser uma pergunta; para registrar, fale só o comando, como “início do sono”, “fim do sono”, “fralda de xixi” ou “fim da mamada”",
       "report": "outro momento, um plano ou um comentário",
       "time": "um horário ou uma duração",

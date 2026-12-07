@@ -52,6 +52,8 @@ export type HandsFreeKind =
   | 'diaper'
   | 'ask_milk_today'
   | 'ask_last_feed'
+  | 'ask_last_diaper'
+  | 'ask_last_sleep'
   | 'undo'
   | 'pause'
   | 'resume';
@@ -423,6 +425,18 @@ export const VOICE_COMMANDS = {
       topic: 'ask',
       handsFree: 'ask_milk_today',
     },
+    {
+      say: 'handsFreeLastDiaper',
+      action: 'handsFreeLastDiaper',
+      topic: 'ask',
+      handsFree: 'ask_last_diaper',
+    },
+    {
+      say: 'handsFreeLastSleep',
+      action: 'handsFreeLastSleep',
+      topic: 'ask',
+      handsFree: 'ask_last_sleep',
+    },
     { say: 'handsFreeUndo', action: 'handsFreeUndo', topic: 'undo', handsFree: 'undo' },
     { say: 'handsFreeNoMedication', action: 'handsFreeNoMedication', topic: 'medication' },
   ],
@@ -437,6 +451,8 @@ export const VOICE_COMMANDS = {
     { say: 'wakeDiaper', action: 'wakeDiaper', topic: 'log', wake: 'diaper' },
     { say: 'wakeLastFeed', action: 'wakeLastFeed', topic: 'ask', wake: 'ask_last_feed' },
     { say: 'wakeMilkToday', action: 'wakeMilkToday', topic: 'ask', wake: 'ask_milk_today' },
+    { say: 'wakeLastDiaper', action: 'wakeLastDiaper', topic: 'ask', wake: 'ask_last_diaper' },
+    { say: 'wakeLastSleep', action: 'wakeLastSleep', topic: 'ask', wake: 'ask_last_sleep' },
     { say: 'wakeUndo', action: 'wakeUndo', topic: 'undo', wake: 'undo' },
     {
       say: 'wakeStopListening',

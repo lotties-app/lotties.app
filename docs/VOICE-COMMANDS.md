@@ -216,17 +216,19 @@ undo. The wake word mode (section 5b) asks a spoken "yes" for the same sentences
 | Diaper | "wet diaper", "dirty diaper", "wet and dirty diaper" ("she pooped", "changed a wet diaper": nothing) | "fralda de xixi", "fralda de cocô", "xixi e cocô" ("fez xixi", "troquei a fralda de xixi": nothing) | A diaper change now | "Logged a wet diaper at 3:15 PM." |
 | Last feed | "when was the last feed" | "quando foi a última mamada" | Reads this phone's log | "Last feed: a bottle of 120 ml at 3:15 PM, 40 minutes ago." |
 | Milk today | "how much milk today" | "quanto leite hoje" | Reads today's finished bottles | "Milk today: 340 ml drunk, of 360 ml prepared." |
+| Last diaper (new, not yet tried on a phone) | "when was the last diaper", "when was the last wet diaper", "when was the last dirty diaper" | "quando foi a última fralda", "quando foi a última fralda de xixi", "quando foi a última fralda de cocô" | Reads this phone's log: the last diaper change, of the kind said if one was said (a wet and dirty diaper counts as both) | "The last diaper was dirty, at 3:15 PM, 40 minutes ago." |
+| Last sleep (new, not yet tried on a phone) | "when was the last nap", "when did she wake up", "how long has she been sleeping", "is she asleep" | "quando foi a última soneca", "quando ela acordou", "há quanto tempo ela está dormindo" | Reads this phone's log: the running nap or night sleep, else the last one that ended ("ela está dormindo", a state, is not a question: nothing) | "The last nap was from 1:05 PM to 2:20 PM, it ended 40 minutes ago." |
 | Undo | "undo", "cancel that", "scratch that" (said alone) | "desfazer" | Removes hands-free's own last entry (rules above); refused when the last thing it did was a stop, a pause or a resume | "Removed the diaper of 3:15 PM that hands-free logged." |
 | Medicines | (anything about a medicine or dose) | (remédio, dose, gotas...) | Nothing, by design | "Nothing logged (medicines are not logged by voice)." |
 
 Also logs nothing: "apagar" / "delete" (hands-free never deletes on request), a negation, a question other than the
-two, another time ("ontem", "yesterday"), a plan, a comment ("dormiu bem"), two commands at once, a pause or resume
+four, another time ("ontem", "yesterday"), a plan, a comment ("dormiu bem"), two commands at once, a pause or resume
 word said with anything but what to pause ("pausa pra trocar a fralda", "ela fez uma pausa", "ela pausa a mamada"),
 both words or two things named, and a pause or resume said as something that happened or a state ("ela pausou", "a
 mamada está pausada", "it is paused", "she resumed"). "Sono" /
 "sleep" never means a night waking; other timers (pump, tummy time...) are never paused by voice. A pause or resume
 of an entry another origin made keeps its mark and adds `updated_via: handsfree`; the line shows "Added by ..." when the entry has a `via` (that mark wins), so "Changed by Hands-free" shows only on an entry made in the app; an entry Alexa, Siri or Android made still reads "Added by Alexa". A Viewer can only
-ask the two questions; a Doctor never reaches it. Unverified: every phrase above has run only against the parser, the
+ask the four questions; a Doctor never reaches it. Unverified: every phrase above has run only against the parser, the
 pipeline tests and a scripted recogniser, never a real phone's recogniser, and how often a real recogniser's alternatives
 make the strict reading refuse a clear command is unknown.
 
@@ -264,13 +266,20 @@ the baby is), talk to or about them can be taken as a command; do not turn it on
 | Fell asleep / woke up | "Lotties, log that she fell asleep", "Lotties, log that she woke up"; "Lotties, fell asleep", "Lotties, she just fell asleep", "Lotties, woke up", "Lotties, she just woke up" (asked first) | "lótis, marque que dormiu", "lótis, marque que acordou"; "lótis, dormiu", "lótis, acaba de dormir", "lótis, acordou", "lótis, acaba de acordar" (asked first) | As hands-free; a statement or stopping someone else's sleep: asked first | "Nap started." / "Woke up, after 1 hour and 15 minutes of sleep." |
 | Diaper | "Lotties, wet diaper", "Lotties, dirty diaper"; "Lotties, she pooped" (asked first) | "lótis, fralda de xixi", "lótis, fralda de cocô"; "lótis, fez cocô" (asked first) | A diaper change now; the same one again within 2 minutes: asked first | "Wet diaper logged." |
 | Last feed / milk today | "Lotties, when was the last feed", "Lotties, how much milk today" | "lótis, quando foi a última mamada", "lótis, quanto leite hoje" | Reads this phone's log | "The last feed was a bottle of 120 milliliters, at 15:15, 40 minutes ago." |
+| Last diaper / last sleep (new, not yet tried on a phone) | "Lotties, when was the last diaper", "Lotties, when was the last dirty diaper", "Lotties, when was the last nap", "Lotties, when did she wake up" | "lótis, quando foi a última fralda", "lótis, quando foi a última fralda de cocô", "lótis, quando foi a última soneca", "lótis, quando ela acordou" | Reads this phone's log, as hands-free | "The last diaper was dirty, at 15:15, 40 minutes ago." / "A nap is running since 13:05, 40 minutes ago." |
 | Undo | "Lotties, undo" | "lótis, desfazer" | Asked first, then hands-free's undo | "Say yes to remove the last diaper hands-free logged." |
 | Stop listening | "Lotties, stop listening" | "lótis, pare de ouvir" | Ends the session (start it again in the app) | "Listening stopped." / "Parei de ouvir." |
 | Pause listening | "Lotties, pause listening" | "lótis, pausa a escuta" | Pauses 30 minutes (the notification can resume; on the iPhone the microphone closes and listening comes back when Lotties is opened after that) | "Listening paused for 30 minutes." |
 | Medicines | (anything about a medicine or dose) | (remédio, dose, gotas...) | Nothing, by design | "Medicines are not logged by voice." |
 
 The answers never say the wake word (the phone would wake on its own voice), the baby's name, a formula's, a person's
-or a medicine's name. The Speak button of hands-free stays off while a session runs (the two would fight for the
+or a medicine's name. **A question it cannot answer** says so and names what it can: "I can't answer that yet. I can
+tell you the last feed, the milk today, the last diaper and the last sleep." / "Ainda não sei responder isso. Sei a
+última mamada, o leite de hoje, a última fralda e o último sono." **When the recogniser is unsure** (its alternatives
+are fragments, near words like "frauda" for "fralda", or disagree only in small words), the wake mode reads the whole
+list together (design 51 section 18): a question all of them agree on is answered; a command is never logged that way
+without a "sim" / "yes" first (with tones only, it is not logged), and any number, medicine word, negation, other
+command or other question in the list refuses. Unverified on a phone. The Speak button of hands-free stays off while a session runs (the two would fight for the
 microphone). Unverified: every phrase above has run only against the wake parser, the host tests with a fake service
 and a real local store, and the Android service's JVM tests, never a real phone's microphone or recogniser.
 
@@ -285,6 +294,13 @@ asks for a yes; with it off, the rules above apply. After a question the iPhone 
 are not supported yet. Tones only (night) or no offline voice: with "Ask before logging" on, nothing is logged. A call,
 Siri or an alarm pauses listening; it may come back only when Lotties is opened. No guided test or listen-only mode on
 the iPhone. "lótis, acaba de dormir" / "Lotties, she just fell asleep" are statements, so they always ask first.
+**Tones only (night) on the iPhone: what the phone did not say is shown as one quiet notification on the phone** (the
+answer, the refusal, "logged", or "Nothing logged: in night mode I can't ask you to confirm. Please log it in the app.");
+each one replaces the previous one, it makes no sound, it is local to the phone (no push, no server), and it is shown
+only if Lotties may post notifications (the night session asks iOS quietly, without a dialog; the iPhone settings can
+turn it off). Its text follows the spoken rules (no baby name unless turned on, never an amount of medicine). It is
+removed at sign-out, account switch and opt-out. Whether it shows on the lock screen and with what preview is the
+iPhone's own setting. UNVERIFIED: not compiled or run.
 
 ## 6. What is not possible by voice
 
