@@ -237,7 +237,7 @@ nothing here sends data out or invites anyone.
 
 ### 3.4 Role
 
-A new realm role, proposed as `lotties-voice-admin` (Q1), mapped by a transformation that knows a fixed list of realm
+A new realm role, `lotties-voice-admin` (decided, section 9), mapped by a transformation that knows a fixed list of realm
 roles. Today `BoardRoleClaimsTransformation` drops everything else, so it is either generalized into
 `RealmRoleClaimsTransformation` or gets a sibling. A policy `VoicePhrasesAdmin` checks it. API keys never get it.
 
@@ -477,13 +477,9 @@ Migration deploy: take the usual backup before the first deploy (it adds tables)
 
 ## 9. Open questions for the owner
 
-1. **Which role edits the phrases?** The code knows only `lotties-board-reader`, `-writer` and `-admin`, and drops
-   every other realm role.
-   - Recommendation: a new realm role `lotties-voice-admin` (name to confirm), assigned only to you, with Keycloak OTP
-     required for it.
-   - Why not reuse `lotties-board-admin`: the board is internal notes, while this role changes what every family's
-     phone writes. Keeping the roles apart also keeps one of them from being given away with the other later.
-   - If "the admin role you already have" is a Keycloak console role, the API never sees it, so it cannot be used.
+1. **Which role edits the phrases?** Decided by the owner (2026-12-07): a new realm role `lotties-voice-admin`,
+   created when needed, next to the `lotties-board-admin` the owner already holds (realm `lotties.app`). It does not
+   exist yet; create and assign it when the routes are deployed, with OTP required.
 2. **Does tap and speak use the phrases too?**
    - Recommendation: yes, for questions and trusted phrases.
    - Untrusted phrases that write are refused there, because tap and speak has no "sim" (`TAP_TIER_B`).
