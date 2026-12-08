@@ -294,6 +294,16 @@ from it. Normalization in C# (lower case, NFD with the marks removed, split on s
 shared vectors (`voicePhraseVectors.json`, read by both test suites, like `unitsVectors.json`). Phrases are letters
 only, so the TypeScript-only steps (English contractions, clock times) never apply to them.
 
+As built (V3): the reference of the server's checks is `voice/phrases/phraseRules.ts` (`serverEntryProblem`,
+`serverDuplicate`, `serverKey`), written against the exported data only, so the C# port follows it line by line; the
+vectors (`code/web/src/voice/phrases/voicePhraseVectors.json`: `keys`, `entries` with the first problem or null, and
+`duplicates`) are generated from it, and a test checks it against the phone's own S1-S3, S4 and S5. The server's S5
+compares the phrase's key (a unit right after `#` dropped) with `corpusKeys`, the keys of the corpus sentences
+normalized as the parsers normalize them (numbers, digits or words, as `#`); the phone compares tokens, so each refuses
+some phrases the other lets through (the tokenizer's joins such as "acabou de dormir" -> "dormiu" are the phone's only).
+Every corpus sentence typed as a phrase that the phone refuses as corpus, the server refuses as corpus too (pinned).
+The file changes whenever a lexicon, a corpus, the wake data or the command grammar changes: regenerate it then.
+
 ### 4.2 Who enforces what
 
 | Place | Runs | Stops |

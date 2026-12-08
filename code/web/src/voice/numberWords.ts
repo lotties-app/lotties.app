@@ -123,6 +123,10 @@ const EN: NumberTable = {
 
 const TABLES: Readonly<Record<SpeechLocale, NumberTable>> = { 'pt-BR': PT, en: EN };
 
+/** Every word of the number table of `locale` (the voice phrase rules export those that are a number on their own). */
+export const numberTableWords = (locale: SpeechLocale): readonly string[] =>
+  Object.keys(TABLES[locale].words);
+
 /** Which part may follow the last one read ("vinte e cinco" yes, "cinco e vinte" no). */
 const NEXT: Readonly<Record<Part | 'start', ReadonlySet<Part>>> = {
   start: new Set(['unit', 'teen', 'ten', 'hundred', 'multiplier', 'thousand']),

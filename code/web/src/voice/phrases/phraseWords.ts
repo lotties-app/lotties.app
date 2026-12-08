@@ -1,7 +1,7 @@
 import { committedWakeWords } from '../../handsFree/wakeLexicon';
 import { WAKE_CONFIGS } from '../../handsFree/wakeConfig';
 import { LEXICONS } from '../lexicon';
-import { readNumbers, type SpeechLocale } from '../numberWords';
+import { numberTableWords, readNumbers, type SpeechLocale } from '../numberWords';
 import { strictWords } from '../strictLexicon';
 import { normalizeText } from '../tokens';
 import { PHRASE_LIMITS } from './phraseFormat';
@@ -26,9 +26,14 @@ export const AMOUNT_SLOT = '{amount}';
 export const AMOUNT_KEY = '#';
 
 /** Letters of each language (lower case, NFC); anything else (digits, apostrophes, look-alikes) is refused. */
+export const PHRASE_LETTERS: Readonly<Record<SpeechLocale, string>> = {
+  'pt-BR': 'abcdefghijklmnopqrstuvwxyzçáàâãéêíóôõúü',
+  en: 'abcdefghijklmnopqrstuvwxyz',
+};
+
 const LETTERS: Readonly<Record<SpeechLocale, RegExp>> = {
-  'pt-BR': /^[a-zçáàâãéêíóôõúü]+$/u,
-  en: /^[a-z]+$/,
+  'pt-BR': new RegExp(`^[${PHRASE_LETTERS['pt-BR']}]+$`, 'u'),
+  en: new RegExp(`^[${PHRASE_LETTERS.en}]+$`, 'u'),
 };
 
 /** The normalized key of a phrase: lower case, no accents, single spaces, `{amount}` -> `#`. */
@@ -50,7 +55,7 @@ export type PhraseFormCode = 'phrase_form' | 'phrase_length' | 'amount_slot';
  * English contractions typed without the apostrophe ("didn t", "she s"): the tokenizer opens "didn't" into "did not",
  * so the split spelling would hide a negation or a state from the parser. Not allowed (no apostrophes, design 53 2.2).
  */
-const CONTRACTION_PARTS: Readonly<Record<SpeechLocale, ReadonlySet<string>>> = {
+export const CONTRACTION_PARTS: Readonly<Record<SpeechLocale, ReadonlySet<string>>> = {
   'pt-BR': new Set(),
   en: new Set(['t', 's', 're', 'll', 've', 'd', 'm']),
 };
@@ -197,8 +202,49 @@ const holdsSeq = (keys: readonly string[], seq: Seq) =>
   keys.some((_, i) => i + seq.length <= keys.length && seq.every((w, k) => keys[i + k] === w));
 
 /** A single word that reads as a number on its own ("dois", "cento", "hundred"; never the articles "um", "a"). */
-const isNumberWord = (word: string, locale: SpeechLocale) =>
+export const isNumberWord = (word: string, locale: SpeechLocale) =>
   readNumbers([word], locale, () => false).tokens[0]?.value !== undefined;
+
+/** The locked words of `locale` as data, in the order `lockedClassOf` checks them (exported for the server, V3). */
+export interface LockedWordsData {
+  classes: readonly {
+    name: LockedClass;
+    words: readonly string[];
+    sequences: readonly (readonly string[])[];
+    /** Checked only for an intent that writes. */
+    writesOnly: boolean;
+  }[];
+  /** Words that read as a number on their own (`number`). */
+  numberWords: readonly string[];
+  /** Volume unit words (`unit`, allowed only right after the slot). */
+  unitWords: readonly string[];
+  /** Words skipped before a question opener. */
+  openers: readonly string[];
+  /** A first word (after the openers) that makes a question (`question`, writes only). */
+  questionOpeners: readonly string[];
+}
+
+const sorted = (words: Iterable<string>) =>
+  [...new Set(words)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+
+/** `lockedClassOf`'s words of `locale`, sorted, for the exported rules file (phraseRules.ts). */
+export function lockedWordsData(locale: SpeechLocale): LockedWordsData {
+  const locked = lockedWords(locale);
+  return {
+    classes: locked.classes.map(([name, { words: set, seqs }]) => ({
+      name,
+      words: sorted(set),
+      sequences: [...new Set(seqs.filter((seq) => seq.length > 0).map((seq) => seq.join(' ')))]
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+        .map((seq) => seq.split(' ')),
+      writesOnly: name === 'question',
+    })),
+    numberWords: sorted(numberTableWords(locale).filter((word) => isNumberWord(word, locale))),
+    unitWords: sorted(locked.units),
+    openers: sorted(OPENERS),
+    questionOpeners: sorted(locked.questionOpeners),
+  };
+}
 
 /**
  * S3: the first locked class a phrase holds, or null. `writes`: the question words are locked too. Run on the key
