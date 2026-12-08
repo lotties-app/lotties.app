@@ -61,6 +61,7 @@ Compose reads `.env` from the repository root.
 | `Alexa__Enabled`, `Alexa__SkillIds` | api | no (`false`) | The Alexa skill backend; see "Alexa skill" and docs/ALEXA.md |
 | `Mcp__Enabled`, `Mcp__ResourceUrl`, `Mcp__Audience` | api | no (`false`) | The MCP server for AI assistants; see "MCP server" and docs/MCP.md |
 | `Board__Enabled`, `Board__Mcp__Enabled` | api | no (`false`) | The internal project board (owner + AI assistant; no baby data) and its MCP endpoint for AI tools; see "Project board" and docs/KEYCLOAK-BOARD.md |
+| `VoicePhrases__Enabled` | api | no (`false`) | The admin-edited voice phrase catalog; off serves the empty version 0 and closes the admin routes; see "Voice phrases" |
 | `VITE_OIDC_AUTHORITY` | web build | yes | Issuer URL (same as `AUTH_AUTHORITY`); its origin is added to the CSP `connect-src` |
 | `VITE_OIDC_CLIENT_ID` | web build | yes | Public SPA client id |
 | `VITE_OIDC_AUDIENCE` | web build | no | Sent as the `audience` authorize parameter (Auth0) |
@@ -479,6 +480,37 @@ curl -s https://lotties.app/api/v1/board/summary -H "X-Board-Key: $LOTTIES_BOARD
 
 Logs carry item and key ids, the actor kind and result codes only (never a secret, a title or a body). CORS is the app's
 (no board-specific origin).
+
+## Voice phrases
+
+`/api/v1/voice-phrases` serves one global list of extra spoken phrases (synonyms of existing voice commands) that an
+admin edits, checks and publishes in the app (docs/design/53-voice-synonym-catalog.md; contract in its section 3.6). It
+holds **no baby data** and calls no third party. Phones read `GET /api/v1/voice-phrases?schema=1` (any signed-in person,
+cached an hour); the admin routes `/api/v1/voice-phrases/admin/*` need the Keycloak realm role `lotties-voice-admin`.
+It needs migration `AddVoicePhrases` (tables `voice_phrase_entries`, `voice_phrase_versions`, `voice_phrase_changes`):
+take the `pg_dump` backup first and apply it as in "Applying migrations". No secret is configured.
+
+| Config key (env) | Default | Purpose |
+|----------|---------|---------|
+| `VoicePhrases__Enabled` | `false` | `true` serves the published version and opens the admin routes. Off, `GET /voice-phrases` answers the empty version 0 (phones drop every published phrase at their next check) and every admin route is 404. The home lab kit does not set it: add it under `env:` in `deploy/homelab/values/api.yaml` |
+
+The rules the server checks phrases against (`code/api/data/voice-phrase-rules.json`, generated from the web sources) are
+embedded in the API and checked at startup: a broken file stops the API.
+
+Owner's steps in Keycloak (realm `lotties.app`), once, before turning it on:
+
+1. **Realm roles > Create role** `lotties-voice-admin`. Do not add it to the realm's default roles.
+2. The role reaches the API the same way as the board roles: the `realm_access.roles` mapper of the `roles` client scope
+   (docs/KEYCLOAK-BOARD.md has the screens). Nothing else to map.
+3. **Users > the person > Role mapping > Assign role** (Filter by realm roles) `lotties-voice-admin`, only to the people
+   who edit the phrases.
+4. Require a second factor for them: **Users > the person > Required user actions > Configure OTP**. At the next sign-in
+   they enrol an authenticator app; the default browser flow's "Conditional OTP" then asks for the code at every
+   sign-in of a user who has one.
+
+The role name is exact and case-sensitive. Board API keys never carry it. A deleted account keeps its phrases and
+versions, without its id. Emergency off: republish version 0 in the admin screen, or set `VoicePhrases__Enabled=false`
+(no admin action needed); phones apply it at their next revalidation, within an hour while online.
 
 ## Community statistics
 

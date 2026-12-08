@@ -269,6 +269,48 @@ Rollback is republish (3.3). Emergency off: republish version 0, or set `VoicePh
 version 0 without any admin action. Phones apply the new version at their next revalidation, within an hour while
 online (5.1).
 
+### 3.6 As built (V4): the HTTP contract
+
+Code: `Domain/VoicePhrases` (entities, the structural checks ported from `phraseRules.ts`, pinned by
+`voicePhraseVectors.json` linked into `Lotties.Domain.Tests`), `Application/VoicePhrases` (rules provider, document
+writer, feed, admin service), `Infrastructure/Persistence` (configurations, converters, `EfVoicePhraseRepository`,
+migration `AddVoicePhrases`), `Api/VoicePhrases` (endpoints, policy, flag guard) and
+`Api/Authentication/RealmRoleClaimsTransformation` (replaces `BoardRoleClaimsTransformation`; knows the three board roles
+and `lotties-voice-admin`, never applied to a board API key). `voice-phrase-rules.json` is embedded in
+`Lotties.Application` and validated when the routes are mapped, so a broken file stops startup.
+
+Public route, `GET /api/v1/voice-phrases?schema=1` (any signed-in person, consent-exempt): the document bytes of 3.2
+(entries ordered by the rules' language order, then intent order, then phrase key; `slots` keys ordinal, a `null` slot
+kept; `publishedAt` `yyyy-MM-ddTHH:mm:ssZ`), `ETag: "voicephrases-{version}-{sha8}"` (the first 8 hex of the
+document's SHA-256), `Cache-Control: private, max-age=3600`, `If-None-Match` with the current tag gives 304. Off or never
+published: `{"format":"lotties-voice-phrases","schema":1,"version":0,"publishedAt":null,"languages":{}}`. `schema`
+missing means 1; any other value: 400 `voice_phrase_schema_unsupported` with `supportedSchemas: [1]`.
+
+Admin routes, `/api/v1/voice-phrases/admin/*`: 404 when the flag is off (before authentication), 401 without a token,
+403 without the realm role (exact, case-sensitive). Errors are ProblemDetails with `code` and the details below.
+
+| Route | Request | Answer |
+| --- | --- | --- |
+| `GET /admin/me` | | `{ name, currentVersion }` |
+| `GET /admin/entries` | | `{ draftSha256, currentVersion, entries: [entry], removed: [removed] }`, `Cache-Control: no-store`. `entry` = `{ id, language, phrase, intent, slots, trusted, version, createdAt, updatedAt, state }`, `state` `new` (not in the current version), `changed` or `published`; `removed` = the current version's entries no longer in the draft (`{ id, language, phrase, intent, slots, trusted }`) |
+| `POST /admin/entries` | `{ language, phrase, intent, slots, trusted }` (`trusted` optional, false) | 201, the entry, `ETag: "{version}"`. A trusted entry must already be published saying the same (`not_published`) |
+| `PUT /admin/entries/{id}` | same body (`language` cannot change: 400); `If-Match: "{version}"` optional | 200, the entry and its new `ETag`; stale tag 409 `voice_phrase_entry_version_mismatch` (`currentVersion`); no change answers the entry as is |
+| `DELETE /admin/entries/{id}` | `If-Match` optional | 204 |
+| `POST /admin/check` | | `{ ok, draftSha256, entryCount, documentBytes, problems: [{ entryId, language, problem, conflictsWith }], counts: [{ language, entries, amountEntries, grammarPhrases }] }` |
+| `POST /admin/publish` | `{ draftSha256, browserCheck? { bundle, ok, warnings } }` (bundle 1-128 chars, at most 200 warnings of 500) | 201, `Location` of the version, the version summary |
+| `GET /admin/versions` | | newest first: `[{ version, schema, sha256, etag, entryCount, publishedAt, publishedBy, republishedFrom }]` |
+| `GET /admin/versions/{version}` | | the summary plus `checks { server { rulesSha256, apiBuild, counts, documentBytes }, browser { bundle, ok, warnings } \| null }` and `document` (the JSON); version 0 is not stored: 404 |
+| `POST /admin/versions/{version}/republish` | | 201, the new version (`republishedFrom` = N); 0 always passes; today's checks apply (422) |
+| `POST /admin/draft/reset` | | the draft answer, back to the current version |
+| `GET /admin/changes?limit=50&before=` | `limit` 1-200, `before` an instant (page by the last `at`) | newest first: `[{ id, at, actor, action, entryId, version, before, after }]`, `action` `add`, `edit`, `trust`, `untrust`, `remove`, `publish`, `republish`, `reset_draft` |
+
+Errors: `voice_phrase_invalid` 422 (`problem`, `conflictsWith`: the codes of `phraseRules.ts` plus `not_published`),
+`voice_phrase_check_failed` 422 (`problems` as in check), `voice_phrase_draft_changed` 409 (`draftSha256`, the current
+hash), `voice_phrase_entry_not_found` and `voice_phrase_version_not_found` 404, `concurrent_modification` 409 (two
+writers at once), `validation_failed` 400 (missing or too long fields, a bad `If-Match`, `limit` out of range). The
+draft hash is the SHA-256 of the draft written as a document with version 0. `publishedBy` and `actor` are display
+names (null after the person's account was deleted); no user id is returned.
+
 ## 4. Validation: where the checks run
 
 ### 4.1 The checks
