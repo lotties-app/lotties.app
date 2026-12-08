@@ -374,6 +374,8 @@ export function readStatus(raw: unknown): WakeStatus {
     ...(s.diagnostic !== undefined ? { diagnostic: readDiagnostic(s.diagnostic) } : {}),
     // iOS only: the failed tries to resume after an interruption (Android keeps its statuses' shape).
     ...(s.resumeTries !== undefined ? { resumeTries: count(s.resumeTries) } : {}),
+    // The extra voice phrases native dropped (design 53 section 5.2); an older native build sends none.
+    ...(s.extraDropped !== undefined ? { extraDropped: count(s.extraDropped) } : {}),
   };
 }
 

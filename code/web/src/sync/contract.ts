@@ -170,6 +170,8 @@ export const apiPaths = {
   bottleLimits: (babyId: string) => `${API_PREFIX}/babies/${enc(babyId)}/bottle-limits`,
   vaccineSchedule: () => `${API_PREFIX}/vaccine-schedule`,
   ageNorms: () => `${API_PREFIX}/age-norms`,
+  /** The voice phrases document this build reads (schema 1, docs/design/53-voice-synonym-catalog.md section 3.6). */
+  voicePhrases: () => `${API_PREFIX}/voice-phrases?schema=1`,
   notes: (babyId: string, since?: string) =>
     `${API_PREFIX}/babies/${enc(babyId)}/notes` + query({ since }),
   note: (babyId: string, noteId: string) =>

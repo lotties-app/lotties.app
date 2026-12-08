@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
+import { ApiClientContext } from '../api/ApiClientContext';
 import { canLog } from '../baby/permissions';
 import { useSelectedBaby } from '../baby/SelectedBabyContext';
 import { readConfig } from '../config/appConfig';
@@ -13,6 +21,7 @@ import { wakeWordPlatform } from '../platform/wakeWord';
 import type { WakeWordPlatform } from '../platform/wakeWordTypes';
 import { readVoiceTestOptIn, subscribeVoiceTestOptIn } from '../settings/voiceTestOptIn';
 import { useUnits } from '../units/useUnits';
+import { loadAppliedPhrases } from '../voice/phrases/phraseCache';
 import { LockedResultsNotice } from './LockedResultsList';
 import { useWakeController } from './useWakeController';
 import { WakeController, registerWakeController } from './wakeController';
@@ -71,6 +80,7 @@ function modelOrigin(): string {
 
 function WakeHost({ platform }: { platform: WakeWordPlatform }) {
   const db = useDatabase();
+  const api = useContext(ApiClientContext);
   const { baby } = useSelectedBaby();
   const consent = useConsent();
   const { locale } = useLocale();
@@ -86,6 +96,7 @@ function WakeHost({ platform }: { platform: WakeWordPlatform }) {
   const state = useRef<WakeAppState>({ baby: null, consentOk: false, units: system });
   const languageRef = useRef(appLanguage);
   const recordOptional = useRef(consent.recordOptional);
+  const apiRef = useRef(api);
   useLayoutEffect(() => {
     state.current = {
       baby: baby ? { id: baby.id, role: baby.role, userId: baby.userId } : null,
@@ -94,6 +105,7 @@ function WakeHost({ platform }: { platform: WakeWordPlatform }) {
     };
     languageRef.current = appLanguage;
     recordOptional.current = consent.recordOptional;
+    apiRef.current = api;
   });
 
   useEffect(() => {
@@ -104,6 +116,8 @@ function WakeHost({ platform }: { platform: WakeWordPlatform }) {
       modelOrigin: modelOrigin(),
       appLanguage: () => languageRef.current,
       recordConsent: (granted) => recordOptional.current('wake_word', granted),
+      // The voice phrases (design 53 section 5.2): the account's cached copy, asked again at a session's start.
+      phrases: (language, refresh) => loadAppliedPhrases(db, apiRef.current, language, { refresh }),
       shell: capacitorShell,
     });
     let gone = false;

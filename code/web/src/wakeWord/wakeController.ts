@@ -14,6 +14,9 @@ import {
   type WakeWordPlatform,
 } from '../platform/wakeWordTypes';
 import { wakeErrorCode } from '../platform/wakeWord';
+import { phraseCountsOf, usablePhrases, type PhraseCounts } from '../voice/phrases/phraseCache';
+import { withPhraseGrammar } from '../voice/phrases/phraseGrammar';
+import type { AppliedPhrases } from '../voice/phrases/phraseReading';
 import {
   closeWakeAccount,
   IosQueueHost,
@@ -95,6 +98,12 @@ export interface WakeControllerOptions {
   appLanguage: () => WakeLanguage | null;
   /** Records the optional consent `wake_word` (design 51 section 7). */
   recordConsent: (granted: boolean) => void;
+  /**
+   * The voice phrases this phone kept for a language (docs/design/53-voice-synonym-catalog.md section 5.2); `refresh`:
+   * ask the server first (the start of a session). Absent, and on iOS until the snapshot carries them (design 53 task
+   * V7): none, so the grammar and the parser are the ones without the feature.
+   */
+  phrases?: (language: WakeLanguage, refresh: boolean) => Promise<AppliedPhrases | null>;
   /** Tests: the measurement's clock and timers. */
   measure?: Omit<WakeMeasureOptions, 'owner'>;
   /** iOS: the app's resume and pause (the queue host drains and writes the snapshot on them). */
@@ -159,7 +168,28 @@ export class WakeController {
         this.set({ lastStop });
       },
       onListenOnly: (utterance) => this.measure.utterance(utterance, options.app().units),
+      ...(this.phraseSource() ? { phrases: (language) => this.readPhrases(language, false) } : {}),
     });
+  }
+
+  /** Where the voice phrases come from: Android only for now (the locked iPhone reads them from the snapshot, V7). */
+  private phraseSource(): WakeControllerOptions['phrases'] | null {
+    return this.ios ? null : (this.o.phrases ?? null);
+  }
+
+  /** The voice phrases of `language` (null without a source, a copy or on a failure). Never rejects. */
+  private async readPhrases(
+    language: WakeLanguage,
+    refresh: boolean,
+  ): Promise<AppliedPhrases | null> {
+    const source = this.phraseSource();
+    return source ? source(language, refresh).catch(() => null) : null;
+  }
+
+  /** The voice phrases of the running (or last) session, as counts for the wake report; null when none were read. */
+  phraseCounts(): PhraseCounts | null {
+    const list = this.host.sessionPhraseList();
+    return list ? phraseCountsOf(list) : null;
   }
 
   private set(patch: Partial<WakeView>): void {
@@ -369,15 +399,19 @@ export class WakeController {
     this.set({ starting: true, startProblem: null, stopNotice: null });
     try {
       await this.queue?.writeSnapshotNow();
-      await this.host.start({
+      // One list for the whole session: the grammar is built from it and the page parses with it (design 53 5.2).
+      const phrases = await this.readPhrases(data.language, true);
+      const status = await this.host.start({
         language: data.language,
         locale: data.recognizerTag,
         limitHours: settings.limitHours,
         night: settings.night,
         listenOnly,
         commandEngine: 'auto',
-        commandGrammar: data.commandGrammar,
+        commandGrammar: withPhraseGrammar(data.commandGrammar, usablePhrases(phrases)),
       });
+      if (status.sessionId !== null)
+        this.host.setSessionPhrases(status.sessionId, data.language, phrases);
       return true;
     } catch (error) {
       const code = wakeErrorCode(error);

@@ -16,6 +16,7 @@ import { nativePlatform } from '../platform/nativeApp';
 import { loadTimeBottles } from '../presets/timeBottlesStorage';
 import type { UnitSystem } from '../units/system';
 import type { HandsFreeCommand } from '../voice/commandParser';
+import type { AppliedPhrases } from '../voice/phrases/phraseReading';
 import type { SpeechLocale } from '../voice/numberWords';
 import {
   LOOKBACK_DAYS,
@@ -65,6 +66,11 @@ export interface HandsFreeRunContext {
   units: UnitSystem;
   /** Default: the account's "Time bottle feedings" setting on this device. */
   timeBottles?: boolean;
+  /**
+   * The voice phrases this phone kept for `locale` (voice/phrases/phraseCache.ts `usablePhrases`, design 53); none
+   * (the default): the built-in parser only.
+   */
+  phrases?: AppliedPhrases | null;
   /** Tests: the clock and the id source. */
   options?: CommandOptions;
 }
@@ -272,6 +278,7 @@ export function runHeard(
         units: context.units,
         events: loaded.events,
         types: loaded.types,
+        phrases: context.phrases ?? null,
       });
       // No spoken "sim" in tap and speak: what the wake mode would ask about first is refused (tapRules.ts).
       return understood.ok
@@ -357,6 +364,7 @@ export async function planWakeHeard(
     units: context.units,
     events: loaded.events,
     types: loaded.types,
+    phrases: context.phrases ?? null,
   });
   if (!understood.ok) return { kind: 'refused', outcome: understood.outcome };
   if ('session' in understood) return { kind: 'session', control: understood.session };

@@ -1,6 +1,7 @@
 import type { WakeLanguage } from '../handsFree/wakeConfig';
 import type { UnitSystem } from '../units/system';
 import type { WakeLastStop, WakeStatus } from '../platform/wakeWordTypes';
+import type { PhraseCounts } from '../voice/phrases/phraseCache';
 import {
   countersText,
   cycleJson,
@@ -37,6 +38,9 @@ import type { Soak, SoakBattery, SoakSession } from './wakeSoak';
  * On the iPhone wake test build (design 51 17.11) the same report also carries the cycle log native keeps: after each
  * wake, the phase trail, the tone, stage 2's text and n-best, the core's decision, the question, the answer heard and
  * the outcome, with the session's last saved counters. That text was heard near the phone: the preview warns.
+ *
+ * With voice phrases (docs/design/53-voice-synonym-catalog.md section 5.5) it adds the list's version and how many
+ * entries this phone kept and dropped, and how many extra grammar phrases native dropped: counts only, no phrase.
  */
 
 export const REPORT_FORMAT = 'lotties-wake-guided';
@@ -66,6 +70,8 @@ export interface ReportInput {
   platform?: ReportPlatform;
   /** The iPhone wake test build's cycle log (wakeCycles.ts); absent on Android. */
   cycles?: WakeCycleLog | null;
+  /** The voice phrases the session read with (design 53 section 5.5): version and counts, never a phrase. */
+  phrases?: PhraseCounts | null;
 }
 
 export interface WakeReport {
@@ -469,6 +475,9 @@ export function stateCodes(status: WakeStatus | null, lastStop: WakeLastStop | n
       }, ${wake.screenLocked === null ? 'lock unknown' : wake.screenLocked ? 'locked' : 'unlocked'}`,
     );
   }
+  if (status?.extraDropped !== undefined) {
+    codes.push(`voice phrase grammar extras dropped by the model ${status.extraDropped}`);
+  }
   if (status && status.missingWords.length > 0) {
     codes.push(`words missing from the model: ${status.missingWords.join(' ')}`);
   }
@@ -482,13 +491,21 @@ export function stateCodes(status: WakeStatus | null, lastStop: WakeLastStop | n
   return codes;
 }
 
+/** The voice phrases line (design 53 section 5.5): counts only. */
+export function phraseCodes(phrases: PhraseCounts | null | undefined): string[] {
+  if (!phrases) return [];
+  return [
+    `voice phrases version ${phrases.version}, kept ${phrases.kept}, dropped ${phrases.dropped}`,
+  ];
+}
+
 export function buildReport(input: ReportInput): WakeReport {
   const platform = input.platform ?? 'android';
   const ios = platform === 'ios';
   const cycles = input.cycles ?? null;
   const cyclesText = cycles !== null && cyclesHoldText(cycles);
   const holdsText = input.runs.some((run) => run.holdsText) || cyclesText;
-  const codes = stateCodes(input.status, input.lastStop);
+  const codes = [...stateCodes(input.status, input.lastStop), ...phraseCodes(input.phrases)];
   const generated = isoTime(input.generatedAt);
   const meta = {
     platform,

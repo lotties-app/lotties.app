@@ -13,6 +13,8 @@ import type { WakePlan } from '../handsFree/wakeRules';
 import type { HandsFreeCommand } from '../voice/commandParser';
 import { sha256Hex } from '../session/sha256';
 import type { UnitSystem } from '../units/system';
+import { usablePhrases } from '../voice/phrases/phraseCache';
+import type { AppliedPhrases } from '../voice/phrases/phraseReading';
 import {
   WakeError,
   type WakeAnswerBody,
@@ -86,6 +88,12 @@ export interface WakeHostOptions {
    * undefined.
    */
   confirmEveryWrite?: () => boolean | undefined;
+  /**
+   * The voice phrases this phone kept for a language (docs/design/53-voice-synonym-catalog.md section 5.2), read for a
+   * session this page did not start (`setSessionPhrases` gives the ones a start captured). Absent: the built-in parser
+   * only. A failure reads as none.
+   */
+  phrases?: (language: WakeLanguage) => Promise<AppliedPhrases | null>;
   /** Tests: the clock, the token source and "Time bottle feedings". */
   now?: () => number;
   newToken?: () => string;
@@ -101,6 +109,13 @@ interface Pending {
   babyId: string;
   command: HandsFreeCommand;
   plan: WakePlan;
+}
+
+/** The voice phrases a session reads with: the ones captured when it started, kept for the whole session. */
+interface SessionPhrases {
+  sessionId: string;
+  language: WakeLanguage;
+  phrases: AppliedPhrases | null;
 }
 
 /** The page's words in a language (i18next and Intl: Android's sentences as they always were). */
@@ -126,6 +141,7 @@ export class WakeHost {
   private queue: Promise<void> = Promise.resolve();
   private readonly statusWaiters = new Set<(status: WakeStatus) => void>();
   private readonly seen = new Set<string>();
+  private sessionPhrases: SessionPhrases | null = null;
 
   constructor(options: WakeHostOptions) {
     this.o = options;
@@ -174,6 +190,7 @@ export class WakeHost {
     this.alive = false;
     this.pending.clear();
     this.session = null;
+    this.sessionPhrases = null;
     publishWakeActivity({ active: false, language: null, word: null });
     const unsubscribe = this.unsubscribe;
     this.unsubscribe = null;
@@ -183,6 +200,36 @@ export class WakeHost {
   /** Settles when every message received so far has been handled (tests, the dev preview). */
   idle(): Promise<void> {
     return this.queue;
+  }
+
+  /**
+   * The voice phrases a session started from this page parses with (the list its grammar was built from, design 53
+   * section 5.2): the same version for the whole session, whatever the cache gets meanwhile.
+   */
+  setSessionPhrases(
+    sessionId: string,
+    language: WakeLanguage,
+    phrases: AppliedPhrases | null,
+  ): void {
+    this.sessionPhrases = { sessionId, language, phrases };
+  }
+
+  /** The phrases the session's utterances read with (read once for a session this page did not start). */
+  private async phrasesOf(u: WakeUtterance): Promise<AppliedPhrases | null> {
+    const known = this.sessionPhrases;
+    if (known && known.sessionId === u.sessionId && known.language === u.language) {
+      return usablePhrases(known.phrases);
+    }
+    const read = this.o.phrases ? await this.o.phrases(u.language).catch(() => null) : null;
+    this.setSessionPhrases(u.sessionId, u.language, read);
+    return usablePhrases(read);
+  }
+
+  /** The voice phrases of the running (or last) session, kept and dropped, for the report (null: none read). */
+  sessionPhraseList(): AppliedPhrases | null {
+    const known = this.sessionPhrases;
+    const session = this.session;
+    return known && session && known.sessionId === session.sessionId ? known.phrases : null;
   }
 
   /** The running (or last) session of this account, as last reported. */
@@ -336,11 +383,13 @@ export class WakeHost {
       /** After a spoken "sim" (voice check ledger, design 51 section 17.10). */
       asked?: 'yes';
     },
+    phrases: AppliedPhrases | null = null,
   ): WakeRunContext {
     return {
       baby,
       locale: item.language,
       units,
+      ...(phrases === null ? {} : { phrases }),
       eventId: item.id,
       spokenAt: item.spokenAt,
       noisy: item.noisy,
@@ -402,7 +451,9 @@ export class WakeHost {
       if (blocked?.stop) await this.stop(blocked.stop);
       return;
     }
-    const context = this.context(app.baby, app.units, u);
+    const phrases = await this.phrasesOf(u);
+    if (!this.ours(u)) return;
+    const context = this.context(app.baby, app.units, u, phrases);
     const decision = await planWakeHeard(
       this.o.db,
       { alternatives: u.alternatives, confidences: u.confidences },

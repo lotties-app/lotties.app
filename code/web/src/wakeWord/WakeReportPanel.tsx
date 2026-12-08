@@ -62,6 +62,7 @@ export function WakeReportPanel({ controller, view, share, copy }: WakeReportPan
           device: deviceFromUserAgent(typeof navigator === 'undefined' ? '' : navigator.userAgent),
           platform: controller.ios ? 'ios' : 'android',
           cycles,
+          phrases: controller.phraseCounts(),
         }),
       );
     } finally {

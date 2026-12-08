@@ -190,6 +190,11 @@ export interface WakeStatus {
   noisy: boolean;
   /** With `model_problem`: the grammar words the model does not know (configuration words, never speech). */
   missingWords: string[];
+  /**
+   * The running (or last) session's extra grammar phrases (`WakeCommandGrammar.extra`) native dropped because the model
+   * lacks one of their words (design 53 section 5.2); a count, never the words. Absent from builds that do not send it.
+   */
+  extraDropped?: number;
   /** Every wake language's model on this phone (both may be installed). */
   models: Record<WakeLanguage, WakeModelStatus>;
   /**
@@ -285,6 +290,14 @@ export interface WakeCommandGrammar {
   /** Must be the session's `language` (else `invalid`). */
   language: WakeLanguage;
   phrases: string[];
+  /**
+   * The voice phrases this phone kept (docs/design/53-voice-synonym-catalog.md section 5.2), absent when none: the
+   * expanded extra phrases and the document version they come from. Same phrase rule as `phrases`, none of them in
+   * `phrases`, no `[unk]`, no duplicate, `phrases` plus these at most 20,000. Native checks `phrases` as before (fail
+   * closed) but drops each extra phrase with a word its model lacks, counts the drops in `WakeStatus.extraDropped`, and
+   * compiles `phrases` plus the kept extras. An older native build ignores the member.
+   */
+  extra?: { phrasesVersion: number; phrases: string[] };
 }
 
 export interface WakeStartOptions {

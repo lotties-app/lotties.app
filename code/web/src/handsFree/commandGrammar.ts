@@ -48,12 +48,27 @@ export const COMMAND_GRAMMAR_VERSIONS: Readonly<Record<WakeLanguage, number>> = 
 export const COMMAND_GRAMMAR_MAX_PHRASES = 20_000;
 export const UNK = '[unk]';
 
+/**
+ * The voice phrases a phone kept (docs/design/53-voice-synonym-catalog.md section 5.2), expanded for the grammar: each
+ * kept entry's phrase, an `{amount}` phrase once per spoken amount (`spokenAmounts`). Same phrase rule as `phrases`,
+ * none of them in `phrases`, no `[unk]`, no duplicate; `phrases` plus these at most `COMMAND_GRAMMAR_MAX_PHRASES`.
+ * Native checks the base `phrases` exactly as before (a missing word fails closed) and drops each extra phrase with a
+ * word its model lacks instead (counted in the status as `extraDropped`), then compiles base plus kept extras.
+ */
+export interface WakeCommandGrammarExtra {
+  /** The voice phrases document's version the phrases come from (a positive integer). */
+  phrasesVersion: number;
+  phrases: string[];
+}
+
 /** The same shape as `WakeCommandGrammar` of the native contract (platform/wakeWordTypes.ts on the Android branch). */
 export interface WakeCommandGrammar {
   version: number;
   model: string;
   language: WakeLanguage;
   phrases: string[];
+  /** The voice phrases' extra phrases; absent when the phone kept none (the grammar is then the committed one). */
+  extra?: WakeCommandGrammarExtra;
 }
 
 const UNITS = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'];
@@ -393,6 +408,33 @@ const COMMANDS: Readonly<Record<WakeLanguage, () => string[]>> = {
   ],
 };
 
+/**
+ * What an `{amount}` slot of a voice phrase stands for in the grammar (docs/design/53 section 2.4), as the built-in
+ * bottle phrases spell amounts: with no unit fixed by the phrase, every amount 1-500 bare, with "ml" and with the
+ * spelled millilitre word, and 1-16 ounces; after a fixed millilitre unit the bare amounts 1-500; after a fixed ounce
+ * unit the amounts 1-16 (pt-BR feminine, "uma", "duas"); after a litre unit none (no whole litre is a bottle).
+ */
+export function spokenAmounts(language: WakeLanguage, unit: 'ml' | 'oz' | 'l' | null): string[] {
+  const en = language === 'en';
+  const spell = en ? spellEnNumber : spellPtNumber;
+  const every = range(1, BOTTLE_MAX).map(spell);
+  const fewOunces = range(1, 16);
+  if (unit === 'l') return [];
+  if (unit === 'ml') return every;
+  if (unit === 'oz') {
+    return fewOunces.map((n) =>
+      en ? spellEnNumber(n) : n === 1 ? 'uma' : n === 2 ? 'duas' : spellPtNumber(n),
+    );
+  }
+  const millilitres = en ? 'milliliters' : 'mililitros';
+  return [
+    ...every,
+    ...every.map((n) => `${n} ml`),
+    ...every.map((n) => `${n} ${millilitres}`),
+    ...fewOunces.map((n) => (en ? enOunces(n) : ounces(n))),
+  ];
+}
+
 const languageOf = (config: Partial<Pick<WakeConfig, 'language'>>): WakeLanguage =>
   isWakeLanguage(config.language) ? config.language : 'pt-BR';
 
@@ -447,6 +489,35 @@ export function commandGrammarProblems(
     if (item === UNK) continue;
     if (item !== item.normalize('NFC') || !phrase.test(item)) {
       problems.push(`"${item}" is not lower-case words separated by single spaces (NFC)`);
+    }
+  }
+  if (grammar.extra !== undefined) problems.push(...extraProblems(grammar, phrase));
+  return problems;
+}
+
+/** What is wrong with a grammar's voice phrases (`extra`), as messages. */
+function extraProblems(grammar: WakeCommandGrammar, phrase: RegExp): string[] {
+  const extra = grammar.extra;
+  if (extra === undefined) return [];
+  const problems: string[] = [];
+  if (!(Number.isInteger(extra.phrasesVersion) && extra.phrasesVersion > 0)) {
+    problems.push('extra.phrasesVersion must be a positive integer');
+  }
+  if (extra.phrases.length === 0) problems.push('extra.phrases is empty');
+  if (grammar.phrases.length + extra.phrases.length > COMMAND_GRAMMAR_MAX_PHRASES) {
+    problems.push(
+      `phrases and extra.phrases hold more than ${COMMAND_GRAMMAR_MAX_PHRASES} phrases`,
+    );
+  }
+  if (new Set(extra.phrases).size !== extra.phrases.length)
+    problems.push('extra.phrases has a duplicate');
+  const base = new Set(grammar.phrases);
+  for (const item of extra.phrases) {
+    if (base.has(item)) problems.push(`extra phrase "${item}" is already in phrases`);
+    else if (item !== item.normalize('NFC') || !phrase.test(item)) {
+      problems.push(
+        `extra phrase "${item}" is not lower-case words separated by single spaces (NFC)`,
+      );
     }
   }
   return problems;

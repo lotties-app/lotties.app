@@ -19,6 +19,7 @@ import type {
   SyncEntity,
   Vaccination,
   VaccineScheduleCache,
+  VoicePhrasesCache,
 } from './models';
 
 interface SchemaVersion {
@@ -120,6 +121,14 @@ export const SCHEMA_VERSIONS: readonly SchemaVersion[] = [
       ageNorms: 'key',
     },
   },
+  {
+    // Voice phrases: the published list of extra phrases hands-free understands
+    // (docs/design/53-voice-synonym-catalog.md section 5.1), one row like the age norms.
+    version: 11,
+    stores: {
+      voicePhrases: 'key',
+    },
+  },
 ];
 
 export class BabyRoutineDb extends Dexie {
@@ -139,6 +148,7 @@ export class BabyRoutineDb extends Dexie {
   declare vaccinations: EntityTable<Vaccination, 'id'>;
   declare vaccineSchedules: EntityTable<VaccineScheduleCache, 'profile'>;
   declare ageNorms: EntityTable<AgeNormsCache, 'key'>;
+  declare voicePhrases: EntityTable<VoicePhrasesCache, 'key'>;
   declare outbox: EntityTable<OutboxMutation, 'id'>;
   declare syncState: Table<SyncCursor, [string, SyncEntity]>;
 

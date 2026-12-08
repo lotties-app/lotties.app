@@ -448,6 +448,31 @@ and P2 to the server. That is Q3; it is not recommended for v1.
 Diagnostics: the iPhone wake report (design 51 section 17.11) and the Android report add the phrase version and the
 kept and dropped counts. They hold no words.
 
+### 5.6 As built (V5): the page side
+
+- Cache: `voice/phrases/phraseCache.ts`, Dexie version 11 table `voicePhrases` (one row `current`: `etag`, the
+  `document` as it passed the shape check and is checked again on every read, `fetchedAt`, `checkedAt`). The answer is
+  read as a file and refused unread over 256 KiB. Only the phone apps of a build with `VITE_VOICE_LAB` fetch it (tap and
+  speak's hook `useVoicePhrases`), and the wake host (builds with `VITE_WAKE_WORD`). Sign-out deletes the account's
+  store with it; another account has its own store. An applied list with no kept entry is passed to the parsers as no
+  list at all (`usablePhrases`), so version 0 and a list this build drops entirely read exactly as before.
+- Wake mode, Android: `WakeController.start` asks the server (at most 2 s, then the copy serves), applies the list for
+  the session language, sends `commandGrammar` with `extra` and hands the same list to the host for that session id
+  (`WakeHost.setSessionPhrases`). A session the page did not start (the app reopened) reads the cached list once. The
+  guided test's would-be outcomes (`wakeMeasure.ts`) still use the built-in parser. iPhone: nothing yet (V7).
+- The `extra` contract (`platform/wakeWordTypes.ts`, `handsFree/commandGrammar.ts`):
+  `commandGrammar.extra?: { phrasesVersion: number; phrases: string[] }`, absent when the phone kept no phrase.
+  `phrasesVersion` is the document's version (a positive integer). `phrases`: non-empty, the grammar's phrase rule
+  (lower-case words, single spaces, NFC), no `[unk]`, no duplicate, none already in `phrases`, and
+  `phrases.length + extra.phrases.length <= 20,000` (`commandGrammarProblems` checks all of it). An `{amount}` phrase is
+  expanded with `spokenAmounts`: with no fixed unit every amount 1-500 bare, with "ml" and with "mililitros" /
+  "milliliters", plus 1-16 ounces (1,516 phrases); after a fixed ml unit 1-500 bare; after a fixed ounce unit 1-16 (pt-BR
+  "uma", "duas"); after a litre unit none. Native keeps the base check fail-closed, drops each extra phrase with a word
+  its model lacks, and reports the count as `WakeStatus.extraDropped` (optional number; the page reads it with
+  `readStatus` and prints it in the report).
+- Report: `voice phrases version N, kept K, dropped D` (the session's list) and `voice phrase grammar extras dropped by
+  the model N` (from the status), counts only.
+
 ## 6. The admin screen
 
 Placement and states only; the visual design is left to the orchestrator and the owner.

@@ -347,6 +347,7 @@ function Report({
         generatedAt: Date.now(),
         build: { version: build.version, commit: build.commit },
         device: deviceFromUserAgent(typeof navigator === 'undefined' ? '' : navigator.userAgent),
+        phrases: controller.phraseCounts(),
       }),
     );
   }
