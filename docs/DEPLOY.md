@@ -484,15 +484,15 @@ Logs carry item and key ids, the actor kind and result codes only (never a secre
 ## Voice phrases
 
 `/api/v1/voice-phrases` serves one global list of extra spoken phrases (synonyms of existing voice commands) that an
-admin edits, checks and publishes in the app (docs/design/53-voice-synonym-catalog.md; contract in its section 3.6). It
-holds **no baby data** and calls no third party. Phones read `GET /api/v1/voice-phrases?schema=1` (any signed-in person,
-cached an hour); the admin routes `/api/v1/voice-phrases/admin/*` need the Keycloak realm role `lotties-voice-admin`.
+admin edits, checks and publishes (docs/design/53-voice-synonym-catalog.md; contract in its section 3.6; the API is
+built, the app's reader and admin screen are tasks V5 and V9). It holds **no baby data** and calls no third party.
+Phones are to read `GET /api/v1/voice-phrases?schema=1` (any signed-in person, cached an hour); the admin routes `/api/v1/voice-phrases/admin/*` need the Keycloak realm role `lotties-voice-admin`.
 It needs migration `AddVoicePhrases` (tables `voice_phrase_entries`, `voice_phrase_versions`, `voice_phrase_changes`):
 take the `pg_dump` backup first and apply it as in "Applying migrations". No secret is configured.
 
 | Config key (env) | Default | Purpose |
 |----------|---------|---------|
-| `VoicePhrases__Enabled` | `false` | `true` serves the published version and opens the admin routes. Off, `GET /voice-phrases` answers the empty version 0 (phones drop every published phrase at their next check) and every admin route is 404. The home lab kit does not set it: add it under `env:` in `deploy/homelab/values/api.yaml` |
+| `VoicePhrases__Enabled` | `false` | `true` serves the published version and opens the admin routes. Off, `GET /voice-phrases` answers the empty version 0 (no phrase reaches a phone) and every admin route is 404. The home lab kit does not set it: add it under `env:` in `deploy/homelab/values/api.yaml` |
 
 The rules the server checks phrases against (`code/api/data/voice-phrase-rules.json`, generated from the web sources) are
 embedded in the API and checked at startup: a broken file stops the API.
@@ -508,9 +508,10 @@ Owner's steps in Keycloak (realm `lotties.app`), once, before turning it on:
    they enrol an authenticator app; the default browser flow's "Conditional OTP" then asks for the code at every
    sign-in of a user who has one.
 
-The role name is exact and case-sensitive. Board API keys never carry it. A deleted account keeps its phrases and
-versions, without its id. Emergency off: republish version 0 in the admin screen, or set `VoicePhrases__Enabled=false`
-(no admin action needed); phones apply it at their next revalidation, within an hour while online.
+The role name is exact and case-sensitive. Board API keys never carry it. When an admin deletes her account, the phrases,
+versions and audit entries stay (they are global), without her id. Emergency off: republish version 0
+(`POST /api/v1/voice-phrases/admin/versions/0/republish`), or set `VoicePhrases__Enabled=false` (no admin action
+needed); phones apply it at their next revalidation, within an hour while online.
 
 ## Community statistics
 
