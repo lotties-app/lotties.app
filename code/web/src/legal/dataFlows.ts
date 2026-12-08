@@ -126,6 +126,14 @@ export interface OnDeviceFlow {
    * spoken rules (no baby name unless `sayBabyName`). `localQuiet`.
    */
   nightNotice?: 'localQuiet';
+  /**
+   * Medicines (the wake word mode only, design 51 section 18.7; tap and speak never logs one): `doseAfterYes`: "gave the
+   * medicine" logs the dose the app's own button logs (the registered medicine, prescription and dose, copied) only with
+   * exactly one active medicine with a fixed dose and only after a spoken "yes", and "is any medicine due" reads the family's
+   * own reminders; nothing about a medicine's name, amount, unit or interval is spoken, notified or kept in the iPhone
+   * snapshot (which holds the active medicines' internal ids, whether a dose is per kg, and the reminder count and next time).
+   */
+  medicines?: 'doseAfterYes';
   /** Companies that receive something because of it from Lotties (the cry monitor: the encrypted alert to opted-in family members). */
   recipients: readonly ThirdPartyId[];
   /** The platforms that offer it. */
@@ -185,6 +193,8 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     listening: 'background',
     testCounters: 'deviceNoSpeech',
     voiceCheckResults: 'deviceUntilCleared',
+    // Policy 22 as extended before release: the medicine commands (design 51 section 18.7).
+    medicines: 'doseAfterYes',
     recipients: [],
     platforms: ['android'],
   },
@@ -209,6 +219,7 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     voiceCheckResults: 'deviceUntilCleared',
     // Policy 22 as extended before release: the night-mode notification (design 51 section 18), local to the iPhone.
     nightNotice: 'localQuiet',
+    medicines: 'doseAfterYes',
     recipients: [],
     platforms: ['ios'],
   },

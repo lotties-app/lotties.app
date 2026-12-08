@@ -366,7 +366,8 @@ describe('the data flows behind the privacy policy', () => {
       nightNotice:
         /o que o celular não falou \(a resposta, ou que nada foi anotado\) aparece no lugar como uma notificação silenciosa feita no próprio iPhone, que substitui a anterior e não é enviada a lugar nenhum/,
       nightNoticeAllowed: /ela só aparece se o Lotties puder mostrar notificações/,
-      nightNoticeRemoved: /ela é removida quando você sai da conta, troca de conta ou desliga o modo/,
+      nightNoticeRemoved:
+        /ela é removida quando você sai da conta, troca de conta ou desliga o modo/,
     },
   };
 
@@ -425,13 +426,16 @@ describe('the data flows behind the privacy policy', () => {
       row: /Checking entries: in a phone app[^]*at most 500 rows[^]*never holds what was said or heard, the amount or time the entry recorded[^]*a note, a baby or a person, or any sound/,
       local: /not synced, not in the Lotties backup file or export, and not sent anywhere/,
       file: /report file the app writes in its own cache for sharing is removed when you tap “Clear results”, share again, sign out, switch account or delete your account/,
-      share: /only if you tap “Share results” and choose, in the phone's share sheet, where to send the text report/,
+      share:
+        /only if you tap “Share results” and choose, in the phone's share sheet, where to send the text report/,
     },
     'pt-BR': {
       row: /Conferir os registros: em um app de celular[^]*no máximo 500 linhas[^]*nunca guarda o que foi dito ou ouvido, a quantidade ou o horário que o registro anotou[^]*uma observação, um bebê ou uma pessoa, nem qualquer som/,
-      local: /não é sincronizada, não vai para o arquivo de backup nem para a exportação do Lotties e não é enviada a lugar nenhum/,
+      local:
+        /não é sincronizada, não vai para o arquivo de backup nem para a exportação do Lotties e não é enviada a lugar nenhum/,
       file: /arquivo do relatório que o app grava no próprio cache para compartilhar é removido quando você toca em “Limpar resultados”, compartilha de novo, sai da conta, troca de conta ou apaga a sua conta/,
-      share: /só sai do celular se você tocar em “Compartilhar resultados” e escolher, na folha de compartilhamento do celular, para onde enviar o relatório em texto/,
+      share:
+        /só sai do celular se você tocar em “Compartilhar resultados” e escolher, na folha de compartilhamento do celular, para onde enviar o relatório em texto/,
     },
   };
 
@@ -614,6 +618,55 @@ describe('the data flows behind the privacy policy', () => {
       signOut: /Sair da conta também o desliga/,
     },
   };
+
+  /* The words the policy must use for the wake word's medicine commands (design 33 section 24.4, design 51 section 18.7). */
+  const WAKE_MEDICINE_WORDS: Readonly<Record<Locale, Record<string, RegExp>>> = {
+    en: {
+      tapNever: /It never logs a medicine/,
+      dose: /Unlike tap to speak, it can log that the medicine was given \(“gave the medicine”\)/,
+      oneOnly: /only when exactly one medicine your family registered is active with a fixed dose/,
+      yes: /always only after you say “yes”/,
+      copied:
+        /copying the registered medicine, prescription and dose as the app's “Give now” button does/,
+      reminders: /it can read your own medicine reminders \(how many are due and the next time\)/,
+      unsaid: /It never says a medicine's name, an amount or a unit/,
+      snapshot:
+        /which registered medicines are active, as internal codes without a name or a dose, and the number of medicine reminders due with the next reminder time/,
+    },
+    'pt-BR': {
+      tapNever: /Ele nunca registra remédio/,
+      dose: /Diferente do tocar para falar, ela pode registrar que o remédio foi dado \(“dei o remédio”\)/,
+      oneOnly: /só quando há exatamente um remédio cadastrado pela sua família ativo com dose fixa/,
+      yes: /sempre só depois que você diz “sim”/,
+      copied:
+        /copiando o remédio, a receita e a dose cadastrados como faz o botão “Dar agora” do app/,
+      reminders:
+        /pode ler os seus próprios lembretes de remédio \(quantos estão pendentes e o próximo horário\)/,
+      unsaid: /Ela nunca diz o nome de um remédio, uma quantidade ou uma unidade/,
+      snapshot:
+        /quais remédios cadastrados estão ativos, como códigos internos sem nome nem dose, e o número de lembretes de remédio pendentes com o horário do próximo/,
+    },
+  };
+
+  describe('the wake word medicine commands (docs/design/33 section 24.4)', () => {
+    it('only the wake word flows have them, with no new recipient', () => {
+      for (const flow of ON_DEVICE_FLOWS) {
+        const wake = flow.id === 'wakeWord' || flow.id === 'wakeWordIphone';
+        expect(flow.medicines, flow.id).toBe(wake ? 'doseAfterYes' : undefined);
+        if (wake) expect(flow.recipients).toEqual([]);
+      }
+    });
+
+    it.each(Object.keys(POLICY_DOCUMENTS) as Locale[])(
+      'are described in the %s policy',
+      (locale) => {
+        const row = JSON.stringify(dataRow(locale, 'handsFree'));
+        for (const [name, words] of Object.entries(WAKE_MEDICINE_WORDS[locale])) {
+          expect(row, name).toMatch(words);
+        }
+      },
+    );
+  });
 
   /* The app's own words that the policy row quotes (Settings path and the first mode), per language. */
   const VOICE_TEST_UI: Readonly<Record<Locale, string>> = {

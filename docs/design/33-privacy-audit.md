@@ -1119,3 +1119,36 @@ hands-free row says "four questions" with the two new ones, and the iPhone part 
 Classified **minor**: a local, quiet notification of a sentence the person asked for, with no new recipient. If policy 22
 had already reached people outside internal TestFlight, this would instead need a new minor entry (23) in
 `consentVersions.json` and `ConsentVersions.cs`.
+
+### 24.4 Medicine commands in the wake word mode (2026-12-07, policy 22 extended before release, design 51 section 18.7)
+
+Status: built on the branch `feat/wake-medication`; not run on a phone, the Swift side unchanged and not compiled here.
+
+- **What it does.** Owner decision 2026-12-07: the wake word mode (Android and the iPhone variant) gets Alexa's two medicine
+  commands, with Alexa's limits (design 32 section 5.4). "dei o remédio" / "gave the medicine" logs the dose the app's
+  "Give now" button logs (the registered medicine, prescription and dose, copied; nothing computed, checked or suggested),
+  only when exactly one medicine with a fixed dose is active, and only after a spoken "sim" / "yes" whatever "Ask before
+  logging" says (tier B reason `medication`; the Android write and the iPhone drain refuse without it). At night (tones only)
+  it is not logged. "tem algum remédio para dar" / "is any medicine due" reads the family's own reminders (count due and the
+  next time within 12 hours), and every answer ends with the reminder notice. Tap and speak still refuses every medicine.
+- **What is new for privacy.**
+  - The dose entry is the same record the app's button writes, marked `via: handsfree`, synced like any entry: no new kind of
+    data on the server, no new recipient.
+  - Spoken answers and the night notification never hold a medicine's name, an amount, a unit or an interval (stricter than
+    Alexa: no name even with `sayMedicineNames`).
+  - The iPhone snapshot file (section 24.1) now also holds, for the selected baby: the active prescriptions' internal ids
+    (medication id and prescription id), whether each dose is per kg, and the reminder facts (when computed, how many due, the
+    next time, until when the answer holds). Medication entries of the last 2 minutes (and any dated in the future) are in
+    the snapshot's events with their payload cut to the two ids (`withoutMedicineDetails`). Never a name, an amount, a unit,
+    a schedule or an interval. The queue file holds the command kind `log_medication` only (no value). Same storage, same
+    deletion rules as section 24.1. That a baby has an active medicine is health data; it was already in the app's local store
+    on that phone, readable by the same account.
+  - Android: the page reads the medicines and prescriptions of its own local store at plan time; nothing is stored or sent.
+- **Policy.** Policy 22 (both languages) is extended in place, as sections 24.2 and 24.3 were (main is still at 21, so no
+  version is spent): the hands-free row gets one sentence on the two medicine commands and the snapshot sentence names the
+  medicine codes and the reminder count and time; "It never logs a medicine" stays, as it describes tap and speak.
+  `dataFlows.ts` gets `medicines: 'doseAfterYes'` on `wakeWord` and `wakeWordIphone`, `dataFlows.test.ts` pins the words;
+  `textDigest` of `2026-12-01.1` updated (the C# `ConsentVersions` holds no digest). Classified **minor**: the family's own
+  records, on their own phone, written the way the app writes them, with no new recipient and no new server-side data; the
+  feature is in no published build. If policy 22 had already reached people outside internal TestFlight, this would instead
+  need a new minor entry (23) in `consentVersions.json` and `ConsentVersions.cs`.
