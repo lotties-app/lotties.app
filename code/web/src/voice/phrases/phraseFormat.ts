@@ -108,8 +108,8 @@ export function readPhraseDocumentText(text: string): RawPhraseDocument | null {
 }
 
 /** The entries of one language tag ("pt-BR", "en"), empty when the document has none. */
-export function entriesOf(document: RawPhraseDocument, language: string): readonly unknown[] {
-  return Object.hasOwn(document.languages, language) ? document.languages[language] : [];
+export function entriesOf(doc: RawPhraseDocument, language: string): readonly unknown[] {
+  return Object.hasOwn(doc.languages, language) ? doc.languages[language] : [];
 }
 
 /** One entry's shape (id, phrase, intent, slots, trusted), or null. */

@@ -9,12 +9,14 @@ import { LOOKBACK_DAYS, type HandsFreeContext } from './handsFreeRules';
 import { readLastWrite } from './lastWrite';
 import { loadMedicationFacts } from './medicationRead';
 import { SNAPSHOT_REMINDER_HORIZON_MS } from './medicationFacts';
+import type { AppliedPhrases } from '../voice/phrases/phraseReading';
 import { planningSlice } from './planningSlice';
 import {
   WAKE_FILE_VERSION,
   WAKE_SNAPSHOT_FORMAT,
   type WakeBlocked,
   type WakeSnapshotFile,
+  type WakeSnapshotPhrases,
 } from './wakeQueue';
 
 /*
@@ -22,11 +24,12 @@ import {
  * from the local store. Read-only: it reads what the runner reads (the selected baby's last 30 days and running
  * entries, its event types and formulas, "Time bottle feedings", the undo slot) and keeps only the slice the rules
  * need (planningSlice.ts), with the account written as the opaque account key, never the device database name. Blocked
- * (no current core consent, no baby, a role that cannot log): no slice at all. The page writes it (wakeWord/, P3);
+ * (no current core consent, no baby, a role that cannot log): no slice at all. It also carries the voice phrases the
+ * page kept (design 53 section 5.3, `snapshotPhrasesFrom`; never with a blocked one). The page writes it (wakeWord/, P3);
  * nothing here writes.
  */
 
-export type { WakeBlocked, WakeSnapshotFile } from './wakeQueue';
+export type { WakeBlocked, WakeSnapshotFile, WakeSnapshotPhrases } from './wakeQueue';
 
 export interface WakeSnapshotInput {
   /** The opaque account key (wakeWord/wakeHost.ts `wakeAccountKey(db.name)`). */
@@ -42,6 +45,37 @@ export interface WakeSnapshotInput {
   nowMs: number;
   /** Tests: "Time bottle feedings" (default: this device's setting). */
   timeBottles?: boolean;
+  /** The voice phrases this page kept (`snapshotPhrasesFrom`, design 53 section 5.3); none: the member is absent. */
+  phrases?: WakeSnapshotPhrases | null;
+}
+
+/**
+ * The snapshot's `phrases` member (docs/design/53-voice-synonym-catalog.md section 5.3) from the lists the page applied
+ * per language with its full check (voice/phrases/phraseGate.ts `applyPhrases`): the kept entries only, as the document
+ * holds them, of the newest version among the lists (a list of an older version, read while the copy changed, is left
+ * out), with the page's core bundle id. Null when no entry was kept, so the snapshot is then the one without the feature.
+ */
+export function snapshotPhrasesFrom(
+  lists: readonly (AppliedPhrases | null)[],
+  bundle: string,
+): WakeSnapshotPhrases | null {
+  const kept = lists.filter(
+    (list): list is AppliedPhrases => list !== null && list.version > 0 && list.entries.length > 0,
+  );
+  if (kept.length === 0) return null;
+  const version = Math.max(...kept.map((list) => list.version));
+  const entries: WakeSnapshotPhrases['entries'] = {};
+  for (const list of kept) {
+    if (list.version !== version || (list.locale !== 'pt-BR' && list.locale !== 'en')) continue;
+    entries[list.locale] = list.entries.map(({ id, phrase, intent, slots, trusted }) => ({
+      id,
+      phrase,
+      intent,
+      slots: { ...slots },
+      trusted,
+    }));
+  }
+  return { version, bundle, entries };
 }
 
 /** Why the core may not write now, in the order the Android host checks it (wakeHost.ts `notReady`). */
@@ -130,5 +164,6 @@ export async function buildWakeSnapshot(
     ...base,
     blocked: null,
     slice: planningSlice(context, { units: input.units, consentOk: true }),
+    ...(input.phrases ? { phrases: input.phrases } : {}),
   };
 }

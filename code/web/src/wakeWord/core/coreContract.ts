@@ -57,7 +57,11 @@ export interface CoreWakeData {
     allowUntilStopped: boolean;
     stopBelowBatteryPercent: number;
   };
-  /** The committed command grammar of the language (handsFree/commandGrammar*.json). */
+  /**
+   * The committed command grammar of the language (handsFree/commandGrammar*.json). With the snapshot's voice phrases
+   * as input (`CoreWakeDataInput.phrases`), their grammar phrases in `extra` (design 53 section 5.3); native checks the
+   * committed words fail closed and drops each extra phrase with a word its model lacks (`WakeStatus.extraDropped`).
+   */
   commandGrammar: WakeCommandGrammar;
   /** Native compares it with the bundled model. */
   modelPin: { name: string; sha256: string | null; bytes: number };
@@ -66,6 +70,16 @@ export interface CoreWakeData {
    * question could not be asked (design 51 section 18; shown, never spoken).
    */
   sentences: { notConfirmed: string; openApp: string; checkInApp: string; notLoggedNight: string };
+}
+
+/** `call('wakeData', CoreWakeDataInput)`. */
+export interface CoreWakeDataInput {
+  language: Lang;
+  /**
+   * The snapshot's `phrases` member as native read it at session start (design 53 section 5.3), or absent. Used only
+   * when it is one, of this core's build; anything else is ignored (never `bad_input`).
+   */
+  phrases?: unknown;
 }
 
 /** `call('decide', CoreDecideInput)`. */
@@ -82,7 +96,10 @@ export interface CoreDecideInput {
     alternatives: string[];
     confidences: (number | null)[];
   };
-  /** The snapshot file as parsed JSON, or null. */
+  /**
+   * The snapshot file as parsed JSON, or null. Its voice phrases (`phrases`, design 53 section 5.3) are read only when
+   * they are of this core's build; a broken member is ignored, never a bad snapshot.
+   */
   snapshot: unknown;
   /** The queue file as parsed JSON, or null (an empty queue). */
   queue: unknown;

@@ -172,6 +172,8 @@ public struct StatusFacts: Equatable {
     public var night = false
     public var running: Bool { phase != .off && phase != .stopped }
     public var missingWords: [String] = []
+    /// Extra voice phrases dropped for a word the model lacks (design 53 5.3); nil when the session had no extra.
+    public var extraDropped: Int?
     public var models: [WakeLanguageCode: ModelStatus] = [:]
     /// An offline voice of the session's language (`offline_voice`), tones only, or unknown (no session).
     public var voice: Bool?
@@ -227,7 +229,7 @@ public enum WakeWire {
                 "oldestSpokenAt": orNull(facts.queueOldestSpokenAt.map { NSNumber(value: $0) }),
             ] as [String: Any]
         }
-        return [
+        var fields: [String: Any] = [
             "available": true,
             "sessionId": orNull(facts.sessionId),
             "accountKey": orNull(facts.accountKey),
@@ -250,6 +252,9 @@ public enum WakeWire {
             "resumeTries": NSNumber(value: facts.resumeTries),
             "diagnostic": facts.diagnostic.map { diagnostic($0, cycles: facts.cycleCounters) } ?? NSNull(),
         ]
+        // Additive (design 53): only a session that had extra voice phrases reports it.
+        if let dropped = facts.extraDropped { fields["extraDropped"] = NSNumber(value: dropped) }
+        return fields
     }
 
     /// `WakeStatus.diagnostic` (N1): counters in ms and counts, the input level in whole dBFS (null: no audio in the

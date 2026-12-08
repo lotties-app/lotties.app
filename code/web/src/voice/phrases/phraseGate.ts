@@ -259,14 +259,17 @@ interface Candidate {
   index: number;
 }
 
-/** The entries of `document` in `locale` this build may use, and the dropped ones with their codes. */
+/**
+ * The entries of `doc` in `locale` this build may use, and the dropped ones with their codes. (`doc`, never `document`:
+ * the iPhone core's bundle is scanned for DOM globals by name.)
+ */
 export function applyPhrases(
-  document: RawPhraseDocument,
+  doc: RawPhraseDocument,
   locale: SpeechLocale,
   options: ApplyOptions = {},
 ): AppliedPhrases {
   const full = (options.checks ?? 'full') === 'full';
-  const raw = entriesOf(document, locale);
+  const raw = entriesOf(doc, locale);
   const kept: Candidate[] = [];
   const dropped: DroppedPhrase[] = [];
   const ids = new Set<string>();
@@ -327,5 +330,5 @@ export function applyPhrases(
   for (const entry of entries) {
     byKey.set(entry.compiled.matchKey, [...(byKey.get(entry.compiled.matchKey) ?? []), entry]);
   }
-  return { version: document.version, locale, entries, dropped, byKey };
+  return { version: doc.version, locale, entries, dropped, byKey };
 }

@@ -42,3 +42,20 @@ export function buildDefines(env: Env, readGit: () => string, now: Date): Record
     __APP_COMMIT__: JSON.stringify(buildCommit(env, readGit)),
   };
 }
+
+/**
+ * The wake core build's name (`__LOTTIES_WAKE_CORE_BUNDLE__`, docs/design/51-wake-word.md 17.3.3 `version().bundle`),
+ * the same in the core bundle (vite.wake-core.config.ts) and the app (vite.config.ts), so the page writes into the
+ * snapshot the name of the core built with it (design 53 section 5.3): `LOTTIES_WAKE_CORE_ID` when valid, else the
+ * 12-character commit `readGit12` gives, else "dev".
+ */
+export function wakeCoreBundleId(env: Env, readGit12: () => string): string {
+  const fromEnv = env.LOTTIES_WAKE_CORE_ID;
+  if (fromEnv && /^[A-Za-z0-9._-]{1,64}$/.test(fromEnv)) return fromEnv;
+  try {
+    const commit = readGit12().trim();
+    return /^[A-Za-z0-9._-]{1,64}$/.test(commit) ? commit : 'dev';
+  } catch {
+    return 'dev';
+  }
+}

@@ -628,6 +628,50 @@ export interface WakeSnapshotFile {
   blocked: WakeBlocked | null;
   /** The selected baby's planning slice, `account` and `last.account` = the account key; null when blocked. */
   slice: PlanningSlice | null;
+  /**
+   * The voice phrases this page kept (docs/design/53-voice-synonym-catalog.md section 5.3), absent when it kept none.
+   * Never makes the snapshot unreadable: a member that is not one is read as absent (`snapshotPhrasesOf`).
+   */
+  phrases?: WakeSnapshotPhrases;
+}
+
+/**
+ * The snapshot's voice phrases (design 53 section 5.3): the entries the page kept with its full check (`applyPhrases`),
+ * per wake language, as the document holds them (`id`, `phrase`, `intent`, `slots`, `trusted`: no family data), the
+ * document's version and the page's core bundle id. The core uses them only when `bundle` is its own build and checks
+ * them again cheaply (S1-S4, S6); else the built-in parser alone reads.
+ */
+export interface WakeSnapshotPhrases {
+  /** The voice phrases document's version (a positive integer). */
+  version: number;
+  /** The wake core bundle the page was built with (wakeWord/core/coreBundle.ts `coreBundleId`). */
+  bundle: string;
+  /** Per wake language tag ("pt-BR", "en"), the kept entries; a language with none is absent. */
+  entries: Partial<Record<'pt-BR' | 'en', unknown[]>>;
+}
+
+/** At most this many entries per language (design 53 section 3.2). */
+const SNAPSHOT_PHRASES_PER_LANGUAGE = 200;
+const BUNDLE_ID = /^[A-Za-z0-9._-]{1,64}$/;
+const PHRASE_LANGUAGES: readonly string[] = ['pt-BR', 'en'];
+
+/** The snapshot's `phrases` member read strictly, else null (then the built-in parser alone reads). */
+export function snapshotPhrasesOf(value: unknown): WakeSnapshotPhrases | null {
+  if (!isRecord(value) || !hasOnly(value, ['version', 'bundle', 'entries'])) return null;
+  const version = member(value, 'version');
+  const bundle = member(value, 'bundle');
+  const entries = member(value, 'entries');
+  if (typeof version !== 'number' || !Number.isSafeInteger(version) || version <= 0) return null;
+  if (typeof bundle !== 'string' || !BUNDLE_ID.test(bundle)) return null;
+  if (!isRecord(entries) || !hasOnly(entries, PHRASE_LANGUAGES)) return null;
+  const read: WakeSnapshotPhrases['entries'] = {};
+  for (const language of PHRASE_LANGUAGES as readonly ('pt-BR' | 'en')[]) {
+    const list = member(entries, language);
+    if (list === undefined) continue;
+    if (!Array.isArray(list) || list.length > SNAPSHOT_PHRASES_PER_LANGUAGE) return null;
+    read[language] = [...(list as unknown[])];
+  }
+  return { version, bundle, entries: read };
 }
 
 const SNAPSHOT_KEYS = [
@@ -645,7 +689,7 @@ const SNAPSHOT_KEYS = [
  * account key (its `account` and the undo slot's) when nothing blocks, no slice when something does.
  */
 export function wakeSnapshotOf(value: unknown): WakeSnapshotFile | null {
-  if (!isRecord(value) || !hasOnly(value, SNAPSHOT_KEYS)) return null;
+  if (!isRecord(value) || !hasOnly(value, [...SNAPSHOT_KEYS, 'phrases'])) return null;
   if (!SNAPSHOT_KEYS.every((key) => Object.hasOwn(value, key))) return null;
   const { format, version, accountKey, writtenAt, confirmEveryWrite, blocked } = value;
   if (format !== WAKE_SNAPSHOT_FORMAT || version !== WAKE_FILE_VERSION) return null;
@@ -667,7 +711,18 @@ export function wakeSnapshotOf(value: unknown): WakeSnapshotFile | null {
   const slice = planningSliceOf(value.slice);
   if (!slice || slice.account !== accountKey) return null;
   if (slice.last && slice.last.account !== accountKey) return null;
-  return { format, version, accountKey, writtenAt, confirmEveryWrite, blocked: null, slice };
+  // The voice phrases (design 53 section 5.3): a member that is not one is left out, never a bad snapshot.
+  const phrases = Object.hasOwn(value, 'phrases') ? snapshotPhrasesOf(value.phrases) : null;
+  return {
+    format,
+    version,
+    accountKey,
+    writtenAt,
+    confirmEveryWrite,
+    blocked: null,
+    slice,
+    ...(phrases ? { phrases } : {}),
+  };
 }
 
 /** `queue.json`, written by native only: the envelope, its entries still unread (`queueEntryOf` reads each). */

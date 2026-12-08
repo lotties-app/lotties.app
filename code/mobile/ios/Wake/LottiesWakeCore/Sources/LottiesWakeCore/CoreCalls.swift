@@ -44,6 +44,11 @@ public struct CoreWakeData: Equatable {
     public let checkInApp: String
     /// Night mode's notification when a question could not be asked; nil when the core has none (an older core).
     public let notLoggedNight: String?
+    /// The voice phrases' grammar (`commandGrammar.extra`, docs/design/53-voice-synonym-catalog.md 5.3): their version,
+    /// nil without any. An `extra` that is not one is ignored (never a reason to stop: the committed grammar serves).
+    public var extraPhrasesVersion: Int? = nil
+    /// Its phrases, none without any. `VoskStages` drops each one with a word the model lacks (`GrammarExtras`).
+    public var extraPhrases: [String] = []
 
     /// The spotter's grammar: the wake phrases, `[unk]` and the distractors.
     public var wakeGrammar: [String] { wakePhrases + [unk] + distractors }
@@ -101,7 +106,7 @@ public struct CoreWakeData: Equatable {
               let openApp = sentences["openApp"] as? String,
               let checkInApp = sentences["checkInApp"] as? String
         else { return nil }
-        return CoreWakeData(
+        var data = CoreWakeData(
             language: language, locale: locale, wakePhrases: phrases, distractors: distractors, unk: unk,
             confidenceMin: confidenceMin, yes: yes, no: no, listenMs: listenMs, selfWake: selfWake,
             commandStartWindowMs: startWindow, toneAfterSilenceMs: toneAfter, afterToneWindowMs: afterTone,
@@ -110,6 +115,11 @@ public struct CoreWakeData: Equatable {
             grammarModel: grammarModel, grammarPhrases: grammarPhrases, modelName: modelName,
             modelSha256: pin["sha256"] as? String, modelBytes: modelBytes, notConfirmed: notConfirmed,
             openApp: openApp, checkInApp: checkInApp, notLoggedNight: sentences["notLoggedNight"] as? String)
+        if let extra = GrammarExtras.read(grammar["extra"], base: grammarPhrases, unk: unk) {
+            data.extraPhrasesVersion = extra.version
+            data.extraPhrases = extra.phrases
+        }
+        return data
     }
 }
 
@@ -209,8 +219,14 @@ public enum CoreCalls {
         ])
     }
 
-    public static func wakeDataInput(_ language: WakeLanguageCode) -> String {
-        JSONText.object([("language", JSONText.string(language.rawValue))])
+    /// `wakeData`: the language, and the snapshot's voice phrases member (design 53 5.3) when the snapshot has one that
+    /// is exactly one JSON value; the core checks it (shape, its own build) and ignores anything else.
+    public static func wakeDataInput(_ language: WakeLanguageCode, snapshot: String? = nil) -> String {
+        var members = [("language", JSONText.string(language.rawValue))]
+        if let snapshot, let phrases = RawJSON.member(snapshot, path: ["phrases"]), RawJSON.isSingleValue(phrases) {
+            members.append(("phrases", phrases.trimmingCharacters(in: .whitespacesAndNewlines)))
+        }
+        return JSONText.object(members)
     }
 
     /// A `decide` or `confirm` answer, checked: an `append` must carry an entry of this utterance and account, an `ask`

@@ -20,11 +20,13 @@ import {
   queuedCommandOf,
   queuedUndoTarget,
   queueEntryOf,
+  snapshotPhrasesOf,
   toldOf,
   wakeQueueFileOf,
   wakeSnapshotOf,
   type WakeQueueEntry,
   type WakeSnapshotFile,
+  type WakeSnapshotPhrases,
 } from '../../handsFree/wakeQueue';
 import {
   parseConfirmation,
@@ -53,6 +55,10 @@ import {
   type SpeechContext,
   type SpeechWords,
 } from '../wakeSpeech';
+import { PHRASE_FORMAT, PHRASE_SCHEMA } from '../../voice/phrases/phraseFormat';
+import { applyPhrases } from '../../voice/phrases/phraseGate';
+import { withPhraseGrammar } from '../../voice/phrases/phraseGrammar';
+import type { AppliedPhrases } from '../../voice/phrases/phraseReading';
 import {
   CORE_VERSION,
   QUEUE_FORMAT_VERSION,
@@ -66,6 +72,7 @@ import {
   type CoreWakeData,
   type Lang,
 } from './coreContract';
+import { coreBundleId } from './coreBundle';
 import { coreSpeechText } from './coreSpeechText';
 
 /*
@@ -113,22 +120,57 @@ const words = (language: WakeLanguage): SpeechWords => ({ language, text: coreSp
 
 /* ---------- version, wakeData ---------- */
 
-declare const __LOTTIES_WAKE_CORE_BUNDLE__: string | undefined;
-
 export function version(): CoreVersion {
   return {
     core: CORE_VERSION,
     snapshotFormat: SNAPSHOT_FORMAT_VERSION,
     queueFormat: QUEUE_FORMAT_VERSION,
-    bundle:
-      typeof __LOTTIES_WAKE_CORE_BUNDLE__ === 'string' ? __LOTTIES_WAKE_CORE_BUNDLE__ : 'source',
+    bundle: coreBundleId(),
   };
+}
+
+/* ---------- the voice phrases (docs/design/53-voice-synonym-catalog.md section 5.3) ---------- */
+
+/**
+ * The voice phrases of `language` the core may use: the snapshot's member, only when the page that wrote it was built
+ * with this core (`bundle`, so its full check, rule T included, ran with this parser), checked again with the cheap
+ * checks only (S1-S4, S6: the 2 s limit of `WakeCoreHost`). Null (the built-in parser alone) without a member, of
+ * another build, or with no entry kept; a broken member is never a bad input.
+ */
+export function phrasesFor(
+  member: WakeSnapshotPhrases | null | undefined,
+  language: WakeLanguage,
+): AppliedPhrases | null {
+  if (!member || member.bundle !== coreBundleId()) return null;
+  const entries = member.entries[language];
+  if (!entries || entries.length === 0) return null;
+  try {
+    const applied = applyPhrases(
+      {
+        format: PHRASE_FORMAT,
+        schema: PHRASE_SCHEMA,
+        version: member.version,
+        publishedAt: null,
+        languages: { [language]: entries },
+      },
+      language,
+      { checks: 'cheap' },
+    );
+    return applied.entries.length > 0 ? applied : null;
+  } catch {
+    return null;
+  }
 }
 
 const lowerWords = (phrases: readonly string[]) =>
   phrases.map((phrase) => phrase.toLowerCase().normalize('NFC'));
 
-export function wakeData(language: Lang): CoreWakeData {
+/**
+ * `phrases`: the snapshot's voice phrases member (native passes it at session start, design 53 section 5.3): their
+ * grammar phrases become `commandGrammar.extra`. Absent, broken or of another build: the committed grammar alone, the
+ * answer byte for byte the one without the feature.
+ */
+export function wakeData(language: Lang, phrases: unknown = undefined): CoreWakeData {
   const config = WAKE_CONFIGS[language];
   const model = WAKE_MODELS[language];
   const say = words(language);
@@ -163,7 +205,10 @@ export function wakeData(language: Lang): CoreWakeData {
       allowUntilStopped: config.session.allowUntilStopped,
       stopBelowBatteryPercent: config.session.stopBelowBatteryPercent,
     },
-    commandGrammar: commandGrammar(language),
+    commandGrammar: withPhraseGrammar(
+      commandGrammar(language),
+      phrases === undefined ? null : phrasesFor(snapshotPhrasesOf(phrases), language),
+    ),
     modelPin: { name: model.name, sha256: model.sha256, bytes: model.bytes },
     sentences: {
       notConfirmed: coreSpeech('notConfirmed', say),
@@ -318,9 +363,16 @@ export function decide(input: unknown): CoreDecision {
 
   const projected = projectQueue(slice, entries);
   const context = contextFromSlice(projected, moment);
+  const phrases = phrasesFor(snapshot.phrases, language);
   const understood = understandWake(
     { alternatives: utterance.alternatives, confidences: utterance.confidences },
-    { locale: language, units: slice.units, events: context.events, types: context.types },
+    {
+      locale: language,
+      units: slice.units,
+      events: context.events,
+      types: context.types,
+      ...(phrases ? { phrases } : {}),
+    },
   );
   if (!understood.ok) {
     const { outcome } = understood;
@@ -356,6 +408,8 @@ export function decide(input: unknown): CoreDecision {
     checkTwins: true,
     confirmEveryWrite: snapshot.confirmEveryWrite,
     loose: understood.loose,
+    // An untrusted voice phrase that writes always asks (design 53 section 2.5): `added_phrase` goes into `asked`.
+    addedPhrase: understood.addedPhrase === true,
   });
   if (tier.tier === 'none' || plan.writes.length === 0) {
     const stale = nowMs - snapshot.writtenAt > STALE_SNAPSHOT_MS;
@@ -650,7 +704,10 @@ const ENTRIES: Readonly<Record<string, (input: unknown) => unknown>> = {
   selfCheck: () => selfCheck(),
   wakeData: (input) => {
     need(isRecord(input));
-    return wakeData(langOf(input.language));
+    return wakeData(
+      langOf(input.language),
+      Object.hasOwn(input, 'phrases') ? input.phrases : undefined,
+    );
   },
   decide,
   confirmation,

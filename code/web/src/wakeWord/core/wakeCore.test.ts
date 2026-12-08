@@ -13,6 +13,7 @@ import {
 } from '../../handsFree/wakeQueue';
 import { DIAPER_TYPE, SLEEP_TYPE } from '../../test/builtInTypes';
 import { ACCOUNT, BABY, context, entry, MIN, withTold } from '../../test/handsFreeContexts';
+import { coreBundleId } from './coreBundle';
 import type { CoreDecision, CorePending, Lang } from './coreContract';
 import { call, confirm, decide, selfCheck, STALE_SNAPSHOT_MS, wakeData } from './wakeCore';
 
@@ -415,7 +416,7 @@ describe('call, wakeData, selfCheck', () => {
     ).toMatch(/^\{"ok":true/);
     expect(JSON.parse(call('version', '{}'))).toEqual({
       ok: true,
-      value: { core: 1, snapshotFormat: 1, queueFormat: 1, bundle: 'source' },
+      value: { core: 1, snapshotFormat: 1, queueFormat: 1, bundle: coreBundleId() },
     });
   });
 
@@ -441,7 +442,8 @@ describe('call, wakeData, selfCheck', () => {
       notConfirmed: 'Não anotei.',
       openApp: 'Não consegui anotar agora. Abra o aplicativo.',
       checkInApp: 'Confira no aplicativo se foi anotado.',
-      notLoggedNight: 'Nada anotado: no modo noturno não posso pedir confirmação. Anote no aplicativo.',
+      notLoggedNight:
+        'Nada anotado: no modo noturno não posso pedir confirmação. Anote no aplicativo.',
     });
     expect(wakeData('en').sentences.notConfirmed).toBe("Okay, I didn't log it.");
   });

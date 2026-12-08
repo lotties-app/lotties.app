@@ -87,8 +87,16 @@ async function post(
   }
 }
 
-/** The page's start options as native takes them on iOS (17.3.1): Vosk only, the core's grammar. */
-function checkStart(options: WakeStartOptions): void {
+/**
+ * The page's start options as native takes them on iOS (17.3.1): Vosk only, the core's grammar. Its voice phrases
+ * (`extra`, docs/design/53-voice-synonym-catalog.md section 5.3) must name the version of the snapshot this page last
+ * wrote for the account (`snapshotPhrases`, undefined when it wrote none): native builds the extra grammar from that
+ * snapshot through the core's `wakeData`, so a grammar of another version would not be the one heard.
+ */
+export function checkStart(
+  options: WakeStartOptions,
+  snapshotPhrases: number | null | undefined = undefined,
+): void {
   if (options.commandEngine === 'system') throw new WakeError('invalid');
   const grammar = options.commandGrammar;
   if (
@@ -96,6 +104,17 @@ function checkStart(options: WakeStartOptions): void {
     (grammar.language !== options.language ||
       grammar.version !== COMMAND_GRAMMAR_VERSIONS[options.language] ||
       grammar.model !== WAKE_MODELS[options.language].name)
+  ) {
+    throw new WakeError('invalid');
+  }
+  const extra = grammar?.extra;
+  if (
+    extra !== undefined &&
+    (!Number.isSafeInteger(extra.phrasesVersion) ||
+      extra.phrasesVersion <= 0 ||
+      !Array.isArray(extra.phrases) ||
+      extra.phrases.length === 0 ||
+      extra.phrasesVersion !== snapshotPhrases)
   ) {
     throw new WakeError('invalid');
   }
@@ -126,6 +145,8 @@ function listen(listener: (detail: unknown) => void): () => void {
 export function iosWakeWord(readers: WakeReaders): IosWakeWordPlatform {
   const { readStatus, readModelStatus, readPermissions, readLastStop, off } = readers;
   const status = async (method: string, body: object = {}) => readStatus(await post(method, body));
+  /** Per account, the voice phrases version of the snapshot this page last wrote (null: none), for `checkStart`. */
+  const snapshotPhrases = new Map<string, number | null>();
   return {
     kind: 'ios',
     async status() {
@@ -154,7 +175,7 @@ export function iosWakeWord(readers: WakeReaders): IosWakeWordPlatform {
       await post('wakeDeleteModel', language ? { language } : {});
     },
     async start(options) {
-      checkStart(options);
+      checkStart(options, snapshotPhrases.get(options.accountKey));
       return status('wakeStart', { options });
     },
     pause: () => status('wakePause'),
@@ -190,6 +211,7 @@ export function iosWakeWord(readers: WakeReaders): IosWakeWordPlatform {
     },
     async writeSnapshot(accountKey, snapshot) {
       await post('wakeWriteSnapshot', { accountKey, json: JSON.stringify(snapshot) });
+      snapshotPhrases.set(accountKey, snapshot.phrases?.version ?? null);
     },
     readQueue: (accountKey) => post('wakeReadQueue', { accountKey }),
     async ackQueue(accountKey, ids) {
@@ -197,6 +219,7 @@ export function iosWakeWord(readers: WakeReaders): IosWakeWordPlatform {
       return typeof left === 'number' && Number.isFinite(left) && left >= 0 ? Math.floor(left) : 0;
     },
     async clearAccount(accountKey) {
+      snapshotPhrases.delete(accountKey);
       await post('wakeClearAccount', { accountKey });
     },
     async clearOthers(accountKey) {

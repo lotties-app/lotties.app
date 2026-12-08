@@ -410,7 +410,7 @@ and P2 to the server. That is Q3; it is not recommended for v1.
 - Each kept entry adds its phrase to `extra.phrases`, or about 1,550 spelled amounts for an `{amount}` phrase (2.4).
 - More grammar phrases make Vosk more likely to map TV talk onto them. The `added_phrase` tier and the wake word in
   front limit the harm. After a big change, the owner runs the listen-only soak (design 51 section 6.4) before
-  marking phrases trusted. The compile time of about 8,000 phrases on a phone is UNVERIFIED (task V7).
+  marking phrases trusted. The compile time of about 8,000 phrases on a phone is UNVERIFIED (what V7 could measure: 5.7).
 - The admin's vocabulary warning (W) needs each pinned model's word list. The web Dockerfile's `wake-model` stage
   already downloads and verifies both models (`scripts/fetch-wake-model.mjs`). V8 (done) writes each model's word
   list next to its zip, at image build time only, from the verified bytes (`scripts/wake-model-words.mjs`); nothing
@@ -459,7 +459,7 @@ kept and dropped counts. They hold no words.
 - Wake mode, Android: `WakeController.start` asks the server (at most 2 s, then the copy serves), applies the list for
   the session language, sends `commandGrammar` with `extra` and hands the same list to the host for that session id
   (`WakeHost.setSessionPhrases`). A session the page did not start (the app reopened) reads the cached list once. The
-  guided test's would-be outcomes (`wakeMeasure.ts`) still use the built-in parser. iPhone: nothing yet (V7).
+  guided test's would-be outcomes (`wakeMeasure.ts`) still use the built-in parser. iPhone: 5.7 (V7).
 - The `extra` contract (`platform/wakeWordTypes.ts`, `handsFree/commandGrammar.ts`):
   `commandGrammar.extra?: { phrasesVersion: number; phrases: string[] }`, absent when the phone kept no phrase.
   `phrasesVersion` is the document's version (a positive integer). `phrases`: non-empty, the grammar's phrase rule
@@ -472,6 +472,51 @@ kept and dropped counts. They hold no words.
   `readStatus` and prints it in the report).
 - Report: `voice phrases version N, kept K, dropped D` (the session's list) and `voice phrase grammar extras dropped by
   the model N` (from the status), counts only.
+
+### 5.7 As built (V7): the locked iPhone
+
+- **Snapshot.** `phrases: { version, bundle, entries }` (`handsFree/wakeQueue.ts` `WakeSnapshotPhrases`), `entries` per
+  wake language (`{ "pt-BR": [...], "en": [...] }`, a language with no kept entry left out) holding the kept entries as
+  the document has them (`id`, `phrase`, `intent`, `slots`, `trusted`). `snapshotPhrasesFrom` keeps only the newest
+  version of the lists read (an older list, read while the copy changed, is left out) and returns null when nothing was
+  kept, so the snapshot is then byte for byte the one without the feature. Never written into a blocked snapshot.
+  `wakeSnapshotOf` reads the member strictly (`snapshotPhrasesOf`); a broken one is left out and the snapshot still
+  reads (never `no_snapshot`, never `bad_input`).
+- **Bundle.** The page and the core name the same build: `build-info.ts` `wakeCoreBundleId` (`LOTTIES_WAKE_CORE_ID`, else
+  `git rev-parse --short=12`, else `dev`) defines `__LOTTIES_WAKE_CORE_BUNDLE__` in both `vite.config.ts` and
+  `vite.wake-core.config.ts`; `wakeWord/core/coreBundle.ts` reads it (vitest runs with the app's define, so the bundle
+  test checks that the page's id is the built core's). The wake variant builds both from one checkout in `ios-wake.yml`.
+  A different id (an env override on one build only) makes the core ignore the phrases: the built-in parser reads.
+- **Core.** `phrasesFor`: own bundle only, then `applyPhrases(..., { checks: 'cheap' })` (S1-S4, S6) on the session
+  language's entries; nothing kept is no list. `decide` passes the list to `understandWake` and `addedPhrase` to
+  `wakeTier`; `confirm` re-plans `pending.command` and needs nothing new. `wakeData` takes an optional `phrases` (the
+  snapshot's member) and answers `withPhraseGrammar(committed, list)`; anything else gives exactly the committed answer.
+  `selfCheck` is unchanged (a phrase case there would stop the whole mode on a phrase bug).
+- **Page.** The iOS queue host reads both languages' lists at every snapshot write (`phrases` option). A start reads the
+  session language with a refresh, then writes the snapshot with the same member and builds `extra` from the same list,
+  so `checkStart` (`platform/wakeWordIos.ts`) can require `extra.phrasesVersion` to be the version of the snapshot this
+  page last wrote for the account (`invalid` otherwise, or an empty `extra`). A list published during a session is parsed
+  at the next snapshot write and heard from the next start (5.3).
+- **Native.** `WakeService.start` reads the account's snapshot (file queue, after the page's write) and sends its
+  `phrases` member to `wakeData` (`CoreCalls.wakeDataInput(_:snapshot:)`, only a member that is one JSON value).
+  `CoreWakeData` reads `commandGrammar.extra` leniently (`GrammarExtras.read`: a bad `extra` is no extra; `[unk]`,
+  repeats and committed phrases left out). `VoskStages.load` checks the committed words fail closed as before, then keeps
+  each extra phrase only when the model has all its words (`GrammarExtras.keep`, each word asked once) and compiles base
+  plus kept extras; the status carries `extraDropped` only for a session that had an extra. The page's own `extra` in
+  the start options is ignored by native (it uses the core's grammar), as the base grammar already was.
+- **Queue and drain.** A queued entry holds the parsed command, never the phrase. A phrase removed, changed or untrusted
+  before the drain (or before the "sim") changes nothing: `confirm` and the drain plan the stored command, the `told`
+  fingerprint still guards what was said, and an entry read through an untrusted phrase is tier B with `added_phrase` in
+  `asked`, so it is never written without its "sim". This is the Android behaviour too (the page writes at once). Decided
+  here: no phrase version in the entry, no drain verdict for "phrase gone" (the person heard and confirmed that command).
+- **Measured** (`wakeCore.bundle.test.ts`, `[V7 measure]`, node `vm` on a PC, a fresh context per run; indicative only):
+  200 pt-BR entries of which 4 `{amount}` phrases: `wakeData` about 10-18 ms (1-2 ms without phrases), the first
+  `decide` 6-16 ms, the next 4-10 ms; grammar 1,690 committed + 6,257 extra = 7,947 phrases, about 336 KB of JSON; the
+  core bundle grew from 310 KB to about 380 KB of text (the phrase modules and the corpora it imports).
+  **Not measured here** (no Mac or phone): JavaScriptCore on the phone, Vosk's compile time and memory for the 7,947-phrase
+  grammar (`vosk_recognizer_new_grm`), and any change in false wakes or command accuracy with it (the listen-only soak
+  of design 51 section 6.4). The Swift changes have not compiled (Swift tests in `GrammarExtrasTests.swift`, run by
+  `ios-wake.yml`).
 
 ## 6. The admin screen
 
@@ -602,7 +647,8 @@ Migration deploy: take the usual backup before the first deploy (it adds tables)
 - The teachable reasons in 2.5 (to be pinned by V1 over real phrases).
 - The word-list file inside each Vosk model (V8 reads `graph/words.txt`, else the `HCLG.fst`/`Gr.fst` output symbols,
   as Vosk does; which one each pinned model has, and the image build itself, are not yet run; section 5.4).
-- The Vosk compile time and memory with about 8,000 phrases on the phones (V7).
+- The Vosk compile time and memory with about 8,000 phrases on the phones (V7 measured the core's side only, 5.7), and
+  every Swift change of V7 (never compiled).
 - Whether the system recognisers write family words ("mamá", "caca") as the admin spells them.
 - Whether `CommandGrammar.from` (Android) and `CoreCalls.swift` tolerate an unknown member today. This does not matter
   for mixed versions, since page and native ship together, but it does matter for tests.

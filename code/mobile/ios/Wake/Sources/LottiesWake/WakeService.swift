@@ -50,6 +50,8 @@ final class WakeService {
         var lastBeatAt: Int64
         var lastBatteryAt: Int64
         var missingWords: [String] = []
+        /// Extra voice phrases the model could not take (design 53 5.3); nil when the session had none.
+        var extraDropped: Int?
         var rejectedWakes = 0
 
         init(
@@ -110,6 +112,7 @@ final class WakeService {
             facts.listenOnly = s.options.listenOnly
             facts.night = s.options.night
             facts.missingWords = s.missingWords
+            facts.extraDropped = s.extraDropped
             facts.voice = m.voice
             facts.lastWake = m.lastWake
             facts.resumeTries = m.resumeTries
@@ -169,6 +172,11 @@ final class WakeService {
         guard let script = WakeBundle.coreScript else {
             return done(.failure(WakeFailure(code: "core_problem", reason: "no core")))
         }
+        // The snapshot the page wrote before this start: its voice phrases (design 53 5.3) go to `wakeData`, so the
+        // grammar holds their extra phrases. Read on the file queue, after the page's write.
+        let snapshotKey = (options["accountKey"] as? String).flatMap { AccountKey.isValid($0) ? $0 : nil }
+        let files = self.files
+        let snapshot = snapshotKey.flatMap { key in fileQueue.sync { files.readSnapshot(accountKey: key) } }
         let token = UUID()
         startToken = token
         cancelledStart = nil
@@ -199,7 +207,7 @@ final class WakeService {
                     guard case .success(let text) = check, CoreCalls.selfCheckPassed(text) else {
                         return fail("core_problem", "self check")
                     }
-                    host.call("wakeData", CoreCalls.wakeDataInput(language)) { answer in
+                    host.call("wakeData", CoreCalls.wakeDataInput(language, snapshot: snapshot)) { answer in
                         guard case .success(let text) = answer,
                               let data = CoreCalls.wakeData(text, language: language)
                         else { return fail("core_problem", "wake data") }
@@ -248,8 +256,9 @@ final class WakeService {
         stages.queue.async { [weak self] in
             var missing: [String] = []
             var failed = false
+            var dropped = 0
             do {
-                try stages.load(modelPath: modelURL.path)
+                dropped = try stages.load(modelPath: modelURL.path)
             } catch VoskStages.LoadError.wordsMissing(let words) {
                 missing = words
                 failed = true
@@ -259,8 +268,10 @@ final class WakeService {
             // Copied into constants: the main-thread closure never reads a captured var.
             let missingWords = missing
             let loadFailed = failed
+            let extraDropped: Int? = data.extraPhrases.isEmpty ? nil : dropped
             DispatchQueue.main.async {
                 guard let self, self.session === s, s.machine.isRunning else { return }
+                s.extraDropped = extraDropped
                 guard !loadFailed else {
                     s.missingWords = missingWords
                     return self.finish(s, .modelProblem)

@@ -5,7 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { cryAssetsPlugin } from './cry-assets';
 import { nativeCspPlugin } from './native-csp';
 import { darkManifestPlugin, LIGHT_MANIFEST } from './pwa-manifest';
-import { buildDefines } from './build-info';
+import { buildDefines, wakeCoreBundleId } from './build-info';
 
 /** Matches modules of the given top-level packages (bundler module ids use forward slashes). */
 const vendor = (...packages: string[]) =>
@@ -27,11 +27,20 @@ const CACHE_DIR = '.vite-cache';
 const gitCommit = () =>
   execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
 
+/** The 12-character commit the wake core bundle is named after (vite.wake-core.config.ts). */
+const gitCommit12 = () =>
+  execSync('git rev-parse --short=12 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+
 export default defineConfig({
   cacheDir: CACHE_DIR,
   // Stamped when the bundle is built (so a deploy carries its own release): the About screen and the
   // version lines. APP_VERSION / APP_COMMIT / APP_BUILD_TIME come from deploy.sh; without them: dev.
-  define: buildDefines(process.env, gitCommit, new Date()),
+  define: {
+    ...buildDefines(process.env, gitCommit, new Date()),
+    // The wake core built from this checkout (vite.wake-core.config.ts names it the same): the iPhone snapshot's voice
+    // phrases carry it, and the core uses them only when it is its own (docs/design/53-voice-synonym-catalog.md 5.3).
+    __LOTTIES_WAKE_CORE_BUNDLE__: JSON.stringify(wakeCoreBundleId(process.env, gitCommit12)),
+  },
   plugins: [
     react(),
     VitePWA({

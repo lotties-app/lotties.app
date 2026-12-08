@@ -20,6 +20,10 @@ import {
 } from '../../handsFree/wakeQueue';
 import { ACCOUNT, allContexts, BABY, MIN, withTold } from '../../test/handsFreeContexts';
 import type { HandsFreeContext } from '../../handsFree/handsFreeRules';
+import { snapshotPhrasesFrom } from '../../handsFree/wakeSnapshot';
+import { phraseDoc } from '../../test/voicePhraseLists';
+import { applyPhrases } from '../../voice/phrases/phraseGate';
+import { coreBundleId } from './coreBundle';
 import type { CoreDecision, Lang } from './coreContract';
 import { call } from './wakeCore';
 
@@ -399,6 +403,50 @@ function decideCases(): Case[] {
   return cases;
 }
 
+/** The voice phrases of the phrase cases (design 53 section 5.3), and what is said with them. */
+const PHRASE_ENTRIES: Record<Lang, unknown[]> = {
+  'pt-BR': [
+    {
+      id: 'p1',
+      phrase: 'fralda de caca',
+      intent: 'diaper',
+      slots: { diaper: 'dirty' },
+      trusted: false,
+    },
+    { id: 'p2', phrase: 'nanou', intent: 'sleep_start', slots: {}, trusted: true },
+    {
+      id: 'p3',
+      phrase: 'mamá de {amount}',
+      intent: 'bottle',
+      slots: { content: null },
+      trusted: true,
+    },
+    { id: 'p4', phrase: 'cadê a mamá', intent: 'ask_last_feed', slots: {}, trusted: false },
+  ],
+  en: [
+    {
+      id: 'e1',
+      phrase: 'stinky diaper',
+      intent: 'diaper',
+      slots: { diaper: 'dirty' },
+      trusted: false,
+    },
+    { id: 'e2', phrase: 'conked out', intent: 'sleep_start', slots: {}, trusted: true },
+  ],
+};
+
+const PHRASE_SENTENCES: [Lang, string][] = [
+  ['pt-BR', 'lótis, fralda de caca'],
+  ['pt-BR', 'lótis, nanou'],
+  ['pt-BR', 'lótis, mamá de 120'],
+  ['pt-BR', 'lótis, mamá de 15'],
+  ['pt-BR', 'lótis, cadê a mamá'],
+  ['pt-BR', 'lótis, fralda de caca?'],
+  ['pt-BR', 'lótis, não fralda de caca'],
+  ['en', 'lotties, stinky diaper'],
+  ['en', 'lotties, conked out'],
+];
+
 const CONFIRMATIONS: [Lang, string[], (number | null)[]][] = [
   ['pt-BR', ['sim'], [0.9]],
   ['pt-BR', ['sim'], [0.5]],
@@ -589,6 +637,130 @@ describe('the wake core bundle (design 51 D3)', () => {
     }
     ALL.cases.push(...cases, ...BAD_INPUTS);
     ALL.outputs.push(...outputs, ...BAD_INPUTS.map((c) => core.call(c.name, c.input)));
+  });
+
+  it('reads the snapshot voice phrases as the TypeScript modules do (design 53 section 5.3)', () => {
+    // The app and the bundle name the same build (build-info.ts `wakeCoreBundleId`): the page's phrases are its own.
+    const own = (JSON.parse(core.call('version', '{}')) as { value: { bundle: string } }).value
+      .bundle;
+    expect(own).toBe(coreBundleId());
+    const raw = (language: Lang, list: unknown[]) =>
+      applyPhrases({ ...phraseDoc(language, list), version: 5 }, language);
+    const member = (bundleName: string) =>
+      snapshotPhrasesFrom(
+        [raw('pt-BR', PHRASE_ENTRIES['pt-BR']), raw('en', PHRASE_ENTRIES.en)],
+        bundleName,
+      );
+    const cases: Case[] = [];
+    for (const phrases of [member(own), member('another-build'), { broken: true }]) {
+      for (const [log, [, context]] of LOGS.entries()) {
+        const snapshot = {
+          ...snapshotOf(context, UNITS[log % 2], log % 3 === 0),
+          phrases,
+        };
+        for (const [language, text] of PHRASE_SENTENCES) {
+          cases.push(decideCase(language, [text], context, snapshot, null));
+        }
+      }
+    }
+    for (const language of ['pt-BR', 'en'] as const) {
+      for (const phrases of [member(own), member('another-build'), null, 'x']) {
+        cases.push({ name: 'wakeData', input: JSON.stringify({ language, phrases }) });
+      }
+    }
+    const { mismatches, outputs } = compareAll(cases);
+    expect(mismatches.slice(0, 5)).toEqual([]);
+    const asks = outputs
+      .map((o) => (JSON.parse(o) as { value: CoreDecision }).value)
+      .filter((d): d is Extract<CoreDecision, { kind: 'ask' }> => d?.kind === 'ask');
+    expect(asks.some((d) => d.pending.asked.includes('added_phrase'))).toBe(true);
+    // The "sim" to each of them, in the bundle and directly.
+    const confirms: Case[] = [];
+    for (const [index, c] of cases.entries()) {
+      const decision = (JSON.parse(outputs[index]) as { value: CoreDecision }).value;
+      if (c.name !== 'decide' || decision.kind !== 'ask') continue;
+      const input = JSON.parse(c.input) as { language: Lang; nowMs: number; snapshot: unknown };
+      confirms.push({
+        name: 'confirm',
+        input: JSON.stringify({
+          language: input.language,
+          nowMs: input.nowMs + 3_000,
+          accountKey: ACCOUNT,
+          pending: decision.pending,
+          snapshot: input.snapshot,
+          queue: null,
+        }),
+      });
+    }
+    const confirmed = compareAll(confirms);
+    expect(confirmed.mismatches.slice(0, 5)).toEqual([]);
+    ALL.cases.push(...cases, ...confirms);
+    ALL.outputs.push(...outputs, ...confirmed.outputs);
+  }, 300_000);
+
+  it('measures the phrase path in the bundle (a bare vm, not a phone: indicative only)', () => {
+    const own = (JSON.parse(core.call('version', '{}')) as { value: { bundle: string } }).value
+      .bundle;
+    const [, day] = LOGS[1];
+    // The limits: 200 entries, 4 of them `{amount}` phrases (design 53 section 3.2).
+    const many = [
+      ...PHRASE_ENTRIES['pt-BR'],
+      ...['de leite', 'do peito', 'de fórmula'].map((tail, i) => ({
+        id: `amount-${i}`,
+        phrase: `mamá ${tail} de {amount}`,
+        intent: 'bottle',
+        slots: { content: null },
+        trusted: true,
+      })),
+      ...Array.from({ length: 190 }, (_, i) => ({
+        id: `wet-${i}`,
+        phrase: `fralda ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}xo`,
+        intent: 'diaper',
+        slots: { diaper: 'wet' },
+        trusted: false,
+      })),
+    ];
+    const phrases = { version: 5, bundle: own, entries: { 'pt-BR': many } };
+    const snapshot = { ...snapshotOf(day, 'metric', false), phrases };
+    // A fresh context, as at a session start: the first calls pay for the caches the phrase checks build.
+    const fresh = loadInVm(bundle);
+    const timed = (name: string, input: string) => {
+      const started = process.hrtime.bigint();
+      const output = fresh.call(name, input);
+      return { output, ms: Number(process.hrtime.bigint() - started) / 1e6 };
+    };
+    const first = timed(
+      'decide',
+      decideCase('pt-BR', ['lótis, fralda de caca'], day, snapshot, null).input,
+    );
+    const again = timed(
+      'decide',
+      decideCase('pt-BR', ['lótis, fralda de caca'], day, snapshot, null).input,
+    );
+    const data = timed('wakeData', JSON.stringify({ language: 'pt-BR', phrases }));
+    const plain = timed('wakeData', JSON.stringify({ language: 'pt-BR' }));
+    const value = (
+      JSON.parse(data.output) as {
+        value: { commandGrammar: { phrases: string[]; extra?: { phrases: string[] } } };
+      }
+    ).value;
+    const extra = value.commandGrammar.extra?.phrases.length ?? 0;
+    const grammarJson = JSON.stringify([
+      ...value.commandGrammar.phrases,
+      ...(value.commandGrammar.extra?.phrases ?? []),
+    ]);
+    // Printed for the task report (design 53 V7): the core's share of a start and of a decision, and the grammar size.
+    process.stdout.write(
+      `[V7 measure] decide first ${first.ms.toFixed(1)} ms, again ${again.ms.toFixed(1)} ms; ` +
+        `wakeData ${data.ms.toFixed(1)} ms (without phrases ${plain.ms.toFixed(1)} ms); ` +
+        `base ${value.commandGrammar.phrases.length} + extra ${extra} phrases; ` +
+        `grammar JSON ${grammarJson.length} chars; bundle ${bundle.length} chars\n`,
+    );
+    expect((JSON.parse(first.output) as { value: CoreDecision }).value.kind).toBe('ask');
+    expect(extra).toBeGreaterThan(5_000);
+    expect(value.commandGrammar.phrases.length + extra).toBeLessThanOrEqual(20_000);
+    expect(first.ms).toBeLessThan(2_000);
+    expect(data.ms).toBeLessThan(2_000);
   });
 
   it('writes the vector file for the Swift tests when asked (WRITE_WAKE_CORE_VECTORS)', () => {

@@ -1,6 +1,7 @@
 import type { BabyRoutineDb } from '../db/database';
 import { wakeLanguageData } from '../handsFree/wakeLanguage';
-import { wakeModelPathFor, type WakeLanguage } from '../handsFree/wakeConfig';
+import { WAKE_LANGUAGES, wakeModelPathFor, type WakeLanguage } from '../handsFree/wakeConfig';
+import { snapshotPhrasesFrom, type WakeSnapshotPhrases } from '../handsFree/wakeSnapshot';
 import type { NativeShell } from '../platform/nativeShell';
 import {
   isWakeQueuePlatform,
@@ -23,6 +24,7 @@ import {
   reopenWakeAccount,
   writeConsentBlockedSnapshot,
 } from './iosQueueHost';
+import { coreBundleId } from './core/coreBundle';
 import { phaseHoldsMicrophone } from './wakeActivity';
 import { EMPTY_CYCLE_LOG, readCycleLog, type WakeCycleLog } from './wakeCycles';
 import { WakeHost, wakeAccountKey, type WakeAppState } from './wakeHost';
@@ -99,9 +101,9 @@ export interface WakeControllerOptions {
   /** Records the optional consent `wake_word` (design 51 section 7). */
   recordConsent: (granted: boolean) => void;
   /**
-   * The voice phrases this phone kept for a language (docs/design/53-voice-synonym-catalog.md section 5.2); `refresh`:
-   * ask the server first (the start of a session). Absent, and on iOS until the snapshot carries them (design 53 task
-   * V7): none, so the grammar and the parser are the ones without the feature.
+   * The voice phrases this phone kept for a language (docs/design/53-voice-synonym-catalog.md sections 5.2 and 5.3);
+   * `refresh`: ask the server first (the start of a session). Android: the page parses with them. iOS: the snapshot
+   * carries them to the core. Absent: none, so the grammar and the parser are the ones without the feature.
    */
   phrases?: (language: WakeLanguage, refresh: boolean) => Promise<AppliedPhrases | null>;
   /** Tests: the measurement's clock and timers. */
@@ -149,6 +151,7 @@ export class WakeController {
           },
           onResume: () => void this.resumeIfPauseOver(),
           stopSession: (reason) => this.stopRunning(reason),
+          phrases: async () => (await this.snapshotPhrases()).member,
         })
       : null;
     this.measure = new WakeMeasure({ ...options.measure, owner: this.accountKey });
@@ -168,13 +171,31 @@ export class WakeController {
         this.set({ lastStop });
       },
       onListenOnly: (utterance) => this.measure.utterance(utterance, options.app().units),
-      ...(this.phraseSource() ? { phrases: (language) => this.readPhrases(language, false) } : {}),
+      // The page parses utterances on Android only; on iOS the core reads the phrases from the snapshot.
+      ...(!this.ios && this.phraseSource()
+        ? { phrases: (language) => this.readPhrases(language, false) }
+        : {}),
     });
   }
 
-  /** Where the voice phrases come from: Android only for now (the locked iPhone reads them from the snapshot, V7). */
+  /** Where the voice phrases come from (both platforms: Android parses with them, iOS writes them into the snapshot). */
   private phraseSource(): WakeControllerOptions['phrases'] | null {
-    return this.ios ? null : (this.o.phrases ?? null);
+    return this.o.phrases ?? null;
+  }
+
+  /**
+   * iOS (design 53 section 5.3): the snapshot's voice phrases, the entries kept in each wake language (one version,
+   * named with this page's core bundle), and the lists they come from. Never rejects.
+   */
+  private async snapshotPhrases(): Promise<{
+    member: WakeSnapshotPhrases | null;
+    lists: Partial<Record<WakeLanguage, AppliedPhrases | null>>;
+  }> {
+    const lists: Partial<Record<WakeLanguage, AppliedPhrases | null>> = {};
+    if (!this.phraseSource()) return { member: null, lists };
+    for (const language of WAKE_LANGUAGES)
+      lists[language] = await this.readPhrases(language, false);
+    return { member: snapshotPhrasesFrom(Object.values(lists), coreBundleId()), lists };
   }
 
   /** The voice phrases of `language` (null without a source, a copy or on a failure). Never rejects. */
@@ -398,9 +419,16 @@ export class WakeController {
     const data = wakeLanguageData(language);
     this.set({ starting: true, startProblem: null, stopNotice: null });
     try {
-      await this.queue?.writeSnapshotNow();
       // One list for the whole session: the grammar is built from it and the page parses with it (design 53 5.2).
-      const phrases = await this.readPhrases(data.language, true);
+      let phrases = await this.readPhrases(data.language, true);
+      if (this.queue) {
+        // iOS (5.3): the snapshot carries the same list the grammar is built from, so native's `wakeData` (the core's
+        // grammar) and the page's `extra` name one version; the core parses with the snapshot's.
+        const read = await this.snapshotPhrases();
+        phrases = read.member === null ? null : (read.lists[data.language] ?? null);
+        if (phrases !== null && phrases.version !== read.member?.version) phrases = null;
+        await this.queue.writeSnapshotNow(read.member);
+      }
       const status = await this.host.start({
         language: data.language,
         locale: data.recognizerTag,

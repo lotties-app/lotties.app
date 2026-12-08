@@ -162,6 +162,48 @@ public enum GrammarWords {
     }
 }
 
+/// The voice phrases' extra grammar (docs/design/53-voice-synonym-catalog.md 5.3 and 5.4): read leniently from
+/// `commandGrammar.extra` (anything else is no extra), and split by the model's words. The committed grammar is checked
+/// fail closed as before; an extra phrase with a word the model lacks is dropped and counted, never a reason to stop.
+public enum GrammarExtras {
+    /// `extra` as the core sends it (`{phrasesVersion, phrases}`), without `[unk]`, a repeat, an empty phrase or one
+    /// already in `base`; nil when it is absent or not one, or nothing is left.
+    public static func read(_ value: Any?, base: [String], unk: String) -> (version: Int, phrases: [String])? {
+        guard let extra = value as? [String: Any], let version = JSONValue.int64(extra["phrasesVersion"]),
+              JSONValue.bool(extra["phrasesVersion"]) == nil, version > 0, version <= Int64(Int32.max),
+              let list = extra["phrases"] as? [Any]
+        else { return nil }
+        var seen = Set(base)
+        var phrases: [String] = []
+        for item in list {
+            guard let phrase = item as? String, phrase != unk, !phrase.isEmpty,
+                  !phrase.split(separator: " ").isEmpty, !seen.contains(phrase)
+            else { continue }
+            seen.insert(phrase)
+            phrases.append(phrase)
+        }
+        return phrases.isEmpty ? nil : (Int(version), phrases)
+    }
+
+    /// The extra phrases whose every word the model has (`has`, Vosk's find-word check), in order, and how many were
+    /// dropped. Each word is asked once.
+    public static func keep(_ phrases: [String], has: (String) -> Bool) -> (kept: [String], dropped: Int) {
+        var known: [String: Bool] = [:]
+        var kept: [String] = []
+        for phrase in phrases {
+            let words = GrammarWords.of([phrase])
+            let ok = !words.isEmpty && words.allSatisfy { word in
+                if let found = known[word] { return found }
+                let found = has(word)
+                known[word] = found
+                return found
+            }
+            if ok { kept.append(phrase) }
+        }
+        return (kept, phrases.count - kept.count)
+    }
+}
+
 /// Finds the configured wake phrases in a word sequence (stage 1). A phrase of several words ("lot ease", "hey lottie")
 /// fires only as consecutive words, each at least `threshold` sure.
 public struct WakeMatcher {

@@ -9,6 +9,9 @@ import { BABY_ID, testDatabase } from '../test/fakeApi';
 import { phraseDoc } from '../test/voicePhraseLists';
 import { applyPhrases } from '../voice/phrases/phraseGate';
 import type { AppliedPhrases } from '../voice/phrases/phraseReading';
+import { checkStart } from '../platform/wakeWordIos';
+import { WakeError } from '../platform/wakeWordTypes';
+import { coreBundleId } from './core/coreBundle';
 import { FakeIosWakePlatform, FakeWakePlatform } from './fakeWakePlatform';
 import { WakeController } from './wakeController';
 import { WakeHost, wakeAccountKey, type WakeAppState } from './wakeHost';
@@ -20,8 +23,9 @@ import { Soak } from './wakeSoak';
  * The voice phrases in the Android wake mode (docs/design/53-voice-synonym-catalog.md sections 5.2 and 5.5): the page
  * parses with the list captured when the session started (the one its grammar was built from), reads it once for a
  * session it did not start, uses nothing without a list (the built-in reading, as before), never lets a phrase near a
- * medicine write, and reports the version and counts. The controller hands native the grammar with `extra` on Android
- * only, and the committed grammar when the phone kept no phrase.
+ * medicine write, and reports the version and counts. The controller hands native the grammar with `extra`, and the
+ * committed grammar when the phone kept no phrase; on the iPhone (section 5.3, task V7) the snapshot carries the kept
+ * entries and `checkStart` holds the grammar's `extra` to the snapshot's version.
  */
 
 const T0 = Date.parse('2026-12-08T10:00:00.000Z');
@@ -249,20 +253,86 @@ describe('the controller with voice phrases', () => {
     }
   });
 
-  it('leaves the iPhone as it is until the snapshot carries the phrases (design 53 task V7)', async () => {
+  it('iPhone (task V7): the snapshot carries the kept entries, the grammar their extra, one version', async () => {
     const ios = new FakeIosWakePlatform();
-    let asked = 0;
-    const c = make(ios, async () => {
-      asked += 1;
-      return listOf(CACA(true));
+    const asked: [WakeLanguage, boolean][] = [];
+    const caca = CACA(false);
+    const c = make(ios, async (language, refresh) => {
+      asked.push([language, refresh]);
+      return language === 'pt-BR' ? { ...listOf(caca), version: 4 } : null;
     });
     optIn(c.accountKey);
     await c.mount();
-    await c.start();
-    expect(asked).toBe(0);
-    expect(ios.starts.at(-1)?.commandGrammar?.extra).toBeUndefined();
-    expect(c.phraseCounts()).toBeNull();
+    expect(await c.start()).toBe(true);
+    // The session language is asked from the server first, then both lists are read for the snapshot.
+    expect(asked).toContainEqual(['pt-BR', true]);
+    expect(asked).toContainEqual(['en', false]);
+    const written = ios.snapshots.at(-1)?.snapshot;
+    expect(written?.phrases).toEqual({
+      version: 4,
+      bundle: coreBundleId(),
+      entries: {
+        'pt-BR': [
+          {
+            id: caca.id,
+            phrase: 'fralda de caca',
+            intent: 'diaper',
+            slots: { diaper: 'dirty' },
+            trusted: false,
+          },
+        ],
+      },
+    });
+    const grammar = ios.starts.at(-1)?.commandGrammar;
+    expect(grammar?.extra).toEqual({ phrasesVersion: 4, phrases: ['fralda de caca'] });
+    expect(grammar?.phrases).toEqual(commandGrammar('pt-BR').phrases);
+    expect(c.phraseCounts()).toEqual({ version: 4, kept: 1, dropped: 0 });
+    // Every later snapshot keeps carrying them (a change of the log rewrites the file).
+    await (
+      c as unknown as { queue: { writeSnapshotNow(): Promise<void> } }
+    ).queue.writeSnapshotNow();
+    expect(ios.snapshots.at(-1)?.snapshot.phrases?.version).toBe(4);
     await c.dispose();
+  });
+
+  it('iPhone without phrases: the snapshot has no member and the grammar no extra, as before', async () => {
+    for (const source of [undefined, async () => null]) {
+      const ios = new FakeIosWakePlatform();
+      const c = make(ios, source);
+      optIn(c.accountKey);
+      await c.mount();
+      expect(await c.start()).toBe(true);
+      expect(ios.snapshots.length).toBeGreaterThan(0);
+      for (const { snapshot } of ios.snapshots) expect(snapshot).not.toHaveProperty('phrases');
+      expect(ios.starts.at(-1)?.commandGrammar).toEqual(commandGrammar('pt-BR'));
+      await c.dispose();
+    }
+  });
+
+  it('iPhone checkStart: an extra must name the version of the snapshot last written for the account', () => {
+    const base = commandGrammar('pt-BR');
+    const options = {
+      language: 'pt-BR' as const,
+      locale: 'pt-BR',
+      accountKey: KEY,
+      limitHours: null,
+      night: false,
+      listenOnly: false,
+      commandEngine: 'auto' as const,
+      commandGrammar: { ...base, extra: { phrasesVersion: 4, phrases: ['fralda de caca'] } },
+    };
+    expect(() => checkStart(options, 4)).not.toThrow();
+    for (const written of [3, null, undefined]) {
+      expect(() => checkStart(options, written)).toThrow(WakeError);
+    }
+    const empty = {
+      ...options,
+      commandGrammar: { ...base, extra: { phrasesVersion: 4, phrases: [] } },
+    };
+    expect(() => checkStart(empty, 4)).toThrow(WakeError);
+    // No extra: whatever the snapshot carries (native builds its own from it through the core).
+    expect(() => checkStart({ ...options, commandGrammar: base }, 4)).not.toThrow();
+    expect(() => checkStart({ ...options, commandGrammar: base }, undefined)).not.toThrow();
   });
 });
 

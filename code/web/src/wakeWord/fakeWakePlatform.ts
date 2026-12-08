@@ -16,6 +16,7 @@ import type {
   WakeUtterance,
   WakeWordPlatform,
 } from '../platform/wakeWordTypes';
+import { checkStart } from '../platform/wakeWordIos';
 import { WakeError } from '../platform/wakeWordTypes';
 import { WAKE_FILE_VERSION, WAKE_QUEUE_FORMAT } from '../handsFree/wakeQueue';
 
@@ -297,6 +298,13 @@ export class FakeIosWakePlatform extends FakeWakePlatform implements WakeQueuePl
   async writeSnapshot(accountKey: string, snapshot: WakeSnapshotFile) {
     this.calls.push('writeSnapshot');
     this.snapshots.push({ accountKey, snapshot });
+  }
+
+  /** The real platform's check first (platform/wakeWordIos.ts `checkStart`, the voice phrases' version included). */
+  override async start(options: WakeStartOptions) {
+    const last = this.snapshots.filter((s) => s.accountKey === options.accountKey).at(-1);
+    checkStart(options, last ? (last.snapshot.phrases?.version ?? null) : undefined);
+    return super.start(options);
   }
 
   async readQueue(accountKey: string) {

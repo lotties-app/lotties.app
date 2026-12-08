@@ -154,8 +154,12 @@ final class VoskStages {
         if let model { vosk_model_free(model) }
     }
 
-    /// Loads the model and makes the three recognisers; every grammar word must be in the model. Call on `queue`.
-    func load(modelPath: String) throws {
+    /// Loads the model and makes the three recognisers; every word of the committed grammars must be in the model (fail
+    /// closed). The voice phrases' extra phrases (design 53 5.3) join the command grammar only when the model has all
+    /// their words: each other one is dropped, never a reason to stop. Returns how many were dropped (0 without any).
+    /// Call on `queue`.
+    @discardableResult
+    func load(modelPath: String) throws -> Int {
         vosk_set_log_level(-1)
         guard let loaded = vosk_model_new(modelPath) else { throw LoadError.modelLoadFailed }
         model = loaded
@@ -165,7 +169,8 @@ final class VoskStages {
             missing.append(word)
         }
         guard missing.isEmpty else { throw LoadError.wordsMissing(missing) }
-        guard let wakeJSON = Self.json(data.wakeGrammar), let commandJSON = Self.json(data.grammarPhrases),
+        let extras = GrammarExtras.keep(data.extraPhrases) { vosk_model_find_word(loaded, $0) >= 0 }
+        guard let wakeJSON = Self.json(data.wakeGrammar), let commandJSON = Self.json(data.grammarPhrases + extras.kept),
               let confirmJSON = Self.json(data.confirmGrammar),
               let wake = vosk_recognizer_new_grm(loaded, Float(Self.sampleRate), wakeJSON),
               let command = vosk_recognizer_new_grm(loaded, Float(Self.sampleRate), commandJSON),
@@ -181,6 +186,7 @@ final class VoskStages {
         commandRecognizer = command
         vosk_recognizer_set_words(confirm, 1)
         confirmRecognizer = confirm
+        return extras.dropped
     }
 
     // MARK: - Instructions from the main thread (call on `queue`)

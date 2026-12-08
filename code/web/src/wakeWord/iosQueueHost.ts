@@ -1,7 +1,7 @@
 import { liveQuery } from 'dexie';
 import type { BabyRoutineDb } from '../db/database';
 import { subscribeLastWrite } from '../handsFree/lastWrite';
-import { buildWakeSnapshot } from '../handsFree/wakeSnapshot';
+import { buildWakeSnapshot, type WakeSnapshotPhrases } from '../handsFree/wakeSnapshot';
 import type { NativeShell } from '../platform/nativeShell';
 import type { WakeQueuePlatform, WakeStopReason } from '../platform/wakeWordTypes';
 import { subscribeTimeBottles } from '../presets/timeBottlesStorage';
@@ -14,7 +14,8 @@ import { readWakeSettings, subscribeWakeSettings } from './wakeSettings';
  * the shell is mounted (WakeController makes it when the platform is the iOS one):
  * - the snapshot file native plans on (handsFree/wakeSnapshot.ts, read-only): written at mount, before a start, when the
  *   page is hidden (at once), and 300 ms after the selected baby's events, types or formulas, the baby, the units, the
- *   consent, the role, the undo slot, "Time bottle feedings" or the policy change; only while the mode is on for this
+ *   consent, the role, the undo slot, "Time bottle feedings" or the policy change; it carries the voice phrases this
+ *   phone kept (docs/design/53-voice-synonym-catalog.md section 5.3, the `phrases` option); only while the mode is on for this
  *   account, and never once the account's folder is being deleted (`closeWakeAccount`): a write is checked again after
  *   it is built, so none can follow `wakeClearAccount`;
  * - the drain (queueDrain.ts, the runner's only iOS caller): at mount, on a queue event while the page is visible, when
@@ -44,6 +45,11 @@ export interface IosQueueHostOptions {
   onResume?: () => void;
   /** Stops this account's running session (settle: nothing is queued after the last drain). */
   stopSession?: (reason: WakeStopReason) => Promise<void>;
+  /**
+   * The voice phrases the snapshot carries (docs/design/53-voice-synonym-catalog.md section 5.3), read at every write;
+   * absent, null or a failure: the snapshot without them.
+   */
+  phrases?: () => Promise<WakeSnapshotPhrases | null>;
   /** Tests: the clock, the debounce and the page's visibility. */
   now?: () => number;
   debounceMs?: number;
@@ -245,14 +251,21 @@ export class IosQueueHost {
     return this.alive && this.optedIn() && !closed.has(this.o.accountKey);
   }
 
-  /** Writes this account's snapshot now (only while the mode is on); writes never overlap. Never rejects. */
-  writeSnapshotNow(): Promise<void> {
+  /**
+   * Writes this account's snapshot now (only while the mode is on); writes never overlap. Never rejects. `phrases`: the
+   * voice phrases to carry (a start passes the list its grammar is built from); absent: read them (`phrases` option).
+   */
+  writeSnapshotNow(phrases?: WakeSnapshotPhrases | null): Promise<void> {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
     const next = this.writing.then(async () => {
       if (!this.mayWrite()) return;
       const { db, platform, accountKey } = this.o;
       const app = this.o.app();
+      const carried =
+        phrases !== undefined
+          ? phrases
+          : await (this.o.phrases?.() ?? Promise.resolve(null)).catch(() => null);
       const snapshot = await buildWakeSnapshot(db, {
         accountKey,
         baby: app.baby,
@@ -260,6 +273,7 @@ export class IosQueueHost {
         units: app.units,
         confirmEveryWrite: readWakeSettings(accountKey).confirmEveryWrite,
         nowMs: this.now(),
+        phrases: carried,
       });
       // Checked again after the build: signed out, turned off, unmounted or the folder being deleted meanwhile.
       if (!this.mayWrite()) return;
