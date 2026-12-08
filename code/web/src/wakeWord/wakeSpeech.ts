@@ -190,6 +190,8 @@ export function loggedSpeech(outcome: PlannedOutcome, context: SpeechContext): s
       return t(`wakeWord.speech.done.paused.${outcome.timer}`, { lng });
     case 'timer_resumed':
       return t(`wakeWord.speech.done.resumed.${outcome.timer}`, { lng });
+    case 'medication_logged':
+      return t('wakeWord.speech.done.medicationLogged', { lng });
     default:
       return null;
   }
@@ -223,6 +225,9 @@ export function askSpeech(outcome: PlannedOutcome, context: SpeechContext): stri
       return t(`wakeWord.speech.ask.paused.${outcome.timer}`, { lng });
     case 'timer_resumed':
       return t(`wakeWord.speech.ask.resumed.${outcome.timer}`, { lng });
+    // No amount, no unit, no name (design 51 section 18.7): only that the dose was given.
+    case 'medication_logged':
+      return t('wakeWord.speech.ask.medication', { lng });
     default:
       return null;
   }
@@ -248,6 +253,8 @@ export function twinAskSpeech(outcome: PlannedOutcome, context: SpeechContext): 
         return 'nursing' as const;
       case 'sleep_started':
         return 'sleep' as const;
+      case 'medication_logged':
+        return 'medication' as const;
       default:
         return 'other' as const;
     }
@@ -306,11 +313,61 @@ function lastAnswer(
   }
 }
 
-/** The answer to one of the questions. Null for any other code. */
-export function infoSpeech(outcome: PlannedOutcome, context: SpeechContext): string | null {
+/**
+ * The sentence every medicine reminder answer ends with (design 32 section 5.4, the Alexa adapter's `MedicationNotice`):
+ * the family's own reminders, never a recommendation. The wake mode says "the app" / "o aplicativo" where Alexa says
+ * "Lotties": a sentence never names the wake word (`namesWakeWord`).
+ */
+export function medicationNotice(words: SpeechWords): string {
+  return words.text.t('wakeWord.speech.answer.medicationNotice', { lng: words.language });
+}
+
+/** The reminder answer (design 51 section 18.7): how many are due now and the next time within 12 hours. */
+function reminderAnswer(
+  outcome: Extract<PlannedOutcome, { code: 'medication_reminder' }>,
+  context: SpeechContext,
+): string {
+  const lng = context.language;
+  const { t } = context.text;
+  if (outcome.due === 0 && outcome.nextAt === null) {
+    return t('wakeWord.speech.answer.medicationNone', { lng });
+  }
+  const due =
+    outcome.due === 0
+      ? t('wakeWord.speech.answer.medicationNoneDue', { lng })
+      : t('wakeWord.speech.answer.medicationDue', { count: outcome.due, lng });
+  if (outcome.nextAt === null) return due;
+  const next = t('wakeWord.speech.answer.medicationNext', {
+    time: context.text.time(outcome.nextAt, lng),
+    lng,
+  });
+  return `${due} ${next}`;
+}
+
+/**
+ * The answer to one of the questions. Null for any other code. `asOf` (the iOS core's "as far as this phone knows") is
+ * added at the end, except for a medicine reminder answer, which always ends with `medicationNotice`: it goes before it.
+ */
+export function infoSpeech(
+  outcome: PlannedOutcome,
+  context: SpeechContext,
+  asOf: string | null = null,
+): string | null {
+  const said = answerSpeech(outcome, context);
+  if (said === null) return null;
+  const medicine = outcome.code === 'medication_reminder' || outcome.code === 'reminder_unknown';
+  const parts = [said, asOf, medicine ? medicationNotice(context) : null];
+  return parts.filter((part): part is string => part !== null && part !== '').join(' ');
+}
+
+function answerSpeech(outcome: PlannedOutcome, context: SpeechContext): string | null {
   const lng = context.language;
   const { t } = context.text;
   switch (outcome.code) {
+    case 'medication_reminder':
+      return reminderAnswer(outcome, context);
+    case 'reminder_unknown':
+      return t('wakeWord.speech.refused.reminder_unknown', { lng });
     case 'last_feed': {
       const values = {
         time: context.text.time(outcome.at, lng),
@@ -425,6 +482,8 @@ export function refusedSpeech(
     case 'no_diapers':
     case 'last_sleep':
     case 'no_sleeps':
+    case 'medication_reminder':
+    case 'reminder_unknown':
       return infoSpeech(outcome, context) ?? safeRefusal(context);
     case 'bottle_logged':
     case 'bottle_started':
@@ -436,6 +495,7 @@ export function refusedSpeech(
     case 'undone':
     case 'timer_paused':
     case 'timer_resumed':
+    case 'medication_logged':
       // A written code never comes here; if it did, saying it was logged would be false.
       return safeRefusal(context);
     default:
@@ -468,12 +528,7 @@ export function controlSpeech(
  * notification when a question could not be asked (design 51 section 18: shown, never spoken).
  */
 export type CoreSentence =
-  | 'notConfirmed'
-  | 'openApp'
-  | 'checkInApp'
-  | 'asOfPhone'
-  | 'pauseUntilOpened'
-  | 'notLoggedNight';
+  'notConfirmed' | 'openApp' | 'checkInApp' | 'asOfPhone' | 'pauseUntilOpened' | 'notLoggedNight';
 
 export const CORE_SENTENCES: readonly CoreSentence[] = [
   'notConfirmed',

@@ -29,6 +29,7 @@ import {
   type Heard,
 } from './handsFreeRules';
 import { readLastWrite, rememberLastWrite } from './lastWrite';
+import { loadMedicationFacts } from './medicationRead';
 import { tapGate } from './tapRules';
 import { drainCheck, type WakeQueueEntry } from './wakeQueue';
 import {
@@ -38,6 +39,7 @@ import {
   samePlan,
   spokenMoment,
   understandWake,
+  isMedicationDose,
   wakeTier,
   type WakePlan,
   type WakeRefusal,
@@ -90,20 +92,32 @@ async function loadEvents(db: BabyRoutineDb, babyId: string, now: Date): Promise
 /** What reading and writing need of a run context (the drain has no speech: no locale, no units). */
 type RunScope = Pick<HandsFreeRunContext, 'baby' | 'timeBottles' | 'options'>;
 
+/** The tables a hands-free read touches (a Dexie transaction must name each one). */
+const readTables = (db: BabyRoutineDb) => [
+  db.events,
+  db.eventTypes,
+  db.formulas,
+  db.medications,
+  db.prescriptions,
+];
+
 async function loadContext(db: BabyRoutineDb, run: RunScope, now: Date): Promise<HandsFreeContext> {
   const last = readLastWrite();
   const lastStored =
     last?.kind === 'created' ? ((await db.events.get(last.eventId)) ?? null) : null;
+  const types = await eventTypesFor(db, run.baby.id);
+  const events = await loadEvents(db, run.baby.id, now);
   return {
     baby: run.baby,
-    types: await eventTypesFor(db, run.baby.id),
-    events: await loadEvents(db, run.baby.id, now),
+    types,
+    events,
     formulas: await formulasFor(db, run.baby.id),
     timeBottles: run.timeBottles ?? loadTimeBottles(),
     now,
     account: db.name,
     last,
     lastStored,
+    medication: await loadMedicationFacts(db, run.baby.id, types, events, now),
   };
 }
 
@@ -185,7 +199,8 @@ function recordCheck(
         if (write.op === 'delete') autoSignal(write.id, 'undone', at);
       }
     }
-    if (seed && applied.createdId && applied.entry) {
+    // The voice check asks about the four kinds it knows; a medicine dose is not one of them (design 51 section 18.7).
+    if (seed && applied.createdId && applied.entry && applied.entry !== 'medication') {
       registerWrite({
         eventId: applied.createdId,
         account,
@@ -210,15 +225,11 @@ async function run(
 ): Promise<HandsFreeRun> {
   const now = context.options?.now?.() ?? new Date();
   const options: CommandOptions = { ...context.options, now: () => now };
-  const result = await db.transaction(
-    'rw',
-    [db.events, db.outbox, db.eventTypes, db.formulas],
-    async () => {
-      const loaded = await loadContext(db, context, now);
-      const { plan, index } = decide(loaded);
-      return { plan, index, applied: await apply(db, context.baby.id, plan, options) };
-    },
-  );
+  const result = await db.transaction('rw', [db.outbox, ...readTables(db)], async () => {
+    const loaded = await loadContext(db, context, now);
+    const { plan, index } = decide(loaded);
+    return { plan, index, applied: await apply(db, context.baby.id, plan, options) };
+  });
   const { plan, index, applied } = result;
   const at = now.toISOString();
   recordCheck(db.name, plan, applied, now, check);
@@ -326,9 +337,7 @@ async function readAt(
   context: WakeRunContext,
   moment: Date,
 ): Promise<HandsFreeContext> {
-  return db.transaction('r', [db.events, db.eventTypes, db.formulas], () =>
-    loadContext(db, context, moment),
-  );
+  return db.transaction('r', readTables(db), () => loadContext(db, context, moment));
 }
 
 /**
@@ -399,6 +408,13 @@ export async function writeWake(
   const before = planWake(command, await readAt(db, context, moment));
   if (!samePlan(expected, before)) return { status: 'changed', claimed: false };
   if (before.writes.length === 0) return { status: 'changed', claimed: false };
+  // A medicine dose is written only after the person's spoken "sim", whatever the caller decided (design 51 18.7).
+  if (
+    context.asked !== 'yes' &&
+    before.writes.some((w) => w.op === 'create' && isMedicationDose(w))
+  ) {
+    return { status: 'changed', claimed: false };
+  }
   if (!(await claim())) return { status: 'not_claimed' };
   let ids = 0;
   const options: CommandOptions = {

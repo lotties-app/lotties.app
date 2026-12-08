@@ -1,6 +1,10 @@
 import { commandGrammar, UNK } from '../../handsFree/commandGrammar';
 import type { HandsFreeOutcome } from '../../handsFree/handsFreeRules';
-import { contextFromSlice, type PlanningSlice } from '../../handsFree/planningSlice';
+import {
+  contextFromSlice,
+  PLANNING_SLICE_VERSION,
+  type PlanningSlice,
+} from '../../handsFree/planningSlice';
 import {
   isWakeLanguage,
   WAKE_CONFIGS,
@@ -344,12 +348,16 @@ export function decide(input: unknown): CoreDecision {
     loose: understood.loose,
   });
   if (tier.tier === 'none' || plan.writes.length === 0) {
-    const info = infoSpeech(plan.outcome, speech);
-    if (info === null) {
+    const stale = nowMs - snapshot.writtenAt > STALE_SNAPSHOT_MS;
+    // "As far as this phone knows" ends an old answer; a medicine reminder still ends with its notice (infoSpeech).
+    const said = infoSpeech(
+      plan.outcome,
+      speech,
+      stale ? coreSpeech('asOfPhone', words(language)) : null,
+    );
+    if (said === null) {
       return refused(plan.outcome.code, refusedSpeech(plan.outcome, speech), language);
     }
-    const stale = nowMs - snapshot.writtenAt > STALE_SNAPSHOT_MS;
-    const said = stale ? `${info} ${coreSpeech('asOfPhone', words(language))}` : info;
     const checked = safe(said, language, false);
     return checked === null
       ? refused(plan.outcome.code, safeRefusal(words(language)), language)
@@ -532,7 +540,7 @@ function checkSnapshot(confirmEveryWrite: boolean): WakeSnapshotFile {
     confirmEveryWrite,
     blocked: null,
     slice: {
-      version: 1,
+      version: PLANNING_SLICE_VERSION,
       account: CHECK_KEY,
       baby: { id: 'baby-check', role: 'Owner', userId: 'user-check' },
       types: [],
@@ -543,6 +551,7 @@ function checkSnapshot(confirmEveryWrite: boolean): WakeSnapshotFile {
       lastStored: null,
       units: 'metric',
       consentOk: true,
+      medication: { medicines: [], reminder: null },
     },
   };
 }

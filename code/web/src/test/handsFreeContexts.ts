@@ -4,10 +4,12 @@ import type { PlanningSlice } from '../handsFree/planningSlice';
 import { projectQueue, toldOf, type WakeQueueEntry } from '../handsFree/wakeQueue';
 import { planOnSlice } from '../handsFree/wakeRules';
 import type { HandsFreeCommand } from '../voice/commandParser';
+import type { MedicationFacts } from '../handsFree/medicationFacts';
 import {
   BREAST_PUMP_TYPE,
   DIAPER_TYPE,
   FEEDING_TYPE,
+  MEDICATION_TYPE,
   SLEEP_TYPE,
   TUMMY_TIME_TYPE,
 } from './builtInTypes';
@@ -315,7 +317,43 @@ export const EVERY_COMMAND: HandsFreeCommand[] = [
   { kind: 'resume', target: 'nursing' },
   { kind: 'resume', target: 'bottle' },
   { kind: 'resume', target: 'sleep' },
+  { kind: 'log_medication' },
+  { kind: 'ask_medication_reminder' },
 ];
+
+/** The one medicine of `withMedicine` (a fixed dose: what the app's "given" copies). */
+export const MEDICINE = {
+  medicationId: 'med-a',
+  prescriptionId: 'rx-a',
+  perKg: false,
+  name: 'Paracetamol gotas',
+  dose: { amount: 2.5, unit: 'ml' },
+} as const;
+
+/**
+ * A log with the medication type and medicine facts (design 51 section 18.7): one medicine with a fixed dose, and the
+ * reminder answer computed at `now` that holds for 3 hours; `facts` replaces them.
+ */
+export function withMedicine(
+  base: HandsFreeContext = busyDay(),
+  facts: Partial<MedicationFacts> = {},
+): HandsFreeContext {
+  const now = base.now.getTime();
+  return {
+    ...base,
+    types: [...base.types, MEDICATION_TYPE],
+    medication: {
+      medicines: [{ ...MEDICINE, dose: { ...MEDICINE.dose } }],
+      reminder: {
+        at: base.now.toISOString(),
+        due: 1,
+        nextAt: new Date(now + 2 * 60 * MIN).toISOString(),
+        until: new Date(now + 2 * 60 * MIN).toISOString(),
+      },
+      ...facts,
+    },
+  };
+}
 
 /**
  * Queue entries with their `told` fingerprint filled in as the core fills it (design 51 section 17.3.4): each entry

@@ -222,7 +222,8 @@
           "bottle": "Removed the last bottle hands-free logged.",
           "nursing": "Removed the last breastfeed hands-free logged.",
           "sleep": "Removed the last sleep hands-free logged.",
-          "diaper": "Removed the last diaper hands-free logged."
+          "diaper": "Removed the last diaper hands-free logged.",
+          "medication": "Removed the last medicine dose hands-free logged."
         },
         "paused": {
           "nursing": "Breastfeed paused.",
@@ -235,7 +236,8 @@
           "bottle": "Bottle resumed.",
           "sleep": "Sleep resumed.",
           "waking": "Night waking resumed."
-        }
+        },
+        "medicationLogged": "I recorded that a medication dose was given, as you told me. The app doesn’t check or suggest doses."
       },
       "answer": {
         "lastFeedBottle": "The last feed was a bottle of {{amount}}, at {{time}}, {{ago}}.",
@@ -282,7 +284,13 @@
           "nap": "The last nap was from {{start}} to {{end}}, it ended {{ago}}.",
           "night": "The last night sleep was from {{start}} to {{end}}, it ended {{ago}}."
         },
-        "noSleeps": "No sleep logged in the last 30 days."
+        "noSleeps": "No sleep logged in the last 30 days.",
+        "medicationDue_one": "One medicine reminder is due now.",
+        "medicationDue_other": "{{count}} medicine reminders are due now.",
+        "medicationNoneDue": "No medicine reminder is due now.",
+        "medicationNext": "The next one is at {{time}}.",
+        "medicationNone": "No medicine reminder is due now or in the next 12 hours.",
+        "medicationNotice": "These are reminders of the medicines you registered in the app, not recommendations from the app. Check the prescription, and ask your doctor or pharmacist if you have doubts."
       },
       "ask": {
         "bottle": "Say yes to log a bottle of {{amount}}.",
@@ -306,7 +314,8 @@
           "bottle": "Say yes to remove the last bottle hands-free logged.",
           "nursing": "Say yes to remove the last breastfeed hands-free logged.",
           "sleep": "Say yes to remove the last sleep hands-free logged.",
-          "diaper": "Say yes to remove the last diaper hands-free logged."
+          "diaper": "Say yes to remove the last diaper hands-free logged.",
+          "medication": "Say yes to remove the last medicine dose hands-free logged."
         },
         "paused": {
           "nursing": "Say yes to pause the breastfeed.",
@@ -321,7 +330,8 @@
           "waking": "Say yes to resume the night waking."
         },
         "temperature": "Say yes to log a temperature of {{value}} degrees.",
-        "duplicate": "{{what}} Say yes to log it again."
+        "duplicate": "{{what}} Say yes to log it again.",
+        "medication": "Say yes to log that the medicine dose was given."
       },
       "control": {
         "pause": "Listening paused for {{minutes}} minutes.",
@@ -380,7 +390,7 @@
           "invalid_number": "I didn't log it: I did not understand the number.",
           "diaper_kind": "I didn't log it: say wet, dirty or both.",
           "no_running": "I changed nothing: nothing like that is running.",
-          "medication": "Medicines are not logged by voice.",
+          "medication": "I didn’t log it. For a medicine, say only: gave the medicine.",
           "delete": "I deleted nothing: delete entries in the app.",
           "undo_alone": "I didn't undo anything: say just undo.",
           "pause_alone": "I changed nothing: say what to pause or resume.",
@@ -399,14 +409,19 @@
           "small_bottle": "I didn't log it: say the amount again.",
           "large_bottle": "I didn't log it: say the amount again.",
           "amounts_disagree": "I didn't log it: I was not sure of the amount."
-        }
+        },
+        "reminder_unknown": "I can’t tell the medicine reminders from here now. Please open the app.",
+        "no_medicine": "I didn’t log it: no medicine has a prescription active today.",
+        "several_medicines": "I didn’t log it: more than one medicine is active, so please log it in the app.",
+        "medicine_per_kg": "I didn’t log it: this dose depends on the weight, so please log it in the app."
       },
       "twin": {
         "bottle": "There is already a bottle logged just now.",
         "diaper": "There is already a diaper logged just now.",
         "nursing": "There is already a breastfeed logged just now.",
         "sleep": "There is already a sleep logged just now.",
-        "other": "There is already the same entry logged just now."
+        "other": "There is already the same entry logged just now.",
+        "medication": "There is already a medicine dose logged just now."
       }
     },
     "report": {

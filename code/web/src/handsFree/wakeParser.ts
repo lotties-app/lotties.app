@@ -18,6 +18,7 @@ import { tokenize } from '../voice/tokens';
 import { committedWakeWords, wakeKey, type WakeLexicon, type WakeWords } from './wakeLexicon';
 import { statementShaped } from '../voice/statementShape';
 import { pooledIntent } from './wakeIntent';
+import { medicationCommandOf } from './wakeMedication';
 
 /*
  * The parser of the wake word mode (docs/design/51-wake-word.md sections 4.1, 4.4, 5.1 and 16): what the command
@@ -38,6 +39,11 @@ import { pooledIntent } from './wakeIntent';
  * When the n-best rule refuses only for fragments, near words or a list that says one thing in pieces, the evidence of
  * the whole list is pooled (wakeIntent.ts, design 51 section 18): a question it reads is answered, a write it reads is
  * `loose` and always asks for a spoken "sim"; an exact strict match is never changed by it.
+ *
+ * A medicine (design 51 section 18.7): the strict rule refuses every medicine word (`medication`); only when every
+ * alternative says exactly one of the wake mode's medicine sentences (wakeMedication.ts: "dei o remédio", "tem algum
+ * remédio para dar"...) is that refusal replaced by the medicine command, never by the pooled reading (it vetoes every
+ * medicine word), and a dose is always asked about first (wakeRules.ts).
  */
 
 export type WakeReason = NotUnderstoodReason | StrictReason | TapWordReason;
@@ -252,6 +258,16 @@ export function parseWakeAlternatives(
     context.locale === 'en' ? decideTapAlternatives(read, 'en') : withoutNumberNoise(read);
   const statement = read.some((reading) => reading.statement);
   const strict = decided.result as WakeParseResult;
+  if (strict.outcome === 'not_understood' && strict.reason === 'medication') {
+    const medicine = medicationCommandOf(
+      read.map((reading) => reading.text),
+      context.locale,
+    );
+    if (medicine) {
+      const result: WakeParseResult = { outcome: 'command', command: medicine };
+      return { ...decided, result, index: 0, statement, loose: false };
+    }
+  }
   if (strict.outcome !== 'not_understood' || !POOLABLE.has(strict.reason)) {
     return { ...decided, result: strict, statement, loose: false };
   }

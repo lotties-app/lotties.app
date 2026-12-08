@@ -20,6 +20,7 @@ import {
   endsWithConfirmWord,
   infoSpeech,
   loggedSpeech,
+  medicationNotice,
   namesWakeWord,
   refusedSpeech,
   safeRefusal,
@@ -56,7 +57,8 @@ const WRITTEN: HandsFreeOutcome[] = [
     at: AT,
     diaper,
   })),
-  ...(['bottle', 'nursing', 'sleep', 'diaper'] as const).map((entry) => ({
+  { code: 'medication_logged', at: AT },
+  ...(['bottle', 'nursing', 'sleep', 'diaper', 'medication'] as const).map((entry) => ({
     code: 'undone' as const,
     entry,
     at: AT,
@@ -98,6 +100,12 @@ const READ: HandsFreeOutcome[] = [
   { code: 'last_sleep', at: '2026-11-28T07:00:00.000Z', endedAt: AT, sleepKind: 'nap' },
   { code: 'last_sleep', at: '2026-11-27T23:00:00.000Z', endedAt: AT, sleepKind: 'night' },
   { code: 'no_sleeps' },
+  // The medicine reminders (design 51 section 18.7): each ends with the notice, which alone passes the cap.
+  { code: 'medication_reminder', due: 0, nextAt: null },
+  { code: 'medication_reminder', due: 0, nextAt: '2026-11-28T20:00:00.000Z' },
+  { code: 'medication_reminder', due: 1, nextAt: null },
+  { code: 'medication_reminder', due: 2, nextAt: '2026-11-28T20:00:00.000Z' },
+  { code: 'reminder_unknown' },
 ];
 
 const NOTHING: HandsFreeOutcome[] = [
@@ -131,6 +139,9 @@ const NOTHING: HandsFreeOutcome[] = [
   { code: 'several_timers', command: 'pause', target: null, count: 2 },
   { code: 'pause_unsupported' },
   { code: 'pause_changes_entry' },
+  { code: 'no_medicine' },
+  { code: 'several_medicines' },
+  { code: 'medicine_per_kg' },
 ];
 
 const HOST = ['changed', 'noBaby', 'notReady', 'clock', 'consent_required'] as const;
@@ -181,8 +192,11 @@ describe.each(
   ),
 )('the wake sentences in %s (%s units)', (language, units) => {
   it('exist for every outcome and reason, short, in the session language', () => {
-    for (const { text } of sentences(language, units)) {
-      expect(typeof text).toBe('string');
+    const notice = medicationNotice({ language, text: pageSpeechText });
+    for (const { text: said } of sentences(language, units)) {
+      expect(typeof said).toBe('string');
+      // A medicine reminder answer may pass the cap only by its notice, which is never shortened (design 51 18.7).
+      const text = said.endsWith(` ${notice}`) ? said.slice(0, -notice.length - 1) : said;
       expect(text.length).toBeGreaterThan(5);
       expect(text.length).toBeLessThanOrEqual(110);
       expect(text).not.toMatch(/wakeWord\.|\{\{/);
@@ -210,7 +224,10 @@ describe.each(
   });
 
   it('name no baby and no medicine, and give no advice', () => {
-    for (const { text } of sentences(language, units)) {
+    // The notice says these are not recommendations: it is the one sentence that names the word.
+    const notice = medicationNotice({ language, text: pageSpeechText });
+    for (const { text: said } of sentences(language, units)) {
+      const text = said.replace(notice, '');
       expect(text).not.toMatch(/Lia\b|paracetamol|dipirona|ibuprofen|tylenol|novalgina/i);
       expect(text).not.toMatch(/should|recommend|deveria|recomend/i);
     }

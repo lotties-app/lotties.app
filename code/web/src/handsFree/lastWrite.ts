@@ -14,7 +14,13 @@ import type { EntryKind, LastWrite } from './handsFreeRules';
  * valid write reads as none: "nothing to undo".
  */
 
-const ENTRIES: ReadonlySet<string> = new Set<EntryKind>(['bottle', 'nursing', 'sleep', 'diaper']);
+const ENTRIES: ReadonlySet<string> = new Set<EntryKind>([
+  'bottle',
+  'nursing',
+  'sleep',
+  'diaper',
+  'medication',
+]);
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 const isInstant = (value: unknown): value is string =>

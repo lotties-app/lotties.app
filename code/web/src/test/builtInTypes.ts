@@ -397,7 +397,20 @@ export const TUMMY_TIME_DTO: EventTypeDto = {
   fields: [field('mood', 'Mood', 'text'), ...PAUSE_FIELD_DTOS],
 };
 
+/** The built-in medication type (Domain BuiltInEventTypes.Medication: no fields, the doses in `medications`). */
+export const MEDICATION_DTO: EventTypeDto = {
+  id: 'bd43d7fb-e12c-438a-852e-c710b41a7c76',
+  babyId: null,
+  key: 'medication',
+  name: 'Medication',
+  icon: 'medication',
+  color: '#ef5350',
+  hasDuration: false,
+  fields: [],
+};
+
 export const FEEDING_TYPE: EventType = fromEventTypeDto(FEEDING_DTO);
+export const MEDICATION_TYPE: EventType = fromEventTypeDto(MEDICATION_DTO);
 export const SLEEP_TYPE: EventType = fromEventTypeDto(SLEEP_DTO);
 export const DIAPER_TYPE: EventType = fromEventTypeDto(DIAPER_DTO);
 export const BREAST_PUMP_TYPE: EventType = fromEventTypeDto(BREAST_PUMP_DTO);

@@ -193,7 +193,9 @@
       "resume": "Resume",
       "resumeNursing": "Resume nursing",
       "resumeBottle": "Resume the bottle",
-      "resumeSleep": "Resume sleep"
+      "resumeSleep": "Resume sleep",
+      "logMedication": "Medicine dose given",
+      "askMedicationReminder": "Question: medicine reminders"
     },
     "outcome": {
       "needsAmount": "Needs an amount (would log nothing)",
@@ -298,7 +300,8 @@
           "bottle": "Removed the bottle of {{time}} that hands-free logged.",
           "nursing": "Removed the breastfeed of {{time}} that hands-free logged.",
           "sleep": "Removed the sleep of {{time}} that hands-free logged.",
-          "diaper": "Removed the diaper of {{time}} that hands-free logged."
+          "diaper": "Removed the diaper of {{time}} that hands-free logged.",
+          "medication": "Removed the medicine dose of {{time}} that hands-free logged."
         },
         "paused": {
           "nursing": "Paused the breastfeed at {{time}}.",
@@ -311,7 +314,8 @@
           "bottle": "Resumed the bottle at {{time}}.",
           "sleep": "Resumed the sleep at {{time}}.",
           "waking": "Resumed the night waking at {{time}}."
-        }
+        },
+        "medicationLogged": "Logged at {{time}} that a medicine dose was given, as you said. Lotties doesn’t check or suggest doses."
       },
       "answer": {
         "lastFeed": {
@@ -360,7 +364,13 @@
           "nap": "The last nap was from {{start}} to {{end}}, it ended {{ago}}.",
           "night": "The last night sleep was from {{start}} to {{end}}, it ended {{ago}}."
         },
-        "noSleeps": "No sleep logged in the last 30 days."
+        "noSleeps": "No sleep logged in the last 30 days.",
+        "medicationDue_one": "One medicine reminder is due now.",
+        "medicationDue_other": "{{count}} medicine reminders are due now.",
+        "medicationNoneDue": "No medicine reminder is due now.",
+        "medicationNext": "The next one is at {{time}}.",
+        "medicationNone": "No medicine reminder is due now or in the next 12 hours.",
+        "medicationNotice": "These are reminders of the medicines you registered in Lotties, not recommendations from Lotties. Check the prescription, and ask your doctor or pharmacist if you have doubts."
       },
       "nothing": {
         "needs_amount": "Nothing logged: say the amount, such as “bottle of 120 ml”.",
@@ -431,7 +441,11 @@
             "bottle": "Nothing changed: {{count}} bottles are paused. Resume the right one in the app.",
             "sleep": "Nothing changed: {{count}} sleeps are paused. Resume the right one in the app."
           }
-        }
+        },
+        "reminder_unknown": "The medicine reminders can’t be told from here now: open the medicines in the app.",
+        "no_medicine": "Nothing logged: no medicine has a prescription active today.",
+        "several_medicines": "Nothing logged: more than one medicine is active, so the app has to tell which.",
+        "medicine_per_kg": "Nothing logged: this dose depends on the weight, so it is logged in the app."
       }
     }
   }

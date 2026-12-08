@@ -62,7 +62,10 @@ function lockedCommandText(command: HandsFreeCommand, units: UnitSystem, locale:
     case 'ask_last_feed':
       return translate('voiceLab.command.askLastFeed', lng);
     case 'ask_last_diaper':
-      return translate(`voiceLab.command.askLastDiaper${DIAPER_ASKED[command.diaper ?? 'any']}`, lng);
+      return translate(
+        `voiceLab.command.askLastDiaper${DIAPER_ASKED[command.diaper ?? 'any']}`,
+        lng,
+      );
     case 'ask_last_sleep':
       return translate('voiceLab.command.askLastSleep', lng);
     case 'undo':
@@ -73,6 +76,10 @@ function lockedCommandText(command: HandsFreeCommand, units: UnitSystem, locale:
         `voiceLab.command.${command.kind}${PAUSE_TARGET[command.target ?? 'none']}`,
         lng,
       );
+    case 'log_medication':
+      return translate('voiceLab.command.logMedication', lng);
+    case 'ask_medication_reminder':
+      return translate('voiceLab.command.askMedicationReminder', lng);
   }
 }
 

@@ -56,6 +56,10 @@ export function commandText(command: HandsFreeCommand, locale: Locale): string {
       return t(`voiceLab.command.${command.kind}${PAUSE_TARGET[command.target ?? 'none']}`, {
         lng: locale,
       });
+    case 'log_medication':
+      return t('voiceLab.command.logMedication', { lng: locale });
+    case 'ask_medication_reminder':
+      return t('voiceLab.command.askMedicationReminder', { lng: locale });
   }
 }
 

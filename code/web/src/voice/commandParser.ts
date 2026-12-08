@@ -48,7 +48,15 @@ export type HandsFreeCommand =
   /** Pauses the running timer named (or the only one), as the Pause tap (handsFree/handsFreeRules.ts). */
   | { kind: 'pause'; target: PauseTarget | null }
   /** Resumes the paused timer named (or the only one), as the Resume tap. */
-  | { kind: 'resume'; target: PauseTarget | null };
+  | { kind: 'resume'; target: PauseTarget | null }
+  /**
+   * The wake word mode only (handsFree/wakeMedication.ts, docs/design/51-wake-word.md section 18.7): a dose of the one
+   * medicine with an active prescription was given, as the app's "given" writes it; never parsed by this parser, which
+   * refuses every medicine word (`medication`), so tap and speak never gives it.
+   */
+  | { kind: 'log_medication' }
+  /** The wake word mode only: the family's own medicine reminders (due now, the next time); read only. */
+  | { kind: 'ask_medication_reminder' };
 
 /** What a pause or a resume names: a breastfeed, a timed bottle, a sleep; `null`: not said. */
 export type PauseTarget = 'nursing' | 'bottle' | 'sleep';
@@ -144,6 +152,7 @@ export const READ_ONLY_KINDS: ReadonlySet<CommandKind> = new Set<CommandKind>([
   'ask_milk_today',
   'ask_last_diaper',
   'ask_last_sleep',
+  'ask_medication_reminder',
 ]);
 
 /** Whether `value` is one of the questions (it only reads). */

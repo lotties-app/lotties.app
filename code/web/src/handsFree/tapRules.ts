@@ -38,6 +38,9 @@ export const TAP_TIER_B: Readonly<Record<TierReason, HandsFreeOutcome | null>> =
   always_ask: { code: 'low_confidence' },
   // Never reached: tap and speak reads the list strictly, never by pooling it (wakeIntent.ts is the wake mode's only).
   heard_loosely: { code: 'low_confidence' },
+  // Never reached: tap and speak refuses every medicine word in its parser (voice/commandParser.ts `medication`); the
+  // wake mode's dose command is not one it can give. Refused as a medicine if it ever is (design 51 section 18.7).
+  medication: { code: 'not_understood', reason: 'medication' },
 };
 
 /** What `understand` read in the n-best list that the tier check needs. */

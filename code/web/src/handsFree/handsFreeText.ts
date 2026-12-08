@@ -140,6 +140,26 @@ export function outcomeText(
             lng,
           })
         : t('voiceLab.handsFree.answer.milkToday', { drunk: amount(outcome.drunkMl), lng });
+    case 'medication_logged':
+      return t('voiceLab.handsFree.done.medicationLogged', { time: time(outcome.at), lng });
+    case 'medication_reminder': {
+      // The family's own reminders: due now and the next time, then always the notice (design 51 section 18.7).
+      const notice = t('voiceLab.handsFree.answer.medicationNotice', { lng });
+      if (outcome.due === 0 && outcome.nextAt === null) {
+        return `${t('voiceLab.handsFree.answer.medicationNone', { lng })} ${notice}`;
+      }
+      const due =
+        outcome.due === 0
+          ? t('voiceLab.handsFree.answer.medicationNoneDue', { lng })
+          : t('voiceLab.handsFree.answer.medicationDue', { count: outcome.due, lng });
+      const next =
+        outcome.nextAt === null
+          ? ''
+          : ` ${t('voiceLab.handsFree.answer.medicationNext', { time: time(outcome.nextAt), lng })}`;
+      return `${due}${next} ${notice}`;
+    }
+    case 'reminder_unknown':
+      return `${t('voiceLab.handsFree.nothing.reminder_unknown', { lng })} ${t('voiceLab.handsFree.answer.medicationNotice', { lng })}`;
     case 'out_of_range':
       return t('voiceLab.handsFree.nothing.out_of_range', {
         amount: amount(outcome.amountMl),

@@ -13,6 +13,7 @@ import { PAUSE_KEYS } from '../timers/pauseMath';
 import type { UnitSystem } from '../units/system';
 import { getOwn } from '../util/ownProperty';
 import type { EntryKind, HandsFreeContext, LastWrite } from './handsFreeRules';
+import type { ReminderFacts } from './medicationFacts';
 
 /*
  * The snapshot the native core plans on while the phone is locked (docs/design/51-wake-word.md section 3.3): of the
@@ -24,12 +25,15 @@ import type { EntryKind, HandsFreeContext, LastWrite } from './handsFreeRules';
  * newest past sleep (nap or night: the last-diaper and last-sleep questions); entries of those kinds created in the last 2
  * minutes (the repeat check reads them); the undo slot and the entry it names; the
  * current formula (its id and name go into a bottle); "Time bottle feedings"; the unit system and whether the core
- * consent is current. Never a note or the family's words (`FREE_TEXT_KEYS`: a plan on the slice equals the real one
+ * consent is current. Of the medicines (design 51 section 18.7): the ids of the prescriptions active today and whether
+ * each is dosed per kg, the reminder answer the page computed (due count, next time, until when it holds), and the
+ * doses created in the last 2 minutes or dated after now, as ids only; never a medicine's name, an amount, a unit, a
+ * schedule or an interval (`withoutMedicineDetails`). Never a note or the family's words (`FREE_TEXT_KEYS`: a plan on the slice equals the real one
  * apart from them), another kind of entry, an older entry, another formula or anything about other members. The guard
  * test (planningSlice.test.ts) runs every vector on the full context and on the slice and requires the same plan.
  */
 
-export const PLANNING_SLICE_VERSION = 1;
+export const PLANNING_SLICE_VERSION = 2;
 
 /** The bed-time look-back of the sleep kind (presets/status.ts inferFellAsleepKind). */
 const BEDTIME_WINDOW_MS = 3 * HOUR_MS;
@@ -41,7 +45,13 @@ const NURSING_SIDE_WINDOW_MS = 7 * DAY_MS;
  */
 export const RECENT_CREATED_MS = 2 * 60_000;
 /** The kinds the rules plan on. */
-const RULE_KINDS: ReadonlySet<string> = new Set(['feeding', 'sleep', 'diaper']);
+const RULE_KINDS: ReadonlySet<string> = new Set(['feeding', 'sleep', 'diaper', 'medication']);
+
+/** What the slice keeps of the medicines (design 51 section 18.7): ids, the per-kg flag, the reminder answer. */
+export interface SliceMedication {
+  medicines: { medicationId: string; prescriptionId: string; perKg: boolean }[];
+  reminder: ReminderFacts | null;
+}
 
 export interface PlanningSlice {
   version: typeof PLANNING_SLICE_VERSION;
@@ -56,6 +66,8 @@ export interface PlanningSlice {
   units: UnitSystem;
   /** The person has a current core consent: otherwise nothing is planned (design 38). */
   consentOk: boolean;
+  /** The medicines without their names or doses, and the reminder answer (design 51 section 18.7). */
+  medication: SliceMedication;
 }
 
 /** The members of a slice, in order: nothing else is ever written to the snapshot. */
@@ -71,6 +83,7 @@ export const PLANNING_SLICE_KEYS: readonly (keyof PlanningSlice)[] = [
   'lastStored',
   'units',
   'consentOk',
+  'medication',
 ];
 
 const isRunning = (event: BabyEvent) => event.endedAt === null && event.deletedAt === null;
@@ -81,6 +94,7 @@ function eventsTheRulesRead(context: HandsFreeContext): BabyEvent[] {
   const feedingId = typeForKey(context.types, 'feeding')?.id;
   const sleepId = typeForKey(context.types, 'sleep')?.id;
   const diaperId = typeForKey(context.types, 'diaper')?.id;
+  const medicationId = typeForKey(context.types, 'medication')?.id;
   const isSleepSession = (e: BabyEvent) => {
     const kind = getOwn(e.payload, 'kind');
     return kind === undefined || kind === null || kind === 'nap' || kind === 'night';
@@ -146,8 +160,13 @@ function eventsTheRulesRead(context: HandsFreeContext): BabyEvent[] {
       Date.parse(e.startedAt) > now) ||
     // Created a moment ago (or later, by another phone's clock): a repeat of it asks first (T10).
     (e.deletedAt === null &&
-      (e.typeId === feedingId || e.typeId === sleepId || e.typeId === diaperId) &&
-      Date.parse(e.createdAt) >= now - RECENT_CREATED_MS);
+      (e.typeId === feedingId ||
+        e.typeId === sleepId ||
+        e.typeId === diaperId ||
+        e.typeId === medicationId) &&
+      Date.parse(e.createdAt) >= now - RECENT_CREATED_MS) ||
+    // A dose dated after now: the reminder answer computed now no longer holds once the spoken moment reaches it.
+    (e.deletedAt === null && e.typeId === medicationId && Date.parse(e.startedAt) > now);
   return context.events.filter(keep);
 }
 
@@ -164,6 +183,30 @@ export function withoutFreeText(payload: EventPayload): EventPayload {
   );
 }
 
+/** What a dose entry keeps of each medicine it names: which one and under which prescription (never a name or a dose). */
+const MEDICINE_KEYS: readonly string[] = ['medicationId', 'prescriptionId'];
+
+/**
+ * `payload` with each entry of a dose (`medications`) reduced to its ids: the snapshot never holds a medicine's name, an
+ * amount or a unit, and the fingerprint of a dose (wakeQueue.ts `toldOf`) reads only which medicine and prescription it
+ * is (the phone never says the rest). Any other payload is returned as it is.
+ */
+export function withoutMedicineDetails(payload: EventPayload): EventPayload {
+  const list = getOwn(payload, 'medications');
+  if (!Array.isArray(list)) return payload;
+  const medications = list.map((item: unknown) =>
+    typeof item === 'object' && item !== null && !Array.isArray(item)
+      ? Object.fromEntries(
+          MEDICINE_KEYS.filter((key) => Object.hasOwn(item, key)).map((key) => [
+            key,
+            getOwn(item as Record<string, unknown>, key),
+          ]),
+        )
+      : {},
+  );
+  return { ...payload, medications };
+}
+
 /** The members of an entry the snapshot keeps (exactly these: the reader `planningSliceOf` refuses any other). */
 function entryOf(event: BabyEvent): BabyEvent {
   return {
@@ -172,7 +215,7 @@ function entryOf(event: BabyEvent): BabyEvent {
     typeId: event.typeId,
     startedAt: event.startedAt,
     endedAt: event.endedAt,
-    payload: withoutFreeText(event.payload),
+    payload: withoutMedicineDetails(withoutFreeText(event.payload)),
     notes: null,
     createdBy: event.createdBy,
     createdAt: event.createdAt,
@@ -253,6 +296,14 @@ export function planningSlice(
     lastStored: context.lastStored ? entryOf(context.lastStored) : null,
     units: extras.units,
     consentOk: extras.consentOk,
+    medication: {
+      medicines: (context.medication?.medicines ?? []).map((m) => ({
+        medicationId: m.medicationId,
+        prescriptionId: m.prescriptionId,
+        perKg: m.perKg,
+      })),
+      reminder: context.medication?.reminder ?? null,
+    },
   };
 }
 
@@ -268,6 +319,7 @@ export function contextFromSlice(slice: PlanningSlice, now: Date): HandsFreeCont
     account: slice.account,
     last: slice.last,
     lastStored: slice.lastStored,
+    medication: slice.medication,
   };
 }
 
@@ -288,7 +340,7 @@ const instantOrNull = (value: unknown): value is string | null => value === null
 const numberOrNull = (value: unknown) =>
   value === null || (typeof value === 'number' && Number.isFinite(value));
 const ROLES: readonly BabyRole[] = ['Owner', 'Parent', 'Caregiver', 'Viewer', 'Doctor'];
-const ENTRY_KINDS: readonly EntryKind[] = ['bottle', 'nursing', 'sleep', 'diaper'];
+const ENTRY_KINDS: readonly EntryKind[] = ['bottle', 'nursing', 'sleep', 'diaper', 'medication'];
 
 const EVENT_KEYS = [
   'id',
@@ -458,6 +510,36 @@ function lastWriteOf(value: unknown): LastWrite | null | undefined {
   return { kind, account, babyId, at, eventId, entry: entry as EntryKind, stamp };
 }
 
+const MEDICINE_SLICE_KEYS = ['medicationId', 'prescriptionId', 'perKg'];
+const REMINDER_KEYS = ['at', 'due', 'nextAt', 'until'];
+
+/** The medicines as `planningSlice` keeps them: ids, the per-kg flag, the reminder answer; else null. */
+function sliceMedicationOf(value: unknown): SliceMedication | null {
+  if (!isRecord(value) || !hasOnly(value, ['medicines', 'reminder'])) return null;
+  if (!hasAll(value, ['medicines', 'reminder'])) return null;
+  const { medicines, reminder } = value;
+  if (!Array.isArray(medicines) || medicines.length > 50) return null;
+  const medicinesOk = medicines.every(
+    (m: unknown) =>
+      isRecord(m) &&
+      hasOnly(m, MEDICINE_SLICE_KEYS) &&
+      hasAll(m, MEDICINE_SLICE_KEYS) &&
+      text(m.medicationId) &&
+      text(m.prescriptionId) &&
+      typeof m.perKg === 'boolean',
+  );
+  if (!medicinesOk) return null;
+  if (reminder !== null) {
+    if (!isRecord(reminder) || !hasOnly(reminder, REMINDER_KEYS)) return null;
+    if (!hasAll(reminder, REMINDER_KEYS)) return null;
+    const due = reminder.due;
+    if (!instant(reminder.at) || !instantOrNull(reminder.nextAt)) return null;
+    if (!instantOrNull(reminder.until)) return null;
+    if (typeof due !== 'number' || !Number.isInteger(due) || due < 0 || due > 1000) return null;
+  }
+  return value as unknown as SliceMedication;
+}
+
 /**
  * A planning slice read back from the snapshot file (design 51 section 17.3.4): exactly the members `planningSlice`
  * writes, each of its type (entries, event types and the formula as `planningSlice` keeps them, the undo slot as
@@ -485,5 +567,6 @@ export function planningSliceOf(value: unknown): PlanningSlice | null {
   if (last === undefined) return null;
   const lastStored = value.lastStored === null ? null : eventOf(value.lastStored);
   if (value.lastStored !== null && lastStored === null) return null;
+  if (!sliceMedicationOf(value.medication)) return null;
   return v;
 }

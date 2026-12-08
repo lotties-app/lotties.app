@@ -2,6 +2,7 @@ import {
   canChangeEvent,
   canControlTimer,
   canLog,
+  isDoctor,
   isOwnEvent,
   isRunningControlChange,
 } from '../baby/permissions';
@@ -44,6 +45,7 @@ import type {
 } from '../voice/commandParser';
 import type { SpeechLocale } from '../voice/numberWords';
 import { parseTapAlternatives, type TapReason } from '../voice/tapParser';
+import type { MedicationFacts } from './medicationFacts';
 
 /*
  * The hands-free command layer (docs/design/49b-hands-free-logging.md): what one understood command
@@ -78,8 +80,8 @@ export const LOOKBACK_DAYS = 30;
 const NURSING_SIDE_LOOKBACK_MS = 7 * DAY_MS;
 const MAX_FUTURE_END_MS = 5 * 60_000;
 
-/** The kind of entry an undo removed. */
-export type EntryKind = 'bottle' | 'nursing' | 'sleep' | 'diaper';
+/** The kind of entry an undo removed (`medication`: a dose the wake word mode logged, design 51 section 18.7). */
+export type EntryKind = 'bottle' | 'nursing' | 'sleep' | 'diaper' | 'medication';
 
 /** What hands-free last wrote on this device (kept by lastWrite.ts in the device's storage, per account). */
 export type LastWrite =
@@ -114,6 +116,11 @@ export interface HandsFreeContext {
   last: LastWrite | null;
   /** The entry `last` names as stored now (deleted ones included), else null. */
   lastStored: BabyEvent | null;
+  /**
+   * The baby's medicines and reminders (medicationFacts.ts), read only by the wake word mode's two medicine commands;
+   * absent: none known (they refuse).
+   */
+  medication?: MedicationFacts;
 }
 
 export type HandsFreeOutcome =
@@ -131,6 +138,8 @@ export type HandsFreeOutcome =
   | { code: 'diaper_logged'; at: string; diaper: DiaperKind }
   | { code: 'undone'; entry: EntryKind; at: string }
   | { code: 'timer_paused' | 'timer_resumed'; at: string; timer: PauseTimer }
+  /** A dose of the one medicine with an active prescription, as the app's "given" writes it (the wake mode only). */
+  | { code: 'medication_logged'; at: string }
   // Read
   | {
       code: 'last_feed';
@@ -149,6 +158,13 @@ export type HandsFreeOutcome =
   /** The newest sleep (nap or night): running (`endedAt` null) or finished. */
   | { code: 'last_sleep'; at: string; endedAt: string | null; sleepKind: 'nap' | 'night' }
   | { code: 'no_sleeps' }
+  /**
+   * The family's own reminders (the wake mode only): how many scheduled doses are due now and the next scheduled time
+   * within 12 hours (null: none). Never an amount, a unit, a schedule or an interval, never a name.
+   */
+  | { code: 'medication_reminder'; due: number; nextAt: string | null }
+  /** The reminders cannot be told from what this phone knows now (open the app). */
+  | { code: 'reminder_unknown' }
   // Nothing written: the input
   | { code: 'needs_amount' }
   | { code: 'out_of_range'; amountMl: number }
@@ -186,7 +202,14 @@ export type HandsFreeOutcome =
       count: number;
     }
   | { code: 'pause_unsupported' }
-  | { code: 'pause_changes_entry' };
+  | { code: 'pause_changes_entry' }
+  // Nothing written: a medicine dose (the wake mode only; each says to open the app)
+  /** No medicine has a prescription active today. */
+  | { code: 'no_medicine' }
+  /** Two or more prescriptions are active today: which one is not guessed. */
+  | { code: 'several_medicines' }
+  /** The one prescription is dosed per kg: the app computes it and asks the person, voice never does. */
+  | { code: 'medicine_per_kg' };
 
 export type HandsFreeCode = HandsFreeOutcome['code'];
 
@@ -231,6 +254,7 @@ export const WRITTEN: ReadonlySet<HandsFreeCode> = new Set<HandsFreeCode>([
   'undone',
   'timer_paused',
   'timer_resumed',
+  'medication_logged',
 ]);
 
 const nothing = (outcome: HandsFreeOutcome): HandsFreePlan => ({
@@ -916,6 +940,59 @@ function planPauseResume(
   };
 }
 
+/**
+ * "Dei o remédio" (the wake word mode, design 51 section 18.7, Alexa's `LogMedication` of design 32 section 5.4): a dose of
+ * the one medicine whose prescription is active on the local today, written as the app's "given" writes a fixed dose
+ * (the registered medicine, its prescription and its dose copied, one instant entry). Nothing is computed, checked or
+ * judged (no interval, no "too early"); a per-kg dose, which the app computes and asks about, is never logged; none or
+ * several active prescriptions: nothing is guessed. The wake mode writes it only after a spoken "sim" (wakeRules.ts
+ * `wakeTier`, reason `medication`).
+ */
+function planLogMedication(context: HandsFreeContext): HandsFreePlan {
+  const type = typeForKey(context.types, 'medication');
+  if (!type) return nothing({ code: 'not_available' });
+  const medicines = context.medication?.medicines ?? [];
+  if (medicines.length === 0) return nothing({ code: 'no_medicine' });
+  if (medicines.length > 1) return nothing({ code: 'several_medicines' });
+  const [medicine] = medicines;
+  if (medicine.perKg) return nothing({ code: 'medicine_per_kg' });
+  const given = {
+    medicationId: medicine.medicationId,
+    ...(medicine.name === undefined ? {} : { name: medicine.name }),
+    ...(medicine.dose === undefined
+      ? {}
+      : { dose: { amount: medicine.dose.amount, unit: medicine.dose.unit } }),
+    prescriptionId: medicine.prescriptionId,
+  };
+  const at = context.now.toISOString();
+  return {
+    outcome: { code: 'medication_logged', at },
+    writes: [create(type.id, at, at, { medications: [given] }, 'medication')],
+    remember: 'created',
+  };
+}
+
+/**
+ * "Tem algum remédio para dar" (the wake word mode, Alexa's `ReadMedicationReminder`): the family's own reminders as the
+ * app computes them (medicationFacts.ts), when they hold at `now`: computed at or before it, not past their `until`, and
+ * no dose logged after they were computed (a queued "dei o remédio" changes them). Else nothing is said but that the app
+ * tells it. A Doctor never gets reminders.
+ */
+function planMedicationReminder(context: HandsFreeContext): HandsFreePlan {
+  if (isDoctor(context.baby)) return nothing({ code: 'not_allowed' });
+  const reminder = context.medication?.reminder ?? null;
+  if (!reminder) return nothing({ code: 'reminder_unknown' });
+  const now = context.now.getTime();
+  const at = Date.parse(reminder.at);
+  const until = reminder.until === null ? at + 1 : Date.parse(reminder.until);
+  const medicationTypeId = typeForKey(context.types, 'medication')?.id;
+  const doseSince = context.events.some(
+    (e) => e.deletedAt === null && e.typeId === medicationTypeId && Date.parse(e.startedAt) > at,
+  );
+  if (now < at || now >= until || doseSince) return nothing({ code: 'reminder_unknown' });
+  return nothing({ code: 'medication_reminder', due: reminder.due, nextAt: reminder.nextAt });
+}
+
 /** What `command` does to the log, or why it does nothing. */
 export function planHandsFree(command: HandsFreeCommand, context: HandsFreeContext): HandsFreePlan {
   switch (command.kind) {
@@ -927,6 +1004,8 @@ export function planHandsFree(command: HandsFreeCommand, context: HandsFreeConte
       return planLastDiaper(command, context);
     case 'ask_last_sleep':
       return planLastSleep(context);
+    case 'ask_medication_reminder':
+      return planMedicationReminder(context);
     case 'undo':
       return planUndo(context);
     default:
@@ -949,5 +1028,7 @@ export function planHandsFree(command: HandsFreeCommand, context: HandsFreeConte
     case 'pause':
     case 'resume':
       return planPauseResume(command, context);
+    case 'log_medication':
+      return planLogMedication(context);
   }
 }

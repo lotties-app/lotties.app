@@ -222,7 +222,8 @@
           "bottle": "Removi a última mamadeira anotada por voz.",
           "nursing": "Removi a última mamada anotada por voz.",
           "sleep": "Removi o último sono anotado por voz.",
-          "diaper": "Removi a última fralda anotada por voz."
+          "diaper": "Removi a última fralda anotada por voz.",
+          "medication": "Removi a última dose de remédio anotada por voz."
         },
         "paused": {
           "nursing": "Mamada pausada.",
@@ -235,7 +236,8 @@
           "bottle": "Mamadeira retomada.",
           "sleep": "Sono retomado.",
           "waking": "Despertar noturno retomado."
-        }
+        },
+        "medicationLogged": "Anotei que uma dose do remédio foi dada, como você disse. O aplicativo não confere nem sugere doses."
       },
       "answer": {
         "lastFeedBottle": "A última mamada foi uma mamadeira de {{amount}}, às {{time}}, {{ago}}.",
@@ -282,7 +284,13 @@
           "nap": "A última soneca foi das {{start}} às {{end}}, terminou {{ago}}.",
           "night": "O último sono da noite foi das {{start}} às {{end}}, terminou {{ago}}."
         },
-        "noSleeps": "Nenhum sono anotado nos últimos 30 dias."
+        "noSleeps": "Nenhum sono anotado nos últimos 30 dias.",
+        "medicationDue_one": "Um lembrete de remédio está pendente agora.",
+        "medicationDue_other": "{{count}} lembretes de remédio estão pendentes agora.",
+        "medicationNoneDue": "Nenhum lembrete de remédio está pendente agora.",
+        "medicationNext": "O próximo é às {{time}}.",
+        "medicationNone": "Nenhum lembrete de remédio agora nem nas próximas 12 horas.",
+        "medicationNotice": "São lembretes dos medicamentos que você cadastrou no aplicativo, não recomendações do aplicativo. Confira a receita e, em caso de dúvida, fale com o médico ou o farmacêutico."
       },
       "ask": {
         "bottle": "Diga sim para anotar uma mamadeira de {{amount}}.",
@@ -306,7 +314,8 @@
           "bottle": "Diga sim para remover a última mamadeira anotada por voz.",
           "nursing": "Diga sim para remover a última mamada anotada por voz.",
           "sleep": "Diga sim para remover o último sono anotado por voz.",
-          "diaper": "Diga sim para remover a última fralda anotada por voz."
+          "diaper": "Diga sim para remover a última fralda anotada por voz.",
+          "medication": "Diga sim para remover a última dose de remédio anotada por voz."
         },
         "paused": {
           "nursing": "Diga sim para pausar a mamada.",
@@ -321,7 +330,8 @@
           "waking": "Diga sim para retomar o despertar noturno."
         },
         "temperature": "Diga sim para anotar a temperatura de {{value}} graus.",
-        "duplicate": "{{what}} Diga sim para anotar de novo."
+        "duplicate": "{{what}} Diga sim para anotar de novo.",
+        "medication": "Diga sim para anotar que a dose do remédio foi dada."
       },
       "control": {
         "pause": "Escuta pausada por {{minutes}} minutos.",
@@ -380,7 +390,7 @@
           "invalid_number": "Não anotei: não entendi o número.",
           "diaper_kind": "Não anotei: diga xixi, cocô ou os dois.",
           "no_running": "Não mudei nada: nada assim está em andamento.",
-          "medication": "Remédios não são anotados por voz.",
+          "medication": "Não anotei. Para remédio, diga só: dei o remédio.",
           "delete": "Não apaguei nada: apague anotações no aplicativo.",
           "undo_alone": "Não desfiz nada: diga só desfazer.",
           "pause_alone": "Não mudei nada: diga o que pausar ou retomar.",
@@ -399,14 +409,19 @@
           "small_bottle": "Não anotei: diga a quantidade de novo.",
           "large_bottle": "Não anotei: diga a quantidade de novo.",
           "amounts_disagree": "Não anotei: não tive certeza da quantidade."
-        }
+        },
+        "reminder_unknown": "Não sei dizer os lembretes de remédio daqui agora. Abra o aplicativo.",
+        "no_medicine": "Não anotei: nenhum remédio tem receita ativa hoje.",
+        "several_medicines": "Não anotei: há mais de um remédio ativo. Anote no aplicativo.",
+        "medicine_per_kg": "Não anotei: esta dose depende do peso. Anote no aplicativo."
       },
       "twin": {
         "bottle": "Já existe uma mamadeira anotada agora há pouco.",
         "diaper": "Já existe uma fralda anotada agora há pouco.",
         "nursing": "Já existe uma mamada anotada agora há pouco.",
         "sleep": "Já existe um sono anotado agora há pouco.",
-        "other": "Já existe uma anotação igual de agora há pouco."
+        "other": "Já existe uma anotação igual de agora há pouco.",
+        "medication": "Já existe uma dose de remédio anotada agora há pouco."
       }
     },
     "report": {

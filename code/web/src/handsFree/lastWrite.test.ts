@@ -62,7 +62,7 @@ describe('the undo slot', () => {
     '[]',
     'null',
     '{"kind":"created"}',
-    JSON.stringify({ ...CREATED, entry: 'medication' }),
+    JSON.stringify({ ...CREATED, entry: 'vaccine' }),
     JSON.stringify({ ...CREATED, at: 'yesterday' }),
     JSON.stringify({ ...CREATED, stamp: 42 }),
     JSON.stringify({ ...CREATED, account: '' }),

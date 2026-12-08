@@ -7,6 +7,8 @@ import { loadTimeBottles } from '../presets/timeBottlesStorage';
 import type { UnitSystem } from '../units/system';
 import { LOOKBACK_DAYS, type HandsFreeContext } from './handsFreeRules';
 import { readLastWrite } from './lastWrite';
+import { loadMedicationFacts } from './medicationRead';
+import { SNAPSHOT_REMINDER_HORIZON_MS } from './medicationFacts';
 import { planningSlice } from './planningSlice';
 import {
   WAKE_FILE_VERSION,
@@ -69,27 +71,42 @@ async function readContext(
   input: WakeSnapshotInput,
 ): Promise<HandsFreeContext> {
   const now = new Date(input.nowMs);
-  return db.transaction('r', [db.events, db.eventTypes, db.formulas], async () => {
-    const stored = readLastWrite();
-    // Only this account's slot for this baby, rewritten to the account key; another one is no slot here.
-    const last =
-      stored && stored.account === db.name && stored.babyId === baby.id
-        ? { ...stored, account: input.accountKey }
-        : null;
-    const lastStored =
-      last?.kind === 'created' ? ((await db.events.get(last.eventId)) ?? null) : null;
-    return {
-      baby,
-      types: await eventTypesFor(db, baby.id),
-      events: await readEvents(db, baby.id, now),
-      formulas: await formulasFor(db, baby.id),
-      timeBottles: input.timeBottles ?? loadTimeBottles(),
-      now,
-      account: input.accountKey,
-      last,
-      lastStored,
-    };
-  });
+  return db.transaction(
+    'r',
+    [db.events, db.eventTypes, db.formulas, db.medications, db.prescriptions],
+    async () => {
+      const stored = readLastWrite();
+      // Only this account's slot for this baby, rewritten to the account key; another one is no slot here.
+      const last =
+        stored && stored.account === db.name && stored.babyId === baby.id
+          ? { ...stored, account: input.accountKey }
+          : null;
+      const lastStored =
+        last?.kind === 'created' ? ((await db.events.get(last.eventId)) ?? null) : null;
+      const types = await eventTypesFor(db, baby.id);
+      const events = await readEvents(db, baby.id, now);
+      return {
+        baby,
+        types,
+        events,
+        formulas: await formulasFor(db, baby.id),
+        timeBottles: input.timeBottles ?? loadTimeBottles(),
+        now,
+        account: input.accountKey,
+        last,
+        lastStored,
+        // The reminder answer is checked minute by minute for the next hours: the locked phone answers from it.
+        medication: await loadMedicationFacts(
+          db,
+          baby.id,
+          types,
+          events,
+          now,
+          SNAPSHOT_REMINDER_HORIZON_MS,
+        ),
+      };
+    },
+  );
 }
 
 /** The snapshot file of this account now (design 51 section 17.3.4). */

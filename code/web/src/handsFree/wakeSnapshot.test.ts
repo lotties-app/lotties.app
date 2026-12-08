@@ -185,7 +185,7 @@ describe('the strict readers refuse anything else', () => {
       'a type the rules do not plan on',
       (f: Record<string, unknown>) => {
         const slice = f.slice as { types: Record<string, unknown>[] };
-        return { ...f, slice: { ...slice, types: [{ ...slice.types[0], key: 'medication' }] } };
+        return { ...f, slice: { ...slice, types: [{ ...slice.types[0], key: 'tummy_time' }] } };
       },
     ],
     [

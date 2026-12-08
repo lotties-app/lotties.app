@@ -19,12 +19,16 @@ import {
   contextFromSlice,
   FREE_TEXT_KEYS,
   planningSliceOf,
+  withoutMedicineDetails,
   type PlanningSlice,
 } from './planningSlice';
 import {
+  dosedMedicines,
   EARLIEST_SPOKEN_AT,
+  isMedicationDose,
   planOnSlice,
   TIER_REASONS,
+  TWIN_WINDOW_MS,
   wakeTier,
   type TierReason,
   type WakePlan,
@@ -116,9 +120,10 @@ export function queuedCommandOf(value: unknown): HandsFreeCommand | null {
     case 'sleep_start':
     case 'sleep_end':
     case 'undo':
+    case 'log_medication':
       return hasOnly(value, ['kind']) ? { kind } : null;
     default:
-      // The two questions are answered at speak time and never queued.
+      // The questions are answered at speak time and never queued.
       return null;
   }
 }
@@ -188,6 +193,12 @@ const OUTCOME_CODES = {
   several_timers: true,
   pause_unsupported: true,
   pause_changes_entry: true,
+  medication_logged: true,
+  medication_reminder: true,
+  reminder_unknown: true,
+  no_medicine: true,
+  several_medicines: true,
+  medicine_per_kg: true,
 } satisfies Record<HandsFreeCode, true>;
 
 /** A "sim" comes within this after the command (the question, `confirm.listenMs`, and the answer): later is a bad file. */
@@ -282,7 +293,9 @@ function canonical(value: unknown): string {
  * phone's value there (a place, a note's kind it never reads) never blocks the command, and the write keeps it.
  */
 function writeDone(write: WakePlan['writes'][number], events: readonly BabyEvent[]): unknown {
-  if (write.op === 'create' || write.op === 'delete') return write;
+  // A dose: which medicine and prescription only (the phone never says a name or an amount, and never has them).
+  if (write.op === 'create') return { ...write, payload: withoutMedicineDetails(write.payload) };
+  if (write.op === 'delete') return write;
   const stored = events.find((event) => event.id === write.id)?.payload ?? {};
   const changed: Record<string, unknown> = {};
   for (const key of new Set([...Object.keys(stored), ...Object.keys(write.payload)])) {
@@ -365,6 +378,32 @@ export function planTarget(plan: Pick<WakePlan, 'writes'>): string | null {
 export type DrainCheck = 'written' | 'changed' | 'needs_confirmation' | 'duplicate';
 
 /**
+ * A dose of the same medicine logged since the entry was spoken (design 51 section 18.7): created after the spoken moment
+ * less the repeat window, or dated at or after it, by anyone (the app, Alexa, another phone), and not the entry itself.
+ * The person said "sim" to a dose that was not there yet, so the drain never writes a second one.
+ */
+function doseLoggedSince(
+  entry: WakeQueueEntry,
+  plan: WakePlan,
+  context: Pick<HandsFreeContext, 'events'>,
+): boolean {
+  const medicines = plan.writes.flatMap((write) =>
+    write.op === 'create' && isMedicationDose(write) ? dosedMedicines(write.payload) : [],
+  );
+  if (medicines.length === 0) return false;
+  const from = entry.spokenAt - TWIN_WINDOW_MS.medication;
+  return context.events.some(
+    (event) =>
+      event.id !== entry.id &&
+      event.deletedAt === null &&
+      (Date.parse(event.createdAt) > entry.spokenAt ||
+        Date.parse(event.startedAt) >= entry.spokenAt ||
+        (Date.parse(event.createdAt) >= from && !entry.asked.includes('duplicate'))) &&
+      dosedMedicines(event.payload).some((id) => medicines.includes(id)),
+  );
+}
+
+/**
  * Whether the drain writes `entry` when its command, planned again at its spoken moment, gives `plan` on `context` (the
  * one pure predicate of design 51 D5, shared by the runner's drain and `projectQueue`, so the core projects exactly
  * what the drain will write on the same data). `changed`: the plan writes nothing, gives another outcome code than the
@@ -384,6 +423,7 @@ export function drainCheck(
   if (planTarget(plan) !== entry.target || toldOf(plan, context.events) !== entry.told) {
     return 'changed';
   }
+  if (doseLoggedSince(entry, plan, context)) return 'duplicate';
   const tier = wakeTier(plan, context, { noisy: false, amountsAgree: true, checkTwins: true });
   if (
     tier.tier === 'B' &&

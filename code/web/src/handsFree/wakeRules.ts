@@ -126,7 +126,12 @@ export type TierReason =
    * Read by pooling the evidence of the whole n-best list (wakeIntent.ts, design 51 section 18), not by the strict
    * rule: every write it reads asks, whatever the policy.
    */
-  | 'heard_loosely';
+  | 'heard_loosely'
+  /**
+   * A medicine dose (design 51 section 18.7): always asked, even on an exact match and whatever the policy says, so a
+   * dose is never written without a spoken "sim"; at night (no question can be asked) it is never written.
+   */
+  | 'medication';
 
 /** Every tier reason, in the order `wakeTier` lists them (readers of stored reasons check against it). */
 export const TIER_REASONS: readonly TierReason[] = [
@@ -140,6 +145,7 @@ export const TIER_REASONS: readonly TierReason[] = [
   'duplicate',
   'always_ask',
   'heard_loosely',
+  'medication',
 ];
 
 /**
@@ -198,6 +204,7 @@ export function wakeTier(
       }
       if (!signals.amountsAgree) reasons.add('amounts_disagree');
     }
+    if (write.op === 'create' && isMedicationDose(write)) reasons.add('medication');
   }
   if (signals.noisy) reasons.add('noisy');
   if (signals.statement) reasons.add('may_be_question');
@@ -213,8 +220,24 @@ export const TWIN_WINDOW_MS: Readonly<Record<EntryKind | 'other', number>> = {
   diaper: 2 * 60_000,
   nursing: 2 * 60_000,
   sleep: 2 * 60_000,
+  medication: 2 * 60_000,
   other: 2 * 60_000,
 };
+
+/** The medicines a dose entry names (`medications[].medicationId`), else an empty list. */
+export function dosedMedicines(payload: BabyEvent['payload']): string[] {
+  const list = getOwn(payload, 'medications');
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((item: unknown) => {
+    if (typeof item !== 'object' || item === null) return [];
+    const id = getOwn(item as Record<string, unknown>, 'medicationId');
+    return typeof id === 'string' ? [id] : [];
+  });
+}
+
+/** A create that logs a medicine dose (the wake mode's `log_medication`, planned by handsFreeRules.ts). */
+export const isMedicationDose = (write: Extract<WakePlan['writes'][number], { op: 'create' }>) =>
+  write.undoable === 'medication' || dosedMedicines(write.payload).length > 0;
 
 /** The values of a payload that describe the entry (the origin marks of assistants and hands-free left out). */
 function entryValues(payload: BabyEvent['payload']): Record<string, unknown> {
@@ -249,9 +272,14 @@ export function recentTwin(
     const at = Date.parse(write.startedAt);
     const near = (iso: string) => Math.abs(Date.parse(iso) - at) <= windowMs;
     const values = entryValues(write.payload);
+    const medicines = dosedMedicines(write.payload);
     const twin = context.events.find((event) => {
       if (event.deletedAt !== null || event.typeId !== write.typeId) return false;
       if (!near(event.startedAt) || !near(event.createdAt)) return false;
+      // A dose: any dose of the same medicine is a repeat, whatever else it holds (the snapshot keeps only the ids).
+      if (medicines.length > 0) {
+        return dosedMedicines(event.payload).some((id) => medicines.includes(id));
+      }
       const stored = entryValues(event.payload);
       return containedIn(values, stored) || containedIn(stored, values);
     });
