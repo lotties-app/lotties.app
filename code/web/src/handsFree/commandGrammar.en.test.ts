@@ -10,6 +10,7 @@ import {
   UNK,
 } from './commandGrammar';
 import { WAKE_CONFIGS, WAKE_MODELS, wakeGrammarWords } from './wakeConfig';
+import { WAKE_MEDICATION_GRAMMAR } from './wakeMedication';
 import { parseWakeCommand } from './wakeParser';
 
 /*
@@ -57,7 +58,11 @@ describe('commandGrammar.en.json', () => {
 
 describe('every English phrase is a command the parser understands (the grammar never drifts from the lexicon)', () => {
   const wakePhrases = new Set(EN.wake.phrases);
-  const phrases = commandGrammarPhrases(EN).filter((p) => p !== UNK && !wakePhrases.has(p));
+  // The medicine sentences are read by the n-best reading only (design 51 section 18.7, commandGrammar.test.ts).
+  const medicine = new Set(WAKE_MEDICATION_GRAMMAR.en);
+  const phrases = commandGrammarPhrases(EN).filter(
+    (p) => p !== UNK && !wakePhrases.has(p) && !medicine.has(p),
+  );
   it.each(phrases.map((p) => [p]))('"%s"', (phrase) => {
     const result = parseWakeCommand(phrase, {
       locale: 'en',

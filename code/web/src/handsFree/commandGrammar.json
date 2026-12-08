@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "model": "vosk-model-small-pt-0.3",
   "language": "pt-BR",
   "phrases": [
@@ -1689,6 +1689,9 @@
     "para anotar que ela dormiu",
     "para registrar fralda de cocô",
     "pra marcar fralda de xixi",
+    "dei o remédio",
+    "tem algum remédio para dar",
+    "tem remédio para dar",
     "[unk]"
   ]
 }

@@ -12,6 +12,7 @@ import {
 import { isReadOnlyCommand } from '../voice/commandParser';
 import { allContexts } from '../test/handsFreeContexts';
 import { WAKE_CONFIG, WAKE_CONFIGS, wakeGrammarWords } from './wakeConfig';
+import { WAKE_MEDICATION_GRAMMAR } from './wakeMedication';
 import { parseWakeAlternatives, parseWakeCommand } from './wakeParser';
 import { planWake, understandWake, wakeTier } from './wakeRules';
 
@@ -60,7 +61,11 @@ describe('commandGrammar.json', () => {
 
 describe('every phrase is a command the parser understands (the grammar never drifts from the lexicon)', () => {
   const wakePhrases = new Set(WAKE_CONFIG.wake.phrases);
-  const phrases = commandGrammarPhrases().filter((p) => p !== UNK && !wakePhrases.has(p));
+  // The medicine sentences are read by the n-best reading only (design 51 section 18.7): checked below.
+  const medicine = new Set(WAKE_MEDICATION_GRAMMAR['pt-BR']);
+  const phrases = commandGrammarPhrases().filter(
+    (p) => p !== UNK && !wakePhrases.has(p) && !medicine.has(p),
+  );
   it.each(phrases.map((p) => [p]))('"%s"', (phrase) => {
     const result = parseWakeCommand(phrase, {
       locale: 'pt-BR',
@@ -103,7 +108,7 @@ describe('design 51 section 18: the question phrases add no word to either gramm
     '%s: every word was in the previous version, and every new phrase is a question that only reads',
     (language) => {
       const grammar = commandGrammar(language);
-      expect(grammar.version).toBe(BEFORE[language] + 1);
+      expect(grammar.version).toBeGreaterThan(BEFORE[language]);
       const questions =
         language === 'pt-BR'
           ? [
@@ -120,13 +125,66 @@ describe('design 51 section 18: the question phrases add no word to either gramm
               'when was the last nap',
               'when was the last sleep',
             ];
-      const others = grammar.phrases.filter((phrase) => !questions.includes(phrase));
+      const later: readonly string[] = WAKE_MEDICATION_GRAMMAR[language];
+      const others = grammar.phrases.filter(
+        (phrase) => !questions.includes(phrase) && !later.includes(phrase),
+      );
       const known = new Set(others.flatMap((phrase) => phrase.split(' ')));
       for (const phrase of questions) {
         expect(grammar.phrases).toContain(phrase);
-        for (const word of phrase.split(' ')) expect(known.has(word), `${phrase}: ${word}`).toBe(true);
-        const result = parseWakeAlternatives([phrase], { locale: language, units: 'metric' }).result;
-        expect(result.outcome === 'command' && isReadOnlyCommand(result.command), phrase).toBe(true);
+        for (const word of phrase.split(' '))
+          expect(known.has(word), `${phrase}: ${word}`).toBe(true);
+        const result = parseWakeAlternatives([phrase], {
+          locale: language,
+          units: 'metric',
+        }).result;
+        expect(result.outcome === 'command' && isReadOnlyCommand(result.command), phrase).toBe(
+          true,
+        );
+      }
+    },
+  );
+});
+
+describe('design 51 section 18.7: the medicine sentences', () => {
+  const VERSIONS = { 'pt-BR': 5, en: 4 } as const;
+  /** The words the medicine sentences add: the CI vocabulary check is their only proof (no model here). */
+  const NEW_WORDS = {
+    'pt-BR': ['algum', 'dar', 'dei', 'remédio', 'tem'],
+    en: ['any', 'due', 'gave', 'is', 'medicine'],
+  } as const;
+  const FILES = { 'pt-BR': 'commandGrammar.json', en: 'commandGrammar.en.json' } as const;
+
+  it.each(Object.keys(VERSIONS) as (keyof typeof VERSIONS)[])(
+    '%s: in the committed file, with only the listed new words, each read as its medicine command',
+    (language) => {
+      const grammar = commandGrammar(language);
+      expect(grammar.version).toBe(VERSIONS[language]);
+      const committed = JSON.parse(
+        readFileSync(path.resolve(__dirname, FILES[language]), 'utf8'),
+      ) as { version: number; phrases: string[] };
+      expect(committed.version).toBe(VERSIONS[language]);
+      const medicine: readonly string[] = WAKE_MEDICATION_GRAMMAR[language];
+      const before = new Set(
+        grammar.phrases.filter((p) => !medicine.includes(p)).flatMap((p) => p.split(' ')),
+      );
+      const added = [...new Set(medicine.flatMap((p) => p.split(' ')))]
+        .filter((word) => !before.has(word))
+        .sort();
+      expect(added).toEqual([...NEW_WORDS[language]].sort());
+      for (const phrase of medicine) {
+        expect(committed.phrases).toContain(phrase);
+        const result = parseWakeAlternatives([phrase], { locale: language, units: 'metric' });
+        expect(result.result, phrase).toEqual({
+          outcome: 'command',
+          command: {
+            kind:
+              phrase.startsWith('dei') || phrase.startsWith('gave')
+                ? 'log_medication'
+                : 'ask_medication_reminder',
+          },
+        });
+        expect(result.loose).toBe(false);
       }
     },
   );

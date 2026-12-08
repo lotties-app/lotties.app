@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "model": "vosk-model-small-en-us-0.15",
   "language": "en",
   "phrases": [
@@ -1732,6 +1732,8 @@
     "to note that she fell asleep",
     "to log a dirty diaper",
     "to record a wet diaper",
+    "gave the medicine",
+    "is any medicine due",
     "[unk]"
   ]
 }

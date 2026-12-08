@@ -9,6 +9,7 @@ import {
   type WakeConfig,
   type WakeLanguage,
 } from './wakeConfig';
+import { WAKE_MEDICATION_GRAMMAR } from './wakeMedication';
 
 /*
  * The stage 2 grammar of the Vosk fallback (docs/design/51-wake-word.md sections 2.4, 2.5, 5 and 16): the phrases the
@@ -33,13 +34,16 @@ import {
  * up". Each is worded as a statement, so it always asks first (tier B `may_be_question`), whatever the policy.
  * Design 51 section 18: pt-BR version 4 and English version 3 add the last-diaper and last-sleep questions, built only
  * from words the previous versions had (a test pins it), so no new word can be missing from a model.
+ * Design 51 section 18.7: pt-BR version 5 and English version 4 add the two medicine sentences of wakeMedication.ts
+ * (`WAKE_MEDICATION_GRAMMAR`). They bring new words (a test lists them); native refuses to listen in that language if
+ * one is missing from its model, and the CI vocabulary check reads the committed files.
  */
 
 /** The pt-BR grammar's version. */
-export const COMMAND_GRAMMAR_VERSION = 4;
+export const COMMAND_GRAMMAR_VERSION = 5;
 export const COMMAND_GRAMMAR_VERSIONS: Readonly<Record<WakeLanguage, number>> = {
   'pt-BR': COMMAND_GRAMMAR_VERSION,
-  en: 3,
+  en: 4,
 };
 export const COMMAND_GRAMMAR_MAX_PHRASES = 20_000;
 export const UNK = '[unk]';
@@ -372,6 +376,7 @@ const COMMANDS: Readonly<Record<WakeLanguage, () => string[]>> = {
     ...SESSION,
     ...REQUESTS,
     ...AFTER_ASK,
+    ...WAKE_MEDICATION_GRAMMAR['pt-BR'],
   ],
   en: () => [
     ...enBottlePhrases(),
@@ -384,6 +389,7 @@ const COMMANDS: Readonly<Record<WakeLanguage, () => string[]>> = {
     ...EN_SESSION,
     ...EN_REQUESTS,
     ...EN_AFTER_ASK,
+    ...WAKE_MEDICATION_GRAMMAR.en,
   ],
 };
 
