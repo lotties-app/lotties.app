@@ -1,0 +1,275 @@
+{
+  "voicePhrasesAdmin": {
+    "title": "Frases de voz",
+    "retry": "Tentar de novo",
+    "intro": "Frases extras que a palavra de ativação e o toque para falar entendem, além dos comandos do app. Cada uma dá um comando que já existe, com valores fixos; remédios, desfazer e apagar ficam de fora.",
+    "offline": {
+      "title": "Precisa de conexão",
+      "text": "As frases de voz são lidas do servidor e nada delas fica guardado neste aparelho. Conecte-se à internet para abri-las."
+    },
+    "access": {
+      "checking": "Verificando seu acesso às frases de voz",
+      "failed": "Não foi possível acessar as frases de voz. Verifique a conexão e tente de novo.",
+      "none": "As frases de voz não estão disponíveis para a sua conta."
+    },
+    "tabs": {
+      "label": "Seções das frases de voz",
+      "phrases": "Frases",
+      "try": "Testar",
+      "publish": "Publicar",
+      "history": "Histórico"
+    },
+    "languages": {
+      "label": "Idioma",
+      "pt-BR": "Português (Brasil)",
+      "en": "Inglês"
+    },
+    "states": {
+      "new": "Nova",
+      "changed": "Alterada",
+      "published": "Publicada",
+      "trusted": "Confiável",
+      "asksFirst": "Pede “sim” antes"
+    },
+    "intents": {
+      "bottle": "Mamadeira",
+      "nursing_start": "Começar a mamar no peito",
+      "nursing_stop": "Parar de mamar no peito",
+      "sleep_start": "Dormiu",
+      "sleep_end": "Acordou",
+      "diaper": "Fralda",
+      "pause": "Pausar",
+      "resume": "Retomar",
+      "ask_milk_today": "Pergunta: leite hoje",
+      "ask_last_feed": "Pergunta: última mamada",
+      "ask_last_sleep": "Pergunta: último sono",
+      "ask_last_diaper": "Pergunta: última fralda"
+    },
+    "slots": {
+      "content": {
+        "label": "Conteúdo",
+        "none": "Não dito",
+        "formula": "Fórmula",
+        "breast_milk": "Leite materno"
+      },
+      "side": {
+        "label": "Lado",
+        "none": "Não dito",
+        "left": "Esquerdo",
+        "right": "Direito"
+      },
+      "diaper": {
+        "label": "Fralda",
+        "none": "Qualquer",
+        "wet": "Xixi",
+        "dirty": "Cocô",
+        "both": "Xixi e cocô"
+      },
+      "target": {
+        "label": "O quê",
+        "none": "O que estiver rodando",
+        "nursing": "Mamada no peito",
+        "bottle": "Mamadeira",
+        "sleep": "Sono"
+      }
+    },
+    "list": {
+      "title": "Rascunho",
+      "count_one": "{{count}} frase",
+      "count_other": "{{count}} frases",
+      "empty": "Ainda não há frases neste idioma.",
+      "add": "Adicionar uma frase",
+      "edit": "Editar “{{phrase}}”",
+      "remove": "Remover “{{phrase}}”",
+      "removed": "“{{phrase}}” removida",
+      "removedTitle": "Saem na próxima publicação",
+      "loadFailed": "Não foi possível carregar o rascunho.",
+      "dropped": "Os celulares desta versão do app a descartariam: {{problem}}",
+      "unknownWords": "Fora do modelo de fala: {{words}}"
+    },
+    "form": {
+      "titleAdd": "Adicionar uma frase",
+      "titleEdit": "Editar uma frase",
+      "phrase": "Frase",
+      "phraseHelp": "Em minúsculas, só palavras, como o reconhecimento de fala escreve (com acentos em português). Para uma mamadeira, escreva {amount} onde vai o número.",
+      "intent": "Comando",
+      "trusted": "Confiável",
+      "trustedHelp": "Uma frase confiável que registra não pede mais “sim” antes. Uma frase no passado também pode ser uma pergunta: só confie nela depois de testá-la num celular.",
+      "trustedDisabled": "Só uma frase publicada pode ser confiável: publique-a primeiro.",
+      "variants": "Variações",
+      "variantsHelp": "Opcional: mais uma frase por linha, cada uma adicionada com o mesmo comando.",
+      "privacy": "As frases são públicas: o celular de toda família as recebe e todo usuário as vê em Comandos de voz. Nunca escreva um nome, um lugar, um remédio ou um detalhe de saúde.",
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "cancel": "Cancelar",
+      "added": "“{{phrase}}” adicionada",
+      "saved": "“{{phrase}}” salva",
+      "variantFailed": "“{{phrase}}” não foi adicionada: {{error}}",
+      "required": "Escreva a frase."
+    },
+    "problems": {
+      "unknown": "recusada ({{code}})",
+      "entry_shape": "a entrada está incompleta",
+      "language": "um idioma em que o Lotties não escuta",
+      "intent": "um comando que as frases não podem dar",
+      "slots": "valores que o comando não aceita",
+      "phrase_form": "só letras minúsculas do idioma e espaços simples",
+      "phrase_length": "longa demais (no máximo 8 palavras e 60 caracteres)",
+      "amount_slot": "{amount} só uma vez, só para mamadeira, e a mamadeira precisa dele",
+      "locked_medicine": "contém uma palavra de remédio ou de dose",
+      "locked_negation": "contém uma negação",
+      "locked_delete": "contém uma palavra de apagar",
+      "locked_undo": "contém uma palavra de desfazer",
+      "locked_wake": "contém a palavra de ativação ou um verbo de pedido",
+      "locked_confirm": "contém uma palavra de sim ou não",
+      "locked_session": "contém uma palavra de controle da escuta",
+      "locked_report": "contém uma palavra de outro dia ou de relatório",
+      "locked_time": "contém uma palavra de tempo",
+      "locked_number": "contém um número fora de {amount}",
+      "locked_unit": "contém uma unidade fora da posição logo após {amount}",
+      "locked_question": "contém uma palavra de pergunta, e o comando registra",
+      "duplicate_id": "a mesma entrada duas vezes",
+      "duplicate": "repete outra frase da lista",
+      "corpus": "é uma frase da lista de teste (TV, conversa, relatos) que o app deve ignorar",
+      "never_matches": "nunca corresponde ao que o reconhecimento de fala escreve",
+      "not_teachable": "o app já recusa de propósito",
+      "changes_command": "o app já entende como outro comando",
+      "limit_entries": "frases demais neste idioma (no máximo 200)",
+      "limit_amount": "frases com {amount} demais neste idioma (no máximo 4)",
+      "limit_grammar": "a gramática de fala ficaria grande demais",
+      "limit_document": "a lista publicada ficaria grande demais",
+      "not_published": "só uma frase publicada pode ser confiável",
+      "detail": "Detalhe: {{detail}}",
+      "conflictsWith": "Repete “{{phrase}}”"
+    },
+    "check": {
+      "title": "Verificação neste navegador",
+      "running": "Verificando o rascunho…",
+      "ok": "Todas as frases passam nas verificações desta versão do app.",
+      "failing_one": "{{count}} frase seria descartada pelos celulares.",
+      "failing_other": "{{count}} frases seriam descartadas pelos celulares.",
+      "unknown_one": "{{count}} frase tem palavras que o modelo de fala não conhece: talvez nunca seja ouvida.",
+      "unknown_other": "{{count}} frases têm palavras que o modelo de fala não conhece: talvez nunca sejam ouvidas.",
+      "vocabularyUnchecked": "Vocabulário não verificado para {{languages}}: a lista de palavras do modelo de fala não está neste site.",
+      "vocabularyLoading": "Lendo a lista de palavras do modelo de fala…",
+      "buildNote": "Isto é o que esta versão do app faz. Celulares em outras versões verificam cada frase de novo com o próprio leitor."
+    },
+    "try": {
+      "title": "Testar esta frase",
+      "sentence": "Frase",
+      "sentenceHelp": "Nunca é enviada, guardada nem registrada.",
+      "mode": "Modo",
+      "modes": {
+        "wake": "Depois da palavra de ativação",
+        "tap": "Toque para falar"
+      },
+      "units": "Unidades",
+      "unitOptions": {
+        "metric": "Métrico",
+        "us": "EUA"
+      },
+      "run": "Testar",
+      "note": "Lida com as frases do rascunho, sem bebê e com o registro vazio: não mostra o que um registro real mudaria, como parar um cronômetro que outra pessoa iniciou ou uma repetição.",
+      "result": "Resultado",
+      "answers": "Responde à pergunta: {{command}}",
+      "writes": "Registra na hora: {{command}}",
+      "writesWake": "Registra: {{command}}. Com “Perguntar antes de registrar” ligado (o padrão), pede “sim” antes.",
+      "asks": "Pede “sim” antes e então registra: {{command}}",
+      "session": "Controle da escuta: {{control}}",
+      "refuses": "Não faz nada: {{reason}}",
+      "reasonsTitle": "Por que pergunta",
+      "builtIn": "Lida pelo leitor do app.",
+      "byPhrase": "Lida pela frase do rascunho “{{phrase}}”.",
+      "controls": {
+        "stop": "parar de ouvir",
+        "pause": "pausar a escuta"
+      },
+      "outcomes": {
+        "needs_amount": "sem quantidade",
+        "out_of_range": "uma quantidade fora do limite ({{amount}})",
+        "ambiguous": "pode querer dizer mais de uma coisa",
+        "low_confidence": "não está claro o que foi ouvido"
+      },
+      "tierReasons": {
+        "undo": "apaga",
+        "others_entry": "muda um registro que outra pessoa fez",
+        "large_bottle": "uma mamadeira grande",
+        "small_bottle": "uma mamadeira pequena",
+        "amounts_disagree": "as quantidades ouvidas não batem",
+        "noisy": "ambiente barulhento",
+        "may_be_question": "pode ser uma pergunta",
+        "duplicate": "um registro igual acabou de ser feito",
+        "always_ask": "“Perguntar antes de registrar” está ligado",
+        "heard_loosely": "ouvido de forma aproximada",
+        "medication": "uma dose de remédio",
+        "added_phrase": "uma frase adicionada há pouco, ainda não confiável"
+      }
+    },
+    "publish": {
+      "title": "Publicar",
+      "currentVersion": "Versão atual: {{version}}",
+      "summary": "Mudanças: {{added}} novas, {{changed}} alteradas, {{removed}} removidas.",
+      "noChanges": "O rascunho é igual à versão atual.",
+      "audience": "As frases publicadas chegam ao celular de toda família na próxima atualização (em até uma hora, se estiver online) e aparecem na página Comandos de voz de todo usuário.",
+      "server": "Verificação do servidor",
+      "runServer": "Verificar no servidor",
+      "serverRunning": "Verificando…",
+      "serverOk": "As verificações do servidor passam ({{bytes}} bytes).",
+      "serverProblems_one": "O servidor encontrou {{count}} problema.",
+      "serverProblems_other": "O servidor encontrou {{count}} problemas.",
+      "serverStale": "O rascunho mudou desde a verificação do servidor: verifique de novo.",
+      "publish": "Publicar",
+      "publishing": "Publicando…",
+      "published": "Versão {{version}} publicada.",
+      "blocked": "Publicar fica desligado até os problemas acima serem corrigidos.",
+      "needsServer": "Verifique no servidor antes de publicar.",
+      "reset": "Descartar o rascunho",
+      "resetTitle": "Descartar o rascunho?",
+      "resetText": "Toda mudança ainda não publicada é descartada e o rascunho volta à versão {{version}}.",
+      "resetDone": "O rascunho voltou à versão {{version}}."
+    },
+    "history": {
+      "title": "Versões",
+      "empty": "Nada publicado ainda: os celulares usam só os comandos do app.",
+      "version": "Versão {{version}}",
+      "current": "Atual",
+      "entries_one": "{{count}} frase",
+      "entries_other": "{{count}} frases",
+      "publishedBy": "{{when}}, {{who}}",
+      "deletedAccount": "uma conta excluída",
+      "republishedFrom": "republicada da versão {{version}}",
+      "republish": "Republicar",
+      "republishLabel": "Republicar a versão {{version}}",
+      "republishTitle": "Republicar a versão {{version}}?",
+      "republishText": "As frases dela, verificadas de novo pelas verificações atuais do servidor, viram a próxima versão e chegam a todo celular na próxima atualização. O rascunho continua como está.",
+      "turnOff": "Desligar todas as frases",
+      "turnOffTitle": "Desligar todas as frases?",
+      "turnOffText": "Uma versão vazia é publicada: os celulares voltam aos comandos do app na próxima atualização. O rascunho continua como está: descarte-o para igualar ou publique-o depois.",
+      "done": "Versão {{version}} publicada.",
+      "audit": "Mudanças",
+      "auditEmpty": "Nenhuma mudança ainda.",
+      "loadMore": "Mostrar mudanças mais antigas",
+      "loadFailed": "Não foi possível carregar o histórico.",
+      "actions": {
+        "add": "Adicionou uma frase",
+        "edit": "Editou uma frase",
+        "remove": "Removeu uma frase",
+        "trust": "Marcou uma frase como confiável",
+        "untrust": "Deixou de confiar numa frase",
+        "publish": "Publicou a versão {{version}}",
+        "republish": "Republicou como versão {{version}}",
+        "reset_draft": "Descartou o rascunho"
+      }
+    },
+    "errors": {
+      "voice_phrase_invalid": "Recusada: {{problem}}.",
+      "voice_phrase_entry_version_mismatch": "Alguém mudou esta frase nesse meio-tempo. A lista foi recarregada: confira e tente de novo.",
+      "voice_phrase_draft_changed": "O rascunho mudou desde a verificação. Ele foi recarregado: verifique de novo e publique.",
+      "voice_phrase_check_failed": "As verificações do servidor falharam: os problemas estão listados abaixo.",
+      "voice_phrase_entry_not_found": "Esta frase não está mais no rascunho. A lista foi recarregada.",
+      "voice_phrase_version_not_found": "Esta versão não existe mais.",
+      "concurrent_modification": "Outra pessoa estava mudando as frases no mesmo momento. Tente de novo.",
+      "validation_failed": "Falta algo na frase ou ela está longa demais."
+    }
+  }
+}
