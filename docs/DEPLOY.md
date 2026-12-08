@@ -492,7 +492,7 @@ take the `pg_dump` backup first and apply it as in "Applying migrations". No sec
 
 | Config key (env) | Default | Purpose |
 |----------|---------|---------|
-| `VoicePhrases__Enabled` | `false` | `true` serves the published version and opens the admin routes. Off, `GET /voice-phrases` answers the empty version 0 (no phrase reaches a phone) and every admin route is 404. The home lab kit does not set it: add it under `env:` in `deploy/homelab/values/api.yaml` |
+| `VoicePhrases__Enabled` | `false` | `true` serves the published version and opens the admin routes. Off, `GET /voice-phrases` answers the empty version 0 (no phrase reaches a phone) and every admin route is 404. The home lab kit turns it on under `env:` in `deploy/homelab/values/api.yaml` |
 
 The rules the server checks phrases against (`code/api/data/voice-phrase-rules.json`, generated from the web sources) are
 embedded in the API and checked at startup: a broken file stops the API.

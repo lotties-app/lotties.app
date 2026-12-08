@@ -28,6 +28,9 @@ env:
   # Not secrets. Off by default in the app: remove these two lines to switch the board off again.
   Board__Enabled: "true"
   Board__Mcp__Enabled: "true"
+  # Admin-edited voice phrases (docs/DEPLOY.md "Voice phrases"). Not a secret. Needs migration AddVoicePhrases and the
+  # realm role lotties-voice-admin for the admin screen; nothing reaches a phone before a version is published.
+  VoicePhrases__Enabled: "true"
   # Try-it demo tuning (not secrets; the key is in secretEnv). Defaults shown; uncomment to change.
   # Demo__LifetimeDays: "3"
   # Demo__MaxLiveAccounts: "200"
