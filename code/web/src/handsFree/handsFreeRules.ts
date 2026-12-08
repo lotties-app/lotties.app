@@ -209,7 +209,12 @@ export type HandsFreeOutcome =
   /** Two or more prescriptions are active today: which one is not guessed. */
   | { code: 'several_medicines' }
   /** The one prescription is dosed per kg: the app computes it and asks the person, voice never does. */
-  | { code: 'medicine_per_kg' };
+  | { code: 'medicine_per_kg' }
+  /**
+   * Which medicines are active cannot be told from what this phone knows at that moment (the snapshot's medicines were
+   * read on another local day, design 51 section 18.7): open the app.
+   */
+  | { code: 'medicines_unknown' };
 
 export type HandsFreeCode = HandsFreeOutcome['code'];
 
@@ -951,7 +956,12 @@ function planPauseResume(
 function planLogMedication(context: HandsFreeContext): HandsFreePlan {
   const type = typeForKey(context.types, 'medication');
   if (!type) return nothing({ code: 'not_available' });
+  // Which prescriptions are active depends on the local day: facts of another day never plan a dose.
   const medicines = context.medication?.medicines ?? [];
+  const valid = context.medication?.medicinesValid ?? null;
+  const now = context.now.getTime();
+  const known = valid !== null && now >= Date.parse(valid.from) && now < Date.parse(valid.until);
+  if (medicines.length > 0 && !known) return nothing({ code: 'medicines_unknown' });
   if (medicines.length === 0) return nothing({ code: 'no_medicine' });
   if (medicines.length > 1) return nothing({ code: 'several_medicines' });
   const [medicine] = medicines;

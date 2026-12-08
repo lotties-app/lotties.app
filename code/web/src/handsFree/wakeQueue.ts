@@ -69,6 +69,12 @@ export interface WakeQueueEntry {
    * Never words: 64 hex digits.
    */
   told: string;
+  /**
+   * A dose only (design 51 section 18.7): the opaque revision of the prescription and medicine the phone planned it on
+   * (`WakeMedicine.revision`: no name, amount or unit). The drain writes the dose only while the same revision is
+   * current (a dose, unit or name changed since: `changed`); a dose entry without it is `changed`.
+   */
+  revision?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -142,6 +148,10 @@ const ENTRY_KEYS = [
   'told',
 ];
 
+/** Members an entry may also have: `revision` (a dose only). */
+const OPTIONAL_ENTRY_KEYS = ['revision'];
+const REVISION = /^[0-9a-f]{32}$/;
+
 /** Every outcome code the phone may have said (`satisfies` keeps the list equal to the type). */
 const OUTCOME_CODES = {
   bottle_logged: true,
@@ -199,6 +209,7 @@ const OUTCOME_CODES = {
   no_medicine: true,
   several_medicines: true,
   medicine_per_kg: true,
+  medicines_unknown: true,
 } satisfies Record<HandsFreeCode, true>;
 
 /** A "sim" comes within this after the command (the question, `confirm.listenMs`, and the answer): later is a bad file. */
@@ -212,7 +223,7 @@ const epoch = (value: unknown): value is number =>
  * stored `tier` is kept only as extra strictness: whether a "sim" is needed is decided again (`needsConfirmation`).
  */
 export function queueEntryOf(value: unknown): WakeQueueEntry | null {
-  if (!isRecord(value) || !hasOnly(value, ENTRY_KEYS)) return null;
+  if (!isRecord(value) || !hasOnly(value, [...ENTRY_KEYS, ...OPTIONAL_ENTRY_KEYS])) return null;
   if (!ENTRY_KEYS.every((key) => Object.hasOwn(value, key))) return null;
   const rawId = member(value, 'id');
   const account = member(value, 'account');
@@ -245,6 +256,10 @@ export function queueEntryOf(value: unknown): WakeQueueEntry | null {
     return null;
   }
   if (typeof told !== 'string' || !TOLD.test(told)) return null;
+  const revision = member(value, 'revision');
+  if (revision !== undefined && (typeof revision !== 'string' || !REVISION.test(revision))) {
+    return null;
+  }
   // A tier B entry carries what it asked about and its "sim"; a tier A entry asked nothing.
   if (
     tier === 'A'
@@ -265,6 +280,7 @@ export function queueEntryOf(value: unknown): WakeQueueEntry | null {
     asked,
     target,
     told,
+    ...(typeof revision === 'string' ? { revision } : {}),
   };
 }
 
@@ -374,6 +390,33 @@ export function planTarget(plan: Pick<WakePlan, 'writes'>): string | null {
   return null;
 }
 
+/**
+ * The revision a dose plan copies (design 51 section 18.7): the `revision` of the prescription each dose of the plan names,
+ * from `context`'s medicines; null for a plan without a dose; '' when a dose names a prescription the facts lack (never
+ * equal to an entry's).
+ */
+export function doseRevision(
+  plan: Pick<WakePlan, 'writes'>,
+  context: Pick<HandsFreeContext, 'medication'>,
+): string | null {
+  const prescriptions = plan.writes.flatMap((write) => {
+    if (write.op !== 'create' || !isMedicationDose(write)) return [];
+    const list = getOwn(write.payload, 'medications');
+    return Array.isArray(list)
+      ? list.map((item: unknown) =>
+          isRecord(item) && typeof item.prescriptionId === 'string' ? item.prescriptionId : '',
+        )
+      : [''];
+  });
+  if (prescriptions.length === 0) return null;
+  const revisions = prescriptions.map(
+    (id) =>
+      context.medication?.medicines.find((m) => id !== '' && m.prescriptionId === id)?.revision ??
+      '',
+  );
+  return revisions.includes('') ? '' : revisions.join(',');
+}
+
 /** What the drain does with an entry whose plan on the real data is `plan` (wakeWord/queueDrain.ts, design 51 D5). */
 export type DrainCheck = 'written' | 'changed' | 'needs_confirmation' | 'duplicate';
 
@@ -408,7 +451,8 @@ function doseLoggedSince(
  * one pure predicate of design 51 D5, shared by the runner's drain and `projectQueue`, so the core projects exactly
  * what the drain will write on the same data). `changed`: the plan writes nothing, gives another outcome code than the
  * one the phone said, reaches another entry, or would say or write anything else than what the phone said and planned
- * (`told`: another side, sleep kind, formula, pause count...). `duplicate`: a like entry was created a moment ago and the question
+ * (`told`: another side, sleep kind, formula, pause count...), or a dose whose prescription or medicine changed since
+ * (`revision`, design 51 section 18.7). `duplicate`: a like entry was created a moment ago and the question
  * did not say so (a "sim" to "log a bottle" never covers "there is one already"). `needs_confirmation`: the tier on
  * these data is B (or the file says B) and the entry has no "sim". The person's policy "ask before every write" is
  * never applied here: it decided what was asked at speak time, and turning it on later never holds back an entry
@@ -417,12 +461,14 @@ function doseLoggedSince(
 export function drainCheck(
   entry: WakeQueueEntry,
   plan: WakePlan,
-  context: Pick<HandsFreeContext, 'baby' | 'events'>,
+  context: Pick<HandsFreeContext, 'baby' | 'events' | 'medication'>,
 ): DrainCheck {
   if (plan.writes.length === 0 || plan.outcome.code !== entry.preOutcome) return 'changed';
   if (planTarget(plan) !== entry.target || toldOf(plan, context.events) !== entry.told) {
     return 'changed';
   }
+  const revision = doseRevision(plan, context);
+  if (revision !== null && entry.revision !== revision) return 'changed';
   if (doseLoggedSince(entry, plan, context)) return 'duplicate';
   const tier = wakeTier(plan, context, { noisy: false, amountsAgree: true, checkTwins: true });
   if (

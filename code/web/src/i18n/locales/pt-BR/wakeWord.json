@@ -79,7 +79,7 @@
         "always": "Enquanto estiver ligado, o microfone fica ligado, com a tela bloqueada também, até você parar, pausar ou acabar o tempo que escolheu. Uma notificação aparece o tempo todo.",
         "onPhone": "O som é analisado dentro do app Lotties neste celular para notar “{{word}}” e depois o comando. Se o reconhecimento de fala do próprio celular, no modo do aparelho, for usado para o comando, o som dele vai para esse serviço no celular. Nada é gravado, guardado ou enviado, e o texto reconhecido é descartado na hora.",
         "anyone": "Qualquer pessoa perto do celular é ouvida e pode dar um comando, e a TV também. As anotações ficam marcadas como feitas pelo Mãos livres.",
-        "logs": "Por padrão ele repete o que entendeu e só anota depois que você diz “{{yes}}”. Você pode desligar isso: aí comandos claros são anotados na hora, e alguns (desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum) ainda perguntam antes. Ele nunca anota um remédio.",
+        "logs": "Por padrão ele repete o que entendeu e só anota depois que você diz “{{yes}}”. Você pode desligar isso: aí comandos claros são anotados na hora, e alguns (desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum) ainda perguntam antes. Dizer “dei o remédio” anota uma dose do único remédio ativo, nunca à noite e sempre só depois que você diz “{{yes}}”.",
         "model": "Um modelo de fala de {{size}} MB é baixado do servidor do Lotties na primeira vez. Nada sobre você ou o bebê é enviado com ele.",
         "stop": "Pare no app, na notificação ou dizendo “{{word}}, {{stopPhrase}}”."
       },
@@ -88,7 +88,7 @@
         "always": "Enquanto estiver ligado, o microfone fica ligado, com a tela bloqueada também, até você parar, pausar ou acabar o tempo que escolheu. O iPhone mostra o indicador de microfone o tempo todo.",
         "onPhone": "O som é analisado dentro do app Lotties neste celular para notar “{{word}}” e depois o comando. Nada é gravado, guardado ou enviado, e o texto reconhecido é descartado na hora. Para poder responder com a tela bloqueada, uma cópia das anotações recentes do bebê selecionado fica num arquivo neste celular, e um comando entendido (o tipo e os valores, nunca as palavras) espera num arquivo até o Lotties estar aberto na tela. O Lotties então o confere com o registro: ele é anotado, ou listado como não anotado com o motivo. Os dois arquivos são apagados quando você desliga isto ou sai da conta.",
         "anyone": "Qualquer pessoa perto do celular é ouvida e pode dar um comando, e a TV também. As anotações ficam marcadas como feitas pelo Mãos livres.",
-        "logs": "Por padrão ele repete o que entendeu e só aceita depois que você diz “{{yes}}”: responda depois do bipe. Você pode desligar isso: aí comandos claros são aceitos sem pergunta, e alguns (desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum) ainda perguntam antes. Enquanto o Lotties não está na tela, o que ele aceitou entra no registro quando você abre o Lotties. Ele nunca anota um remédio.",
+        "logs": "Por padrão ele repete o que entendeu e só aceita depois que você diz “{{yes}}”: responda depois do bipe. Você pode desligar isso: aí comandos claros são aceitos sem pergunta, e alguns (desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum, uma dose de remédio) ainda perguntam antes. Enquanto o Lotties não está na tela, o que ele aceitou entra no registro quando você abre o Lotties. Dizer “dei o remédio” aceita uma dose do único remédio ativo, nunca à noite e sempre só depois que você diz “{{yes}}”.",
         "model": "Os modelos de fala fazem parte desta versão do app: nada é baixado.",
         "stop": "Pare no app ou dizendo “{{word}}, {{stopPhrase}}”."
       },
@@ -331,7 +331,8 @@
         },
         "temperature": "Diga sim para anotar a temperatura de {{value}} graus.",
         "duplicate": "{{what}} Diga sim para anotar de novo.",
-        "medication": "Diga sim para anotar que a dose do remédio foi dada."
+        "medication": "Diga sim para anotar que a dose do remédio foi dada.",
+        "medicationWarning": "Este celular pode não saber de doses dadas por outra pessoa."
       },
       "control": {
         "pause": "Escuta pausada por {{minutes}} minutos.",
@@ -373,7 +374,7 @@
         "changed": "Não anotei: o registro mudou nesse meio tempo.",
         "noBaby": "Não anotei: escolha um bebê no aplicativo.",
         "notReady": "Não anotei: abra o aplicativo.",
-        "medication": "Remédios não são anotados por voz.",
+        "medication": "Não anotei. Para remédio, diga só: dei o remédio.",
         "notUnderstood": "Não anotei: não entendi.",
         "reason": {
           "empty": "Não ouvi um comando.",
@@ -413,6 +414,7 @@
         "reminder_unknown": "Não sei dizer os lembretes de remédio daqui agora. Abra o aplicativo.",
         "no_medicine": "Não anotei: nenhum remédio tem receita ativa hoje.",
         "several_medicines": "Não anotei: há mais de um remédio ativo. Anote no aplicativo.",
+        "medicines_unknown": "Não anotei: não sei quais remédios estão ativos agora. Anote no aplicativo.",
         "medicine_per_kg": "Não anotei: esta dose depende do peso. Anote no aplicativo."
       },
       "twin": {

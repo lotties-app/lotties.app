@@ -14,6 +14,7 @@ import {
 import {
   ACCOUNT_KEY,
   CONFIRM_WITHIN_MS,
+  doseRevision,
   planTarget,
   projectQueue,
   queuedCommandOf,
@@ -174,6 +175,15 @@ export function wakeData(language: Lang): CoreWakeData {
 }
 
 /* ---------- sentences: never the wake word, never a confirm word ending a question ---------- */
+
+/** A dose entry's `revision` member (design 51 section 18.7): the prescription and medicine the plan copies; else none. */
+function revisionOf(
+  plan: Parameters<typeof doseRevision>[0],
+  context: Parameters<typeof doseRevision>[1],
+): { revision?: string } {
+  const revision = doseRevision(plan, context);
+  return revision === null || revision === '' ? {} : { revision };
+}
 
 function safe(speech: string, language: WakeLanguage, asking: boolean): string | null {
   const config = WAKE_CONFIGS[language];
@@ -407,6 +417,7 @@ export function decide(input: unknown): CoreDecision {
         asked: [],
         target: planTarget(plan),
         told: toldOf(plan, context.events),
+        ...revisionOf(plan, context),
       },
     },
     speech: checked,
@@ -518,6 +529,7 @@ export function confirm(input: unknown): CoreDecision {
         asked: [...pending.asked],
         target: planTarget(again),
         told: toldOf(again, projected.events),
+        ...revisionOf(again, contextFromSlice(projected, moment)),
       },
     },
     speech: checked,
@@ -551,7 +563,7 @@ function checkSnapshot(confirmEveryWrite: boolean): WakeSnapshotFile {
       lastStored: null,
       units: 'metric',
       consentOk: true,
-      medication: { medicines: [], reminder: null },
+      medication: { medicines: [], medicinesValid: null, reminder: null },
     },
   };
 }

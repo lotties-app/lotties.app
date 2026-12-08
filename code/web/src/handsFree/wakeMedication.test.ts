@@ -356,7 +356,14 @@ describe("ask_medication_reminder: the family's own reminders, while they hold",
       { ...ctx, now: new Date(at - MIN) },
       { ...ctx, now: new Date(at + 120 * MIN) },
       { ...ctx, now: new Date(at + 5 * MIN), events: [...ctx.events, dose] },
-      { ...ctx, medication: { medicines: [MEDICINE], reminder: null } },
+      {
+        ...ctx,
+        medication: {
+          medicines: [MEDICINE],
+          medicinesValid: ctx.medication?.medicinesValid ?? null,
+          reminder: null,
+        },
+      },
       { ...ctx, medication: undefined },
       { ...onlyAt, now: new Date(at + 1) },
     ];
@@ -489,6 +496,7 @@ describe('medicationFacts', () => {
         prescriptionId: 'p1',
         perKg: true,
         name: 'Um',
+        revision: expect.any(String) as unknown as string,
         dose: { amount: 1, unit: 'gota' },
       },
       {
@@ -496,6 +504,7 @@ describe('medicationFacts', () => {
         prescriptionId: 'p3',
         perKg: false,
         name: 'Dois',
+        revision: expect.any(String) as unknown as string,
         dose: { amount: 2.5, unit: 'ml' },
       },
     ]);
@@ -546,7 +555,15 @@ describe('the iPhone snapshot keeps no name, amount, unit or interval', () => {
       expect(text).not.toContain(forbidden);
     }
     expect(slice.medication).toEqual({
-      medicines: [{ medicationId: 'med-a', prescriptionId: 'rx-a', perKg: false }],
+      medicines: [
+        {
+          medicationId: 'med-a',
+          prescriptionId: 'rx-a',
+          perKg: false,
+          revision: MEDICINE.revision,
+        },
+      ],
+      medicinesValid: base.medication?.medicinesValid,
       reminder: base.medication?.reminder,
     });
     expect(slice.events.some((e) => e.typeId === MEDICATION_TYPE.id)).toBe(true);

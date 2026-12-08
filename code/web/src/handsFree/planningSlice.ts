@@ -25,8 +25,8 @@ import type { ReminderFacts } from './medicationFacts';
  * newest past sleep (nap or night: the last-diaper and last-sleep questions); entries of those kinds created in the last 2
  * minutes (the repeat check reads them); the undo slot and the entry it names; the
  * current formula (its id and name go into a bottle); "Time bottle feedings"; the unit system and whether the core
- * consent is current. Of the medicines (design 51 section 18.7): the ids of the prescriptions active today and whether
- * each is dosed per kg, the reminder answer the page computed (due count, next time, until when it holds), and the
+ * consent is current. Of the medicines (design 51 section 18.7): the ids of the prescriptions active today, whether
+ * each is dosed per kg and an opaque revision of what a dose copies, the local day that list holds for, the reminder answer the page computed (due count, next time, until when it holds), and the
  * doses created in the last 2 minutes or dated after now, as ids only; never a medicine's name, an amount, a unit, a
  * schedule or an interval (`withoutMedicineDetails`). Never a note or the family's words (`FREE_TEXT_KEYS`: a plan on the slice equals the real one
  * apart from them), another kind of entry, an older entry, another formula or anything about other members. The guard
@@ -47,9 +47,13 @@ export const RECENT_CREATED_MS = 2 * 60_000;
 /** The kinds the rules plan on. */
 const RULE_KINDS: ReadonlySet<string> = new Set(['feeding', 'sleep', 'diaper', 'medication']);
 
-/** What the slice keeps of the medicines (design 51 section 18.7): ids, the per-kg flag, the reminder answer. */
+/**
+ * What the slice keeps of the medicines (design 51 section 18.7): ids, the per-kg flag, the opaque revision, the local
+ * day the list holds for (null only with no medicine), the reminder answer.
+ */
 export interface SliceMedication {
-  medicines: { medicationId: string; prescriptionId: string; perKg: boolean }[];
+  medicines: { medicationId: string; prescriptionId: string; perKg: boolean; revision: string }[];
+  medicinesValid: { from: string; until: string } | null;
   reminder: ReminderFacts | null;
 }
 
@@ -301,7 +305,9 @@ export function planningSlice(
         medicationId: m.medicationId,
         prescriptionId: m.prescriptionId,
         perKg: m.perKg,
+        revision: m.revision,
       })),
+      medicinesValid: context.medication?.medicinesValid ?? null,
       reminder: context.medication?.reminder ?? null,
     },
   };
@@ -510,14 +516,15 @@ function lastWriteOf(value: unknown): LastWrite | null | undefined {
   return { kind, account, babyId, at, eventId, entry: entry as EntryKind, stamp };
 }
 
-const MEDICINE_SLICE_KEYS = ['medicationId', 'prescriptionId', 'perKg'];
+const MEDICINE_SLICE_KEYS = ['medicationId', 'prescriptionId', 'perKg', 'revision'];
+const REVISION = /^[0-9a-f]{32}$/;
 const REMINDER_KEYS = ['at', 'due', 'nextAt', 'until'];
 
 /** The medicines as `planningSlice` keeps them: ids, the per-kg flag, the reminder answer; else null. */
 function sliceMedicationOf(value: unknown): SliceMedication | null {
-  if (!isRecord(value) || !hasOnly(value, ['medicines', 'reminder'])) return null;
-  if (!hasAll(value, ['medicines', 'reminder'])) return null;
-  const { medicines, reminder } = value;
+  const keys = ['medicines', 'medicinesValid', 'reminder'];
+  if (!isRecord(value) || !hasOnly(value, keys) || !hasAll(value, keys)) return null;
+  const { medicines, medicinesValid, reminder } = value;
   if (!Array.isArray(medicines) || medicines.length > 50) return null;
   const medicinesOk = medicines.every(
     (m: unknown) =>
@@ -526,9 +533,18 @@ function sliceMedicationOf(value: unknown): SliceMedication | null {
       hasAll(m, MEDICINE_SLICE_KEYS) &&
       text(m.medicationId) &&
       text(m.prescriptionId) &&
-      typeof m.perKg === 'boolean',
+      typeof m.perKg === 'boolean' &&
+      typeof m.revision === 'string' &&
+      REVISION.test(m.revision),
   );
   if (!medicinesOk) return null;
+  if (medicinesValid === null) {
+    if (medicines.length > 0) return null;
+  } else {
+    if (!isRecord(medicinesValid) || !hasOnly(medicinesValid, ['from', 'until'])) return null;
+    if (!instant(medicinesValid.from) || !instant(medicinesValid.until)) return null;
+    if (Date.parse(medicinesValid.from) >= Date.parse(medicinesValid.until)) return null;
+  }
   if (reminder !== null) {
     if (!isRecord(reminder) || !hasOnly(reminder, REMINDER_KEYS)) return null;
     if (!hasAll(reminder, REMINDER_KEYS)) return null;

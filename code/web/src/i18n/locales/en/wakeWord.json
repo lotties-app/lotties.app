@@ -79,7 +79,7 @@
         "always": "While it is on, the microphone stays on, screen locked included, until you stop it, pause it or the time you chose ends. A notification shows the whole time.",
         "onPhone": "The sound is analysed inside the Lotties app on this phone to notice “{{word}}” and then the command. If the phone's own on-device recognition is used for the command, its sound goes to that service on the phone. Nothing is recorded, stored or sent, and the recognised text is dropped at once.",
         "anyone": "Anyone near the phone is heard and can give a command, and so can the TV. Entries are marked as made by hands-free.",
-        "logs": "By default it repeats what it understood and logs only after you say “{{yes}}”. You can turn that off: then clear commands are logged at once, and some (undo, a timer someone else started, an unusual amount) still ask first. It never logs a medicine.",
+        "logs": "By default it repeats what it understood and logs only after you say “{{yes}}”. You can turn that off: then clear commands are logged at once, and some (undo, a timer someone else started, an unusual amount) still ask first. Saying “gave the medicine” logs a dose of the one active medicine, never at night and always only after you say “{{yes}}”.",
         "model": "A speech model of {{size}} MB is downloaded from the Lotties server the first time. Nothing about you or the baby is sent with it.",
         "stop": "Stop it in the app, in the notification, or by saying “{{word}}, {{stopPhrase}}”."
       },
@@ -88,7 +88,7 @@
         "always": "While it is on, the microphone stays on, screen locked included, until you stop it, pause it or the time you chose ends. The iPhone shows its microphone indicator the whole time.",
         "onPhone": "The sound is analysed inside the Lotties app on this phone to notice “{{word}}” and then the command. Nothing is recorded, stored or sent, and the recognised text is dropped at once. So that it can answer with the screen locked, a copy of the selected baby's recent entries is kept in a file on this phone, and an understood command (its kind and values, never the words) waits in a file until Lotties is open on the screen. Lotties then checks it against the log: it is logged, or listed as not logged with the reason. Both files are deleted when you turn this off or sign out.",
         "anyone": "Anyone near the phone is heard and can give a command, and so can the TV. Entries are marked as made by hands-free.",
-        "logs": "By default it repeats what it understood and takes it only after you say “{{yes}}”: answer after the beep. You can turn that off: then clear commands are taken without a question, and some (undo, a timer someone else started, an unusual amount) still ask first. While Lotties is not on the screen, what it took enters the log when you open Lotties. It never logs a medicine.",
+        "logs": "By default it repeats what it understood and takes it only after you say “{{yes}}”: answer after the beep. You can turn that off: then clear commands are taken without a question, and some (undo, a timer someone else started, an unusual amount, a medicine dose) still ask first. While Lotties is not on the screen, what it took enters the log when you open Lotties. Saying “gave the medicine” takes a dose of the one active medicine, never at night and always only after you say “{{yes}}”.",
         "model": "The speech models are part of this version of the app: nothing is downloaded.",
         "stop": "Stop it in the app or by saying “{{word}}, {{stopPhrase}}”."
       },
@@ -331,7 +331,8 @@
         },
         "temperature": "Say yes to log a temperature of {{value}} degrees.",
         "duplicate": "{{what}} Say yes to log it again.",
-        "medication": "Say yes to log that the medicine dose was given."
+        "medication": "Say yes to log that the medicine dose was given.",
+        "medicationWarning": "This phone may not know about doses given by someone else."
       },
       "control": {
         "pause": "Listening paused for {{minutes}} minutes.",
@@ -373,7 +374,7 @@
         "changed": "I didn't log it: the log changed in the meantime.",
         "noBaby": "I didn't log it: choose a baby in the app.",
         "notReady": "I didn't log it: open the app.",
-        "medication": "Medicines are not logged by voice.",
+        "medication": "I didn’t log it. For a medicine, say only: gave the medicine.",
         "notUnderstood": "I didn't log it: I did not understand.",
         "reason": {
           "empty": "I didn't hear a command.",
@@ -413,6 +414,7 @@
         "reminder_unknown": "I can’t tell the medicine reminders from here now. Please open the app.",
         "no_medicine": "I didn’t log it: no medicine has a prescription active today.",
         "several_medicines": "I didn’t log it: more than one medicine is active, so please log it in the app.",
+        "medicines_unknown": "I didn’t log it: I can’t tell which medicines are active now. Please log it in the app.",
         "medicine_per_kg": "I didn’t log it: this dose depends on the weight, so please log it in the app."
       },
       "twin": {

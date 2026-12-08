@@ -49,7 +49,7 @@
       "undo": "“Undo” never deletes: it asks to delete the last entry that same assistant logged in the last 30 minutes, and you approve it or keep it in the app.",
       "internet": "Voice needs an internet connection: when Lotties can't be reached, nothing is logged.",
       "baby": "With more than one baby, choose the one voice commands are about in Settings, Voice assistants.",
-      "handsFreeMedication": "Hands-free never logs a medicine or a dose, and never gives advice.",
+      "handsFreeMedication": "Tap to speak never logs a medicine or a dose, and never gives advice.",
       "handsFreeScreen": "Answers are shown on the screen, never spoken, and never say the baby's name. What the phone heard is not saved or sent.",
       "handsFreeUndo": "Its “undo” is the only voice command that removes an entry: only its own last entry, made on this phone in the last 60 minutes, and only if nobody changed it.",
       "handsFreeOffline": "It works offline: what it logs is saved on the phone and synced later, marked “Added by Hands-free”.",
@@ -58,7 +58,7 @@
       "wakeAlways": "While it is on, the microphone listens all the time, screen locked included: Android shows a notification, the iPhone its microphone indicator. Stop it in the app or by voice (on Android, also in the notification).",
       "wakeAnyone": "Anyone near the phone, and the TV, can give a command: entries are marked “Added by Hands-free”.",
       "wakeYes": "With “Ask before logging” on (the default), every command is logged only after you say “yes”. With it off, undo, a timer someone else started, an unusual amount, an entry like one logged by anyone in the last 2 minutes, a sentence that could also be a question (“she woke up”: speech recognition writes no question mark), or a command heard in a noisy room is logged only after you say “yes”.",
-      "wakeMedication": "Medicines: only “gave the medicine” logs a dose, always after you say “yes”, and only when exactly one medicine with a fixed dose is active. It copies what your family registered; it never computes, checks or suggests a dose and never says a name or an amount. Its reminder answers always end with the reminder notice.",
+      "wakeMedication": "Medicines: only “gave the medicine” logs a dose, always after you say “yes”, and only when exactly one medicine with a fixed dose is active. The question first warns that this phone may not know about doses given by someone else. It copies what your family registered; it never computes, checks or suggests a dose and never says a name or an amount. Its reminder answers always end with the reminder notice.",
       "wakeSpoken": "Answers are spoken, short, in the language you chose for the listening, and never say the baby's name. What the phone heard is not saved or sent.",
       "wakeExperimental": "Experimental and not yet tried on real phones: check what it logged."
     },
@@ -488,8 +488,8 @@
         "answer": "Listening paused for 30 minutes."
       },
       "wakeMedicationLog": {
-        "does": "Logs that the medicine was given now, as the app's “Give now” button does: the medicine, prescription and dose your family registered, copied as they are. Nothing is computed, checked or suggested, and no amount is said. Only when exactly one medicine is active, with a fixed dose; with none, two or more, or a dose per kg, nothing is logged and it says to use the app. It always asks for a yes first, whatever “Ask before logging” says; on a locked iPhone at night it logs nothing and the notification says so. New: not yet tried on a phone.",
-        "answer": "Say yes to log that the medicine dose was given."
+        "does": "Logs that the medicine was given now, as the app's “Give now” button does: the medicine, prescription and dose your family registered, copied as they are. Nothing is computed, checked or suggested, and no amount is said. Only when exactly one medicine is active, with a fixed dose; with none, two or more, or a dose per kg, nothing is logged and it says to use the app. It always asks for a yes first, whatever “Ask before logging” says, and the question warns that this phone may not know about doses given by someone else. A dose said on a locked iPhone is not logged if the medicine or its prescription changed before Lotties was opened, and from midnight the iPhone logs none until Lotties is opened; on a locked iPhone at night it logs nothing and the notification says so. New: not yet tried on a phone.",
+        "answer": "This phone may not know about doses given by someone else. Say yes to log that the medicine dose was given."
       },
       "wakeMedicationReminder": {
         "does": "Reads the medicine reminders your family registered, as the app shows them: how many are due now and the next time. Never a name, a dose, an amount or a schedule of its own, and it always ends with the reminder notice. New: not yet tried on a phone.",
