@@ -11,7 +11,8 @@ WORKDIR /app
 ARG WAKE_MODEL=""
 ARG WAKE_MODEL_URL=""
 ARG WAKE_MODEL_EN_URL=""
-COPY scripts/fetch-wake-model.mjs scripts/fetch-wake-model.mjs
+# Next to each zip, its word list <name>-<sha12>.words.txt (scripts/wake-model-words.mjs; design 53 section 5.4).
+COPY scripts/fetch-wake-model.mjs scripts/wake-model-words.mjs scripts/
 COPY src/handsFree/wakeLanguages.json src/handsFree/wakeModel.json src/handsFree/wakeModel.en.json src/handsFree/
 RUN mkdir -p /out \
  && if [ "$WAKE_MODEL" = "true" ]; then \

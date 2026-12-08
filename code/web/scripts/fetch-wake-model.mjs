@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { modelWords, wakeWordsFileName, wordsFileText } from './wake-model-words.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const HANDS_FREE = path.resolve(here, '..', 'src', 'handsFree');
@@ -130,6 +131,21 @@ async function fetchOne(language, pinFile, out, mirror) {
   }
   console.log(
     `fetch-wake-model: ${language}: wrote ${target} (${bytes.length} bytes, md5 and sha256 verified)`,
+  );
+
+  // The model's word list for the voice phrases admin screen (design 53 section 5.4, V8), from the verified bytes.
+  const vocabulary = modelWords(bytes, pin.name);
+  if (vocabulary.problem) fail(`${language}: word list: ${vocabulary.problem}`);
+  const wordsTarget = path.resolve(out, wakeWordsFileName(pin));
+  try {
+    await writeFile(`${wordsTarget}.partial`, wordsFileText(vocabulary.words), 'utf8');
+    await rename(`${wordsTarget}.partial`, wordsTarget);
+  } catch (error) {
+    await rm(`${wordsTarget}.partial`, { force: true });
+    fail(`could not write ${wordsTarget}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  console.log(
+    `fetch-wake-model: ${language}: wrote ${wordsTarget} (${vocabulary.words.length} words from ${vocabulary.source})`,
   );
 }
 
