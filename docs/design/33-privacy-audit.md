@@ -1141,7 +1141,14 @@ Status: built on the branch `feat/wake-medication`; not run on a phone, the Swif
     next time, until when the answer holds). Medication entries of the last 2 minutes (and any dated in the future) are in
     the snapshot's events with their payload cut to the two ids (`withoutMedicineDetails`). Never a name, an amount, a unit,
     a schedule or an interval. The queue file holds the command kind `log_medication` only (no value). Same storage, same
-    deletion rules as section 24.1. That a baby has an active medicine is health data; it was already in the app's local store
+    deletion rules as section 24.1.
+  - Tester round (2026-12-08, design 51 section 18.7 item 9): each listed medicine also carries `revision`, and a queued
+    dose the revision it planned: 32 hex digits of a SHA-256 keyed by the local database name (not in the files) over the
+    prescription and medicine (ids, name, dose amount, unit, per-kg flag, rounding step). It is opaque (no name, amount or
+    unit can be read or guessed from it) and only lets the page see that the prescription or medicine changed. The list
+    also carries `medicinesValid`, the start and end of the local day it was read for. Both are internal codes and times of
+    the same kind as the ids and reminder times already described; the policy's words ("internal codes without a name or
+    a dose") still hold, so the policy text and its digest are unchanged. That a baby has an active medicine is health data; it was already in the app's local store
     on that phone, readable by the same account.
   - Android: the page reads the medicines and prescriptions of its own local store at plan time; nothing is stored or sent.
 - **Policy.** Policy 22 (both languages) is extended in place, as sections 24.2 and 24.3 were (main is still at 21, so no

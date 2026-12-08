@@ -125,7 +125,7 @@ ask "há quanto tempo ela está dormindo" to hear the status.
 | --- | --- | --- | --- |
 | RequestDeleteLastIntent | undo the last entry | desfazer o último registro | I asked to delete the baby's last diaper change, at 3:15 PM. Nothing was deleted: open the Lotties app to approve it or keep it. Other answers: "I can't find an entry you logged by voice in the last 30 minutes, so nothing was changed."; for a wake-up: "... That can't be undone by voice, so nothing was changed." |
 
-### 3.4 Medicines (Alexa only)
+### 3.4 Medicines (Alexa; the wake word has its own two, section 5b)
 
 | Intent | English | Portuguese | Sample answer (en) |
 | --- | --- | --- | --- |
@@ -271,17 +271,22 @@ the baby is), talk to or about them can be taken as a command; do not turn it on
 | Undo | "Lotties, undo" | "lótis, desfazer" | Asked first, then hands-free's undo | "Say yes to remove the last diaper hands-free logged." |
 | Stop listening | "Lotties, stop listening" | "lótis, pare de ouvir" | Ends the session (start it again in the app) | "Listening stopped." / "Parei de ouvir." |
 | Pause listening | "Lotties, pause listening" | "lótis, pausa a escuta" | Pauses 30 minutes (the notification can resume; on the iPhone the microphone closes and listening comes back when Lotties is opened after that) | "Listening paused for 30 minutes." |
-| Medicine given (new, not yet tried on a phone) | "Lotties, gave the medicine" | "lótis, dei o remédio" | Always asked first, whatever "Ask before logging" says; then logs the dose as the app's "Give now" button does (the registered medicine, prescription and dose, copied; nothing computed, checked or suggested). Only with exactly one active medicine with a fixed dose: none, two or more, or a dose per kg log nothing and say to use the app | "Say yes to log that the medicine dose was given." then "I recorded that a medication dose was given, as you told me. The app doesn’t check or suggest doses." |
+| Medicine given (new, not yet tried on a phone) | "Lotties, gave the medicine" | "lótis, dei o remédio" | Always asked first, whatever "Ask before logging" says; then logs the dose as the app's "Give now" button does (the registered medicine, prescription and dose, copied; nothing computed, checked or suggested). Only with exactly one active medicine with a fixed dose: none, two or more, or a dose per kg log nothing and say to use the app | "This phone may not know about doses given by someone else. Say yes to log that the medicine dose was given." then "I recorded that a medication dose was given, as you told me. The app doesn’t check or suggest doses." |
 | Medicine reminders (new, not yet tried on a phone) | "Lotties, is any medicine due" | "lótis, tem algum remédio para dar", "lótis, tem remédio para dar" | Reads the family's own reminders, as the app computes them: how many are due now and the next time within 12 hours. Always ends with the reminder notice | "1 medicine reminder is due now. The next one is at 20:00. These are reminders of the medicines you registered in the app, not recommendations from the app. Check the prescription, and ask your doctor or pharmacist if you have doubts." |
 | Anything else about medicines | (a medicine name, an amount, a dose, "didn't give", "gave the medicine?") | (um nome, "dei 5 ml", "não dei o remédio", "dei o remédio?") | Nothing, by design | "I didn't log it. For a medicine, say only: gave the medicine." |
 
 Medicines in the wake word mode (design 51 section 18.7): only the exact sentences above, and every alternative the
 recogniser heard must be that sentence; a name, a number, a negation, a question or any other word logs nothing. The
-answers never say a medicine's name, an amount, a unit or an interval. A dose queued on a locked iPhone is checked
-again when Lotties opens: still exactly that one medicine and prescription, and no dose of it logged since it was
-spoken; otherwise it is listed under "Voice commands not logged". The iPhone's file of what the phone knows holds only
-the medicine ids, whether a dose is per kg, and the reminder count and next time, never a name or an amount. Tones only
-(night): the dose is not logged, the notification says so.
+answers never say a medicine's name, an amount, a unit or an interval. Every dose question, the first one and the one
+after a dose logged just now, starts with "This phone may not know about doses given by someone else." / "Este celular
+pode não saber de doses dadas por outra pessoa.", never shortened. A dose queued on a locked iPhone is checked again
+when Lotties opens: still exactly that one medicine and prescription, unchanged (a code of the prescription and the
+medicine is kept with the command and compared: a changed dose, unit or medicine logs nothing), and no dose of it logged
+since it was spoken; otherwise it is listed under "Voice commands not logged". The iPhone's file of what the phone knows
+holds only the medicine ids, a code that changes when the prescription or the medicine changes, whether a dose is per
+kg, the day that list is valid for, and the reminder count and next time, never a name or an amount. From local
+midnight until Lotties is opened again, the locked iPhone logs no dose ("I can't tell which medicines are active now")
+because a prescription may have ended or started. Tones only (night): the dose is not logged, the notification says so.
 
 The answers never say the wake word (the phone would wake on its own voice), the baby's name, a formula's, a person's
 or a medicine's name. **A question it cannot answer** says so and names what it can: "I can't answer that yet. I can

@@ -866,9 +866,9 @@ metric (design 37). Roles: Owner, Parent, Caregiver write; Viewer and Doctor get
 | Questions (read) | "quando foi a última mamada", "quanto leite hoje" | "when was the last feed" | | others than the two (later, Q16) | none | 1 |
 | Undo | "desfazer" | "undo" | | 49b rule 3 | **B** | 1 |
 | Session control | "pare de ouvir", "pausa a escuta" | "stop listening" | | | none | 1 |
-| **Medication** | "dei o remédio" | | | **always**: "medicines are not logged by voice" | | never |
+| **Medication** | "dei o remédio" | "gave the medicine" | only with one active medicine, fixed dose | everything else about medicines | **B** (always) | 18.7 |
 
-Not by voice in this design: medication (never); custom event types (their names are the family's free text, not in any
+Not by voice in this design: medicine names, amounts and doses (only section 18.7's two sentences); custom event types (their names are the family's free text, not in any
 vocabulary, not testable by vectors: Q14); measurements (weight, height, head: online-only API, no outbox: Q13);
 vaccine doses, appointments, notes, formulas, care providers (free text or setup); editing values or times of an entry
 ("começou há 10 minutos": the parser refuses times), deleting (only the guarded undo), sleep details.
@@ -2692,8 +2692,9 @@ side unchanged (it needs none: it reads tiers and reasons generically) and not c
 2. **Facts** (`handsFree/medicationFacts.ts`, pure; read by `medicationRead.ts`): the medicines with a prescription active
    on the local today and a registered medication (sorted by prescription id), and the reminder answer as the app computes
    it (`medications/statusCalculator.ts`, no weight): due count and the next scheduled time within 12 hours, plus `until`,
-   the last minute the same answer holds (sampled minute by minute over 12 hours for the snapshot; live plans hold only at
-   their moment).
+   the first moment the answer may differ (exclusive; sampled minute by minute over 12 hours for the snapshot, and never
+   past the next scheduled time, so a 14:00 dose read at 10:00 holds until 14:00, not 13:59; live plans hold only at
+   their moment). Each medicine carries `revision` and the list carries `medicinesValid` (item 9).
 3. **Write** (`log_medication`, `handsFreeRules.ts`): refused without the medication type (`not_available`), with no
    medicine (`no_medicine`), with two or more (`several_medicines`) or a per-kg dose (`medicine_per_kg`: the app computes
    that one and asks); else one instant medication entry `{ medications: [{ medicationId, name, dose: { amount, unit },
@@ -2704,7 +2705,7 @@ side unchanged (it needs none: it reads tiers and reasons generically) and not c
    repeat of the same medicine within 2 minutes adds `duplicate`. Undo applies unchanged (entry kind `medication`); the
    voice-check ledger skips medication entries. At night (tones only) the iPhone's generic tier-B rule applies: nothing is
    logged and the notification says "Nothing logged: in night mode I can't ask you to confirm."
-4. **Queue and drain** (iPhone): the queue holds the kind only. `drainCheck` adds `doseLoggedSince`: a dose of the same
+4. **Queue and drain** (iPhone): the queue holds the kind and, for a dose, the `revision` (item 9). `drainCheck` adds `doseLoggedSince`: a dose of the same
    medicine created after the spoken moment, started at or after it, or created within the 2 minutes before it (unless the
    question named the repeat) makes the entry `duplicate`; a stopped prescription, another prescription or a second
    medicine changes the plan or its `told` fingerprint (`changed`). `told` and the slice's create leave out the medicine's
@@ -2716,7 +2717,7 @@ side unchanged (it needs none: it reads tiers and reasons generically) and not c
    (`namesWakeWord`; native refuses to speak it); the meaning is otherwise Alexa's sentence, and the answer exceeds the
    110-character cap (the cap test strips the notice).
 6. **Snapshot** (`planningSlice.ts`, version 2; `snapshotFormat` and `core` unchanged): `medication: { medicines:
-   [{ medicationId, prescriptionId, perKg }], reminder }`; medication entries of the last 2 minutes and future ones, payload
+   [{ medicationId, prescriptionId, perKg, revision }], medicinesValid: { from, until } | null, reminder }`; medication entries of the last 2 minutes and future ones, payload
    cut to the ids. Never a name, an amount, a unit, a schedule or an interval. The page's plan copies the name and dose from
    its own store; nothing names the medicine aloud, so `sayMedicineNames` is not needed and not used (stricter than Alexa).
 7. **Grammar**: pt-BR version 5, English version 4 (section 16 rules). New words: algum, dar, dei, remédio, tem / any, due,
@@ -2727,3 +2728,45 @@ side unchanged (it needs none: it reads tiers and reasons generically) and not c
    pooled reading, tap, rules, both adversarial corpora on a log with one medicine, reminders, speech, facts, snapshot,
    and a real store: no write without "sim" on Android, no drain without a confirmation, duplicates, changed
    prescriptions).
+9. **Tester round (2026-12-08)**, each with a regression test (`handsFree/wakeMedicationFixes.test.ts`,
+   `wakeWord/iosQueueHost.test.ts`):
+   - **The medicine list expires.** The facts carry `medicinesValid`, the local day the list was read for (device
+     calendar, `setHours(0, 0, 0, 0)` to the next midnight, so a DST day is 23 or 25 hours): the first moment the set of
+     active prescriptions can change by time alone, since course dates are whole days. `planLogMedication` refuses with
+     `medicines_unknown` ("I can't tell which medicines are active now. Please log it in the app.") when the plan's moment
+     is outside it and the slice lists any medicine, so a locked iPhone never says "logged" for a dose the drain would drop
+     (a prescription ending today, a second medicine starting tomorrow). The slice reader refuses a list with medicines and
+     no validity, or `from >= until`.
+   - **The snapshot follows prescriptions and medicines.** `iosQueueHost.ts`'s live query also counts `prescriptions`
+     and `medications`, so a stopped, added or edited prescription rewrites the file at once.
+   - **Revision.** Each medicine in the slice has `revision`: the first 32 hex digits of SHA-256 over the local database
+     name (`db.name`, never in the file, so the code cannot be matched to a name or dose by guessing) and the
+     prescription id, medication id, name, dose amount, unit, per-kg flag and rounding step. A queued dose carries the
+     revision of the medicine it planned (`doseRevision`); the drain recomputes it from the page's store and returns
+     `changed` on any difference, writing nothing. An entry without `revision` (written by an older core) or with a
+     revision of a prescription that no longer exists counts as changed. No name, amount or unit is in the slice or the
+     entry; the revision is opaque.
+   - **The opt-in screen** no longer says "It never logs a medicine." / "Ele nunca anota um remédio." (both platforms,
+     both languages); it says what "gave the medicine" does and lists a medicine dose among what still asks first. The
+     hands-free tab's safety note now says "Tap to speak never logs a medicine"; tap and speak's own wording (voice lab,
+     the privacy policy's tap paragraph) stays, as it is still true. The explainer is not part of the consent digest;
+     the privacy policy was not changed in this round.
+   - **The dose question warns first** (owner decision 2026-12-08): every medicine dose question, on Android and the
+     iPhone, the first ask and the repeat ask ("there is already a dose logged just now"), starts with "Este celular pode
+     não saber de doses dadas por outra pessoa." / "This phone may not know about doses given by someone else."
+     (`medicationWarning`, `wakeWord.speech.ask.medicationWarning`). Never dropped or shortened: the question passes the
+     110-character cap (the cap test strips the leading warning, as it strips the reminder notice). Checked: the warning
+     names no wake word (`namesWakeWord`, native `SelfWake`) and does not end with a confirm word; the question still ends
+     with the instruction. Native has no length limit (`SpeechRules.allowed` checks empty, self-wake and confirm-word
+     endings only), the Android speaker's watchdog grows with the text (4 s + 120 ms per character), the iPhone's
+     playback deadline is the rendered audio's length, and the yes window opens only after the question was spoken to
+     its end, so a longer question is not cut and does not shorten the window.
+10. **Known limits (not fixed)**:
+   - **Routine day.** The app compares a part-of-the-day prescription's course dates with the routine day (it starts at
+     05:00, `medications/dayParts.ts`); the wake facts use the calendar day. Between midnight and 05:00 the app may still
+     count a course that ended "yesterday" as active while the wake mode does not (or the reverse for one starting
+     today), so the two may disagree on how many medicines are active in that window. The wake mode then refuses
+     (`no_medicine` or `several_medicines`) or logs only the one medicine its own reading finds active.
+   - **Two prescriptions of one medicine.** Two active prescriptions of the same registered medicine count as two
+     medicines: the wake mode refuses with `several_medicines`, whose sentence speaks of "more than one medicine" though
+     the family may think of it as one.
