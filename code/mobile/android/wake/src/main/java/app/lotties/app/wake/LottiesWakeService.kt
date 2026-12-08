@@ -59,6 +59,8 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
     private var systemCommand: SystemCommand? = null
     private var commandEngine: CommandEngine? = null
     private var missingWords: List<String> = emptyList()
+    /** The session's extra voice phrases the model dropped (null: no extra, or not on Vosk), for `WakeStatus`. */
+    private var extraDropped: Int? = null
     /** The on-device recogniser language the probe resolved (stage 2 on the system recogniser). */
     private var systemTag: String? = null
     private var cpu: PowerManager.WakeLock? = null
@@ -254,8 +256,10 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
                 main.post { fail(StopReason.MODEL_PROBLEM) }
                 return
             }
-        val grammar = if (chosen == CommandEngine.VOSK) start.commandGrammar?.phrases else null
-        val words = settings.grammarWords() + (start.commandGrammar?.takeIf { chosen == CommandEngine.VOSK }?.words().orEmpty())
+        val vosk = start.commandGrammar?.takeIf { chosen == CommandEngine.VOSK }
+        // The base words fail closed as before; the extra voice phrases (design 53) only lose the phrases with a word
+        // the model lacks, counted for the status.
+        val words = settings.grammarWords() + vosk?.words().orEmpty()
         val missing = loaded.missingWords(words)
         if (missing.isNotEmpty()) {
             loaded.close()
@@ -265,6 +269,8 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
             }
             return
         }
+        val kept = vosk?.takeIf { it.extra != null }?.let { it.keepExtra(loaded.missingWords(it.extraWords())) }
+        val grammar = vosk?.let { it.phrases + kept?.phrases.orEmpty() }
         val loop =
             try {
                 AudioLoop(this, settings, loaded, grammar, this)
@@ -282,6 +288,7 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
             }
             engine = loaded
             audio = loop
+            extraDropped = kept?.dropped
             val tag = systemTag
             if (chosen == CommandEngine.SYSTEM && tag != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 systemCommand = SystemCommand(this, tag, main, this)
@@ -650,6 +657,7 @@ class LottiesWakeService : Service(), WakeHub.Session, AudioLoop.Events, SystemC
             session = session,
             lastWake = current.lastWake?.let { WakeMoment(it, wakeWall, wakeLocked) },
             meters = meters(),
+            extraDropped = extraDropped,
         )
     }
 
