@@ -225,9 +225,9 @@ export function askSpeech(outcome: PlannedOutcome, context: SpeechContext): stri
       return t(`wakeWord.speech.ask.paused.${outcome.timer}`, { lng });
     case 'timer_resumed':
       return t(`wakeWord.speech.ask.resumed.${outcome.timer}`, { lng });
-    // No amount, no unit, no name (design 51 section 18.7): only that the dose was given.
+    // No amount, no unit, no name (design 51 section 18.7): only that the dose was given, after the warning.
     case 'medication_logged':
-      return t('wakeWord.speech.ask.medication', { lng });
+      return `${medicationWarning(context)} ${t('wakeWord.speech.ask.medication', { lng })}`;
     default:
       return null;
   }
@@ -259,10 +259,20 @@ export function twinAskSpeech(outcome: PlannedOutcome, context: SpeechContext): 
         return 'other' as const;
     }
   })();
-  return t('wakeWord.speech.ask.duplicate', {
+  const ask = t('wakeWord.speech.ask.duplicate', {
     what: t(`wakeWord.speech.twin.${kind}`, { lng }),
     lng,
   });
+  return kind === 'medication' ? `${medicationWarning(context)} ${ask}` : ask;
+}
+
+/**
+ * The sentence every medicine dose question starts with (owner decision, design 51 section 18.7): the phone plans on its
+ * own copy of the log, so a dose someone else gave may not be in it yet. Never dropped or shortened (it may pass the
+ * length cap); it names no wake word and does not end with a confirm word.
+ */
+export function medicationWarning(words: SpeechWords): string {
+  return words.text.t('wakeWord.speech.ask.medicationWarning', { lng: words.language });
 }
 
 /**

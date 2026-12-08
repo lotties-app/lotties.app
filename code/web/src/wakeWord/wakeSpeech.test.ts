@@ -21,6 +21,7 @@ import {
   infoSpeech,
   loggedSpeech,
   medicationNotice,
+  medicationWarning,
   namesWakeWord,
   refusedSpeech,
   safeRefusal,
@@ -193,10 +194,13 @@ describe.each(
 )('the wake sentences in %s (%s units)', (language, units) => {
   it('exist for every outcome and reason, short, in the session language', () => {
     const notice = medicationNotice({ language, text: pageSpeechText });
+    const warning = medicationWarning({ language, text: pageSpeechText });
     for (const { text: said } of sentences(language, units)) {
       expect(typeof said).toBe('string');
-      // A medicine reminder answer may pass the cap only by its notice, which is never shortened (design 51 18.7).
-      const text = said.endsWith(` ${notice}`) ? said.slice(0, -notice.length - 1) : said;
+      // A medicine reminder answer may pass the cap only by its notice, and a dose question only by its warning,
+      // which are never shortened (design 51 18.7).
+      const ended = said.endsWith(` ${notice}`) ? said.slice(0, -notice.length - 1) : said;
+      const text = ended.startsWith(`${warning} `) ? ended.slice(warning.length + 1) : ended;
       expect(text.length).toBeGreaterThan(5);
       expect(text.length).toBeLessThanOrEqual(110);
       expect(text).not.toMatch(/wakeWord\.|\{\{/);
@@ -211,10 +215,13 @@ describe.each(
   });
 
   it('never end a question with a confirm word (the echo guard)', () => {
+    const warning = medicationWarning({ language, text: pageSpeechText });
+    expect(endsWithConfirmWord(warning, WAKE_CONFIGS[language]), warning).toBe(false);
     for (const { kind, text } of sentences(language, units).filter((s) => s.kind === 'ask')) {
       expect(endsWithConfirmWord(text, WAKE_CONFIGS[language]), `${kind}: ${text}`).toBe(false);
-      // The instruction comes first.
-      expect(text.startsWith(language === 'pt-BR' ? 'Diga sim para' : 'Say yes to')).toBe(true);
+      // The instruction comes first, after the warning of a medicine dose.
+      const asked = text.startsWith(`${warning} `) ? text.slice(warning.length + 1) : text;
+      expect(asked.startsWith(language === 'pt-BR' ? 'Diga sim para' : 'Say yes to')).toBe(true);
     }
     // A repeat says what was just logged, then the instruction (never ending with a confirm word either).
     for (const { text } of sentences(language, units).filter((s) => s.kind === 'twin')) {

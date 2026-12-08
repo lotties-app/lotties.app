@@ -9,6 +9,7 @@ import {
   type MedicationDose,
   type MedicationStatus,
 } from '../medications/statusCalculator';
+import { sha256Hex } from '../session/sha256';
 
 /*
  * What the wake word mode knows of the baby's medicines (docs/design/51-wake-word.md section 18.7), read from the local
@@ -29,6 +30,12 @@ export interface WakeMedicine {
   name?: string;
   /** The prescribed dose (the page only; never in the snapshot): copied into the dose as the app does. */
   dose?: { amount: number; unit: string };
+  /**
+   * An opaque revision of what a dose copies (the prescription's dose and the medicine's name, keyed by a value of this
+   * account that never leaves the page): a queued dose is written only while it is the same (wakeQueue.ts `drainCheck`).
+   * Never a name, an amount or a unit, and not guessable from the snapshot alone.
+   */
+  revision: string;
 }
 
 /**
@@ -45,6 +52,12 @@ export interface ReminderFacts {
 
 export interface MedicationFacts {
   medicines: WakeMedicine[];
+  /**
+   * When `medicines` holds (UTC ISO, `from` inclusive, `until` exclusive): the local day it was read on, since which
+   * prescriptions are active depends on the calendar day only (start and end dates). Outside it a dose is refused
+   * (`medicines_unknown`): the phone never says "logged" for what the drain would drop.
+   */
+  medicinesValid: { from: string; until: string } | null;
   reminder: ReminderFacts | null;
 }
 
@@ -113,12 +126,20 @@ export function reminderFacts(input: ReminderInput, at: number, horizonMs = 0): 
   let until: number | null = null;
   if (horizonMs > 0) {
     let lastSame = at;
+    let changedAt: number | null = null;
     for (let t = at + STEP_MS; t <= at + horizonMs; t += STEP_MS) {
       const answer = answerAt(input, t);
-      if (answer.due !== first.due || answer.nextAt !== first.nextAt) break;
+      if (answer.due !== first.due || answer.nextAt !== first.nextAt) {
+        changedAt = t;
+        break;
+      }
       lastSame = t;
     }
-    until = first.nextAt === null ? lastSame : Math.min(lastSame, first.nextAt);
+    // Exclusive. The answer changes at its next time itself (that time is then no longer "next"): when the first
+    // different sample is at or after it, the answer holds up to it; otherwise up to the last sample that agreed.
+    const next = first.nextAt;
+    until = next !== null && (changedAt === null || changedAt >= next) ? next : lastSame + 1;
+    if (next !== null) until = Math.min(until, next);
   }
   return {
     at: new Date(at).toISOString(),
@@ -136,6 +157,24 @@ export interface MedicationRows {
   events: readonly BabyEvent[];
   /** The ids of the event types with key `medication`. */
   medicationTypeIds: ReadonlySet<string>;
+  /** Keys the medicines' revisions (the page passes its local database name, never in the snapshot); default empty. */
+  revisionKey?: string;
+}
+
+const DAY_MS = 24 * HOUR_MS;
+
+/** The revision of what a dose of `p` copies (`WakeMedicine.revision`). */
+function revisionOf(key: string, p: Prescription, name: string): string {
+  const copied = [
+    p.id,
+    p.medicationId,
+    name,
+    p.dose.amount,
+    p.dose.unit,
+    p.dose.perKg,
+    p.dose.roundingStep,
+  ];
+  return sha256Hex(`${key}\u0000${JSON.stringify(copied)}`).slice(0, 32);
 }
 
 /**
@@ -148,8 +187,12 @@ export function medicationFacts(
   now: Date,
   utcOffsetMinutes: number,
   horizonMs = 0,
+  /** The local day's bounds as the device's calendar gives them (daylight saving); default from the offset. */
+  day?: { from: number; until: number },
 ): MedicationFacts {
   const today = localDay(now, utcOffsetMinutes);
+  const from = day?.from ?? Date.parse(`${today}T00:00:00.000Z`) - utcOffsetMinutes * 60_000;
+  const dayUntil = day?.until ?? from + DAY_MS;
   const names = new Map(rows.medications.map((m) => [m.id, m.name]));
   const active = rows.prescriptions.filter((p) => p.deletedAt === null);
   const medicines: WakeMedicine[] = active
@@ -161,6 +204,7 @@ export function medicationFacts(
       perKg: p.dose.perKg,
       name: names.get(p.medicationId) as string,
       dose: { amount: p.dose.amount, unit: p.dose.unit },
+      revision: revisionOf(rows.revisionKey ?? '', p, names.get(p.medicationId) as string),
     }));
   const since = Math.floor((now.getTime() - HISTORY_LOOK_BACK_MS) / HOUR_MS) * HOUR_MS;
   const doses = dosesFromEvents(
@@ -172,5 +216,9 @@ export function medicationFacts(
     now.getTime(),
     horizonMs,
   );
-  return { medicines, reminder };
+  return {
+    medicines,
+    medicinesValid: { from: new Date(from).toISOString(), until: new Date(dayUntil).toISOString() },
+    reminder,
+  };
 }

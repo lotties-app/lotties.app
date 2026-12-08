@@ -445,6 +445,7 @@
         "reminder_unknown": "Não dá para saber os lembretes de remédio daqui agora: abra os remédios no aplicativo.",
         "no_medicine": "Nada anotado: nenhum remédio tem receita ativa hoje.",
         "several_medicines": "Nada anotado: há mais de um remédio ativo, então o aplicativo precisa dizer qual.",
+        "medicines_unknown": "Nada anotado: este celular não sabe quais remédios estão ativos agora. Anote no aplicativo.",
         "medicine_per_kg": "Nada anotado: esta dose depende do peso, então é anotada no aplicativo."
       }
     }

@@ -445,6 +445,7 @@
         "reminder_unknown": "The medicine reminders can’t be told from here now: open the medicines in the app.",
         "no_medicine": "Nothing logged: no medicine has a prescription active today.",
         "several_medicines": "Nothing logged: more than one medicine is active, so the app has to tell which.",
+        "medicines_unknown": "Nothing logged: this phone can't tell which medicines are active now. Log it in the app.",
         "medicine_per_kg": "Nothing logged: this dose depends on the weight, so it is logged in the app."
       }
     }

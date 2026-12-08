@@ -49,7 +49,7 @@
       "undo": "“Desfazer” nunca apaga: pede para apagar o último registro que aquele mesmo assistente fez nos últimos 30 minutos, e você aprova ou mantém no app.",
       "internet": "A voz precisa de internet: quando o Lotties não responde, nada é registrado.",
       "baby": "Com mais de um bebê, escolha o bebê dos comandos de voz em Configurações, Assistentes de voz.",
-      "handsFreeMedication": "O Mãos livres nunca registra remédio nem dose, e nunca dá conselho.",
+      "handsFreeMedication": "O Tocar para falar nunca registra remédio nem dose, e nunca dá conselho.",
       "handsFreeScreen": "As respostas aparecem na tela, nunca são faladas, e nunca dizem o nome do bebê. O que o celular ouviu não é salvo nem enviado.",
       "handsFreeUndo": "O “desfazer” dele é o único comando de voz que remove um registro: só o último registro dele mesmo, feito neste celular nos últimos 60 minutos, e só se ninguém o mudou.",
       "handsFreeOffline": "Funciona sem internet: o que ele registra fica salvo no celular e é sincronizado depois, marcado como “Adicionado por Mãos livres”.",
@@ -58,7 +58,7 @@
       "wakeAlways": "Enquanto estiver ligado, o microfone ouve o tempo todo, com a tela bloqueada também: o Android mostra uma notificação, o iPhone o indicador de microfone. Pare no app ou por voz (no Android, também na notificação).",
       "wakeAnyone": "Qualquer pessoa perto do celular, e a TV, pode dar um comando: as anotações ficam marcadas “Feito pelo Mãos livres”.",
       "wakeYes": "Com “Perguntar antes de anotar” ligado (o padrão), todo comando só é anotado depois que você diz “sim”. Com ele desligado, desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum, uma anotação igual a uma feita por qualquer pessoa nos últimos 2 minutos, uma frase que também pode ser pergunta (“ela acordou”: o reconhecimento de fala não escreve ponto de interrogação) ou um comando ouvido em um lugar barulhento só são anotados depois que você diz “sim”.",
-      "wakeMedication": "Remédios: só “dei o remédio” anota uma dose, sempre depois que você diz “sim”, e só quando há exatamente um remédio ativo com dose fixa. Ele copia o que a sua família cadastrou; nunca calcula, confere ou sugere dose e nunca diz um nome ou uma quantidade. As respostas sobre lembretes sempre terminam com o aviso dos lembretes.",
+      "wakeMedication": "Remédios: só “dei o remédio” anota uma dose, sempre depois que você diz “sim”, e só quando há exatamente um remédio ativo com dose fixa. A pergunta avisa antes que este celular pode não saber de doses dadas por outra pessoa. Ele copia o que a sua família cadastrou; nunca calcula, confere ou sugere dose e nunca diz um nome ou uma quantidade. As respostas sobre lembretes sempre terminam com o aviso dos lembretes.",
       "wakeSpoken": "As respostas são faladas, curtas, no idioma que você escolheu para a escuta, e nunca dizem o nome do bebê. O que o celular ouviu não é guardado nem enviado.",
       "wakeExperimental": "Experimental e ainda não testado em celulares de verdade: confira o que ele anotou."
     },
@@ -488,8 +488,8 @@
         "answer": "Escuta pausada por 30 minutos."
       },
       "wakeMedicationLog": {
-        "does": "Anota que o remédio foi dado agora, como o botão “Dar agora” do app: o remédio, a receita e a dose que a sua família cadastrou, copiados como estão. Nada é calculado, conferido ou sugerido, e nenhuma quantidade é dita. Só quando há exatamente um remédio ativo, com dose fixa; com nenhum, dois ou mais, ou uma dose por kg, nada é anotado e ele diz para usar o app. Sempre pede um sim antes, seja qual for o “Perguntar antes de anotar”; no iPhone bloqueado, à noite, não anota nada e a notificação avisa. Novo: ainda não testado num celular.",
-        "answer": "Diga sim para anotar que a dose do remédio foi dada."
+        "does": "Anota que o remédio foi dado agora, como o botão “Dar agora” do app: o remédio, a receita e a dose que a sua família cadastrou, copiados como estão. Nada é calculado, conferido ou sugerido, e nenhuma quantidade é dita. Só quando há exatamente um remédio ativo, com dose fixa; com nenhum, dois ou mais, ou uma dose por kg, nada é anotado e ele diz para usar o app. Sempre pede um sim antes, seja qual for o “Perguntar antes de anotar”, e a pergunta avisa que este celular pode não saber de doses dadas por outra pessoa. Uma dose dita com o iPhone bloqueado não é anotada se o remédio ou a receita mudou antes de o Lotties ser aberto, e a partir da meia-noite o iPhone não anota nenhuma até o Lotties ser aberto; no iPhone bloqueado, à noite, não anota nada e a notificação avisa. Novo: ainda não testado num celular.",
+        "answer": "Este celular pode não saber de doses dadas por outra pessoa. Diga sim para anotar que a dose do remédio foi dada."
       },
       "wakeMedicationReminder": {
         "does": "Lê os lembretes de remédios que a sua família cadastrou, como o app mostra: quantos estão pendentes agora e o próximo horário. Nunca um nome, uma dose, uma quantidade ou um horário próprio, e sempre termina com o aviso dos lembretes. Novo: ainda não testado num celular.",

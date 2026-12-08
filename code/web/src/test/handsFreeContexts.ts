@@ -1,7 +1,8 @@
 import type { BabyEvent, BabyRole, EventPayload, EventType, Formula } from '../db/models';
 import type { HandsFreeContext, LastWrite } from '../handsFree/handsFreeRules';
 import type { PlanningSlice } from '../handsFree/planningSlice';
-import { projectQueue, toldOf, type WakeQueueEntry } from '../handsFree/wakeQueue';
+import { doseRevision, projectQueue, toldOf, type WakeQueueEntry } from '../handsFree/wakeQueue';
+import { contextFromSlice } from '../handsFree/planningSlice';
 import { planOnSlice } from '../handsFree/wakeRules';
 import type { HandsFreeCommand } from '../voice/commandParser';
 import type { MedicationFacts } from '../handsFree/medicationFacts';
@@ -326,6 +327,7 @@ export const MEDICINE = {
   medicationId: 'med-a',
   prescriptionId: 'rx-a',
   perKg: false,
+  revision: '0123456789abcdef0123456789abcdef',
   name: 'Paracetamol gotas',
   dose: { amount: 2.5, unit: 'ml' },
 } as const;
@@ -344,6 +346,10 @@ export function withMedicine(
     types: [...base.types, MEDICATION_TYPE],
     medication: {
       medicines: [{ ...MEDICINE, dose: { ...MEDICINE.dose } }],
+      medicinesValid: {
+        from: new Date(now - 12 * 60 * MIN).toISOString(),
+        until: new Date(now + 12 * 60 * MIN).toISOString(),
+      },
       reminder: {
         at: base.now.toISOString(),
         due: 1,
@@ -368,7 +374,16 @@ export function withTold(
   for (const queued of [...entries].sort((a, b) => a.spokenAt - b.spokenAt)) {
     const projected = projectQueue(slice, done);
     const plan = planOnSlice(queued.command, projected, new Date(queued.spokenAt));
-    done.push(queued.told ? queued : { ...queued, told: toldOf(plan, projected.events) });
+    const revision = doseRevision(plan, contextFromSlice(projected, new Date(queued.spokenAt)));
+    done.push(
+      queued.told
+        ? queued
+        : {
+            ...queued,
+            told: toldOf(plan, projected.events),
+            ...(revision ? { revision } : {}),
+          },
+    );
   }
   return entries.map((queued) => done.find((d) => d.id === queued.id) as WakeQueueEntry);
 }

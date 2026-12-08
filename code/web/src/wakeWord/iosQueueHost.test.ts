@@ -6,7 +6,7 @@ import type { BabyRole } from '../db/models';
 import { rememberLastWrite } from '../handsFree/lastWrite';
 import type { WakeQueueEntry } from '../handsFree/wakeQueue';
 import { buildWakeSnapshot } from '../handsFree/wakeSnapshot';
-import { DIAPER_TYPE, FEEDING_TYPE, SLEEP_TYPE } from '../test/builtInTypes';
+import { DIAPER_TYPE, FEEDING_TYPE, MEDICATION_TYPE, SLEEP_TYPE } from '../test/builtInTypes';
 import { BABY_ID, testDatabase } from '../test/fakeApi';
 import { withTold } from '../test/handsFreeContexts';
 import type { HandsFreeCommand } from '../voice/commandParser';
@@ -189,6 +189,55 @@ describe('snapshot triggers', () => {
       at: new Date().toISOString(),
     });
     await waitFor(() => expect(fake.snapshots.length).toBeGreaterThan(afterPolicy));
+  });
+
+  it('rewrites the snapshot when a prescription or a medicine changes (design 51 section 18.7)', async () => {
+    optIn();
+    await db.eventTypes.put(MEDICATION_TYPE);
+    await host().mount();
+    const medicines = () => lastSnapshot()?.slice?.medication.medicines.length;
+    await waitFor(() => expect(medicines()).toBe(0));
+    await db.medications.put({
+      id: 'm1',
+      babyId: BABY_ID,
+      name: 'Xarope',
+      defaultDosage: null,
+      notes: null,
+      isUsual: false,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    const before = fake.snapshots.length;
+    await db.prescriptions.put({
+      id: 'p1',
+      babyId: BABY_ID,
+      medicationId: 'm1',
+      status: 'active',
+      kind: 'asNeeded',
+      dose: { amount: 2.5, unit: 'ml', perKg: false, roundingStep: null },
+      timesOfDay: null,
+      everyMinutes: null,
+      dayParts: null,
+      dayPartReminders: null,
+      minIntervalMinutes: null,
+      maxDosesPer24h: null,
+      indication: null,
+      intervalGroup: null,
+      startDate: '2020-01-01',
+      endDate: null,
+      prescriber: null,
+      instructions: null,
+      createdBy: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      deletedAt: null,
+    });
+    await waitFor(() => expect(fake.snapshots.length).toBeGreaterThan(before));
+    await waitFor(() => expect(medicines()).toBe(1));
+    // Stopping it (an update, the row count unchanged) rewrites it too.
+    const running = fake.snapshots.length;
+    await db.prescriptions.update('p1', { status: 'stopped' });
+    await waitFor(() => expect(fake.snapshots.length).toBeGreaterThan(running));
+    await waitFor(() => expect(medicines()).toBe(0));
   });
 
   it('writes at once when the page is hidden', async () => {
