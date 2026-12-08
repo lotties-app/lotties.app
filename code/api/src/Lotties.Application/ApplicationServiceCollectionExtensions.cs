@@ -90,6 +90,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<Users.ActingUserOverride>();
         services.AddScoped<Demo.IDemoService, Demo.DemoService>();
         services.AddScoped<Demo.IDemoCleanup, Demo.DemoCleanup>();
+        services.TryAddSingleton<VoicePhrases.IVoicePhraseRulesProvider, VoicePhrases.EmbeddedVoicePhraseRulesProvider>();
+        services.AddScoped<VoicePhrases.IVoicePhraseFeed, VoicePhrases.VoicePhraseFeed>();
+        services.AddScoped<VoicePhrases.IVoicePhraseAdminService, VoicePhrases.VoicePhraseAdminService>();
         return services;
     }
 }

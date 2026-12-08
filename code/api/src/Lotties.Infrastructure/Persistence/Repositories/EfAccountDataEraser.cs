@@ -243,6 +243,21 @@ internal sealed class EfAccountDataEraser(LottiesDbContext context, StoreScope s
             .Where(row => row.CreatedBy == userId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.CreatedBy, (Guid?)null), cancellationToken);
         await AnonymizeBoardAsync(userId, anonymousName, cancellationToken);
+        await AnonymizeVoicePhrasesAsync(userId, cancellationToken);
+    }
+
+    /// <summary>
+    /// The voice phrases (docs/design/53 section 3.1) are global, not hers: the versions she published and the changes she made
+    /// stay, without the link to her (the log keeps no name of its own).
+    /// </summary>
+    private async Task AnonymizeVoicePhrasesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await context.VoicePhraseVersions
+            .Where(row => row.PublishedByUserId == userId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.PublishedByUserId, (Guid?)null), cancellationToken);
+        await context.VoicePhraseChanges
+            .Where(row => row.ActorUserId == userId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.ActorUserId, (Guid?)null), cancellationToken);
     }
 
     /// <summary>

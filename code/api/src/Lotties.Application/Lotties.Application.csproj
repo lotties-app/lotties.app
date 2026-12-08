@@ -27,6 +27,9 @@
     <EmbeddedResource Include="..\..\data\community-statistics.json" LogicalName="Lotties.Application.CommunityInsights.community-statistics.json" WithCulture="false" />
     <!-- Pre-computed community priors for cold-start predictions (Phase 0, tier-A shares only): embedded, loaded at startup. -->
     <EmbeddedResource Include="..\..\data\community-priors.json" LogicalName="Lotties.Application.CommunityInsights.community-priors.json" WithCulture="false" />
+    <!-- The voice phrase rules (docs/design/53-voice-synonym-catalog.md section 4.1): generated from the TypeScript sources
+         (code/web/src/voice/phrases/phraseRules.test.ts, never edited by hand), validated at startup, served by no route. -->
+    <EmbeddedResource Include="..\..\data\voice-phrase-rules.json" LogicalName="Lotties.Application.VoicePhrases.voice-phrase-rules.json" WithCulture="false" />
   </ItemGroup>
 
   <PropertyGroup>

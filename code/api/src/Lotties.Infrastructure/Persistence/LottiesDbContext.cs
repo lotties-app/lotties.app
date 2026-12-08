@@ -137,6 +137,15 @@ public sealed class LottiesDbContext(DbContextOptions<LottiesDbContext> options)
     /// <summary>The board API keys (hashes only), revoked ones included.</summary>
     public DbSet<Lotties.Domain.Board.BoardApiKey> BoardApiKeys => Set<Lotties.Domain.Board.BoardApiKey>();
 
+    /// <summary>The voice phrases draft (docs/design/53-voice-synonym-catalog.md; one global catalog, never baby data).</summary>
+    public DbSet<Lotties.Domain.VoicePhrases.VoicePhraseEntry> VoicePhraseEntries => Set<Lotties.Domain.VoicePhrases.VoicePhraseEntry>();
+
+    /// <summary>The published voice phrases documents, append only.</summary>
+    public DbSet<Lotties.Domain.VoicePhrases.VoicePhraseVersion> VoicePhraseVersions => Set<Lotties.Domain.VoicePhrases.VoicePhraseVersion>();
+
+    /// <summary>The voice phrases change log, append only.</summary>
+    public DbSet<Lotties.Domain.VoicePhrases.VoicePhraseChange> VoicePhraseChanges => Set<Lotties.Domain.VoicePhrases.VoicePhraseChange>();
+
     /// <summary>The external data stores of bring-your-own-database (docs/design/47), by owner account; empty until task T6.</summary>
     public DbSet<Lotties.Domain.Stores.DataStore> DataStores => Set<Lotties.Domain.Stores.DataStore>();
 
