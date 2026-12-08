@@ -77,6 +77,9 @@ public class ApiFactory : WebApplicationFactory<Program>
         // Community insights are off by default in production (docs/design/34, task T2); on here so the endpoint matrix, the account
         // erasure fixture and the consent tests reach the consent routes (CommunityConsentEndpointTests turns it off again for the 404).
         builder.UseSetting("CommunityInsights:Enabled", "true");
+        // The voice phrases administration is off by default in production (docs/design/53); on here so the endpoint matrix and
+        // the voice phrase tests reach its admin routes (VoicePhraseEndpointTests turns it off again for the 404 and version 0).
+        builder.UseSetting("VoicePhrases:Enabled", "true");
         // A loaded CI runner can hold a request for minutes before it runs; the production 30 s request timeout would abort
         // it ("The application aborted the request"). RequestLimitTests checks the real defaults on a host of its own.
         builder.UseSetting("RequestLimits:RequestTimeoutSeconds", "600");

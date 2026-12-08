@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Lotties.Api.Tests.Board;
 using Lotties.Api.Tests.Support;
+using Lotties.Api.Tests.VoicePhrases;
 using Lotties.Domain.Babies;
 using Lotties.Domain.Board;
 using Lotties.Domain.CommunityInsights;
@@ -82,6 +83,21 @@ public sealed partial class EndpointRoleMatrixTests(StoresApiFactory factory) : 
 
         /// <summary>Project board admins (<c>BoardAdmin</c>: the admin role only; never a key).</summary>
         BoardAdmin,
+
+        /// <summary>
+        /// Voice phrases admins (<c>VoicePhrasesAdmin</c>: the realm role <c>lotties-voice-admin</c> only; docs/design/53 section 3.4).
+        /// Every baby caller is refused (no such role): 401 anonymous, else 403. <see cref="VoiceMatrix_Route_ByVoiceCaller"/> has the voice callers.
+        /// </summary>
+        VoicePhrasesAdmin,
+    }
+
+    /// <summary>The callers every voice phrases admin route is tried with (<see cref="VoiceMatrix_Route_ByVoiceCaller"/>).</summary>
+    public enum VoiceCaller
+    {
+        NoRole,
+        BoardAdmin,
+        VoiceAdmin,
+        Anonymous,
     }
 
     /// <summary>The callers every board route is tried with (<see cref="BoardMatrix"/>).</summary>
@@ -367,6 +383,23 @@ public sealed partial class EndpointRoleMatrixTests(StoresApiFactory factory) : 
         ["POST /api/v1/board/mcp"] = Access.BoardRead,
         ["GET /api/v1/board/mcp"] = Access.Anonymous,
         ["DELETE /api/v1/board/mcp"] = Access.Anonymous,
+
+        // Voice phrases (docs/design/53-voice-synonym-catalog.md section 3.3): the document is the same global list for any
+        // signed-in user (version 0 while off); the admin routes need the realm role lotties-voice-admin and answer 404 while
+        // VoicePhrases:Enabled is false (on in this host). Baby roles and board roles give nothing there (VoiceMatrix below).
+        ["GET /api/v1/voice-phrases"] = Access.SignedIn,
+        ["GET /api/v1/voice-phrases/admin/me"] = Access.VoicePhrasesAdmin,
+        ["GET /api/v1/voice-phrases/admin/entries"] = Access.VoicePhrasesAdmin,
+        ["POST /api/v1/voice-phrases/admin/entries"] = Access.VoicePhrasesAdmin,
+        ["PUT /api/v1/voice-phrases/admin/entries/{id:guid}"] = Access.VoicePhrasesAdmin,
+        ["DELETE /api/v1/voice-phrases/admin/entries/{id:guid}"] = Access.VoicePhrasesAdmin,
+        ["POST /api/v1/voice-phrases/admin/check"] = Access.VoicePhrasesAdmin,
+        ["POST /api/v1/voice-phrases/admin/publish"] = Access.VoicePhrasesAdmin,
+        ["GET /api/v1/voice-phrases/admin/versions"] = Access.VoicePhrasesAdmin,
+        ["GET /api/v1/voice-phrases/admin/versions/{version:int}"] = Access.VoicePhrasesAdmin,
+        ["POST /api/v1/voice-phrases/admin/versions/{version:int}/republish"] = Access.VoicePhrasesAdmin,
+        ["POST /api/v1/voice-phrases/admin/draft/reset"] = Access.VoicePhrasesAdmin,
+        ["GET /api/v1/voice-phrases/admin/changes"] = Access.VoicePhrasesAdmin,
     };
 
     /// <summary>
@@ -667,6 +700,45 @@ public sealed partial class EndpointRoleMatrixTests(StoresApiFactory factory) : 
         AssertOutcome(ExpectedForBoard(Matrix[route], caller), response, $"{route} as board {caller}");
     }
 
+    /// <summary>Every voice phrases admin route of <see cref="Matrix"/> with every voice caller.</summary>
+    public static TheoryData<string, VoiceCaller> VoiceCases()
+    {
+        var cases = new TheoryData<string, VoiceCaller>();
+        foreach (var route in Matrix.Where(entry => entry.Value is Access.VoicePhrasesAdmin).Select(entry => entry.Key))
+        {
+            Array.ForEach(Enum.GetValues<VoiceCaller>(), caller => cases.Add(route, caller));
+        }
+
+        return cases;
+    }
+
+    /// <summary>
+    /// The voice phrases section of the matrix: only the realm role <c>lotties-voice-admin</c> passes; a user without it (a board
+    /// admin included) 403, anonymous 401.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(VoiceCases))]
+    public async Task VoiceMatrix_Route_ByVoiceCaller(string route, VoiceCaller caller)
+    {
+        var client = caller switch
+        {
+            VoiceCaller.Anonymous => factory.CreateClient(),
+            VoiceCaller.NoRole => factory.BoardUser(roles: null),
+            VoiceCaller.BoardAdmin => factory.BoardUser(BoardTestKit.Admin),
+            _ => factory.BoardUser(VoicePhraseTestKit.AdminRole),
+        };
+
+        var response = await SendAsync(client, route, Guid.NewGuid());
+
+        var expected = caller switch
+        {
+            VoiceCaller.Anonymous => HttpStatusCode.Unauthorized,
+            VoiceCaller.VoiceAdmin => (HttpStatusCode?)null,
+            _ => HttpStatusCode.Forbidden,
+        };
+        AssertOutcome(expected, response, $"{route} as voice {caller}");
+    }
+
     private static HttpStatusCode? ExpectedForBoard(Access access, BoardCaller caller) => (access, caller) switch
     {
         (_, BoardCaller.Anonymous) => HttpStatusCode.Unauthorized,
@@ -741,6 +813,7 @@ public sealed partial class EndpointRoleMatrixTests(StoresApiFactory factory) : 
     {
         "babyId" => babyId.ToString(),
         "token" => "not-a-real-token",
+        "version" => "1",
         _ => Guid.NewGuid().ToString(),
     };
 
