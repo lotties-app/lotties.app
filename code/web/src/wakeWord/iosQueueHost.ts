@@ -181,6 +181,9 @@ export class IosQueueHost {
         db.eventTypes.count(),
         db.formulas.count(),
         db.babies.count(),
+        // A prescription or a medicine changes the medicine list and its revisions (design 51 section 18.7).
+        db.prescriptions.count(),
+        db.medications.count(),
       ]),
     ).subscribe({ next: () => this.changed(), error: () => undefined });
     this.stops.push(() => subscription.unsubscribe());
