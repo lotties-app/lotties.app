@@ -412,10 +412,25 @@ and P2 to the server. That is Q3; it is not recommended for v1.
   front limit the harm. After a big change, the owner runs the listen-only soak (design 51 section 6.4) before
   marking phrases trusted. The compile time of about 8,000 phrases on a phone is UNVERIFIED (task V7).
 - The admin's vocabulary warning (W) needs each pinned model's word list. The web Dockerfile's `wake-model` stage
-  already downloads and verifies both models (`scripts/fetch-wake-model.mjs`). V8 adds the extraction of the word
-  list next to each zip (`models/wake/<model>.words.txt`), served by nginx. The admin page fetches it lazily. Where no
-  model is hosted (dev), the screen says "vocabulary not checked". Nothing derived from the models goes into git.
-  UNVERIFIED: the word-list file name inside each model (the CI script only calls `vosk_model_find_word`).
+  already downloads and verifies both models (`scripts/fetch-wake-model.mjs`). V8 (done) writes each model's word
+  list next to its zip, at image build time only, from the verified bytes (`scripts/wake-model-words.mjs`); nothing
+  derived from the models goes into git. The admin page fetches it lazily. Where no model is hosted (dev, or an image
+  built without `WAKE_MODEL=true`), the file is a 404 and the screen says "vocabulary not checked".
+  - **URL path.** `/models/wake/<name>-<first 12 hex of the pin's sha256>.words.txt`, the zip's path
+    (`wakeModelPath`) with `.zip` replaced by `.words.txt`; `<name>` and `sha256` come from the language's pin
+    (`wakeModel.json`, `wakeModel.en.json`). For example `/models/wake/vosk-model-small-pt-0.3-<sha12>.words.txt`.
+    Served by the nginx `/models/` block (404 when absent, never the app shell), `text/plain`, cached immutable like
+    the zip (a new pin is a new path).
+  - **Format.** UTF-8 text, one word per line, unique, sorted by code point, ending with a newline. Kaldi non-words
+    (`<eps>`, `<s>`, `</s>`, `#0` and other `#` symbols) are left out; `[unk]` stays when the model has it. Compare
+    words exactly as the grammar spells them (lower case, NFC as in the phrase rule).
+  - **Where the words come from.** Vosk (what `wake-model-check.py` calls through `vosk_model_find_word`) looks words up
+    in its word symbol table: `graph/words.txt` when the model has one, else the output symbols of the graph FST
+    (`HCLG.fst`, or `Gr.fst` in a lookahead model). The extractor reads the same sources in that order (also at the
+    model folder root, as in older models) and fails the image build when none yields a word.
+  - UNVERIFIED: which of those files each pinned model actually holds (nothing was downloaded to check), and that the
+    extracted list equals what `vosk_model_find_word` accepts. Recommended: have `wake-model-check.yml` run the
+    extractor on the zip it downloads and compare a sample of words with `vosk_model_find_word`.
 
 ### 5.5 Old apps and failures
 
@@ -560,7 +575,8 @@ Migration deploy: take the usual backup before the first deploy (it adds tables)
 ## 10. Unverified
 
 - The teachable reasons in 2.5 (to be pinned by V1 over real phrases).
-- The word-list file inside each Vosk model (V8).
+- The word-list file inside each Vosk model (V8 reads `graph/words.txt`, else the `HCLG.fst`/`Gr.fst` output symbols,
+  as Vosk does; which one each pinned model has, and the image build itself, are not yet run; section 5.4).
 - The Vosk compile time and memory with about 8,000 phrases on the phones (V7).
 - Whether the system recognisers write family words ("mamá", "caca") as the admin spells them.
 - Whether `CommandGrammar.from` (Android) and `CoreCalls.swift` tolerate an unknown member today. This does not matter
