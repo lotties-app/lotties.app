@@ -1,10 +1,23 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Box, Button, Chip, IconButton, Paper, Stack, Typography } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  IconButton,
+  InputAdornment,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { useApiClient } from '../api/ApiClientContext';
 import { Icon } from '../ui/Icon';
 import { SegmentedControl } from '../ui/form';
-import { PHRASE_INTENTS } from '../voice/phrases/phraseIntents';
+import { PHRASE_INTENTS, type PhraseIntent } from '../voice/phrases/phraseIntents';
+import { BuiltInPhraseList } from './BuiltInPhraseList';
+import { matchesSearch } from './builtInPhrases';
 import type { BrowserCheck } from './browserCheck';
 import { PhraseDialog } from './PhraseDialog';
 import { adminErrorText, commandSummary, intentText, problemText } from './phraseTexts';
@@ -15,6 +28,7 @@ import {
   type Draft,
   type DraftEntry,
   type PhraseLanguage,
+  type Slots,
 } from './voicePhrasesApi';
 
 /** Intents in the registry's order, then any key this build does not know. */
@@ -103,7 +117,10 @@ function PhraseRow({ entry, check, onEdit, onRemove, busy }: RowProps) {
   );
 }
 
-type Editing = { mode: 'add' } | { mode: 'edit'; entry: DraftEntry } | null;
+type Editing =
+  | { mode: 'add'; preset?: { intent: PhraseIntent; slots: Slots } }
+  | { mode: 'edit'; entry: DraftEntry }
+  | null;
 
 interface Props {
   draft: Draft;
@@ -111,7 +128,10 @@ interface Props {
   announce: (text: string) => void;
 }
 
-/** The draft of one language at a time, grouped by command, with add, edit and remove. */
+/**
+ * The draft of one language at a time, grouped by command, with add, edit and remove, then the built-in phrases of
+ * that language (read only), both filtered by one search.
+ */
 export function PhraseList({ draft, check, announce }: Props) {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -120,8 +140,13 @@ export function PhraseList({ draft, check, announce }: Props) {
   const [editing, setEditing] = useState<Editing>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const entries = draft.entries.filter((entry) => entry.language === language);
-  const removed = draft.removed.filter((entry) => entry.language === language);
+  const [query, setQuery] = useState('');
+  const searching = query.trim() !== '';
+  const inLanguage = draft.entries.filter((entry) => entry.language === language);
+  const entries = inLanguage.filter((entry) => matchesSearch(entry.phrase, query));
+  const removed = draft.removed.filter(
+    (entry) => entry.language === language && matchesSearch(entry.phrase, query),
+  );
 
   async function remove(entry: DraftEntry) {
     setBusy(entry.id);
@@ -148,6 +173,42 @@ export function PhraseList({ draft, check, announce }: Props) {
           label: t(`voicePhrasesAdmin.languages.${value}`),
         }))}
       />
+      <Typography variant="body2" color="text.secondary">
+        {t('voicePhrasesAdmin.builtIn.explain')}
+      </Typography>
+      <Box component="form" role="search" onSubmit={(e) => e.preventDefault()}>
+        <TextField
+          type="search"
+          fullWidth
+          size="small"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          label={t('voicePhrasesAdmin.search.label')}
+          autoComplete="off"
+          slotProps={{
+            htmlInput: { enterKeyHint: 'search', spellCheck: false },
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Icon name="search" size={20} />
+                </InputAdornment>
+              ),
+              endAdornment: searching ? (
+                <InputAdornment position="end">
+                  <IconButton
+                    aria-label={t('voicePhrasesAdmin.search.clear')}
+                    onClick={() => setQuery('')}
+                    edge="end"
+                    sx={{ width: 44, height: 44 }}
+                  >
+                    <Icon name="close" size={20} />
+                  </IconButton>
+                </InputAdornment>
+              ) : undefined,
+            },
+          }}
+        />
+      </Box>
       <Stack
         direction="row"
         sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}
@@ -172,8 +233,11 @@ export function PhraseList({ draft, check, announce }: Props) {
           {failure}
         </Alert>
       )}
-      {entries.length === 0 && (
+      {inLanguage.length === 0 && (
         <Typography color="text.secondary">{t('voicePhrasesAdmin.list.empty')}</Typography>
+      )}
+      {inLanguage.length > 0 && entries.length === 0 && (
+        <Typography color="text.secondary">{t('voicePhrasesAdmin.search.noMatch')}</Typography>
       )}
       {groupByIntent(entries).map(([intent, group]) => (
         <Box component="section" key={intent} aria-labelledby={`intent-${intent}`}>
@@ -215,10 +279,16 @@ export function PhraseList({ draft, check, announce }: Props) {
           </Stack>
         </Box>
       )}
+      <BuiltInPhraseList
+        language={language}
+        query={query}
+        onAdd={(intent, slots) => setEditing({ mode: 'add', preset: { intent, slots } })}
+      />
       {editing && (
         <PhraseDialog
           language={editing.mode === 'edit' ? (editing.entry.language as PhraseLanguage) : language}
           entry={editing.mode === 'edit' ? editing.entry : null}
+          preset={editing.mode === 'add' ? editing.preset : undefined}
           onClose={() => setEditing(null)}
           onSaved={(text) => {
             setEditing(null);

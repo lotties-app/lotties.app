@@ -472,3 +472,100 @@ describe('history', () => {
     ).toBeTruthy();
   });
 });
+
+describe('the built-in phrases', () => {
+  const builtIn = () => screen.getByTestId('builtin-phrases');
+  const group = (name: string | RegExp) => within(builtIn()).getByRole('button', { name });
+
+  it('explains them and lists them read only, by command, collapsed, with a count', async () => {
+    renderAdmin({ published: [] });
+    await draftReady();
+    expect(screen.getByText('No phrases in this language yet.')).toBeTruthy();
+    expect(
+      screen.getByText(/The built-in phrases always work and cannot be changed or removed/),
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^Built-in/, level: 2 })).toBeTruthy();
+    const dirty = group(/^Built-in, cannot be changed Diaper · Dirty \d+ phrases$/);
+    expect(dirty.getAttribute('aria-expanded')).toBe('false');
+    expect(within(builtIn()).queryByText('fralda de cocô')).toBeNull();
+    fireEvent.click(dirty);
+    expect(dirty.getAttribute('aria-expanded')).toBe('true');
+    expect(within(builtIn()).getByText('fralda de cocô')).toBeTruthy();
+    // Nothing to edit, remove or trust: the only buttons are the groups and "Add a phrase".
+    const buttons = within(builtIn()).getAllByRole('button');
+    expect(
+      buttons.every(
+        (b) =>
+          b.hasAttribute('aria-expanded') ||
+          /^Add a phrase for /.test(b.getAttribute('aria-label') ?? ''),
+      ),
+    ).toBe(true);
+    expect(within(builtIn()).queryAllByRole('checkbox')).toHaveLength(0);
+    expect(within(builtIn()).queryAllByRole('switch')).toHaveLength(0);
+    expect(within(builtIn()).queryByRole('button', { name: /Edit|Remove|Trust/ })).toBeNull();
+  });
+
+  it('shows the bottle with its amount as {amount}, per language', async () => {
+    renderAdmin({ published: [] });
+    await draftReady();
+    fireEvent.click(group(/Bottle · Not said \d/));
+    expect(within(builtIn()).getByText('mamadeira de {amount} ml')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
+    fireEvent.click(await within(builtIn()).findByRole('button', { name: /Bottle · Not said \d/ }));
+    expect(within(builtIn()).getByText('bottle of {amount} ml')).toBeTruthy();
+    expect(within(builtIn()).queryByText('mamadeira de {amount} ml')).toBeNull();
+  });
+
+  it('searches the added and the built-in phrases, accents aside', async () => {
+    renderAdmin();
+    await draftReady();
+    const search = screen.getByRole('searchbox', { name: 'Search phrases' });
+    fireEvent.change(search, { target: { value: 'COCO' } });
+    // Groups open while searching and keep only the matching phrases.
+    expect(within(builtIn()).getByText('fralda de cocô')).toBeTruthy();
+    expect(within(builtIn()).queryByText('fralda de xixi')).toBeNull();
+    expect(within(builtIn()).queryByRole('button', { name: /Bottle/ })).toBeNull();
+    expect(screen.queryByText('fralda de caca')).toBeNull();
+    expect(screen.getByText('None of your phrases matches the search.')).toBeTruthy();
+
+    fireEvent.change(search, { target: { value: 'caca' } });
+    expect(screen.getByText('fralda de caca')).toBeTruthy();
+    expect(screen.getByText('No built-in phrase matches the search.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the search' }));
+    expect(screen.getByText('fralda de caca')).toBeTruthy();
+    expect(group(/Diaper · Dirty \d/).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('opens the add dialog with the group command and values chosen', async () => {
+    const { server } = renderAdmin({ published: [] });
+    await draftReady();
+    fireEvent.click(group(/Pause · Sleep \d/));
+    fireEvent.click(
+      within(builtIn()).getByRole('button', { name: 'Add a phrase for Pause · Sleep' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: /Add a phrase/ });
+    expect(within(dialog).getByRole('combobox', { name: 'Command' }).textContent).toBe('Pause');
+    expect(within(dialog).getByRole('combobox', { name: 'What' }).textContent).toBe('Sleep');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Phrase' }), {
+      target: { value: 'segura a soneca' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.entries().map((e) => [e.phrase, e.intent, e.slots])).toEqual([
+      ['segura a soneca', 'pause', { target: 'sleep' }],
+    ]);
+  });
+
+  it('never sends the built-in phrases to the server', async () => {
+    const { fake } = renderAdmin();
+    await draftReady();
+    const before = fake.calls.length;
+    fireEvent.click(group(/Diaper · Wet \d/));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search phrases' }), {
+      target: { value: 'xixi' },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
+    expect(fake.calls.length).toBe(before);
+  });
+});

@@ -575,6 +575,12 @@ Placement and states only; the visual design is left to the orchestrator and the
   the existing `voiceCommands` action texts where they fit.
 - **List.** Per language (pt-BR and English catalogs, whatever the UI language), grouped by intent. Each entry shows
   its state: new in the draft, changed, published, or trusted.
+- **Built-in list (read only, 2026-12-08).** Below the admin's phrases, the built-in phrases of the language, grouped
+  by intent and fixed values, collapsed, with no edit, remove or trust control; each group's "Add a phrase" opens the
+  dialog with that intent and values chosen, and one accent-insensitive search filters both lists. Computed in the
+  browser (`voicePhrasesAdmin/builtInPhrases.ts`) from the wake command grammar (`commandGrammarPhrases`), each phrase
+  read by `tryPhrase` and kept only when it gives a `PHRASE_INTENTS` command; bottle amounts collapse to one
+  `{amount}` form. Never sent, stored or published; `builtInPhrases.test.ts` reads every shown phrase with the parser.
 - **Add or edit.** Phrase, intent, the intent's slot choices, and a "trusted" switch that is enabled only for
   published entries. Editing what a trusted entry says (its phrase, command or values) saves it untrusted, and the
   screen says so: trust belongs to the published words (the API answers `not_published` otherwise). An optional "variants" box adds one entry per line with the same intent and slots. Server errors

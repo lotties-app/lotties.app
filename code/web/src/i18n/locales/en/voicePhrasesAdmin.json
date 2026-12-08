@@ -87,6 +87,19 @@
       "dropped": "Phones of this app version would drop it: {{problem}}",
       "unknownWords": "Not in the speech model: {{words}}"
     },
+    "builtIn": {
+      "title": "Built-in",
+      "explain": "Only extra phrases are added here. The built-in phrases always work and cannot be changed or removed.",
+      "help": "What the app already understands, by command, as a reference. {amount} stands for any amount. Other variations are also understood, such as other amounts, units and ways of saying them.",
+      "locked": "Built-in, cannot be changed",
+      "addTo": "Add a phrase for {{command}}",
+      "noMatch": "No built-in phrase matches the search."
+    },
+    "search": {
+      "label": "Search phrases",
+      "clear": "Clear the search",
+      "noMatch": "None of your phrases matches the search."
+    },
     "form": {
       "titleAdd": "Add a phrase",
       "titleEdit": "Edit a phrase",
