@@ -6,25 +6,32 @@ import { BoardFrame } from '../board/BoardPage';
 import { isNativeApp } from '../platform/nativeApp';
 import { useOnline } from '../sync/useOnline';
 import { Icon } from '../ui/Icon';
+import { VoicePhrasesLanguage } from './screenLanguage';
 import { useVoicePhrasesAccess } from './useVoicePhrasesAccess';
 import { VoicePhrasesScreen } from './VoicePhrasesScreen';
 
-/** The page frame: the project board's (Back to Hub, the title), outside the parents' shell. */
-export function VoicePhrasesFrame({ children }: { children: ReactNode }) {
+function TitledFrame({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   return <BoardFrame title={t('voicePhrasesAdmin.title')}>{children}</BoardFrame>;
 }
 
 /**
- * `/admin/voice-phrases` (docs/design/53-voice-synonym-catalog.md section 6): the global voice phrases, for people with
- * the `lotties-voice-admin` role while the feature is on (`GET /voice-phrases/admin/me` answers 200). Online only,
- * never in the native app; nothing of it is stored on the device and no baby data is near it.
+ * The page frame: the project board's (Back to Hub, the title), outside the parents' shell, shown with everything in it
+ * in the screen's own language (screenLanguage.tsx).
  */
-export default function VoicePhrasesAdminPage() {
+export function VoicePhrasesFrame({ children }: { children: ReactNode }) {
+  return (
+    <VoicePhrasesLanguage>
+      <TitledFrame>{children}</TitledFrame>
+    </VoicePhrasesLanguage>
+  );
+}
+
+/** Connection and access states, then the screen; inside the frame, so in the screen's language. */
+function VoicePhrasesContent() {
   const { t } = useTranslation();
   const online = useOnline();
   const { access, failed, refetch } = useVoicePhrasesAccess();
-  if (isNativeApp()) return <Navigate to="/hub" replace />;
 
   let content: ReactNode;
   if (!online) {
@@ -61,5 +68,19 @@ export default function VoicePhrasesAdminPage() {
   } else {
     content = <VoicePhrasesScreen me={access} />;
   }
-  return <VoicePhrasesFrame>{content}</VoicePhrasesFrame>;
+  return content;
+}
+
+/**
+ * `/admin/voice-phrases` (docs/design/53-voice-synonym-catalog.md section 6): the global voice phrases, for people with
+ * the `lotties-voice-admin` role while the feature is on (`GET /voice-phrases/admin/me` answers 200). Online only,
+ * never in the native app; nothing of it is stored on the device and no baby data is near it.
+ */
+export default function VoicePhrasesAdminPage() {
+  if (isNativeApp()) return <Navigate to="/hub" replace />;
+  return (
+    <VoicePhrasesFrame>
+      <VoicePhrasesContent />
+    </VoicePhrasesFrame>
+  );
 }

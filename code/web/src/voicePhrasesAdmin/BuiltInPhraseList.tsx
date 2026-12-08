@@ -26,7 +26,7 @@ interface GroupProps {
 
 function BuiltInGroupRow({ group, phrases, language, defaultExpanded, onAdd }: GroupProps) {
   const { t } = useTranslation();
-  const summary = commandSummary(group.intent, group.slots);
+  const summary = commandSummary(group.intent, group.slots, language);
   const id = `builtin-${language}-${group.key.replace(/[^a-z0-9_-]/gi, '-')}`;
   return (
     <Accordion

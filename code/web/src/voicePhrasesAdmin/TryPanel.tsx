@@ -1,15 +1,15 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
-import { useLocale } from '../i18n/useLocale';
 import { SegmentedControl } from '../ui/form';
 import type { UnitSystem } from '../units/system';
 import type { BrowserCheck } from './browserCheck';
 import { unknownWordsOf } from './browserCheck';
 import { useModelWords } from './modelWords';
 import { tierReasonText, tryOutcomeText } from './phraseTexts';
+import { useScreenLanguage } from './screenLanguageContext';
 import { tryPhrase, type TryMode } from './tryPhrase';
-import { PHRASE_LANGUAGES, type PhraseLanguage } from './voicePhrasesApi';
+import type { PhraseLanguage } from './voicePhrasesApi';
 
 interface Tried {
   text: string;
@@ -38,10 +38,9 @@ interface Props {
  */
 export function TryPanel({ check }: Props) {
   const { t } = useTranslation();
-  const { locale } = useLocale();
+  const { language } = useScreenLanguage();
   const words = useModelWords();
   const [text, setText] = useState('');
-  const [language, setLanguage] = useState<PhraseLanguage>('pt-BR');
   const [mode, setMode] = useState<TryMode>('wake');
   const [units, setUnits] = useState<UnitSystem>('metric');
   const [tried, setTried] = useState<Tried | null>(null);
@@ -74,15 +73,6 @@ export function TryPanel({ check }: Props) {
       <Typography variant="body2" color="text.secondary">
         {t('voicePhrasesAdmin.try.note')}
       </Typography>
-      <SegmentedControl<PhraseLanguage>
-        value={language}
-        onChange={(next) => next && setLanguage(next)}
-        aria-label={t('voicePhrasesAdmin.languages.label')}
-        options={PHRASE_LANGUAGES.map((value) => ({
-          value,
-          label: t(`voicePhrasesAdmin.languages.${value}`),
-        }))}
-      />
       <SegmentedControl<TryMode>
         value={mode}
         onChange={(next) => next && setMode(next)}
@@ -131,7 +121,7 @@ export function TryPanel({ check }: Props) {
             {t('voicePhrasesAdmin.try.result')}
           </Typography>
           <Typography sx={{ mt: 0.5, fontWeight: 600 }}>
-            {tryOutcomeText(result, result.mode, locale)}
+            {tryOutcomeText(result, result.mode, language)}
           </Typography>
           {result.outcome.kind === 'asks' && (
             <>
@@ -140,7 +130,7 @@ export function TryPanel({ check }: Props) {
               </Typography>
               <Box component="ul" sx={{ m: 0, pl: 3 }}>
                 {result.outcome.reasons.map((reason) => (
-                  <li key={reason}>{tierReasonText(reason)}</li>
+                  <li key={reason}>{tierReasonText(reason, language)}</li>
                 ))}
               </Box>
             </>

@@ -573,8 +573,13 @@ Placement and states only; the visual design is left to the orchestrator and the
   online only, never in the native app. The Hub entry appears only when `GET /voice-phrases/admin/me` answers 200.
 - **Strings.** `locales/en/voicePhrasesAdmin.json` and `locales/pt-BR/voicePhrasesAdmin.json`. Intent names come from
   the existing `voiceCommands` action texts where they fit.
-- **List.** Per language (pt-BR and English catalogs, whatever the UI language), grouped by intent. Each entry shows
-  its state: new in the draft, changed, published, or trusted.
+- **List.** Per language (pt-BR and English catalogs), grouped by intent. Each entry shows its state: new in the
+  draft, changed, published, or trusted.
+- **Screen language (owner decision 2026-12-08).** One language switch above the tabs picks the phrases of the list,
+  the built-in list and the try box, and the language the whole screen is shown in (texts, dialogs and menus, MUI's own
+  strings, dates and numbers, `lang`), overriding the user's language preference on this screen only. It opens on the
+  app's current language. The screen has its own i18next instance (`voicePhrasesAdmin/screenLanguage.tsx`); the app's
+  language, its stored preference and `<html lang>` never change, and the Hub entry stays in the app's language.
 - **Built-in list (read only, 2026-12-08).** Below the admin's phrases, the built-in phrases of the language, grouped
   by intent and fixed values, collapsed, with no edit, remove or trust control; each group's "Add a phrase" opens the
   dialog with that intent and values chosen, and one accent-insensitive search filters both lists. Computed in the
@@ -586,7 +591,7 @@ Placement and states only; the visual design is left to the orchestrator and the
   screen says so: trust belongs to the published words (the API answers `not_published` otherwise). An optional "variants" box adds one entry per line with the same intent and slots. Server errors
   are shown by class (for example "contains a medicine word", "is a TV sentence of the test list", "already
   understood as Diaper, wet").
-- **Try this phrase.** A text box plus language, mode (after the wake word / tap and speak) and units. It runs
+- **Try this phrase.** A text box plus mode (after the wake word / tap and speak) and units. It runs
   `parseWakeAlternatives` or the tap reading in the browser, on the draft after `applyPhrases`, with a synthetic empty
   context and no baby data. It shows:
   - the command and its values in words, and whether it came from the built-in parser or which phrase;

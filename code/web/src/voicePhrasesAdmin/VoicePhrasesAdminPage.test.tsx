@@ -1,11 +1,14 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useTranslation } from 'react-i18next';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ApiClientContext } from '../api/ApiClientContext';
 import { ApiError } from '../api/ApiError';
 import { AuthContext } from '../auth/AuthContext';
+import { i18n } from '../i18n/i18n';
 import { I18nProvider } from '../i18n/I18nProvider';
+import { LOCALE_STORAGE_KEY } from '../i18n/localeStorage';
 import { AppThemeProvider } from '../theme/AppThemeProvider';
 import { fakeApi, type ApiCall } from '../test/fakeApi';
 import { fakeAuth } from '../test/fakeAuth';
@@ -16,12 +19,24 @@ import { fakeVoicePhrasesServer, type FakeVoicePhrasesOptions } from './voicePhr
 /*
  * The voice phrases admin screen (docs/design/53-voice-synonym-catalog.md section 6) over the in-memory admin API:
  * access, the draft, add / edit / remove with the server's errors, the try box, publish with both checks and the 409 /
- * 422 answers, and the history with republish and turn-off.
+ * 422 answers, and the history with republish and turn-off. The app is in English unless a test says otherwise, so
+ * the screen opens in English; tests about Portuguese phrases select Portuguese and read the screen in Portuguese.
  */
 
 interface Setup extends FakeVoicePhrasesOptions {
   /** Answers a call before the fake server (return undefined to let it answer). */
   before?: (call: ApiCall) => unknown;
+}
+
+/** The page behind "Back to Hub": shows a string of the app's own i18n, to see the app's language after leaving. */
+function HubProbe() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p>Hub page</p>
+      <p data-testid="app-text">{t('voicePhrasesAdmin.title')}</p>
+    </>
+  );
 }
 
 function renderAdmin({ before, ...options }: Setup = {}) {
@@ -36,7 +51,7 @@ function renderAdmin({ before, ...options }: Setup = {}) {
               <MemoryRouter initialEntries={['/admin/voice-phrases']}>
                 <Routes>
                   <Route path="/admin/voice-phrases" element={<VoicePhrasesAdminPage />} />
-                  <Route path="/hub" element={<p>Hub page</p>} />
+                  <Route path="/hub" element={<HubProbe />} />
                 </Routes>
               </MemoryRouter>
             </QueryClientProvider>
@@ -61,13 +76,20 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  window.localStorage.removeItem(LOCALE_STORAGE_KEY);
+  await i18n.changeLanguage('en');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   delete (globalThis as { Capacitor?: unknown }).Capacitor;
 });
 
 const draftReady = () => screen.findByRole('heading', { name: /^Draft/, level: 2 });
+/** Switches the screen to Portuguese: its phrases, and all its text. */
+async function selectPortuguese() {
+  fireEvent.click(screen.getByRole('radio', { name: 'Portuguese (Brazil)' }));
+  return screen.findByRole('heading', { name: /^Rascunho/, level: 2 });
+}
 const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 const status = () => screen.getByTestId('voice-phrases-live').textContent ?? '';
 
@@ -107,38 +129,45 @@ describe('the draft', () => {
   it('lists the phrases of one language grouped by command, with their state', async () => {
     renderAdmin();
     await draftReady();
-    const row = await screen.findByTestId('phrase-0b9c0000-0000-4000-8000-000000000001');
-    expect(row.textContent).toContain('fralda de caca');
+    const row = await screen.findByTestId('phrase-0b9c0000-0000-4000-8000-000000000002');
+    expect(row.textContent).toContain('stinky nappy');
     expect(row.textContent).toContain('Diaper · Dirty');
     expect(row.textContent).toContain('Published');
     expect(row.textContent).toContain('Asks “yes” first');
     expect(screen.getByRole('heading', { name: 'Diaper', level: 3 })).toBeTruthy();
+    expect(screen.queryByText('fralda de caca')).toBeNull();
+    await selectPortuguese();
+    const pt = await screen.findByTestId('phrase-0b9c0000-0000-4000-8000-000000000001');
+    expect(pt.textContent).toContain('fralda de caca');
+    expect(pt.textContent).toContain('Fralda · Cocô');
+    expect(pt.textContent).toContain('Publicada');
+    expect(pt.textContent).toContain('Pede “sim” antes');
+    expect(screen.getByRole('heading', { name: 'Fralda', level: 3 })).toBeTruthy();
     expect(screen.queryByText('stinky nappy')).toBeNull();
-    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
-    expect(await screen.findByText('stinky nappy')).toBeTruthy();
   });
 
   it('adds a phrase with its variants, one entry each, with the command chosen', async () => {
     const { server } = renderAdmin();
     await draftReady();
-    fireEvent.click(screen.getByRole('button', { name: 'Add a phrase' }));
-    const dialog = await screen.findByRole('dialog', { name: /Add a phrase/ });
-    expect(within(dialog).getByText(/Phrases are public/)).toBeTruthy();
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Phrase' }), {
+    await selectPortuguese();
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar uma frase' }));
+    const dialog = await screen.findByRole('dialog', { name: /Adicionar uma frase/ });
+    expect(within(dialog).getByText(/As frases são públicas/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Frase' }), {
       target: { value: '  ela  dormiu no berço ' },
     });
-    await choose('Command', 'Fell asleep');
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Variants' }), {
+    await choose('Comando', 'Dormiu');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Variações' }), {
       target: { value: 'nanou no berço\n\n' },
     });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const added = server.entries().filter((e) => e.state === 'new');
-    expect(added.map((e) => [e.phrase, e.intent, e.slots, e.trusted])).toEqual([
-      ['ela dormiu no berço', 'sleep_start', {}, false],
-      ['nanou no berço', 'sleep_start', {}, false],
+    expect(added.map((e) => [e.language, e.phrase, e.intent, e.slots, e.trusted])).toEqual([
+      ['pt-BR', 'ela dormiu no berço', 'sleep_start', {}, false],
+      ['pt-BR', 'nanou no berço', 'sleep_start', {}, false],
     ]);
-    expect(status()).toContain('Added “ela dormiu no berço”');
+    expect(status()).toContain('“ela dormiu no berço” adicionada');
     expect(await screen.findByText('nanou no berço')).toBeTruthy();
   });
 
@@ -148,7 +177,7 @@ describe('the draft', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a phrase' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Phrase' }), {
-      target: { value: 'dei o remédio' },
+      target: { value: 'gave the medicine' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect((await within(dialog).findByRole('alert')).textContent).toContain(
@@ -160,14 +189,14 @@ describe('the draft', () => {
   it('offers trust only on a published phrase, and saves it', async () => {
     const { server } = renderAdmin();
     await draftReady();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit “fralda de caca”' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit “stinky nappy”' }));
     const dialog = await screen.findByRole('dialog', { name: /Edit a phrase/ });
     const trusted = within(dialog).getByRole('switch', { name: 'Trusted' });
     expect((trusted as HTMLInputElement).disabled).toBe(false);
     fireEvent.click(trusted);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(server.entries()[0].trusted).toBe(true);
+    expect(server.entries()[1].trusted).toBe(true);
     expect(await screen.findByText('Trusted')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add a phrase' }));
@@ -180,8 +209,8 @@ describe('the draft', () => {
       published: [
         {
           id: '0b9c0000-0000-4000-8000-000000000001',
-          language: 'pt-BR',
-          phrase: 'fralda de caca',
+          language: 'en',
+          phrase: 'stinky nappy',
           intent: 'diaper',
           slots: { diaper: 'dirty' },
           trusted: true,
@@ -189,17 +218,17 @@ describe('the draft', () => {
       ],
     });
     await draftReady();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit “fralda de caca”' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit “stinky nappy”' }));
     const dialog = await screen.findByRole('dialog', { name: /Edit a phrase/ });
     expect(
       (within(dialog).getByRole('switch', { name: 'Trusted' }) as HTMLInputElement).checked,
     ).toBe(true);
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Phrase' }), {
-      target: { value: 'fralda de cacazinha' },
+      target: { value: 'very stinky nappy' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(server.entries()[0]).toMatchObject({ phrase: 'fralda de cacazinha', trusted: false });
+    expect(server.entries()[0]).toMatchObject({ phrase: 'very stinky nappy', trusted: false });
     expect(status()).toContain('as not trusted');
   });
 
@@ -208,8 +237,8 @@ describe('the draft', () => {
       published: [
         {
           id: '0b9c0000-0000-4000-8000-000000000001',
-          language: 'pt-BR',
-          phrase: 'fralda de caca',
+          language: 'en',
+          phrase: 'stinky nappy',
           intent: 'diaper',
           slots: { diaper: 'dirty' },
           trusted: true,
@@ -217,12 +246,12 @@ describe('the draft', () => {
       ],
     });
     await draftReady();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit “fralda de caca”' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit “stinky nappy”' }));
     const dialog = await screen.findByRole('dialog', { name: /Edit a phrase/ });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(server.entries()[0].trusted).toBe(true);
-    expect(status()).toContain('Saved “fralda de caca”');
+    expect(status()).toContain('Saved “stinky nappy”');
     expect(status()).not.toContain('not trusted');
   });
 
@@ -239,7 +268,7 @@ describe('the draft', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a phrase' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Phrase' }), {
-      target: { value: 'nanou no berço' },
+      target: { value: 'down for a nap' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect((await within(dialog).findByRole('alert')).textContent).toContain(
@@ -260,7 +289,7 @@ describe('the draft', () => {
       },
     });
     await draftReady();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit “fralda de caca”' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit “stinky nappy”' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect((await screen.findByRole('alert')).textContent).toContain(
@@ -272,7 +301,7 @@ describe('the draft', () => {
   it('removes a phrase, listed as removed at the next publish', async () => {
     const { fake } = renderAdmin();
     await draftReady();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove “fralda de caca”' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove “stinky nappy”' }));
     expect(
       await screen.findByRole('heading', { name: 'Removed at the next publish' }),
     ).toBeTruthy();
@@ -294,9 +323,10 @@ describe('the draft', () => {
       ],
     });
     await draftReady();
+    await selectPortuguese();
     expect(
       await screen.findByText(
-        /Phones of this app version would drop it: the app already refuses it on purpose/,
+        /Os celulares desta versão do app a descartariam: o app já recusa de propósito/,
       ),
     ).toBeTruthy();
   });
@@ -305,11 +335,12 @@ describe('the draft', () => {
     wordLists = { 'vosk-model-small-pt': 'de\nfralda\n' };
     renderAdmin();
     await draftReady();
-    expect(await screen.findByText('Not in the speech model: caca')).toBeTruthy();
-    tab('Publish');
+    await selectPortuguese();
+    expect(await screen.findByText('Fora do modelo de fala: caca')).toBeTruthy();
+    tab('Publicar');
     expect(
       await screen.findByText(
-        /Vocabulary not checked for English: the speech model's word list is not on this site/,
+        /Vocabulário não verificado para Inglês: a lista de palavras do modelo de fala não está neste site/,
       ),
     ).toBeTruthy();
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual(
@@ -324,26 +355,29 @@ describe('try this phrase', () => {
   it('shows what the parser does, and which draft phrase read the words, without sending them', async () => {
     const { fake } = renderAdmin();
     await draftReady();
-    tab('Try');
+    await selectPortuguese();
+    tab('Testar');
     const callsBefore = fake.calls.length;
-    fireEvent.change(screen.getByRole('textbox', { name: 'Sentence' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Frase' }), {
       target: { value: 'lotties fralda de caca' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Try' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Testar' }));
     const result = await screen.findByTestId('try-result');
-    expect(result.textContent).toContain('Asks “yes” first, then logs: Diaper, dirty');
-    expect(result.textContent).toContain('a phrase added recently, not trusted yet');
-    expect(result.textContent).toContain('Read by the draft phrase “fralda de caca”.');
+    expect(result.textContent).toContain('Pede “sim” antes e então registra: Fralda, cocô');
+    expect(result.textContent).toContain('uma frase adicionada há pouco, ainda não confiável');
+    expect(result.textContent).toContain('Lida pela frase do rascunho “fralda de caca”.');
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Tap and speak' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Sentence' }), {
+    fireEvent.click(screen.getByRole('radio', { name: 'Toque para falar' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Frase' }), {
       target: { value: 'fralda de xixi' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Try' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Testar' }));
     await waitFor(() =>
-      expect(screen.getByTestId('try-result').textContent).toContain('Logs at once: Diaper, wet'),
+      expect(screen.getByTestId('try-result').textContent).toContain(
+        'Registra na hora: Fralda, xixi',
+      ),
     );
-    expect(screen.getByTestId('try-result').textContent).toContain('Read by the built-in parser.');
+    expect(screen.getByTestId('try-result').textContent).toContain('Lida pelo leitor do app.');
     expect(fake.calls.length).toBe(callsBefore);
   });
 });
@@ -352,7 +386,7 @@ describe('publish', () => {
   async function openPublish(setup: Setup = {}) {
     const rendered = renderAdmin(setup);
     await draftReady();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove “fralda de caca”' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove “stinky nappy”' }));
     await screen.findByRole('heading', { name: 'Removed at the next publish' });
     tab('Publish');
     await screen.findByText('Changes: 0 new, 0 changed, 1 removed.');
@@ -480,12 +514,15 @@ describe('the built-in phrases', () => {
   it('explains them and lists them read only, by command, collapsed, with a count', async () => {
     renderAdmin({ published: [] });
     await draftReady();
-    expect(screen.getByText('No phrases in this language yet.')).toBeTruthy();
+    await selectPortuguese();
+    expect(screen.getByText('Ainda não há frases neste idioma.')).toBeTruthy();
     expect(
-      screen.getByText(/The built-in phrases always work and cannot be changed or removed/),
+      screen.getByText(
+        /As frases já incluídas sempre funcionam e não podem ser alteradas nem removidas/,
+      ),
     ).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /^Built-in/, level: 2 })).toBeTruthy();
-    const dirty = group(/^Built-in, cannot be changed Diaper · Dirty \d+ phrases$/);
+    expect(screen.getByRole('heading', { name: /^Já incluídas/, level: 2 })).toBeTruthy();
+    const dirty = group(/^Já incluída, não pode ser alterada Fralda · Cocô \d+ frases$/);
     expect(dirty.getAttribute('aria-expanded')).toBe('false');
     expect(within(builtIn()).queryByText('fralda de cocô')).toBeNull();
     fireEvent.click(dirty);
@@ -497,44 +534,47 @@ describe('the built-in phrases', () => {
       buttons.every(
         (b) =>
           b.hasAttribute('aria-expanded') ||
-          /^Add a phrase for /.test(b.getAttribute('aria-label') ?? ''),
+          /^Adicionar uma frase para /.test(b.getAttribute('aria-label') ?? ''),
       ),
     ).toBe(true);
     expect(within(builtIn()).queryAllByRole('checkbox')).toHaveLength(0);
     expect(within(builtIn()).queryAllByRole('switch')).toHaveLength(0);
-    expect(within(builtIn()).queryByRole('button', { name: /Edit|Remove|Trust/ })).toBeNull();
+    expect(within(builtIn()).queryByRole('button', { name: /Editar|Remover|Confi/ })).toBeNull();
   });
 
   it('shows the bottle with its amount as {amount}, per language', async () => {
     renderAdmin({ published: [] });
     await draftReady();
     fireEvent.click(group(/Bottle · Not said \d/));
-    expect(within(builtIn()).getByText('mamadeira de {amount} ml')).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
-    fireEvent.click(await within(builtIn()).findByRole('button', { name: /Bottle · Not said \d/ }));
     expect(within(builtIn()).getByText('bottle of {amount} ml')).toBeTruthy();
-    expect(within(builtIn()).queryByText('mamadeira de {amount} ml')).toBeNull();
+    await selectPortuguese();
+    fireEvent.click(
+      await within(builtIn()).findByRole('button', { name: /Mamadeira · Não dito \d/ }),
+    );
+    expect(within(builtIn()).getByText('mamadeira de {amount} ml')).toBeTruthy();
+    expect(within(builtIn()).queryByText('bottle of {amount} ml')).toBeNull();
   });
 
   it('searches the added and the built-in phrases, accents aside', async () => {
     renderAdmin();
     await draftReady();
-    const search = screen.getByRole('searchbox', { name: 'Search phrases' });
+    await selectPortuguese();
+    const search = screen.getByRole('searchbox', { name: 'Buscar frases' });
     fireEvent.change(search, { target: { value: 'COCO' } });
     // Groups open while searching and keep only the matching phrases.
     expect(within(builtIn()).getByText('fralda de cocô')).toBeTruthy();
     expect(within(builtIn()).queryByText('fralda de xixi')).toBeNull();
-    expect(within(builtIn()).queryByRole('button', { name: /Bottle/ })).toBeNull();
+    expect(within(builtIn()).queryByRole('button', { name: /Mamadeira/ })).toBeNull();
     expect(screen.queryByText('fralda de caca')).toBeNull();
-    expect(screen.getByText('None of your phrases matches the search.')).toBeTruthy();
+    expect(screen.getByText('Nenhuma das suas frases corresponde à busca.')).toBeTruthy();
 
     fireEvent.change(search, { target: { value: 'caca' } });
     expect(screen.getByText('fralda de caca')).toBeTruthy();
-    expect(screen.getByText('No built-in phrase matches the search.')).toBeTruthy();
+    expect(screen.getByText('Nenhuma frase já incluída corresponde à busca.')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear the search' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar a busca' }));
     expect(screen.getByText('fralda de caca')).toBeTruthy();
-    expect(group(/Diaper · Dirty \d/).getAttribute('aria-expanded')).toBe('false');
+    expect(group(/Fralda · Cocô \d/).getAttribute('aria-expanded')).toBe('false');
   });
 
   it('opens the add dialog with the group command and values chosen', async () => {
@@ -548,12 +588,12 @@ describe('the built-in phrases', () => {
     expect(within(dialog).getByRole('combobox', { name: 'Command' }).textContent).toBe('Pause');
     expect(within(dialog).getByRole('combobox', { name: 'What' }).textContent).toBe('Sleep');
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Phrase' }), {
-      target: { value: 'segura a soneca' },
+      target: { value: 'hold the nap' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(server.entries().map((e) => [e.phrase, e.intent, e.slots])).toEqual([
-      ['segura a soneca', 'pause', { target: 'sleep' }],
+      ['hold the nap', 'pause', { target: 'sleep' }],
     ]);
   });
 
@@ -565,7 +605,105 @@ describe('the built-in phrases', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search phrases' }), {
       target: { value: 'xixi' },
     });
-    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
+    await selectPortuguese();
     expect(fake.calls.length).toBe(before);
+  });
+});
+
+describe('the screen language', () => {
+  const tabNames = () => screen.getAllByRole('tab').map((t) => t.textContent);
+  const live = () => screen.getByTestId('voice-phrases-live');
+
+  async function addPhrase(button: string, field: string, save: string, phrase: string) {
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: field }), {
+      target: { value: phrase },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: save }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }
+
+  it('opens on the app language: English', async () => {
+    renderAdmin();
+    await draftReady();
+    expect(screen.getByRole('radio', { name: 'English', checked: true })).toBeTruthy();
+    expect(tabNames()).toEqual(['Phrases', 'Try', 'Publish', 'History']);
+  });
+
+  it('opens on the app language: Portuguese', async () => {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, 'pt-BR');
+    renderAdmin();
+    await screen.findByRole('heading', { name: /^Rascunho/, level: 2 });
+    expect(screen.getByRole('radio', { name: 'Português (Brasil)', checked: true })).toBeTruthy();
+    expect(await screen.findByText('fralda de caca')).toBeTruthy();
+  });
+
+  it('shows the whole screen in Portuguese when selected, and leaves the app in English', async () => {
+    renderAdmin();
+    await draftReady();
+    await selectPortuguese();
+    expect(screen.getByRole('heading', { name: 'Frases de voz', level: 1 })).toBeTruthy();
+    expect(tabNames()).toEqual(['Frases', 'Testar', 'Publicar', 'Histórico']);
+    expect(screen.getByRole('heading', { name: /^Já incluídas/, level: 2 })).toBeTruthy();
+    expect(
+      screen
+        .getByRole('heading', { name: 'Frases de voz' })
+        .closest('[lang]')
+        ?.getAttribute('lang'),
+    ).toBe('pt-BR');
+
+    // The add dialog and its menu render in portals: Portuguese too, with their own lang.
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar uma frase' }));
+    const dialog = await screen.findByRole('dialog', { name: /Adicionar uma frase · Português/ });
+    expect(dialog.closest('[lang]')?.getAttribute('lang')).toBe('pt-BR');
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Comando' }));
+    const listbox = await screen.findByRole('listbox');
+    expect(within(listbox).getByRole('option', { name: 'Mamadeira' })).toBeTruthy();
+    expect(listbox.closest('[lang]')?.getAttribute('lang')).toBe('pt-BR');
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Fralda' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await addPhrase('Adicionar uma frase', 'Frase', 'Salvar', 'nanou no berço');
+    expect(live().textContent).toContain('“nanou no berço” adicionada');
+    // MUI's own strings follow the screen too: the success message's close button.
+    expect(within(live()).getByRole('button', { name: 'Fechar' })).toBeTruthy();
+
+    // The language switch is above the tabs, so it drives every tab.
+    tab('Histórico');
+    const v1 = await screen.findByTestId('version-1');
+    expect(v1.textContent).toContain('Versão 1');
+    expect(v1.textContent).toContain('2 frases');
+    expect(screen.getByRole('radio', { name: 'Português (Brasil)', checked: true })).toBeTruthy();
+
+    // The app itself never changed language.
+    expect(i18n.language).toBe('en');
+    expect(document.documentElement.lang).toBe('en');
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Voltar à Central' }));
+    expect((await screen.findByTestId('app-text')).textContent).toBe('Voice phrases');
+  });
+
+  it('shows the whole screen in English when selected, and leaves the app in Portuguese', async () => {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, 'pt-BR');
+    renderAdmin();
+    await screen.findByRole('heading', { name: /^Rascunho/, level: 2 });
+    fireEvent.click(screen.getByRole('radio', { name: 'Inglês' }));
+    await draftReady();
+    expect(screen.getByRole('heading', { name: 'Voice phrases', level: 1 })).toBeTruthy();
+    expect(tabNames()).toEqual(['Phrases', 'Try', 'Publish', 'History']);
+    expect(screen.getByRole('heading', { name: /^Built-in/, level: 2 })).toBeTruthy();
+    expect(await screen.findByText('stinky nappy')).toBeTruthy();
+
+    await addPhrase('Add a phrase', 'Phrase', 'Save', 'sleepy time');
+    expect(live().textContent).toContain('Added “sleepy time”');
+    expect(within(live()).getByRole('button', { name: 'Close' })).toBeTruthy();
+
+    expect(i18n.language).toBe('pt-BR');
+    expect(document.documentElement.lang).toBe('pt-BR');
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('pt-BR');
+    fireEvent.click(screen.getByRole('link', { name: 'Back to Hub' }));
+    expect((await screen.findByTestId('app-text')).textContent).toBe('Frases de voz');
   });
 });

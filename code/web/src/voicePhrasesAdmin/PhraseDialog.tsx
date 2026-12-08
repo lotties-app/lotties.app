@@ -18,6 +18,7 @@ import { useApiClient } from '../api/ApiClientContext';
 import { ApiError } from '../api/ApiError';
 import { PHRASE_INTENTS, phraseIntentOf, type PhraseIntent } from '../voice/phrases/phraseIntents';
 import { adminErrorText, intentText, slotLabel, slotValueText } from './phraseTexts';
+import { useScreenLanguage } from './screenLanguageContext';
 import { useVoicePhrasesRefresh } from './voicePhrasesQueries';
 import {
   addEntry,
@@ -81,6 +82,7 @@ interface Props {
  */
 export function PhraseDialog({ language, entry, preset, onClose, onSaved, onStale }: Props) {
   const { t } = useTranslation();
+  const { language: shownIn } = useScreenLanguage();
   const api = useApiClient();
   const refresh = useVoicePhrasesRefresh();
   const initialIntent = (entry ? phraseIntentOf(entry.intent) : preset?.intent) ?? 'diaper';
@@ -113,9 +115,9 @@ export function PhraseDialog({ language, entry, preset, onClose, onSaved, onStal
           phrases.length > 1
             ? t('voicePhrasesAdmin.form.variantFailed', {
                 phrase: text,
-                error: adminErrorText(error),
+                error: adminErrorText(error, shownIn),
               })
-            : adminErrorText(error),
+            : adminErrorText(error, shownIn),
         );
       }
     }
@@ -161,10 +163,10 @@ export function PhraseDialog({ language, entry, preset, onClose, onSaved, onStal
       setErrors(messages);
     } catch (error) {
       if (error instanceof ApiError && (error.status === 409 || error.status === 404)) {
-        onStale(adminErrorText(error));
+        onStale(adminErrorText(error, shownIn));
         return;
       }
-      setErrors([adminErrorText(error)]);
+      setErrors([adminErrorText(error, shownIn)]);
     } finally {
       setSaving(false);
       refresh();
@@ -212,7 +214,7 @@ export function PhraseDialog({ language, entry, preset, onClose, onSaved, onStal
             >
               {INTENTS.map((key) => (
                 <MenuItem key={key} value={key}>
-                  {intentText(key)}
+                  {intentText(key, shownIn)}
                 </MenuItem>
               ))}
             </TextField>
@@ -220,7 +222,7 @@ export function PhraseDialog({ language, entry, preset, onClose, onSaved, onStal
               <TextField
                 key={name}
                 select
-                label={slotLabel(name)}
+                label={slotLabel(name, shownIn)}
                 value={choiceValue(slots[name] ?? null)}
                 onChange={(e) =>
                   setSlots({ ...slots, [name]: e.target.value === '' ? null : e.target.value })
@@ -228,7 +230,7 @@ export function PhraseDialog({ language, entry, preset, onClose, onSaved, onStal
               >
                 {choices.map((choice) => (
                   <MenuItem key={choiceValue(choice)} value={choiceValue(choice)}>
-                    {slotValueText(name, choice)}
+                    {slotValueText(name, choice, shownIn)}
                   </MenuItem>
                 ))}
               </TextField>
