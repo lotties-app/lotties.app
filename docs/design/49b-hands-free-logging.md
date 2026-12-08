@@ -28,6 +28,12 @@
 > the wake word mode (design 51 section 5.1) and refuses what the wake mode would only write after a spoken "sim". The
 > phone builds keep hands-free switched off (`code/web/.env.native`) until the owner turns it on again.
 
+> **Medicine in the wake word mode, 2026-12-07 (owner decision, design 51 section 18.7):** the wake word (not tap and
+> speak) logs "dei o remédio" / "gave the medicine" when exactly one medicine with a fixed dose is active, always after a
+> spoken "sim", and reads the family's own reminders. It goes through the same runner (`handsFreeRunner.ts`, entries
+> `via: handsfree`, the undo rule unchanged, entry kind `medication`). Tap and speak still refuses every medicine
+> (`tapRules.ts` `TAP_TIER_B.medication`).
+
 ## 1. What changed
 
 | Before (49a, policy 18) | Now (49b, policy 19) |
@@ -61,7 +67,7 @@ All writes go through the local store and outbox (client GUIDs, idempotent upser
 | Pause "pausar a mamada", "pausa" / "pause nursing", "pause" | (no assistant command) | Pauses the one running timer named, or the only one, exactly as the Pause tap (section 4a); none, already paused, several, or a timer it does not pause: nothing, and says why (with the time) |
 | Resume "retomar a mamada", "continuar a mamadeira" / "resume sleep", "resume" | (no assistant command) | Resumes the one paused timer named, or the only one, exactly as the Resume tap (section 4a); never reopens an ended entry; none, not paused, several: nothing |
 | Undo "desfazer" / "undo" | Asks to delete (`delete_requested_via`), never deletes | **Deletes** (soft) its own last entry under rule 3; else says why (section 4) |
-| Medicine, dose ("dei o remédio", "5 ml of tylenol") | Logs a registered dose (Alexa only) | Nothing, by design: "medicines are not logged by voice" |
+| Medicine, dose ("dei o remédio", "5 ml of tylenol") | Logs a registered dose (Alexa, and the wake word: design 51 section 18.7) | Nothing in tap and speak, by design: "medicines are not logged by voice" |
 | "apagar", "delete" | Asks to delete | Nothing: "hands-free does not delete; say undo right after its own entry" |
 | Negation, another day, plan, comment, two commands, unclear number | Not understood | Nothing (parser v0 rules, 49a section 4) |
 | Low confidence | n/a | Nothing when the recogniser reports a confidence above 0 and below 0.4 for the alternative used ("say it again"); 0 or none reported counts as "not reported" |

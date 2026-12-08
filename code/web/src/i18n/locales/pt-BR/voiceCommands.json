@@ -488,7 +488,7 @@
         "answer": "Escuta pausada por 30 minutos."
       },
       "wakeMedicationLog": {
-        "does": "Anota que o remédio foi dado agora, como o botão “Dado” do app: o remédio, a receita e a dose que a sua família cadastrou, copiados como estão. Nada é calculado, conferido ou sugerido, e nenhuma quantidade é dita. Só quando há exatamente um remédio ativo, com dose fixa; com nenhum, dois ou mais, ou uma dose por kg, nada é anotado e ele diz para usar o app. Sempre pede um sim antes, seja qual for o “Perguntar antes de anotar”; no iPhone bloqueado, à noite, não anota nada e a notificação avisa. Novo: ainda não testado num celular.",
+        "does": "Anota que o remédio foi dado agora, como o botão “Dar agora” do app: o remédio, a receita e a dose que a sua família cadastrou, copiados como estão. Nada é calculado, conferido ou sugerido, e nenhuma quantidade é dita. Só quando há exatamente um remédio ativo, com dose fixa; com nenhum, dois ou mais, ou uma dose por kg, nada é anotado e ele diz para usar o app. Sempre pede um sim antes, seja qual for o “Perguntar antes de anotar”; no iPhone bloqueado, à noite, não anota nada e a notificação avisa. Novo: ainda não testado num celular.",
         "answer": "Diga sim para anotar que a dose do remédio foi dada."
       },
       "wakeMedicationReminder": {

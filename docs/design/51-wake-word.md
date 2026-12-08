@@ -2668,30 +2668,62 @@ core it ships with).
 
 | State | Intents |
 | --- | --- |
-| Covered | SleepStart, SleepEnd, Bottle, Nursing (start and stop), Diaper, LastFeed, SleepStatus (`ask_last_sleep`), LastDiaper (`ask_last_diaper`), BottleToday (`ask_milk_today`), RequestDeleteLast (only "undo" of its own last entry) |
-| Question missing | DiapersToday, FeedsToday, SleepToday (need today's entries of that kind in the snapshot), BabyProfile (birth date), DiapersAverage, BottleAverage (several days), NextFeed, NextNapWindow, NextDiaper (estimates: the Domain predictions do not run in the core), MedicationReminder (18.7) |
-| Write missing | Bath, TummyTime, BreastPump, NasalSuction, BellyMassage, Fussy, NailTrim, SpitUp, Teething, Outdoor, SkinCare (new tier B writes and grammar words), BellyPain, Temperature, Symptom (health values: owner decision first), Milestone, Medication (18.7) |
+| Covered | SleepStart, SleepEnd, Bottle, Nursing (start and stop), Diaper, LastFeed, SleepStatus (`ask_last_sleep`), LastDiaper (`ask_last_diaper`), BottleToday (`ask_milk_today`), RequestDeleteLast (only "undo" of its own last entry), Medication (`log_medication`, one active medicine, no name; 18.7), MedicationReminder (`ask_medication_reminder`; 18.7) |
+| Question missing | DiapersToday, FeedsToday, SleepToday (need today's entries of that kind in the snapshot), BabyProfile (birth date), DiapersAverage, BottleAverage (several days), NextFeed, NextNapWindow, NextDiaper (estimates: the Domain predictions do not run in the core) |
+| Write missing | Bath, TummyTime, BreastPump, NasalSuction, BellyMassage, Fussy, NailTrim, SpitUp, Teething, Outdoor, SkinCare (new tier B writes and grammar words), BellyPain, Temperature, Symptom (health values: owner decision first), Milestone |
 | Excluded | NextAppointment, DueVaccines (not on the phone for the core), CryReasons (answer and red flags too long), DaySummary, WeekSummary (long), Panel (Echo Show), SetBabyHelp, ListBabies (the wake mode logs for the baby selected in the app and says no names) |
 
 Next cheapest: DiapersToday, FeedsToday and SleepToday (the snapshot already holds today's bottles; it would add today's
 diapers, feeds and sleeps as times and kinds only).
 
-### 18.7 Medication (owner decision 2026-12-07: include, with Alexa's limits; NOT built, plan)
+### 18.7 Medication (owner decision 2026-12-07: include, with Alexa's limits; built on `feat/wake-medication`)
 
-Deferred from this pass so the rest could be finished safely. The plan:
+Built and tested against the parser, the rules, a real local store and the core's TypeScript; not run on a phone, the Swift
+side unchanged (it needs none: it reads tiers and reasons generically) and not compiled here.
 
-1. **Snapshot**: the baby's medicines with a prescription active on her local today: an opaque id, whether a schedule
-   exists and the next scheduled time and due count from the app's own `MedicationStatusCalculator` port (or computed by
-   the page when it writes the snapshot), and the name only for matching on the phone; never a dose, unit or interval.
-2. **Recognition**: names are free text and not in the bundled Vosk vocabulary (native fails closed on missing words), so
-   v1 matches only "dei o remédio" / "gave the medicine" when exactly **one** medicine is active, else refuses ("abra o
-   app"); a name, a number or a negation never becomes a dose. Named matching needs grammar words per family (later).
-3. **Write** (`LogMedication`): exactly what the app's "given" writes (the registered medicine, prescription and dose copied,
-   nothing computed); **always tier B** with its own reason, even on an exact match and whatever "Ask before logging" says;
-   the question names no amount, and the medicine only with `sayMedicineNames`. Roles as the app's dose logging. Undo rule
-   unchanged. At night: not logged, the notification says so.
-4. **Reminder** (`ReadMedicationReminder`): due count and next time only, every answer ending with the "reminders you
-   registered, not recommendations" sentence; that sentence alone is near the 110-character cap, so the answer becomes two
-   sentences or the cap is raised for it (a decision).
-5. Then: CLAUDE.md medication wording, design 49b, VOICE-COMMANDS and the catalog, design 33 and the policy (a new kind
-   of data in the iPhone snapshot; likely minor), `onlyWriter` and a medication guard test.
+1. **Sentences** (`handsFree/wakeMedication.ts`): after the wake form, exactly "dei o remédio" / "gave the medicine" (a
+   dose) or "tem algum remédio para dar", "tem remédio para dar" / "is any medicine due" (the reminders). Nothing before,
+   between or after; no number token; a dose with a question mark refuses. The strict parser still refuses every medicine
+   word (`not_understood` reason `medication`); `parseWakeAlternatives` turns that refusal into the command only when every
+   alternative of the n-best list is the same exact sentence. The pooled reading (`wakeIntent.ts`) never produces either
+   (it reads through the strict parser). `parseWakeCommand` (one sentence) and tap and speak keep refusing. The refusal's
+   sentence now says what works: "Não anotei. Para remédio, diga só: dei o remédio." / "I didn't log it. For a medicine,
+   say only: gave the medicine."
+2. **Facts** (`handsFree/medicationFacts.ts`, pure; read by `medicationRead.ts`): the medicines with a prescription active
+   on the local today and a registered medication (sorted by prescription id), and the reminder answer as the app computes
+   it (`medications/statusCalculator.ts`, no weight): due count and the next scheduled time within 12 hours, plus `until`,
+   the last minute the same answer holds (sampled minute by minute over 12 hours for the snapshot; live plans hold only at
+   their moment).
+3. **Write** (`log_medication`, `handsFreeRules.ts`): refused without the medication type (`not_available`), with no
+   medicine (`no_medicine`), with two or more (`several_medicines`) or a per-kg dose (`medicine_per_kg`: the app computes
+   that one and asks); else one instant medication entry `{ medications: [{ medicationId, name, dose: { amount, unit },
+   prescriptionId }] }` with `via: handsfree`, the shape of the app's `prescriptionEntry` for a fixed dose. No early or
+   interval check and no `override` flag (Alexa's `LogMedication` does neither). Roles: `canLog`, as every write. Always
+   tier B with reason `medication` (`wakeTier`), whatever "Ask before logging" says; `tapGate` turns that into the
+   `medication` refusal. `writeWake` refuses a medication dose unless `asked === 'yes'`, whatever the caller decided. A
+   repeat of the same medicine within 2 minutes adds `duplicate`. Undo applies unchanged (entry kind `medication`); the
+   voice-check ledger skips medication entries. At night (tones only) the iPhone's generic tier-B rule applies: nothing is
+   logged and the notification says "Nothing logged: in night mode I can't ask you to confirm."
+4. **Queue and drain** (iPhone): the queue holds the kind only. `drainCheck` adds `doseLoggedSince`: a dose of the same
+   medicine created after the spoken moment, started at or after it, or created within the 2 minutes before it (unless the
+   question named the repeat) makes the entry `duplicate`; a stopped prescription, another prescription or a second
+   medicine changes the plan or its `told` fingerprint (`changed`). `told` and the slice's create leave out the medicine's
+   name and dose (`withoutMedicineDetails`), so phone and page agree on the same data.
+5. **Reminder** (`ask_medication_reminder`): a Doctor gets `not_allowed`; else `medication_reminder { due, nextAt }` while
+   the facts hold (`at <= now < until` and no medication entry dated after `at`), otherwise `reminder_unknown` ("open the
+   app"). Every spoken answer, the stale "as far as this phone knows" one included, ends with the notice. Decision: the
+   spoken notice says "the app" / "o aplicativo" where Alexa says "Lotties", because a sentence may not name the wake word
+   (`namesWakeWord`; native refuses to speak it); the meaning is otherwise Alexa's sentence, and the answer exceeds the
+   110-character cap (the cap test strips the notice).
+6. **Snapshot** (`planningSlice.ts`, version 2; `snapshotFormat` and `core` unchanged): `medication: { medicines:
+   [{ medicationId, prescriptionId, perKg }], reminder }`; medication entries of the last 2 minutes and future ones, payload
+   cut to the ids. Never a name, an amount, a unit, a schedule or an interval. The page's plan copies the name and dose from
+   its own store; nothing names the medicine aloud, so `sayMedicineNames` is not needed and not used (stricter than Alexa).
+7. **Grammar**: pt-BR version 5, English version 4 (section 16 rules). New words: algum, dar, dei, remédio, tem / any, due,
+   gave, is, medicine. Not verified against the models here (no model on this machine; only the CI vocabulary check can
+   prove them): a missing word makes native refuse to listen in that language.
+8. **Docs**: CLAUDE.md, design 49b, docs/VOICE-COMMANDS.md and the catalog (marked not yet tried on a phone), design 33
+   section 24.4 and policy 22 extended in place (minor). Tests: `handsFree/wakeMedication.test.ts` (sentences, near misses,
+   pooled reading, tap, rules, both adversarial corpora on a log with one medicine, reminders, speech, facts, snapshot,
+   and a real store: no write without "sim" on Android, no drain without a confirmation, duplicates, changed
+   prescriptions).

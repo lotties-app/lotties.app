@@ -52,11 +52,9 @@ const ALEXA_TO_WAKE: Readonly<Record<string, Coverage>> = {
   TemperatureIntent: { state: 'writeMissing', why: 'a health number by voice: an owner decision first' },
   MilestoneIntent: { state: 'writeMissing', why: 'a closed list of milestones: new grammar words' },
   SymptomIntent: { state: 'writeMissing', why: 'a closed list of symptoms: an owner decision first' },
-  MedicationIntent: { state: 'writeMissing', why: 'owner decision 2026-12-07 to include it; plan in section 18.7' },
-  MedicationReminderIntent: {
-    state: 'questionMissing',
-    why: 'owner decision 2026-12-07 to include it; plan in section 18.7',
-  },
+  // Design 51 section 18.7: only "dei o remédio" / "gave the medicine" with exactly one active medicine (no name).
+  MedicationIntent: { state: 'covered', wake: ['log_medication'] },
+  MedicationReminderIntent: { state: 'covered', wake: ['ask_medication_reminder'] },
   NextAppointmentIntent: { state: 'excluded', why: 'appointments are not on the phone for the wake core' },
   DueVaccinesIntent: { state: 'excluded', why: 'the schedule is not on the phone for the wake core' },
   CryReasonsIntent: { state: 'excluded', why: 'its answer and red flags do not fit a short sentence' },

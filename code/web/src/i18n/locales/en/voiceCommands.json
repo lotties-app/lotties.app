@@ -488,7 +488,7 @@
         "answer": "Listening paused for 30 minutes."
       },
       "wakeMedicationLog": {
-        "does": "Logs that the medicine was given now, as the app's “Given” button does: the medicine, prescription and dose your family registered, copied as they are. Nothing is computed, checked or suggested, and no amount is said. Only when exactly one medicine is active, with a fixed dose; with none, two or more, or a dose per kg, nothing is logged and it says to use the app. It always asks for a yes first, whatever “Ask before logging” says; on a locked iPhone at night it logs nothing and the notification says so. New: not yet tried on a phone.",
+        "does": "Logs that the medicine was given now, as the app's “Give now” button does: the medicine, prescription and dose your family registered, copied as they are. Nothing is computed, checked or suggested, and no amount is said. Only when exactly one medicine is active, with a fixed dose; with none, two or more, or a dose per kg, nothing is logged and it says to use the app. It always asks for a yes first, whatever “Ask before logging” says; on a locked iPhone at night it logs nothing and the notification says so. New: not yet tried on a phone.",
         "answer": "Say yes to log that the medicine dose was given."
       },
       "wakeMedicationReminder": {
