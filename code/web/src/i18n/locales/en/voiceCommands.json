@@ -499,6 +499,48 @@
         "does": "Only the two sentences above work. A medicine name, an amount, a dose, a negation or a question logs nothing.",
         "answer": "I didn't log it. For a medicine, say only: gave the medicine."
       }
+    },
+    "alsoUnderstood": {
+      "title": "Also understood",
+      "intro": "Other ways to say these commands, added by Lotties between app updates. They are the same for everyone and hold no data about you or your baby.",
+      "addedBy": "Added by Lotties",
+      "amount": "(amount)",
+      "asksFirst": "Asks “yes” first",
+      "does": "Does",
+      "intents": {
+        "bottle": "Bottle",
+        "nursing_start": "Start nursing",
+        "nursing_stop": "Stop nursing",
+        "sleep_start": "Fell asleep",
+        "sleep_end": "Woke up",
+        "diaper": "Diaper",
+        "pause": "Pause",
+        "resume": "Resume",
+        "ask_milk_today": "Question: milk today",
+        "ask_last_feed": "Question: last feed",
+        "ask_last_sleep": "Question: last sleep",
+        "ask_last_diaper": "Question: last diaper"
+      },
+      "slots": {
+        "content": {
+          "formula": "Formula",
+          "breast_milk": "Breast milk"
+        },
+        "side": {
+          "left": "Left",
+          "right": "Right"
+        },
+        "diaper": {
+          "wet": "Wet",
+          "dirty": "Dirty",
+          "both": "Wet and dirty"
+        },
+        "target": {
+          "nursing": "Nursing",
+          "bottle": "Bottle",
+          "sleep": "Sleep"
+        }
+      }
     }
   }
 }

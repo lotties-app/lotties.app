@@ -318,6 +318,32 @@ turn it off). Its text follows the spoken rules (no baby name unless turned on, 
 removed at sign-out, account switch and opt-out. Whether it shows on the lock screen and with what preview is the
 iPhone's own setting. UNVERIFIED: not compiled or run.
 
+## 5c. Phrases added by Lotties (hands-free and the wake word; not published, unverified on real phones)
+
+Between app updates, a Lotties admin (Keycloak realm role `lotties-voice-admin`, behind the server flag
+`VoicePhrases:Enabled`, off by default) can publish extra ways to say the commands above (docs/design/53-voice-synonym-catalog.md).
+The phone apps of a hands-free build download the one global list from the Lotties server (`GET /api/v1/voice-phrases`),
+keep it on the phone and check every phrase again with their own parser before using it. The in-app page shows them
+under "Also understood" on the Hands-free and wake word tabs, in the app's language, only when the phone has any.
+
+- **What a phrase can do.** One whole sentence in one language mapped to one existing command with fixed values
+  ("fralda de caca" = diaper, dirty), or a bottle sentence with one amount spoken in it. Nothing before, between or after
+  the words; it never changes how a sentence the app already understands is read, and never lifts a refusal the app
+  makes on purpose (rule T in design 53 section 2.5).
+- **Locked, never by an added phrase.** Medicine (logging a dose or the reminders), undo or delete, negation, other
+  days, report words, time units, the wake word, the yes/no words and the session controls. A phrase cannot add a new
+  command.
+- **Asks first.** In the wake mode, a phrase that writes asks for a spoken "yes" until an admin marks it trusted (on
+  top of "Ask before logging", which is on by default). Tap and speak has no "yes", so it reads only questions and
+  trusted phrases; an untrusted phrase that writes is refused there. Questions are answered at once.
+- **Off.** An admin can republish an older list or turn every phrase off; phones follow at their next check (at most
+  hourly while online, and at the start of a wake session). Offline, the phone uses its last copy; without one, only
+  the built-in sentences.
+- Nothing you say is sent: the phone only downloads the list.
+
+UNVERIFIED: none of this has run on a real phone or with a real speech model (design 53 section 10), and the phrases
+are only heard by the wake word's offline model when every word is in that model.
+
 ## 6. What is not possible by voice
 
 - Medicine doses, amounts or advice, on any assistant; medicine commands at all on Siri, Android, tap and speak and

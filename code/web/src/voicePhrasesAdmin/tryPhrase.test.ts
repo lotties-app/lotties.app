@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { checkDraftInBrowser } from './browserCheck';
-import { tryPhrase, type TryInput } from './tryPhrase';
+import { wakeTier, type TierReason, type WakePlan } from '../handsFree/wakeRules';
+import type { HandsFreeCommand } from '../voice/commandParser';
+import { tryPhrase, wakeAskReasons, type TryInput } from './tryPhrase';
 import type { DraftEntry } from './voicePhrasesApi';
 
 const entry = (
@@ -95,5 +97,92 @@ describe('try this phrase', () => {
   it('asks before a large bottle after the wake word', () => {
     const result = run({ text: 'lotties mamadeira de 400', units: 'metric' });
     expect(result.outcome).toMatchObject({ kind: 'asks', reasons: ['large_bottle'] });
+  });
+});
+
+/*
+ * The try box's ask reasons copy `wakeTier` (the wake mode's and the locked core's tier) without a log: this fails when
+ * the two drift, over every reason the try box can show. The log-dependent reasons (`others_entry`, `noisy`,
+ * `duplicate`, `always_ask`) are not the try box's.
+ */
+describe('wakeAskReasons and wakeTier', () => {
+  const writeOf = (command: HandsFreeCommand): WakePlan['writes'][number] => {
+    if (command.kind === 'undo') return { op: 'delete', id: 'x' } as WakePlan['writes'][number];
+    const undoable =
+      command.kind === 'bottle'
+        ? 'bottle'
+        : command.kind === 'log_medication'
+          ? 'medication'
+          : 'diaper';
+    const payload = command.kind === 'bottle' ? { amount_ml: command.amountMl } : {};
+    return {
+      op: 'create',
+      typeId: 't',
+      startedAt: '2026-12-08T12:00:00.000Z',
+      endedAt: null,
+      payload,
+      undoable,
+    } as WakePlan['writes'][number];
+  };
+  const tierReasons = (
+    command: HandsFreeCommand,
+    signals: Parameters<typeof wakeAskReasons>[1],
+  ) => {
+    const plan = {
+      outcome: { code: 'ok' },
+      writes: [writeOf(command)],
+      remember: null,
+    } as unknown as WakePlan;
+    const tier = wakeTier(
+      plan,
+      { baby: undefined as never, events: [] },
+      { noisy: false, ...signals },
+    );
+    return tier.tier === 'B' ? [...tier.reasons].sort() : [];
+  };
+  const commands: HandsFreeCommand[] = [
+    { kind: 'diaper', diaper: 'wet' },
+    { kind: 'undo' } as HandsFreeCommand,
+    { kind: 'log_medication' } as HandsFreeCommand,
+    ...[1, 20, 21, 120, 300, 301, 500].map((amountMl): HandsFreeCommand => ({
+      kind: 'bottle',
+      amountMl,
+      content: null,
+    })),
+  ];
+  const flags = [false, true];
+  const seen = new Set<TierReason>();
+
+  for (const command of commands)
+    for (const amountsAgree of flags)
+      for (const statement of flags)
+        for (const loose of flags)
+          for (const added of flags) {
+            const signals = {
+              amountsAgree,
+              statement,
+              loose,
+              ...(added ? { addedPhrase: true as const } : {}),
+            };
+            it(`agrees on ${JSON.stringify(command)} ${JSON.stringify(signals)}`, () => {
+              const mine = [...wakeAskReasons(command, signals)].sort();
+              mine.forEach((reason) => seen.add(reason));
+              expect(mine).toEqual(tierReasons(command, signals));
+            });
+          }
+
+  it('covered every reason the try box can show', () => {
+    expect([...seen].sort()).toEqual(
+      [
+        'added_phrase',
+        'amounts_disagree',
+        'heard_loosely',
+        'large_bottle',
+        'may_be_question',
+        'medication',
+        'small_bottle',
+        'undo',
+      ].sort(),
+    );
   });
 });

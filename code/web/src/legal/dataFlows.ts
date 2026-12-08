@@ -134,6 +134,15 @@ export interface OnDeviceFlow {
    * snapshot (which holds the active medicines' internal ids, whether a dose is per kg, and the reminder count and next time).
    */
   medicines?: 'doseAfterYes';
+  /**
+   * Admin-published voice phrases (docs/design/53-voice-synonym-catalog.md, design 33 section 24.5): `globalListOwnServer`:
+   * one list, the same for everyone, downloaded from our own server by the phone apps of a hands-free build (`GET
+   * /voice-phrases`, the ordinary signed-in request with an `If-None-Match` tag, nothing about the person, baby or speech),
+   * kept in the account's local store until replaced or sign-out, copied into the iPhone snapshot file; shown under Voice
+   * commands > Also understood. Never a new command, a medicine, an undo or a delete. Who on the team added or published a
+   * phrase is audited on the server (user id only, cleared at account deletion).
+   */
+  addedPhrases?: 'globalListOwnServer';
   /** Companies that receive something because of it from Lotties (the cry monitor: the encrypted alert to opted-in family members). */
   recipients: readonly ThirdPartyId[];
   /** The platforms that offer it. */
@@ -172,6 +181,8 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     dataCategory: 'handsFree',
     modelFrom: 'phoneSystem',
     voiceCheckResults: 'deviceUntilCleared',
+    // Policy 22 as extended before release: the admin-published voice phrases (design 53).
+    addedPhrases: 'globalListOwnServer',
     recipients: [],
     platforms: ['android', 'ios'],
   },
@@ -195,6 +206,7 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     voiceCheckResults: 'deviceUntilCleared',
     // Policy 22 as extended before release: the medicine commands (design 51 section 18.7).
     medicines: 'doseAfterYes',
+    addedPhrases: 'globalListOwnServer',
     recipients: [],
     platforms: ['android'],
   },
@@ -220,6 +232,7 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     // Policy 22 as extended before release: the night-mode notification (design 51 section 18), local to the iPhone.
     nightNotice: 'localQuiet',
     medicines: 'doseAfterYes',
+    addedPhrases: 'globalListOwnServer',
     recipients: [],
     platforms: ['ios'],
   },

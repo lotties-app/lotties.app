@@ -2770,3 +2770,12 @@ side unchanged (it needs none: it reads tiers and reasons generically) and not c
    - **Two prescriptions of one medicine.** Two active prescriptions of the same registered medicine count as two
      medicines: the wake mode refuses with `several_medicines`, whose sentence speaks of "more than one medicine" though
      the family may think of it as one.
+
+### 18.8 Phrases added by an admin (design 53)
+
+Admin-published voice phrases (docs/design/53-voice-synonym-catalog.md) teach the wake parser whole sentences it refuses
+today, mapped to existing commands only; medicine, undo, negation and the wake word stay locked. A matched phrase that
+writes and is not trusted adds the tier B reason `added_phrase` (asks "sim"). Android: the page reads the cached list and
+sends extra grammar phrases (`commandGrammar.extra`, dropped by native when the model lacks a word; design 53 sections
+5.6, 5.7). iPhone, locked: the list travels in the snapshot file (`phrases` member) and the core reads it only when its
+bundle id matches (design 53 section 5.8). Users see them under "Also understood" on the Voice commands page.

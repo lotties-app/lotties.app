@@ -57,8 +57,12 @@ const heardOf = (text: string) => ({ alternatives: [text], confidences: [null] }
 
 const EMPTY = { events: [], types: [] } as const;
 
-/** Why the wake mode would ask before writing, from what the parser read (the log-dependent reasons left out). */
-function wakeAskReasons(
+/**
+ * Why the wake mode would ask before writing, from what the parser read (the log-dependent reasons left out). It mirrors
+ * `wakeTier` (handsFree/wakeRules.ts, which the core calls) without a log to plan on; `tryPhrase.test.ts` fails when
+ * the two drift.
+ */
+export function wakeAskReasons(
   command: HandsFreeCommand,
   signals: { amountsAgree: boolean; statement: boolean; loose: boolean; addedPhrase?: true },
 ): TierReason[] {

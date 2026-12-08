@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Box, Paper, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { isNativeApp, nativePlatform } from '../platform/nativeApp';
+import { AlsoUnderstood } from './AlsoUnderstood';
 import {
   commandsOf,
   defaultAssistant,
@@ -90,6 +91,9 @@ export function VoiceCommandsScreen() {
         {VOICE_TOPICS.map((topic) => (
           <TopicSection key={topic} assistant={assistant} topic={topic} />
         ))}
+        {assistant === 'wake' || assistant === 'handsfree' ? (
+          <AlsoUnderstood mode={assistant} />
+        ) : null}
       </Stack>
       <Stack spacing={1} component="section" aria-labelledby={`${ids}-safety`}>
         <Typography variant="h6" component="h2" id={`${ids}-safety`}>

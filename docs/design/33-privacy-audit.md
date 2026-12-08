@@ -1159,3 +1159,39 @@ Status: built on the branch `feat/wake-medication`; not run on a phone, the Swif
   records, on their own phone, written the way the app writes them, with no new recipient and no new server-side data; the
   feature is in no published build. If policy 22 had already reached people outside internal TestFlight, this would instead
   need a new minor entry (23) in `consentVersions.json` and `ConsentVersions.cs`.
+
+### 24.5 Admin-published voice phrases (2026-12-08, policy 22 extended before release, docs/design/53-voice-synonym-catalog.md)
+
+Status: built on the branch `feat/voice-catalog` (V1-V10); server routes behind `VoicePhrases:Enabled` (off by default,
+then the server serves the empty version 0); not run on a phone.
+
+- **What it does.** A holder of the realm role `lotties-voice-admin` publishes whole phrases mapped to existing hands-free
+  commands with fixed values (never undo, delete, medicine or a new command). One global list per version, the same for
+  every user.
+- **What is new for privacy.**
+  - Download: the phone apps of a hands-free build (`VITE_VOICE_LAB`, never the web app) call `GET /api/v1/voice-phrases?schema=1`
+    at most hourly while online and at the start of a wake session (`voice/phrases/phraseCache.ts`). It is the ordinary
+    signed-in request of the app (the access token, plus `If-None-Match` with the cached ETag); it carries nothing about a
+    baby, a record or what was said. The server keeps nothing per request (no table is written by this route); only the
+    usual technical logs. Our own server, no third party.
+  - On the phone: the document is kept in the account's Dexie store (table `voicePhrases`, one row: ETag, document, fetch
+    and check times), deleted with the store at sign-out. On the iPhone the page also copies the kept entries into the
+    wake snapshot file (`phrases` member, design 53 section 5.8), which follows the snapshot's storage and deletion rules
+    (section 24.1). The Voice commands page shows the cached list ("Also understood", `assistants/AlsoUnderstood.tsx`),
+    reading only the local copy.
+  - Speech: nothing changes; no word heard is sent or stored because of this list. The admin's try box runs in the
+    browser and sends nothing.
+  - Server, staff data (like the board, section 10a): `voice_phrase_versions.published_by_user_id` and
+    `voice_phrase_changes.actor_user_id` hold the admin's `users` row id (no name snapshot; the admin screen shows the
+    current display name by join). Account deletion nulls both (`EfAccountDataEraser.AnonymizeVoicePhrasesAsync`,
+    `AccountErasureTests.Rules` `Clear`); the phrases stay, as they are global. The change log also keeps the entries'
+    before/after values and the browser check report (bundle id and warnings), none of it personal. Phrases must never hold
+    a name, place or health detail (the admin dialog says so; the server refuses medicine words; names cannot be detected).
+- **Policy.** Policy 22 (both languages) extended in place, as sections 24.2 to 24.4 were (main is still at 21): the
+  hands-free row gets the extra-phrases paragraph (global list, our server, usual sign-in, nothing sent, kept until replaced
+  or sign-out, the iPhone copy, never medicine/undo/delete, tap to speak only confirmed phrases and questions, the team
+  audit and its removal at account deletion), the "asks yes" list gains "a phrase Lotties added recently", the iPhone
+  snapshot sentence names the list, and "Stored on your device" gets one line. `dataFlows.ts` gets
+  `addedPhrases: 'globalListOwnServer'` on the three voice flows, pinned by `dataFlows.test.ts`. `textDigest` of
+  `2026-12-01.1` updated (the C# `ConsentVersions` holds no digest). Classified **minor**: no data about the person or the
+  baby, no new recipient. If policy 22 had already been released, this would need a new minor entry instead.

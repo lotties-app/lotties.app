@@ -602,6 +602,14 @@ Screenshots (pt-BR, 360 px, generated from `/dev/voice-lab`): `docs/design/scree
 | Server origin rule | `dotnet test code/api/Lotties.sln --filter AppOriginTests` |
 | Catalog drift (phrases parse to their command) | `npx vitest run src/assistants` |
 
+## 8a. Phrases added by an admin (design 53)
+
+Tap and speak also reads the admin-published voice phrases (docs/design/53-voice-synonym-catalog.md, cached by
+`voice/phrases/useVoicePhrases.ts`), but only questions and trusted phrases (`phrasesForTap`): it has no spoken "yes", so
+an untrusted phrase that writes gets the built-in refusal (`TAP_TIER_B.added_phrase` is the guard). Phrases only map to
+existing commands; medicine, undo, negation and delete stay locked, and every entry still goes through
+`handsFreeRunner.ts` with `via: handsfree`. The Voice commands page lists them under "Also understood".
+
 ## 9. Unverified
 
 Everything on a real phone: the recogniser's confidences (the 0.4 threshold), its n-best lists in noise, the native

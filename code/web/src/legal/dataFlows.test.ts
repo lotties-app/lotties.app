@@ -668,6 +668,61 @@ describe('the data flows behind the privacy policy', () => {
     );
   });
 
+  const ADDED_PHRASE_WORDS: Readonly<Record<Locale, Record<string, RegExp>>> = {
+    en: {
+      global: /one list that is the same for everyone/,
+      ownServer: /download it from our own server with your usual sign-in/,
+      nothingSent: /nothing about you, the baby or what you said is sent with that request/,
+      kept: /It is kept on the phone until a newer list replaces it or you sign out/,
+      iphone: /on the iPhone, a copy also goes into the file the locked phone reads/,
+      locked: /never a medicine, an undo or a delete/,
+      tap: /tap to speak uses only the ones Lotties has confirmed and the questions/,
+      audit: /who on the Lotties team added or published each phrase is recorded on our server/,
+      erased: /that link to the person is removed if their account is deleted/,
+      asks: /a phrase Lotties added recently\)/,
+      snapshot: /together with the extra phrases list described above/,
+    },
+    'pt-BR': {
+      global: /uma lista igual para todos/,
+      ownServer: /a baixam do nosso próprio servidor com o seu login de sempre/,
+      nothingSent: /nada sobre você, o bebê ou o que você falou é enviado nesse pedido/,
+      kept: /Ela fica no celular até uma lista mais nova a substituir ou você sair da conta/,
+      iphone: /no iPhone, uma cópia também vai para o arquivo que o celular bloqueado lê/,
+      locked: /nunca um remédio, desfazer ou apagar/,
+      tap: /o tocar para falar usa só as que o Lotties já confirmou e as perguntas/,
+      audit:
+        /quem da equipe do Lotties adicionou ou publicou cada frase fica registrado no nosso servidor/,
+      erased: /esse vínculo com a pessoa é removido se a conta dela for apagada/,
+      asks: /uma frase que o Lotties adicionou há pouco\)/,
+      snapshot: /junto com a lista de frases extras descrita acima/,
+    },
+  };
+
+  describe('the admin-published voice phrases (docs/design/33 section 24.5)', () => {
+    it('every voice flow downloads the one global list from our own server, with no new recipient', () => {
+      for (const flow of ON_DEVICE_FLOWS) {
+        const voice = flow.dataCategory === 'handsFree';
+        expect(flow.addedPhrases, flow.id).toBe(voice ? 'globalListOwnServer' : undefined);
+        if (voice) expect(flow.recipients).toEqual([]);
+      }
+    });
+
+    it.each(Object.keys(POLICY_DOCUMENTS) as Locale[])(
+      'are described in the %s policy: the hands-free row and device storage',
+      (locale) => {
+        const row = JSON.stringify(dataRow(locale, 'handsFree'));
+        for (const [name, words] of Object.entries(ADDED_PHRASE_WORDS[locale])) {
+          expect(row, name).toMatch(words);
+        }
+        expect(JSON.stringify(sectionOf(locale, 'device-storage'))).toMatch(
+          locale === 'en'
+            ? /the list of extra voice phrases Lotties publishes for everyone \(no personal data\)/
+            : /a lista de frases de voz extras que o Lotties publica para todos \(sem dados pessoais\)/,
+        );
+      },
+    );
+  });
+
   /* The app's own words that the policy row quotes (Settings path and the first mode), per language. */
   const VOICE_TEST_UI: Readonly<Record<Locale, string>> = {
     en: 'locales/en/voiceLab.json',

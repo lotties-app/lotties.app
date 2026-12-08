@@ -499,6 +499,48 @@
         "does": "Só as frases acima funcionam. Um nome de remédio, uma quantidade, uma dose, uma negação ou uma pergunta não anotam nada.",
         "answer": "Não anotei. Para remédio, diga só: dei o remédio."
       }
+    },
+    "alsoUnderstood": {
+      "title": "Também entende",
+      "intro": "Outras formas de dizer estes comandos, adicionadas pelo Lotties entre as atualizações do app. São as mesmas para todos e não têm dados seus nem do seu bebê.",
+      "addedBy": "Adicionada pelo Lotties",
+      "amount": "(quantidade)",
+      "asksFirst": "Pergunta “sim” antes",
+      "does": "Faz",
+      "intents": {
+        "bottle": "Mamadeira",
+        "nursing_start": "Começar a mamar no peito",
+        "nursing_stop": "Parar de mamar no peito",
+        "sleep_start": "Dormiu",
+        "sleep_end": "Acordou",
+        "diaper": "Fralda",
+        "pause": "Pausar",
+        "resume": "Retomar",
+        "ask_milk_today": "Pergunta: leite hoje",
+        "ask_last_feed": "Pergunta: última mamada",
+        "ask_last_sleep": "Pergunta: último sono",
+        "ask_last_diaper": "Pergunta: última fralda"
+      },
+      "slots": {
+        "content": {
+          "formula": "Fórmula",
+          "breast_milk": "Leite materno"
+        },
+        "side": {
+          "left": "Esquerdo",
+          "right": "Direito"
+        },
+        "diaper": {
+          "wet": "Xixi",
+          "dirty": "Cocô",
+          "both": "Xixi e cocô"
+        },
+        "target": {
+          "nursing": "Mamada no peito",
+          "bottle": "Mamadeira",
+          "sleep": "Sono"
+        }
+      }
     }
   }
 }
