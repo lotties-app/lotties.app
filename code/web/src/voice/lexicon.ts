@@ -42,6 +42,12 @@ export interface Lexicon {
   feedTopic: ReadonlySet<string>;
   /** "quando" / "when". */
   when: ReadonlySet<string>;
+  /** "próxima" / "next": a question about what comes next is never answered with the last one. */
+  next: ReadonlySet<string>;
+  /** "hoje" / "today": a sleep question about today asks for a total (not answered), not for the last sleep. */
+  today: ReadonlySet<string>;
+  /** What the last-sleep question may ask about ("sono", "dormiu", "acordou"; "sleep", "nap", "woke"). */
+  sleepTopic: ReadonlySet<string>;
   bottle: ReadonlySet<string>;
   milk: ReadonlySet<string>;
   /** Verbs that log a bottle when an amount is said ("tomou 120"). */
@@ -291,6 +297,12 @@ const PT: Lexicon = {
     'mamar',
   ),
   when: set('quando'),
+  next: set('proxima', 'proximo', 'proximas', 'proximos'),
+  today: set('hoje'),
+  sleepTopic: set(
+    ...['sono', 'soneca', 'cochilo', 'soninho', 'dormir', 'dormiu', 'adormeceu', 'dormindo'],
+    ...['cochilou', 'cochilando', 'acordou', 'acordar', 'acordada', 'acordado', 'despertou'],
+  ),
   bottle: set('mamadeira', 'mamadeiras', 'mamadeirinha'),
   milk: set('leite', FORMULA, BREAST_MILK),
   drink: set('tomou', 'bebeu', 'mamou', 'deu', 'dei', 'tomando'),
@@ -660,6 +672,12 @@ const EN: Lexicon = {
     'drank',
   ),
   when: set('when'),
+  next: set('next'),
+  today: set('today', 'tonight'),
+  sleepTopic: set(
+    ...['sleep', 'nap', 'asleep', 'sleeping', 'slept', 'napping', 'napped', 'dozed'],
+    ...['woke', 'awake', 'waking', 'woken', 'wake'],
+  ),
   bottle: set('bottle', 'bottles'),
   milk: set('milk', FORMULA, BREAST_MILK),
   drink: set('drank', 'drunk', 'had', 'took', 'gave', 'drinking'),

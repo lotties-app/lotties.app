@@ -16,6 +16,7 @@ public sealed class ConsentGateCoverageTests(ApiFactory factory) : IClassFixture
 {
     private const string MeReason = "The person's own account, profile, settings and consent records: no baby data, and she can always see, change and delete what is hers.";
     private const string ReferenceReason = "Reference data or a third-party lookup: no baby is involved.";
+    private const string VoicePhraseAdminReason = "Global voice phrase administration, never baby data.";
     private const string OutsideReason = "Authenticated by something other than a signed-in user (a signature, a one-time token, a board role or key) and answered by its own layer.";
 
     /// <summary>Every route that does not need a current core consent, with why.</summary>
@@ -86,6 +87,21 @@ public sealed class ConsentGateCoverageTests(ApiFactory factory) : IClassFixture
         ["POST /api/v1/board/mcp"] = "Project board MCP.",
         ["GET /api/v1/board/mcp"] = "Project board MCP.",
         ["DELETE /api/v1/board/mcp"] = "Project board MCP.",
+
+        // The voice phrases (docs/design/53-voice-synonym-catalog.md section 3.3): one global list for every phone, never baby data.
+        ["GET /api/v1/voice-phrases"] = ReferenceReason,
+        ["GET /api/v1/voice-phrases/admin/me"] = VoicePhraseAdminReason,
+        ["GET /api/v1/voice-phrases/admin/entries"] = VoicePhraseAdminReason,
+        ["POST /api/v1/voice-phrases/admin/entries"] = VoicePhraseAdminReason,
+        ["PUT /api/v1/voice-phrases/admin/entries/{id:guid}"] = VoicePhraseAdminReason,
+        ["DELETE /api/v1/voice-phrases/admin/entries/{id:guid}"] = VoicePhraseAdminReason,
+        ["POST /api/v1/voice-phrases/admin/check"] = VoicePhraseAdminReason,
+        ["POST /api/v1/voice-phrases/admin/publish"] = VoicePhraseAdminReason,
+        ["GET /api/v1/voice-phrases/admin/versions"] = VoicePhraseAdminReason,
+        ["GET /api/v1/voice-phrases/admin/versions/{version:int}"] = VoicePhraseAdminReason,
+        ["POST /api/v1/voice-phrases/admin/versions/{version:int}/republish"] = VoicePhraseAdminReason,
+        ["POST /api/v1/voice-phrases/admin/draft/reset"] = VoicePhraseAdminReason,
+        ["GET /api/v1/voice-phrases/admin/changes"] = VoicePhraseAdminReason,
     };
 
     [Fact]

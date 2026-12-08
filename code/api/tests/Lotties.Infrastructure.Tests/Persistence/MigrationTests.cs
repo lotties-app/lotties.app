@@ -459,6 +459,31 @@ public sealed class MigrationTests
     }
 
     [Fact]
+    public void IdempotentScript_AddVoicePhrasesCreatesItsThreeTablesWithoutTouchingOtherTables()
+    {
+        using var context = ModelTestContext.Create();
+
+        var script = context.GetService<IMigrator>().GenerateScript(options: MigrationsSqlGenerationOptions.Idempotent);
+        var start = script.IndexOf("_AddVoicePhrases'", StringComparison.Ordinal);
+        var section = script[start..script.LastIndexOf("_AddVoicePhrases'", StringComparison.Ordinal)];
+
+        foreach (var table in new[] { "voice_phrase_entries", "voice_phrase_versions", "voice_phrase_changes" })
+        {
+            Assert.Contains($"CREATE TABLE {table} (", section, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("CREATE UNIQUE INDEX ix_voice_phrase_entries_language_phrase_key ON voice_phrase_entries (language, phrase_key);", section, StringComparison.Ordinal);
+        Assert.Contains("CONSTRAINT pk_voice_phrase_versions PRIMARY KEY (version)", section, StringComparison.Ordinal);
+        Assert.Contains("slots jsonb NOT NULL", section, StringComparison.Ordinal);
+        Assert.Contains("checks jsonb NOT NULL", section, StringComparison.Ordinal);
+        Assert.DoesNotContain("GENERATED", section, StringComparison.Ordinal);
+        Assert.DoesNotContain("babies", section, StringComparison.Ordinal);
+        Assert.DoesNotContain("DROP ", section, StringComparison.Ordinal);
+        Assert.DoesNotContain("UPDATE ", section, StringComparison.Ordinal);
+        Assert.DoesNotContain("ALTER TABLE users", section, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void IdempotentScript_RowVersionsUseTheXminSystemColumnWithoutDdl()
     {
         using var context = ModelTestContext.Create();

@@ -1,0 +1,34 @@
+{
+  "voiceCheckSettings": {
+    "title": "Check voice entries",
+    "intro": "Entries Hands-free logged for you. Open one, then tell the app whether it was logged right. Nothing is checked unless you do it, and nothing leaves this phone unless you share the results.",
+    "toCheck": {
+      "title": "Voice entries to check",
+      "empty": "No voice entries to check from the last 7 days.",
+      "item": "{{kind}}, {{time}}",
+      "open": "Open the day of this entry, then check it"
+    },
+    "results": {
+      "title": "Results so far",
+      "empty": "No results yet.",
+      "note": "These numbers say how many entries you checked. They do not measure how accurate Hands-free is.",
+      "line_one": "{{count}} voice entry. Checked: {{checked}} ({{right}} right, {{wrong}} wrong). Not checked yet: {{unchecked}}. Changed or removed afterwards: {{changed}}.",
+      "line_other": "{{count}} voice entries. Checked: {{checked}} ({{right}} right, {{wrong}} wrong). Not checked yet: {{unchecked}}. Changed or removed afterwards: {{changed}}.",
+      "missed_one": "{{count}} time you spoke and nothing happened.",
+      "missed_other": "{{count}} times you spoke and nothing happened."
+    },
+    "share": "Share results",
+    "shared": "The results were shared.",
+    "copied": "The results were copied.",
+    "failed": "The results could not be shared. Try again.",
+    "copy": "Copy results",
+    "clear": "Clear results",
+    "clearTitle": "Clear the results?",
+    "clearBody": "This deletes the check results on this phone. Your entries stay as they are. It cannot be undone.",
+    "cleared": "The results were cleared.",
+    "missed": {
+      "button": "I spoke and nothing happened",
+      "noted": "Noted"
+    }
+  }
+}

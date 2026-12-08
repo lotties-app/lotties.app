@@ -180,6 +180,11 @@
       "diaperBoth": "Diaper, wet and dirty",
       "askMilkToday": "Question: milk today",
       "askLastFeed": "Question: last feed",
+      "askLastDiaper": "Question: last diaper",
+      "askLastDiaperWet": "Question: last wet diaper",
+      "askLastDiaperDirty": "Question: last dirty diaper",
+      "askLastDiaperBoth": "Question: last wet and dirty diaper",
+      "askLastSleep": "Question: last sleep",
       "undo": "Undo",
       "pause": "Pause",
       "pauseNursing": "Pause nursing",
@@ -188,7 +193,9 @@
       "resume": "Resume",
       "resumeNursing": "Resume nursing",
       "resumeBottle": "Resume the bottle",
-      "resumeSleep": "Resume sleep"
+      "resumeSleep": "Resume sleep",
+      "logMedication": "Medicine dose given",
+      "askMedicationReminder": "Question: medicine reminders"
     },
     "outcome": {
       "needsAmount": "Needs an amount (would log nothing)",
@@ -201,7 +208,7 @@
       "empty": "no text",
       "no_intent": "no command words",
       "negation": "a negation",
-      "question": "a question",
+      "question": "a question it cannot answer yet; it can tell the last feed, the milk today, the last diaper and the last sleep",
       "may_be_question": "it could be a question; to log it, say only the command, such as “asleep”, “end of sleep”, “wet diaper” or “stop nursing”",
       "report": "another time, a plan or a comment",
       "time": "a time or a duration",
@@ -293,7 +300,8 @@
           "bottle": "Removed the bottle of {{time}} that hands-free logged.",
           "nursing": "Removed the breastfeed of {{time}} that hands-free logged.",
           "sleep": "Removed the sleep of {{time}} that hands-free logged.",
-          "diaper": "Removed the diaper of {{time}} that hands-free logged."
+          "diaper": "Removed the diaper of {{time}} that hands-free logged.",
+          "medication": "Removed the medicine dose of {{time}} that hands-free logged."
         },
         "paused": {
           "nursing": "Paused the breastfeed at {{time}}.",
@@ -306,7 +314,8 @@
           "bottle": "Resumed the bottle at {{time}}.",
           "sleep": "Resumed the sleep at {{time}}.",
           "waking": "Resumed the night waking at {{time}}."
-        }
+        },
+        "medicationLogged": "Logged at {{time}} that a medicine dose was given, as you said. Lotties doesn’t check or suggest doses."
       },
       "answer": {
         "lastFeed": {
@@ -324,7 +333,44 @@
         "no_feeds": "No feed logged in the last 30 days.",
         "milkToday": "Milk today: {{drunk}} drunk.",
         "milkTodayPrepared": "Milk today: {{drunk}} drunk, of {{prepared}} prepared.",
-        "no_milk_today": "No finished bottle with an amount today."
+        "no_milk_today": "No finished bottle with an amount today.",
+        "lastDiaper": {
+          "wet": "The last diaper was wet, at {{time}}, {{ago}}.",
+          "dirty": "The last diaper was dirty, at {{time}}, {{ago}}.",
+          "both": "The last diaper was wet and dirty, at {{time}}, {{ago}}.",
+          "other": "The last diaper was at {{time}}, {{ago}}."
+        },
+        "lastDiaperOf": {
+          "wet": "The last wet diaper was at {{time}}, {{ago}}.",
+          "dirty": "The last dirty diaper was at {{time}}, {{ago}}.",
+          "both": "The last wet and dirty diaper was at {{time}}, {{ago}}."
+        },
+        "diaperWas": {
+          "wet": "It was wet.",
+          "dirty": "It was dirty.",
+          "both": "It was wet and dirty."
+        },
+        "noDiapers": {
+          "any": "No diaper logged in the last 30 days.",
+          "wet": "No wet diaper logged in the last 30 days.",
+          "dirty": "No dirty diaper logged in the last 30 days.",
+          "both": "No wet and dirty diaper logged in the last 30 days."
+        },
+        "sleepRunning": {
+          "nap": "A nap is running since {{time}}, {{ago}}.",
+          "night": "The night sleep is running since {{time}}, {{ago}}."
+        },
+        "lastSleep": {
+          "nap": "The last nap was from {{start}} to {{end}}, it ended {{ago}}.",
+          "night": "The last night sleep was from {{start}} to {{end}}, it ended {{ago}}."
+        },
+        "noSleeps": "No sleep logged in the last 30 days.",
+        "medicationDue_one": "{{count}} medicine reminder is due now.",
+        "medicationDue_other": "{{count}} medicine reminders are due now.",
+        "medicationNoneDue": "No medicine reminder is due now.",
+        "medicationNext": "The next one is at {{time}}.",
+        "medicationNone": "No medicine reminder is due now or in the next 12 hours.",
+        "medicationNotice": "These are reminders of the medicines you registered in Lotties, not recommendations from Lotties. Check the prescription, and ask your doctor or pharmacist if you have doubts."
       },
       "nothing": {
         "needs_amount": "Nothing logged: say the amount, such as “bottle of 120 ml”.",
@@ -395,7 +441,12 @@
             "bottle": "Nothing changed: {{count}} bottles are paused. Resume the right one in the app.",
             "sleep": "Nothing changed: {{count}} sleeps are paused. Resume the right one in the app."
           }
-        }
+        },
+        "reminder_unknown": "The medicine reminders can’t be told from here now: open the medicines in the app.",
+        "no_medicine": "Nothing logged: no medicine has a prescription active today.",
+        "several_medicines": "Nothing logged: more than one medicine is active, so the app has to tell which.",
+        "medicines_unknown": "Nothing logged: this phone can't tell which medicines are active now. Log it in the app.",
+        "medicine_per_kg": "Nothing logged: this dose depends on the weight, so it is logged in the app."
       }
     }
   }

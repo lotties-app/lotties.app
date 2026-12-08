@@ -5,8 +5,9 @@ import { isNativeApp, nativePlatform } from '../platform/nativeApp';
  * the build sets VITE_WAKE_WORD=true, and not set in code/web/.env.native, so no build of the app carries it today.
  * Off, the app has no wake host in the shell, no Settings choice, no wake tab on the voice commands page and no clean-up
  * code: every reach into wakeWord/ sits behind the inline comparison, so the build drops the chunks
- * (wakeWordSwitch.test.tsx). Even on, the mode is offered only inside the Android app and only when the native
- * plugin reports the service (a native build with LOTTIES_WAKE_WORD=true); never on the web or on iOS.
+ * (wakeWordSwitch.test.tsx). Even on, the mode is offered only inside the Android and iOS apps (T10, design 51 section
+ * 17) and only when native reports the service (an Android build with LOTTIES_WAKE_WORD=true, the iOS wake build);
+ * never on the web.
  */
 
 /** The build-time variable that turns the wake word mode on. */
@@ -22,7 +23,8 @@ export function wakeWordEnabled(): boolean {
   return import.meta.env.VITE_WAKE_WORD === 'true';
 }
 
-/** Whether the mode may be offered here: a build with it, inside the Android app (the plugin decides the rest). */
+/** Whether the mode may be offered here: a build with it, inside the Android or iOS app (native decides the rest). */
 export function wakeWordOffered(): boolean {
-  return wakeWordEnabled() && isNativeApp() && nativePlatform() === 'android';
+  const platform = nativePlatform();
+  return wakeWordEnabled() && isNativeApp() && (platform === 'android' || platform === 'ios');
 }

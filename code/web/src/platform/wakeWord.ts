@@ -1,9 +1,13 @@
 import { isNativeApp, nativePlatform } from './nativeApp';
+import { iosWakeWord } from './wakeWordIos';
 import {
+  WAKE_ERROR_CODES,
   WakeError,
   type WakeAnswer,
   type WakeCommandEngine,
+  type WakeAudioMode,
   type WakeConfirmation,
+  type WakeDiagnostic,
   type WakeErrorCode,
   type WakeHandlers,
   type WakeLastStop,
@@ -19,6 +23,7 @@ import {
   type WakePermissionState,
   type WakePermissions,
   type WakePhase,
+  type WakeQueueInfo,
   type WakeStartOptions,
   type WakeStatus,
   type WakeStopReason,
@@ -31,7 +36,8 @@ export * from './wakeWordTypes';
 /*
  * The wake word service of the Android app (docs/design/51-wake-word.md, "Contract (as built)"): local plugin
  * `LottiesWake` (code/mobile/android/wake), compiled into the app only by a build with the Gradle flag
- * LOTTIES_WAKE_WORD=true. Outside the Android app this returns no platform at all; in an app built without the flag the
+ * LOTTIES_WAKE_WORD=true. Inside the iOS app the same contract runs over the WebKit handler (platform/wakeWordIos.ts,
+ * design 51 section 17). Outside the apps this returns no platform at all; in an app built without the flag the
  * plugin is not registered and `status()` answers `available: false`. `@capacitor/core` loads on first use (dynamic
  * import), so the PWA never carries it. Its only caller is the web host (wakeWord/, design 51 section 3.8, behind VITE_WAKE_WORD). Everything the
  * native side sends is checked here before the page sees it; recognised text is passed on and kept nowhere. A
@@ -89,20 +95,7 @@ const CALL_TIMEOUT_MS = 8000;
 /** The model is 31 MB: the call stays open for the whole download. */
 const DOWNLOAD_TIMEOUT_MS = 30 * 60_000;
 
-const ERROR_CODES: ReadonlySet<string> = new Set<WakeErrorCode>([
-  'unavailable',
-  'busy',
-  'not_visible',
-  'microphone_denied',
-  'notifications_denied',
-  'model_absent',
-  'model_problem',
-  'command_engine_unavailable',
-  'battery',
-  'invalid',
-  'timeout',
-  'error',
-]);
+const ERROR_CODES: ReadonlySet<string> = new Set<WakeErrorCode>(WAKE_ERROR_CODES);
 
 /** A plugin rejection as a wake error; Capacitor's UNIMPLEMENTED (plugin not in this build) is `unavailable`. */
 export function wakeErrorCode(error: unknown): WakeErrorCode {
@@ -164,11 +157,13 @@ const STOP_REASONS: readonly WakeStopReason[] = [
   'microphone_denied',
   'notifications_denied',
   'audio_error',
+  'core_problem',
   'error',
 ];
 const STOP_REASON = oneOf<WakeStopReason>(STOP_REASONS);
 const LAST_STOP_REASON = oneOf<WakeLastStopReason>([...STOP_REASONS, 'reboot', 'killed']);
-const PAUSE_REASON = oneOf(['user', 'call', 'mic_taken'] as const);
+const PAUSE_REASON = oneOf(['user', 'call', 'mic_taken', 'interrupted'] as const);
+const MODEL_SOURCE = oneOf(['download', 'bundled'] as const);
 const MODEL_STATE = oneOf<WakeModelState>(['absent', 'downloading', 'ready', 'problem']);
 const MODEL_PROBLEM = oneOf<WakeModelProblem>([
   'not_pinned',
@@ -203,12 +198,22 @@ const loose = (value: unknown): Loose =>
 export function readModelStatus(raw: unknown): WakeModelStatus {
   const m = loose(raw);
   const state = MODEL_STATE(m.state) ?? 'absent';
+  const source = MODEL_SOURCE(m.source);
   return {
     state,
     problem: state === 'problem' ? (MODEL_PROBLEM(m.problem) ?? 'storage') : null,
     receivedBytes: count(m.receivedBytes),
     totalBytes: count(m.totalBytes),
+    // Only when native says (the iOS wake build: `bundled`).
+    ...(source ? { source } : {}),
   };
+}
+
+/** The iOS queue summary of a status, or null when native sent none. */
+export function readQueueInfo(raw: unknown): WakeQueueInfo | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const q = loose(raw);
+  return { count: count(q.count), oldestSpokenAt: time(q.oldestSpokenAt) };
 }
 
 /** A `wakeModelProgress` event, or null when it names no known language. */
@@ -230,7 +235,7 @@ function readModels(raw: unknown): Record<WakeLanguage, WakeModelStatus> {
   ) as Record<WakeLanguage, WakeModelStatus>;
 }
 
-const OFF: WakeStatus = {
+export const OFF: WakeStatus = {
   available: false,
   sessionId: null,
   accountKey: null,
@@ -287,6 +292,53 @@ export function readMeters(raw: unknown): WakeMeters | null {
   };
 }
 
+const AUDIO_MODE = oneOf<WakeAudioMode>(['default', 'measurement']);
+
+/** A level in whole dBFS: -90 (silence) to 0, else null. */
+const level = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.round(Math.min(0, Math.max(-90, value)))
+    : null;
+
+/** The most counters a status may carry, and the shape of their codes (F1, design 51 17.11). */
+const MAX_COUNTERS = 64;
+const COUNTER_CODE = /^[a-z][a-z0-9_]{0,39}$/;
+
+/** The stage 2, decision and answer counters of a diagnostic: codes and whole counts only, anything else dropped. */
+export function readCycleCounters(raw: unknown): Record<string, number> | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const counters: Record<string, number> = {};
+  for (const [code, value] of Object.entries(raw as Loose).slice(0, MAX_COUNTERS)) {
+    if (COUNTER_CODE.test(code)) counters[code] = count(value);
+  }
+  return counters;
+}
+
+/** The iOS recogniser counters of a status (design 51 17.10), or null when native sent none (or not an object). */
+export function readDiagnostic(raw: unknown): WakeDiagnostic | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const d = loose(raw);
+  const last = amount(d.lastSpotFeedAtMs);
+  const cycles = readCycleCounters(d.cycles);
+  return {
+    sessionMs: count(d.sessionMs),
+    spotterFedMs: count(d.spotterFedMs),
+    lastSpotFeedAtMs: last === null ? null : Math.floor(last),
+    spotArms: count(d.spotArms),
+    audioFedMs: count(d.audioFedMs),
+    audioChunks: count(d.audioChunks),
+    silentChunks: count(d.silentChunks),
+    inputPeakDb: level(d.inputPeakDb),
+    inputRmsDb: level(d.inputRmsDb),
+    spotterPartials: count(d.spotterPartials),
+    spotterFinals: count(d.spotterFinals),
+    rejectedWakes: count(d.rejectedWakes),
+    stalled: d.stalled === true,
+    audioMode: AUDIO_MODE(d.audioMode),
+    ...(cycles ? { cycles } : {}),
+  };
+}
+
 export function readStatus(raw: unknown): WakeStatus {
   const s = loose(raw);
   if (s.available !== true) return OFF;
@@ -316,6 +368,14 @@ export function readStatus(raw: unknown): WakeStatus {
     speech: SPEECH(s.speech) ?? 'unknown',
     lastWake: readWakeMoment(s.lastWake),
     meters: readMeters(s.meters),
+    // iOS only: Android sends no queue, and its statuses keep their shape.
+    ...(s.queue !== undefined ? { queue: readQueueInfo(s.queue) } : {}),
+    // iOS only (N1): the recogniser's counters; an older native build sends none.
+    ...(s.diagnostic !== undefined ? { diagnostic: readDiagnostic(s.diagnostic) } : {}),
+    // iOS only: the failed tries to resume after an interruption (Android keeps its statuses' shape).
+    ...(s.resumeTries !== undefined ? { resumeTries: count(s.resumeTries) } : {}),
+    // The extra voice phrases native dropped (design 53 section 5.2); an older native build sends none.
+    ...(s.extraDropped !== undefined ? { extraDropped: count(s.extraDropped) } : {}),
   };
 }
 
@@ -390,7 +450,7 @@ export function readConfirmation(raw: unknown): WakeConfirmation | null {
   };
 }
 
-function readPermissions(raw: unknown): WakePermissions {
+export function readPermissions(raw: unknown): WakePermissions {
   const p = loose(raw);
   return {
     microphone: PERMISSION(p.microphone) ?? 'prompt',
@@ -398,7 +458,7 @@ function readPermissions(raw: unknown): WakePermissions {
   };
 }
 
-function readLastStop(raw: unknown): WakeLastStop | null {
+export function readLastStop(raw: unknown): WakeLastStop | null {
   const l = loose(raw);
   const stoppedAt = time(l.stoppedAt);
   const reason = LAST_STOP_REASON(l.reason);
@@ -531,7 +591,16 @@ function androidWakeWord(): WakeWordPlatform {
   };
 }
 
-/** The wake word service of this device: only inside the Android app (iOS is task T10); null everywhere else. */
+/**
+ * The wake word service of this device: the Android plugin inside the Android app, the WebKit handler inside the iOS
+ * app (platform/wakeWordIos.ts, design 51 section 17); null everywhere else.
+ */
 export function wakeWordPlatform(): WakeWordPlatform | null {
-  return isNativeApp() && nativePlatform() === 'android' ? androidWakeWord() : null;
+  if (!isNativeApp()) return null;
+  const platform = nativePlatform();
+  if (platform === 'android') return androidWakeWord();
+  if (platform === 'ios') {
+    return iosWakeWord({ readStatus, readModelStatus, readPermissions, readLastStop, off: OFF });
+  }
+  return null;
 }

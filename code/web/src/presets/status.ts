@@ -3,12 +3,12 @@ import { formatTime } from '../i18n/format';
 import { t } from '../i18n/i18n';
 import type { Preset } from './types';
 
+export { inferFellAsleepKind } from './sleepKind';
+
 export type PresetStatus = 'running' | { lastAt: string } | 'untracked-today';
 
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
-/** Sleep started within this long after a bedtime marker is the night. */
-const BEDTIME_WINDOW_MS = 3 * HOUR_MS;
 
 /** True when the event is one of the preset's own (same type and every default payload field). */
 export function eventMatchesPreset(
@@ -95,23 +95,4 @@ export function runningSince(
     .filter((e) => e.endedAt === null && eventMatchesPreset(preset, e))
     .map((e) => e.startedAt)
     .sort()[0];
-}
-
-/**
- * Kind of the sleep timer started by "Fell asleep": `night` when a bedtime marker was logged in
- * the last 3 hours or the local time is 19:00-05:00, else `nap`.
- */
-export function inferFellAsleepKind(events: readonly BabyEvent[], now: Date): 'night' | 'nap' {
-  const since = now.getTime() - BEDTIME_WINDOW_MS;
-  const bedtimeLogged = events.some((e) => {
-    const t = Date.parse(e.startedAt);
-    return (
-      e.deletedAt === null &&
-      payloadValue(e, 'kind') === 'bed_time' &&
-      t >= since &&
-      t <= now.getTime()
-    );
-  });
-  const hour = now.getHours();
-  return bedtimeLogged || hour >= 19 || hour < 5 ? 'night' : 'nap';
 }

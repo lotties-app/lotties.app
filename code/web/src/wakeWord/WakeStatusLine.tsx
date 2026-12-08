@@ -3,6 +3,7 @@ import { Alert, Button, Stack } from '@mui/material';
 import { useLocale } from '../i18n/useLocale';
 import { formatTime } from '../i18n/format';
 import { WAKE_CONFIGS } from '../handsFree/wakeConfig';
+import { MissedAttemptButton } from '../voiceCheck/MissedAttemptButton';
 import type { WakeController, WakeView } from './wakeController';
 import { phaseHoldsMicrophone } from './wakeActivity';
 import { phaseText, stopReasonText } from './wakeStateText';
@@ -33,10 +34,16 @@ export function WakeStatusLine({
       status.night ? t('wakeWord.state.night') : null,
       status.noisy ? t('wakeWord.state.noisy', { yes: phrases.yes }) : null,
       status.speech === 'tones_only'
-        ? t('wakeWord.state.tonesOnly', {
-            yes: phrases.yes,
-            language: t(`wakeWord.settings.languageNames.${language}`),
-          })
+        ? // With "Ask before logging" on (design 51 D6) no question can be heard: nothing is logged at all.
+          t(
+            controller.settings().confirmEveryWrite
+              ? 'wakeWord.state.tonesOnlyAsk'
+              : 'wakeWord.state.tonesOnly',
+            {
+              yes: phrases.yes,
+              language: t(`wakeWord.settings.languageNames.${language}`),
+            },
+          )
         : null,
       status.sessionEndsAt !== null
         ? t('wakeWord.state.endsAt', { time: formatTime(status.sessionEndsAt, locale) })
@@ -72,6 +79,10 @@ export function WakeStatusLine({
         {notes.map((note) => (
           <div key={note}>{note}</div>
         ))}
+        {/* Design 51 17.10, "The missed case": a wake attempt that logged nothing leaves no entry to check. */}
+        <div style={{ marginTop: 8 }}>
+          <MissedAttemptButton language={language} />
+        </div>
       </Alert>
     );
   }
@@ -100,6 +111,10 @@ export function WakeStatusLine({
       {notice?.reason === 'model_problem' && notice.missingWords.length > 0 && (
         <div>{t('wakeWord.state.missingWords', { words: notice.missingWords.join(', ') })}</div>
       )}
+      {/* The attempt that did not work may be the reason it stopped: the button stays usable here. */}
+      <div style={{ marginTop: 8 }}>
+        <MissedAttemptButton {...(notice?.language ? { language: notice.language } : {})} />
+      </div>
     </Alert>
   );
 }

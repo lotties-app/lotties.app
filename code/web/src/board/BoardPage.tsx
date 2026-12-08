@@ -15,7 +15,7 @@ export const BOARD_MAX_WIDTH = 1200;
  * The board's own page frame, outside the parents' shell (no baby header, no dock, no quick add of
  * events: nothing of a baby is near it): Back to Hub, the title, then the content.
  */
-export function BoardFrame({ children }: { children: ReactNode }) {
+export function BoardFrame({ children, title }: { children: ReactNode; title?: string }) {
   const { t } = useTranslation();
   return (
     <Box
@@ -46,7 +46,7 @@ export function BoardFrame({ children }: { children: ReactNode }) {
             {t('hub.back')}
           </Button>
           <Typography variant="h5" component="h1" sx={{ mt: 0.5 }}>
-            {t('board.title')}
+            {title ?? t('board.title')}
           </Typography>
         </Box>
         <Box component="main" sx={{ pt: 1, minWidth: 0 }}>

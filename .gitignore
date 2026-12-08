@@ -2,6 +2,8 @@ bin/
 obj/
 node_modules/
 dist/
+# The iOS wake word core bundle (code/web npm run build:wake-core), built in CI from the same commit
+dist-wake-core/
 .vs/
 *.user
 .env

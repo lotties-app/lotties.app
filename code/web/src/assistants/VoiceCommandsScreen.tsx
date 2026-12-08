@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Box, Paper, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { isNativeApp, nativePlatform } from '../platform/nativeApp';
+import { AlsoUnderstood } from './AlsoUnderstood';
 import {
   commandsOf,
   defaultAssistant,
@@ -27,9 +28,11 @@ const HANDS_FREE_SAFETY = [
 /** The hands-free tab: only in the phone app of a build with it (the inline flag keeps others free of it). */
 const handsFreeHere = () => import.meta.env.VITE_VOICE_LAB === 'true' && isNativeApp();
 
-/** The wake word tab: only in the Android app of a build with VITE_WAKE_WORD (docs/design/51-wake-word.md). */
+/** The wake word tab: only in the Android or iPhone app of a build with VITE_WAKE_WORD (docs/design/51-wake-word.md). */
 const wakeHere = () =>
-  import.meta.env.VITE_WAKE_WORD === 'true' && isNativeApp() && nativePlatform() === 'android';
+  import.meta.env.VITE_WAKE_WORD === 'true' &&
+  isNativeApp() &&
+  (nativePlatform() === 'android' || nativePlatform() === 'ios');
 
 /** The wake word mode's own notes: it listens all the time, some commands ask "yes", anyone is heard. */
 const WAKE_SAFETY = [
@@ -37,7 +40,7 @@ const WAKE_SAFETY = [
   'wakeAlways',
   'wakeAnyone',
   'wakeYes',
-  'handsFreeMedication',
+  'wakeMedication',
   'wakeSpoken',
   'handsFreeUndo',
   'handsFreeOffline',
@@ -88,6 +91,9 @@ export function VoiceCommandsScreen() {
         {VOICE_TOPICS.map((topic) => (
           <TopicSection key={topic} assistant={assistant} topic={topic} />
         ))}
+        {assistant === 'wake' || assistant === 'handsfree' ? (
+          <AlsoUnderstood mode={assistant} />
+        ) : null}
       </Stack>
       <Stack spacing={1} component="section" aria-labelledby={`${ids}-safety`}>
         <Typography variant="h6" component="h2" id={`${ids}-safety`}>

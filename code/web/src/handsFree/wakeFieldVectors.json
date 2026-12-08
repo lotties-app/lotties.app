@@ -1,0 +1,52 @@
+{
+  "_doc": "n-best lists of the wake mode (docs/design/51-wake-word.md section 18): the owner's iPhone in the field (pt-BR, best first, as the recogniser gave them; no audio, no name) and adversarial lists for false writes. `expect`: the result of parseWakeAlternatives (a command, or a not_understood reason, or needs_amount); `loose`: read by pooling the whole list (wakeIntent.ts); every write read loosely plans tier B `heard_loosely` with the policy off (wakeIntent.test.ts). Synthetic apart from the field lists' words.",
+  "field": [
+    { "id": "field-01", "locale": "pt-BR", "alternatives": ["fralda de cocô", "de cocô", "a fralda de cocô"], "expect": { "command": { "kind": "diaper", "diaper": "dirty" } }, "loose": true },
+    { "id": "field-02", "locale": "pt-BR", "alternatives": ["quanto leite hoje", "quanto", "quanto dois"], "expect": { "command": { "kind": "ask_milk_today" } }, "loose": true },
+    { "id": "field-03", "locale": "pt-BR", "alternatives": ["quando foi a última", "quando foi a última parou de"], "expect": { "reason": "question" }, "loose": false },
+    { "id": "field-04", "locale": "pt-BR", "alternatives": ["quando foi a última troquei a fralda de cocô", "quando foi a última troquei fralda de cocô", "quando foi a última fralda de cocô"], "expect": { "command": { "kind": "ask_last_diaper", "diaper": "dirty" } }, "loose": false },
+    { "id": "field-05", "locale": "pt-BR", "alternatives": ["quando de sono", "quando sono"], "expect": { "command": { "kind": "ask_last_sleep" } }, "loose": false },
+    { "id": "field-06", "locale": "pt-BR", "alternatives": ["quando de dormir", "quando dormir"], "expect": { "command": { "kind": "ask_last_sleep" } }, "loose": false },
+    { "id": "field-07", "locale": "pt-BR", "alternatives": ["de dormir", "de de dormir", "nove de dormir"], "expect": { "reason": "fragment" }, "loose": false },
+    { "id": "field-08", "locale": "pt-BR", "alternatives": ["mamadeira", "ml"], "expect": { "outcome": "needs_amount" }, "loose": false },
+    { "id": "field-09", "locale": "pt-BR", "alternatives": ["fralda", "de"], "expect": { "reason": "diaper_kind" }, "loose": false },
+    { "id": "field-10", "locale": "pt-BR", "alternatives": ["fralda de", "de"], "expect": { "reason": "diaper_kind" }, "loose": false }
+  ],
+  "pooled": [
+    { "id": "pool-01", "locale": "pt-BR", "alternatives": ["frauda de cocô", "fralda de coco"], "expect": { "command": { "kind": "diaper", "diaper": "dirty" } }, "loose": true },
+    { "id": "pool-02", "locale": "pt-BR", "alternatives": ["frauda de xixi"], "expect": { "command": { "kind": "diaper", "diaper": "wet" } }, "loose": true },
+    { "id": "pool-03", "locale": "pt-BR", "alternatives": ["quando foi a ultma mamada"], "expect": { "command": { "kind": "ask_last_feed" } }, "loose": true },
+    { "id": "pool-04", "locale": "pt-BR", "alternatives": ["quando foi a última", "quando foi a última fralda"], "expect": { "command": { "kind": "ask_last_diaper", "diaper": null } }, "loose": true },
+    { "id": "pool-05", "locale": "pt-BR", "alternatives": ["quando foi a última fralda", "quando foi a última fralda de cocô"], "expect": { "command": { "kind": "ask_last_diaper", "diaper": null } }, "loose": true },
+    { "id": "pool-06", "locale": "en", "alternatives": ["dirty diaper", "of dirty diaper", "a dirty diaper"], "expect": { "command": { "kind": "diaper", "diaper": "dirty" } }, "loose": true },
+    { "id": "pool-07", "locale": "en", "alternatives": ["daiper dirty", "dirty diaper"], "expect": { "command": { "kind": "diaper", "diaper": "dirty" } }, "loose": true },
+    { "id": "pool-08", "locale": "en", "alternatives": ["how much milk today", "how much", "how much two"], "expect": { "command": { "kind": "ask_milk_today" } }, "loose": true },
+    { "id": "pool-09", "locale": "en", "alternatives": ["when was the last", "when was the last diaper"], "expect": { "command": { "kind": "ask_last_diaper", "diaper": null } }, "loose": true }
+  ],
+  "adversarial": [
+    { "id": "adv-01", "locale": "pt-BR", "note": "two diaper kinds", "alternatives": ["fralda de xixi", "fralda de cocô"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-02", "locale": "pt-BR", "note": "two intents", "alternatives": ["ela dormiu", "ela acordou"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-03", "locale": "pt-BR", "note": "a negation anywhere", "alternatives": ["fralda de cocô", "não"], "expect": { "reason": "negation" }, "loose": false },
+    { "id": "adv-04", "locale": "pt-BR", "note": "a medicine anywhere", "alternatives": ["fralda de cocô", "dei remédio"], "expect": { "reason": "medication" }, "loose": false },
+    { "id": "adv-05", "locale": "pt-BR", "note": "madeira is never mamadeira", "alternatives": ["mamadeira de cento e vinte", "madeira de dois metros"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-06", "locale": "pt-BR", "note": "madeira alone", "alternatives": ["madeira de cento e vinte"], "expect": { "not": "command" }, "loose": false },
+    { "id": "adv-07", "locale": "pt-BR", "note": "a question next to the command it looks like", "alternatives": ["quando ela dormiu", "ela dormiu"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-08", "locale": "pt-BR", "note": "a number in a fragment is never an amount", "alternatives": ["fralda de cocô", "de cocô dois"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-09", "locale": "pt-BR", "note": "the fragment is the best: nothing", "alternatives": ["de cocô", "fralda de cocô"], "expect": { "reason": "fragment" }, "loose": false },
+    { "id": "adv-10", "locale": "pt-BR", "note": "TV: lotes de fralda", "alternatives": ["lotes de fralda de cocô", "fralda de cocô"], "expect": { "not": "command" }, "loose": false },
+    { "id": "adv-11", "locale": "pt-BR", "note": "two edits is not a near word", "alternatives": ["fauda de cocô"], "expect": { "reason": "unknown_word" }, "loose": false },
+    { "id": "adv-12", "locale": "pt-BR", "note": "acordo is not acordou", "alternatives": ["de acordo", "de acordo com"], "expect": { "not": "command" }, "loose": false },
+    { "id": "adv-13", "locale": "pt-BR", "note": "água de coco on TV", "alternatives": ["água de coco", "a água de coco"], "expect": { "not": "command" }, "loose": false },
+    { "id": "adv-14", "locale": "pt-BR", "note": "two kinds of the last-diaper question", "alternatives": ["quando foi a última fralda de xixi", "quando foi a última fralda de cocô"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-15", "locale": "pt-BR", "note": "the next feed is not the last", "alternatives": ["quando é a próxima mamada", "quando é a próxima mamada dela"], "expect": { "not": "command" }, "loose": false },
+    { "id": "adv-16", "locale": "pt-BR", "note": "a state is never a write", "alternatives": ["ela está dormindo", "está dormindo"], "expect": { "not": "command" }, "loose": false },
+    { "id": "adv-17", "locale": "en", "note": "someone else fell asleep", "alternatives": ["my husband fell asleep", "husband fell asleep"], "expect": { "not": "command" }, "loose": false },
+    { "id": "adv-18", "locale": "en", "note": "TV: a word nobody explained", "alternatives": ["the dirty diaper commercial", "dirty diaper"], "expect": { "not": "command" }, "loose": false },
+    { "id": "adv-19", "locale": "en", "note": "a cut sentence is the best", "alternatives": ["wet diaper and", "wet diaper"], "expect": { "not": "command" }, "loose": false },
+    { "id": "adv-20", "locale": "en", "note": "a fragment is the best", "alternatives": ["with a dirty diaper", "dirty diaper"], "expect": { "not": "command" }, "loose": false },
+    { "id": "adv-21", "locale": "en", "note": "a medicine anywhere", "alternatives": ["dirty diaper", "of tylenol"], "expect": { "reason": "medication" }, "loose": false },
+    { "id": "adv-22", "locale": "en", "note": "a negation anywhere", "alternatives": ["dirty diaper", "no dirty diaper"], "expect": { "reason": "negation" }, "loose": false },
+    { "id": "adv-23", "locale": "en", "note": "a question next to a state", "alternatives": ["is she asleep", "she is asleep"], "expect": { "not": "command" }, "loose": false },
+    { "id": "adv-24", "locale": "en", "note": "pooled lists never give a bottle", "alternatives": ["bottle of one twenty", "bottle of"], "expect": { "not": "command" }, "loose": false }
+  ]
+}

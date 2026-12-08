@@ -15,6 +15,7 @@ import type { LabExpectation } from './labPhrases';
 const amount = (ml: number, locale: Locale) => formatVolume(ml, 'metric', locale);
 
 const PAUSE_TARGET = { nursing: 'Nursing', bottle: 'Bottle', sleep: 'Sleep', none: '' } as const;
+const DIAPER_ASKED = { wet: 'Wet', dirty: 'Dirty', both: 'Both', any: '' } as const;
 
 export function commandText(command: HandsFreeCommand, locale: Locale): string {
   switch (command.kind) {
@@ -42,6 +43,12 @@ export function commandText(command: HandsFreeCommand, locale: Locale): string {
       return t('voiceLab.command.askMilkToday', { lng: locale });
     case 'ask_last_feed':
       return t('voiceLab.command.askLastFeed', { lng: locale });
+    case 'ask_last_diaper':
+      return t(`voiceLab.command.askLastDiaper${DIAPER_ASKED[command.diaper ?? 'any']}`, {
+        lng: locale,
+      });
+    case 'ask_last_sleep':
+      return t('voiceLab.command.askLastSleep', { lng: locale });
     case 'undo':
       return t('voiceLab.command.undo', { lng: locale });
     case 'pause':
@@ -49,6 +56,10 @@ export function commandText(command: HandsFreeCommand, locale: Locale): string {
       return t(`voiceLab.command.${command.kind}${PAUSE_TARGET[command.target ?? 'none']}`, {
         lng: locale,
       });
+    case 'log_medication':
+      return t('voiceLab.command.logMedication', { lng: locale });
+    case 'ask_medication_reminder':
+      return t('voiceLab.command.askMedicationReminder', { lng: locale });
   }
 }
 

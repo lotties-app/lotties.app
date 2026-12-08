@@ -75,6 +75,19 @@ const rowNames = (list: HTMLElement) =>
     .map((b) => b.getAttribute('aria-label'));
 
 describe('DayPage', () => {
+  it('opens the day of a ?date= link (the voice entries to check) and ignores a malformed one', async () => {
+    await seedEvents();
+    const yesterday = new Date(at(1, 12));
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const date = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+    const first = renderWithDb(db, <DayPage />, { route: `/day?date=${date}` });
+    const list = await screen.findByRole('list', { name: /^Yesterday, / });
+    expect(rowNames(list)).toEqual(['Edit Dirty, 20:00']);
+    first.unmount();
+    renderWithDb(db, <DayPage />, { route: '/day?date=not-a-date' });
+    expect(await screen.findByRole('list', { name: /^Today, / })).toBeTruthy();
+  });
+
   it('shows today newest first with derived titles, detail lines and a summary', async () => {
     await seedEvents();
     renderWithDb(db, <DayPage />);

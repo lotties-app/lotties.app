@@ -199,6 +199,8 @@ describe('voice commands catalog', () => {
         'diaper',
         'ask_milk_today',
         'ask_last_feed',
+        'ask_last_diaper',
+        'ask_last_sleep',
         'undo',
         'pause',
         'resume',
@@ -253,6 +255,9 @@ describe('voice commands catalog', () => {
           const writes = ![
             'ask_last_feed',
             'ask_milk_today',
+            'ask_last_diaper',
+            'ask_last_sleep',
+            'ask_medication_reminder',
             'stop_listening',
             'pause_listening',
           ].includes(kind);
@@ -274,14 +279,28 @@ describe('voice commands catalog', () => {
         'diaper',
         'ask_milk_today',
         'ask_last_feed',
+        'ask_last_diaper',
+        'ask_last_sleep',
         'undo',
         'pause',
         'resume',
         'stop_listening',
         'pause_listening',
+        'log_medication',
+        'ask_medication_reminder',
       ]),
     );
+    // Design 51 section 18.7: the two exact sentences, and the note that nothing else about a medicine logs.
     const wakeMedication: readonly VoiceCommandShape[] = commandsOf('wake', 'medication');
-    expect(wakeMedication.map((command) => command.wake)).toEqual([undefined]);
+    expect(wakeMedication.map((command) => command.wake)).toEqual([
+      'log_medication',
+      'ask_medication_reminder',
+      undefined,
+    ]);
+    for (const catalog of [enCatalog, ptBRCatalog]) {
+      expect(String(at(catalog, 'voiceCommands.actions.wakeMedicationLog.does'))).toMatch(
+        /not yet tried on a phone|ainda não testado num celular/,
+      );
+    }
   });
 });

@@ -15,6 +15,7 @@ using Lotties.Api.Proxy;
 using Lotties.Api.Push;
 using Lotties.Api.Serialization;
 using Lotties.Api.Stores;
+using Lotties.Api.VoicePhrases;
 using Lotties.Application;
 using Lotties.Application.Push;
 using Lotties.Infrastructure;
@@ -31,7 +32,7 @@ namespace Lotties.Api;
 
 public static class ApiHostExtensions
 {
-    /// <summary>Registers configuration aliases, persistence, the opt-in startup migration, application services, push notifications (off without VAPID keys), silent pushes for the widgets (<c>SilentPush:Enabled</c>, off by default), OIDC auth, baby policies, CORS, problem details, request limits, trusted proxy headers, the Alexa skill and the MCP server (both off by default), the project board (off by default), the sealed store credentials, the store migrator, the move worker and the data store routing of bring-your-own-database (<c>Stores:Enabled</c>, off by default) and JSON converters.</summary>
+    /// <summary>Registers configuration aliases, persistence, the opt-in startup migration, application services, push notifications (off without VAPID keys), silent pushes for the widgets (<c>SilentPush:Enabled</c>, off by default), OIDC auth, baby policies, CORS, problem details, request limits, trusted proxy headers, the Alexa skill and the MCP server (both off by default), the project board (off by default), the voice phrases administration (<c>VoicePhrases:Enabled</c>, off by default), the sealed store credentials, the store migrator, the move worker and the data store routing of bring-your-own-database (<c>Stores:Enabled</c>, off by default) and JSON converters.</summary>
     public static WebApplicationBuilder AddLottiesApi(this WebApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -66,6 +67,7 @@ public static class ApiHostExtensions
         builder.Services.AddMcpAdapter(builder.Configuration);
         builder.Services.AddProjectBoard(builder.Configuration);
         builder.Services.AddBoardMcp(builder.Configuration);
+        builder.Services.AddVoicePhrases(builder.Configuration);
         builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new EventPayloadJsonConverter()));
         return builder;
     }
@@ -73,7 +75,7 @@ public static class ApiHostExtensions
     /// <summary>
     /// Adds the trusted proxy headers (client address and scheme), CORS, problem details (exception and status-code
     /// mapping), the request body limit, authentication, the MCP request guard (404 while disabled, origin, the MCP token's
-    /// user), the board MCP guard (404 unless the board and its MCP endpoint are on, origin), the board guard (404 while disabled, the board API key's identity), the data-store guard (404 while <c>Stores:Enabled</c> is off), the community insights guard (404 while <c>CommunityInsights:Enabled</c> is off), the per-user rate limiter and request timeouts, authorization, and the MCP scope gate, in that order.
+    /// user), the board MCP guard (404 unless the board and its MCP endpoint are on, origin), the board guard (404 while disabled, the board API key's identity), the voice phrases guard (admin routes 404 while <c>VoicePhrases:Enabled</c> is off), the data-store guard (404 while <c>Stores:Enabled</c> is off), the community insights guard (404 while <c>CommunityInsights:Enabled</c> is off), the per-user rate limiter and request timeouts, authorization, and the MCP scope gate, in that order.
     /// </summary>
     public static WebApplication UseLottiesApi(this WebApplication app)
     {
@@ -86,6 +88,7 @@ public static class ApiHostExtensions
         app.UseMcpRequestGuard();
         app.UseBoardMcpRequestGuard();
         app.UseBoardRequestGuard();
+        app.UseVoicePhraseRequestGuard();
         app.UseDataStoreRequestGuard();
         app.UseCommunityInsightsRequestGuard();
         app.UseRequestRateAndTimeLimits();

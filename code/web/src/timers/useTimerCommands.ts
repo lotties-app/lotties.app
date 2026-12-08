@@ -6,6 +6,7 @@ import { EventNotFoundError } from '../db/errors';
 import type { BabyEvent, EventPayload } from '../db/models';
 import { askBottleLevel } from '../events/bottleLevelPrompt';
 import { announceEventDeleted } from '../events/deletedEvents';
+import { autoSignal } from '../voiceCheck/voiceCheckLedger';
 import { deleteEventWithWakeUp } from '../now/nightEndsWakeUp';
 import { switchSide } from '../now/nursing';
 import { getOwn, setOwn, withoutOwn } from '../util/ownProperty';
@@ -62,6 +63,7 @@ export function useTimerCommands(): TimerCommands {
       resume: (id) => resumeTimer(db, id),
       discard: async (event, name) => {
         const { wakeUp } = await deleteEventWithWakeUp(db, event.id);
+        autoSignal(event.id, 'deleted');
         announceEventDeleted(event, name, wakeUp);
       },
       adjustStart: (id, startedAt) =>

@@ -105,6 +105,11 @@
         "hint": "Tarefas, lacunas e decisões do projeto",
         "keywords": "quadro projeto tarefas lacunas decisões notas memórias assistente claude chaves api"
       },
+      "voicePhrases": {
+        "title": "Frases de voz",
+        "hint": "Frases extras que os modos de voz entendem, para todas as famílias",
+        "keywords": "frases voz sinônimos palavra de ativação mãos livres toque falar admin publicar"
+      },
       "import": {
         "title": "Importar",
         "hint": "Traga o histórico de outro app",

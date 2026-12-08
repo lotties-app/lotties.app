@@ -1,10 +1,12 @@
 import { isWakeLanguage, WAKE_CONFIGS, type WakeLanguage } from '../handsFree/wakeConfig';
+import { clearLockedState } from './lockedResults';
 import { clearWakeSoak } from './wakeSoak';
 
 /*
  * The person's wake word choices on this phone, for one account (docs/design/51-wake-word.md sections 7 and 9): the
- * opt-in (she read the explainer and ticked both boxes), the session language, the session limit, night tones and
- * listen-only. Kept in this device's storage with the account key it belongs to: another account reads the defaults
+ * opt-in (she read the explainer and ticked both boxes), the session language, the session limit, night tones,
+ * listen-only, and the policy "ask before every write" (design 51 section 17, D6: on by default, also for choices saved
+ * before it existed). Kept in this device's storage with the account key it belongs to: another account reads the defaults
  * (opted out), and sign-out and an account switch remove it and the soak counters (session/deviceState.ts, behind
  * VITE_WAKE_WORD). Never anything heard. Storage may be unavailable: reads then say "off".
  */
@@ -21,6 +23,11 @@ export interface WakeSettings {
   limitHours: number | null;
   night: boolean;
   listenOnly: boolean;
+  /**
+   * Every command that writes asks "sim" first (owner decision 2026-12-01, "option C", both platforms). Default true;
+   * a stored object without it reads true. Off: only what the tiers ask about asks (design 51 section 4.3).
+   */
+  confirmEveryWrite: boolean;
 }
 
 export const DEFAULT_WAKE_SETTINGS: WakeSettings = {
@@ -29,6 +36,7 @@ export const DEFAULT_WAKE_SETTINGS: WakeSettings = {
   limitHours: WAKE_CONFIGS['pt-BR'].session.defaultLimitHours,
   night: false,
   listenOnly: false,
+  confirmEveryWrite: true,
 };
 
 /** The limits the person may choose (the same in every language's config; a test keeps them equal). */
@@ -57,6 +65,8 @@ function parse(text: string | null, owner: string): WakeSettings {
           : DEFAULT_WAKE_SETTINGS.limitHours,
       night: value.night === true,
       listenOnly: value.listenOnly === true,
+      // Only an explicit false turns it off: absent (older choices) or anything else asks.
+      confirmEveryWrite: value.confirmEveryWrite !== false,
     };
   } catch {
     return DEFAULT_WAKE_SETTINGS;
@@ -91,7 +101,10 @@ export function writeWakeSettings(owner: string, next: WakeSettings): void {
   for (const listener of listeners) listener();
 }
 
-/** Sign-out and account switch: the choices and the soak counters (wakeSoak.ts) of this phone go. */
+/**
+ * Sign-out, opt-out and account switch: the choices, the soak counters (wakeSoak.ts), and the iOS drain's ids and
+ * "Said while the phone was locked" rows (lockedResults.ts) of this phone go.
+ */
 export function clearWakeSettings(): void {
   try {
     window.localStorage.removeItem(KEY);
@@ -99,6 +112,7 @@ export function clearWakeSettings(): void {
     // Nothing was saved.
   }
   clearWakeSoak();
+  clearLockedState();
   for (const listener of listeners) listener();
 }
 

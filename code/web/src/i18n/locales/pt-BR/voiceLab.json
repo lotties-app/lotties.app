@@ -180,6 +180,11 @@
       "diaperBoth": "Fralda, xixi e cocô",
       "askMilkToday": "Pergunta: leite hoje",
       "askLastFeed": "Pergunta: última mamada",
+      "askLastDiaper": "Pergunta: última fralda",
+      "askLastDiaperWet": "Pergunta: última fralda de xixi",
+      "askLastDiaperDirty": "Pergunta: última fralda de cocô",
+      "askLastDiaperBoth": "Pergunta: última fralda de xixi e cocô",
+      "askLastSleep": "Pergunta: último sono",
       "undo": "Desfazer",
       "pause": "Pausar",
       "pauseNursing": "Pausar a mamada",
@@ -188,7 +193,9 @@
       "resume": "Retomar",
       "resumeNursing": "Retomar a mamada",
       "resumeBottle": "Retomar a mamadeira",
-      "resumeSleep": "Retomar o sono"
+      "resumeSleep": "Retomar o sono",
+      "logMedication": "Dose de remédio dada",
+      "askMedicationReminder": "Pergunta: lembretes de remédio"
     },
     "outcome": {
       "needsAmount": "Falta a quantidade (não registraria nada)",
@@ -201,7 +208,7 @@
       "empty": "sem texto",
       "no_intent": "sem palavras de comando",
       "negation": "uma negação",
-      "question": "uma pergunta",
+      "question": "uma pergunta que ainda não sei responder; sei a última mamada, o leite de hoje, a última fralda e o último sono",
       "may_be_question": "pode ser uma pergunta; para registrar, fale só o comando, como “início do sono”, “fim do sono”, “fralda de xixi” ou “fim da mamada”",
       "report": "outro momento, um plano ou um comentário",
       "time": "um horário ou uma duração",
@@ -293,7 +300,8 @@
           "bottle": "Removi a mamadeira das {{time}} que o Mãos livres registrou.",
           "nursing": "Removi a mamada das {{time}} que o Mãos livres registrou.",
           "sleep": "Removi o sono das {{time}} que o Mãos livres registrou.",
-          "diaper": "Removi a fralda das {{time}} que o Mãos livres registrou."
+          "diaper": "Removi a fralda das {{time}} que o Mãos livres registrou.",
+          "medication": "Removi a dose de remédio das {{time}} que o Mãos livres registrou."
         },
         "paused": {
           "nursing": "Pausei a mamada às {{time}}.",
@@ -306,7 +314,8 @@
           "bottle": "Retomei a mamadeira às {{time}}.",
           "sleep": "Retomei o sono às {{time}}.",
           "waking": "Retomei o despertar noturno às {{time}}."
-        }
+        },
+        "medicationLogged": "Anotado às {{time}} que uma dose de remédio foi dada, como você disse. O Lotties não confere nem sugere doses."
       },
       "answer": {
         "lastFeed": {
@@ -324,7 +333,44 @@
         "no_feeds": "Nenhuma mamada registrada nos últimos 30 dias.",
         "milkToday": "Leite hoje: {{drunk}} tomados.",
         "milkTodayPrepared": "Leite hoje: {{drunk}} tomados, de {{prepared}} preparados.",
-        "no_milk_today": "Nenhuma mamadeira terminada com quantidade hoje."
+        "no_milk_today": "Nenhuma mamadeira terminada com quantidade hoje.",
+        "lastDiaper": {
+          "wet": "A última fralda foi de xixi, às {{time}}, {{ago}}.",
+          "dirty": "A última fralda foi de cocô, às {{time}}, {{ago}}.",
+          "both": "A última fralda foi de xixi e cocô, às {{time}}, {{ago}}.",
+          "other": "A última fralda foi às {{time}}, {{ago}}."
+        },
+        "lastDiaperOf": {
+          "wet": "A última fralda de xixi foi às {{time}}, {{ago}}.",
+          "dirty": "A última fralda de cocô foi às {{time}}, {{ago}}.",
+          "both": "A última fralda de xixi e cocô foi às {{time}}, {{ago}}."
+        },
+        "diaperWas": {
+          "wet": "Era de xixi.",
+          "dirty": "Era de cocô.",
+          "both": "Era de xixi e cocô."
+        },
+        "noDiapers": {
+          "any": "Nenhuma fralda anotada nos últimos 30 dias.",
+          "wet": "Nenhuma fralda de xixi anotada nos últimos 30 dias.",
+          "dirty": "Nenhuma fralda de cocô anotada nos últimos 30 dias.",
+          "both": "Nenhuma fralda de xixi e cocô anotada nos últimos 30 dias."
+        },
+        "sleepRunning": {
+          "nap": "Uma soneca está em andamento desde as {{time}}, {{ago}}.",
+          "night": "O sono da noite está em andamento desde as {{time}}, {{ago}}."
+        },
+        "lastSleep": {
+          "nap": "A última soneca foi das {{start}} às {{end}}, terminou {{ago}}.",
+          "night": "O último sono da noite foi das {{start}} às {{end}}, terminou {{ago}}."
+        },
+        "noSleeps": "Nenhum sono anotado nos últimos 30 dias.",
+        "medicationDue_one": "{{count}} lembrete de remédio está pendente agora.",
+        "medicationDue_other": "{{count}} lembretes de remédio estão pendentes agora.",
+        "medicationNoneDue": "Nenhum lembrete de remédio está pendente agora.",
+        "medicationNext": "O próximo é às {{time}}.",
+        "medicationNone": "Nenhum lembrete de remédio agora nem nas próximas 12 horas.",
+        "medicationNotice": "São lembretes dos medicamentos que você cadastrou no Lotties, não recomendações do Lotties. Confira a receita e, em caso de dúvida, fale com o médico ou o farmacêutico."
       },
       "nothing": {
         "needs_amount": "Nada registrado: fale a quantidade, como “mamadeira de 120 ml”.",
@@ -395,7 +441,12 @@
             "bottle": "Nada mudou: {{count}} mamadeiras estão em pausa. Retome a certa no app.",
             "sleep": "Nada mudou: {{count}} sonos estão em pausa. Retome o certo no app."
           }
-        }
+        },
+        "reminder_unknown": "Não dá para saber os lembretes de remédio daqui agora: abra os remédios no aplicativo.",
+        "no_medicine": "Nada anotado: nenhum remédio tem receita ativa hoje.",
+        "several_medicines": "Nada anotado: há mais de um remédio ativo, então o aplicativo precisa dizer qual.",
+        "medicines_unknown": "Nada anotado: este celular não sabe quais remédios estão ativos agora. Anote no aplicativo.",
+        "medicine_per_kg": "Nada anotado: esta dose depende do peso, então é anotada no aplicativo."
       }
     }
   }

@@ -70,6 +70,8 @@ const FromDoctorPage = lazy(() =>
 );
 // The project board: its own frame outside the parents' shell (no baby data near it), online only.
 const BoardPage = lazy(() => import('./board/BoardPage'));
+// The voice phrases admin (docs/design/53): its own frame like the board, global phrases, never baby data.
+const VoicePhrasesAdminPage = lazy(() => import('./voicePhrasesAdmin/VoicePhrasesAdminPage'));
 /**
  * The experimental voice test (docs/design/49a-voice-lab.md): the inline build-time comparison lets
  * the bundler drop the import, so a build without VITE_VOICE_LAB=true has no voice test chunk and no
@@ -117,6 +119,9 @@ const DevCryMonitorPreview = import.meta.env.DEV
   ? lazy(() => import('./dev/CryMonitorPreview'))
   : null;
 const DevBoardPreview = import.meta.env.DEV ? lazy(() => import('./dev/BoardPreview')) : null;
+const DevVoicePhrasesPreview = import.meta.env.DEV
+  ? lazy(() => import('./dev/VoicePhrasesPreview'))
+  : null;
 const DevDataLocationPreview = import.meta.env.DEV
   ? lazy(() => import('./dev/DataLocationPreview'))
   : null;
@@ -375,6 +380,16 @@ export function AppRoutes() {
           }
         />
       )}
+      {DevVoicePhrasesPreview && (
+        <Route
+          path="/dev/voice-phrases"
+          element={
+            <Suspense fallback={null}>
+              <DevVoicePhrasesPreview />
+            </Suspense>
+          }
+        />
+      )}
       {DevVoiceLabPreview && (
         <Route
           path="/dev/voice-lab"
@@ -513,6 +528,15 @@ export function AppRoutes() {
             element={
               <Suspense fallback={null}>
                 <BoardPage />
+              </Suspense>
+            }
+          />
+          {/* The voice phrases admin: global phrases for every family, never baby data; its routes are consent-exempt. */}
+          <Route
+            path="admin/voice-phrases"
+            element={
+              <Suspense fallback={null}>
+                <VoicePhrasesAdminPage />
               </Suspense>
             }
           />

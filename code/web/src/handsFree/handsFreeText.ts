@@ -23,6 +23,7 @@ export function outcomeText(
   const lng = locale;
   const time = (iso: string) => formatTime(iso, locale);
   const amount = (ml: number) => formatVolume(ml, units, locale);
+  const ago = (iso: string) => formatRelative(Date.parse(iso), now.getTime(), locale);
   switch (outcome.code) {
     case 'bottle_logged':
     case 'bottle_started': {
@@ -104,6 +105,33 @@ export function outcomeText(
     case 'no_feeds':
     case 'no_milk_today':
       return t(`voiceLab.handsFree.answer.${outcome.code}`, { lng });
+    case 'no_diapers':
+      return t(`voiceLab.handsFree.answer.noDiapers.${outcome.asked ?? 'any'}`, { lng });
+    case 'no_sleeps':
+      return t('voiceLab.handsFree.answer.noSleeps', { lng });
+    case 'last_diaper': {
+      const values = { time: time(outcome.at), ago: ago(outcome.at), lng };
+      if (outcome.asked === null) {
+        return t(`voiceLab.handsFree.answer.lastDiaper.${outcome.diaper}`, values);
+      }
+      const said = t(`voiceLab.handsFree.answer.lastDiaperOf.${outcome.asked}`, values);
+      return outcome.diaper === outcome.asked || outcome.diaper === 'other'
+        ? said
+        : `${said} ${t(`voiceLab.handsFree.answer.diaperWas.${outcome.diaper}`, { lng })}`;
+    }
+    case 'last_sleep':
+      return outcome.endedAt === null
+        ? t(`voiceLab.handsFree.answer.sleepRunning.${outcome.sleepKind}`, {
+            time: time(outcome.at),
+            ago: ago(outcome.at),
+            lng,
+          })
+        : t(`voiceLab.handsFree.answer.lastSleep.${outcome.sleepKind}`, {
+            start: time(outcome.at),
+            end: time(outcome.endedAt),
+            ago: ago(outcome.endedAt),
+            lng,
+          });
     case 'milk_today':
       return outcome.preparedMl > outcome.drunkMl
         ? t('voiceLab.handsFree.answer.milkTodayPrepared', {
@@ -112,6 +140,26 @@ export function outcomeText(
             lng,
           })
         : t('voiceLab.handsFree.answer.milkToday', { drunk: amount(outcome.drunkMl), lng });
+    case 'medication_logged':
+      return t('voiceLab.handsFree.done.medicationLogged', { time: time(outcome.at), lng });
+    case 'medication_reminder': {
+      // The family's own reminders: due now and the next time, then always the notice (design 51 section 18.7).
+      const notice = t('voiceLab.handsFree.answer.medicationNotice', { lng });
+      if (outcome.due === 0 && outcome.nextAt === null) {
+        return `${t('voiceLab.handsFree.answer.medicationNone', { lng })} ${notice}`;
+      }
+      const due =
+        outcome.due === 0
+          ? t('voiceLab.handsFree.answer.medicationNoneDue', { lng })
+          : t('voiceLab.handsFree.answer.medicationDue', { count: outcome.due, lng });
+      const next =
+        outcome.nextAt === null
+          ? ''
+          : ` ${t('voiceLab.handsFree.answer.medicationNext', { time: time(outcome.nextAt), lng })}`;
+      return `${due}${next} ${notice}`;
+    }
+    case 'reminder_unknown':
+      return `${t('voiceLab.handsFree.nothing.reminder_unknown', { lng })} ${t('voiceLab.handsFree.answer.medicationNotice', { lng })}`;
     case 'out_of_range':
       return t('voiceLab.handsFree.nothing.out_of_range', {
         amount: amount(outcome.amountMl),

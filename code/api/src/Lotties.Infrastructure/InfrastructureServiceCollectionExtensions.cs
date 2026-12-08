@@ -72,6 +72,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<Lotties.Domain.Stores.IDataStoreRepository, EfDataStoreRepository>();
         services.AddScoped<Lotties.Domain.Stores.IDataStoreMoveRepository, EfDataStoreMoveRepository>();
         services.AddScoped<Lotties.Domain.Board.IBoardRepository, EfBoardRepository>();
+        services.AddScoped<Lotties.Domain.VoicePhrases.IVoicePhraseRepository, EfVoicePhraseRepository>();
         services.AddScoped<Lotties.Domain.Board.IBoardApiKeyRepository, EfBoardApiKeyRepository>();
         return services;
     }

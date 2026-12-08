@@ -3,7 +3,6 @@ using System.Text.Json;
 using Lotties.Api.Authentication;
 using Lotties.Application.Board;
 using Lotties.Domain.Board;
-using Microsoft.AspNetCore.Authentication;
 
 namespace Lotties.Api.Board;
 
@@ -104,37 +103,5 @@ internal static class BoardClaims
         {
             return [];
         }
-    }
-}
-
-/// <summary>
-/// Turns Keycloak's <c>realm_access.roles</c> into board claims for exactly the three board roles
-/// (<see cref="BoardClaims.Roles"/>): a role claim (<see cref="ClaimTypes.Role"/>) per role and the permission claims, in an
-/// extra identity. Every other realm role is ignored. A board key's principal, or one already transformed, is left alone
-/// (the transformation runs on every authentication).
-/// </summary>
-internal sealed class BoardRoleClaimsTransformation : IClaimsTransformation
-{
-    public const string AuthenticationType = "BoardRoles";
-
-    public Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
-    {
-        ArgumentNullException.ThrowIfNull(principal);
-        if (principal.Identities.Any(identity => identity.AuthenticationType is AuthenticationType or BoardKeyAuthenticationHandler.SchemeName))
-        {
-            return Task.FromResult(principal);
-        }
-
-        var roles = BoardClaims.RealmRolesOf(principal).Where(BoardClaims.Roles.Contains).Distinct(StringComparer.Ordinal).ToArray();
-        if (roles.Length == 0)
-        {
-            return Task.FromResult(principal);
-        }
-
-        var claims = roles.Select(role => new Claim(ClaimTypes.Role, role))
-            .Concat(BoardClaims.PermissionsOf(roles).Select(permission => new Claim(BoardClaims.Permission, permission)));
-        var transformed = principal.Clone();
-        transformed.AddIdentity(new ClaimsIdentity(claims, AuthenticationType, OidcClaims.Name, ClaimTypes.Role));
-        return Task.FromResult(transformed);
     }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allContexts, entry, MIN, TYPES } from '../test/handsFreeContexts';
+import { isReadOnlyCommand } from '../voice/commandParser';
 import type { SpeechLocale } from '../voice/numberWords';
 import ptVectors from './wakeCommandVectors.json';
 import enVectors from './wakeEnglishVectors.json';
@@ -130,7 +131,9 @@ describe.each(['pt-BR', 'en'] as const)('statement-shaped wake commands in %s', 
   });
 
   it.each(OPENERS[locale])('"%s" (a question without its mark) writes nothing', (text) => {
-    expect(parse(text).result.outcome).not.toBe('command');
+    // A question about the last sleep or diaper is answered (design 51 section 18): it only reads.
+    const { result } = parse(text);
+    if (result.outcome === 'command') expect(isReadOnlyCommand(result.command), text).toBe(true);
   });
 
   it('classifies a statement in any alternative of the n-best list', () => {

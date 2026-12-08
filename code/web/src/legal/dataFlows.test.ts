@@ -188,14 +188,20 @@ describe('the data flows behind the privacy policy', () => {
   });
 
   it('check every on-device flow below (a new sensor flow needs its own checks)', () => {
-    expect(ON_DEVICE_FLOWS.map((flow) => flow.id)).toEqual(['cryMonitor', 'handsFree', 'wakeWord']);
+    expect(ON_DEVICE_FLOWS.map((flow) => flow.id)).toEqual([
+      'cryMonitor',
+      'handsFree',
+      'wakeWord',
+      'wakeWordIphone',
+    ]);
   });
 
   /* The words the policy must use for listening for the wake word (docs/design/33-privacy-audit.md section 24). */
   const WAKE_WORDS: Readonly<Record<Locale, Record<string, RegExp>>> = {
     en: {
       name: /Listening for “Lotties” \(in Portuguese, “lótis”\)/,
-      notPublic: /being prepared for the Android app; it is not available to the public yet/,
+      notPublic:
+        /being prepared for the Android app and the iPhone app; it is not available to the public yet/,
       optIn: /off until you turn it on yourself under Settings > Experimental > Hands-free/,
       boxes: /two boxes you tick/,
       consent: /the app records that optional consent/,
@@ -222,7 +228,8 @@ describe('the data flows behind the privacy policy', () => {
     },
     'pt-BR': {
       name: /Ouvir “lótis” \(em inglês, “Lotties”\)/,
-      notPublic: /preparada para o app de Android; ainda não está disponível ao público/,
+      notPublic:
+        /preparada para o app de Android e para o app de iPhone; ainda não está disponível ao público/,
       optIn: /desligada até você ligá-la em Ajustes > Experimental > Mãos livres/,
       boxes: /duas caixas que você marca/,
       consent: /o app registra esse consentimento opcional/,
@@ -303,6 +310,165 @@ describe('the data flows behind the privacy policy', () => {
     it('raised the policy version with it (version 21 or later)', () => {
       expect(Number(PRIVACY_POLICY_VERSION)).toBeGreaterThanOrEqual(21);
     });
+  });
+
+  /* The words the policy must use for the iPhone's wake word mode (design 33 section 24.1, design 51 section 17). */
+  const WAKE_IPHONE_WORDS: Readonly<Record<Locale, Record<string, RegExp>>> = {
+    en: {
+      micOnly: /On the iPhone, it asks only for the microphone, with no notification/,
+      indicator: /iOS shows its microphone indicator while it listens/,
+      bundled: /The speech models come inside the app, so nothing is downloaded/,
+      noSystem: /the phone's own speech recognition is not used/,
+      beep: /your “yes” is heard only after the beep/,
+      noAirPods: /not AirPods or other Bluetooth headphones/,
+      askDefault:
+        /with “Ask before logging”, which is on unless you turn it off, every command is logged only after/,
+      tonesOnly: /with “Ask before logging” on nothing is logged/,
+      twoFiles:
+        /the app keeps two files on the iPhone, in its own storage and out of the phone's backups/,
+      snapshot: /a copy of what the commands need from the selected baby's recent entries/,
+      noNote: /never a note/,
+      queue:
+        /its kind and values, such as a 120 ml bottle\) and when it was said, never the words or the sound/,
+      sync: /logged like any other entry, sent to our server with the next sync; nothing else is sent to any server/,
+      list: /the list “Voice commands not logged” on that iPhone/,
+      deleted: /Turning it off or signing out deletes the two files and the list/,
+      expired:
+        /if your session expires, they stay on the iPhone until you sign in again with the same account/,
+      noTests: /The guided test and the listen-only mode are not on the iPhone/,
+      nightNotice:
+        /what the phone did not say \(its answer, or that nothing was logged\) is shown instead as one quiet notification made on the iPhone itself, which replaces the previous one and is sent nowhere/,
+      nightNoticeAllowed: /it shows only if Lotties may post notifications/,
+      nightNoticeRemoved: /it is removed when you sign out, switch account or turn the mode off/,
+    },
+    'pt-BR': {
+      micOnly: /No iPhone, ela pede só o microfone, sem notificação/,
+      indicator: /o iOS mostra o indicador de microfone enquanto ela ouve/,
+      bundled: /Os modelos de fala vêm dentro do app, então nada é baixado/,
+      noSystem: /o reconhecimento de fala do próprio celular não é usado/,
+      beep: /o seu “sim” só é ouvido depois do bipe/,
+      noAirPods: /não AirPods nem outros fones Bluetooth/,
+      askDefault:
+        /com “Perguntar antes de anotar”, que fica ligado a não ser que você o desligue, todo comando só é registrado depois/,
+      tonesOnly: /com “Perguntar antes de anotar” ligado nada é registrado/,
+      twoFiles:
+        /o app guarda dois arquivos no iPhone, no seu próprio espaço e fora dos backups do celular/,
+      snapshot: /uma cópia do que os comandos precisam dos registros recentes do bebê selecionado/,
+      noNote: /nunca uma observação/,
+      queue:
+        /o tipo e os valores, como uma mamadeira de 120 ml\) e quando foi dito, nunca as palavras nem o som/,
+      sync: /anotado como qualquer outro registro, enviado ao nosso servidor na próxima sincronização; nada mais é enviado a nenhum servidor/,
+      list: /a lista “Comandos de voz não anotados” daquele iPhone/,
+      deleted: /Desligar ou sair da conta apaga os dois arquivos e a lista/,
+      expired:
+        /se a sua sessão expirar, eles ficam no iPhone até você entrar de novo com a mesma conta/,
+      noTests: /O teste guiado e o modo só ouvir não existem no iPhone/,
+      nightNotice:
+        /o que o celular não falou \(a resposta, ou que nada foi anotado\) aparece no lugar como uma notificação silenciosa feita no próprio iPhone, que substitui a anterior e não é enviada a lugar nenhum/,
+      nightNoticeAllowed: /ela só aparece se o Lotties puder mostrar notificações/,
+      nightNoticeRemoved:
+        /ela é removida quando você sai da conta, troca de conta ou desliga o modo/,
+    },
+  };
+
+  describe.each(
+    ON_DEVICE_FLOWS.filter((flow) => flow.id === 'wakeWordIphone').map(
+      (flow) => [flow.id, flow] as const,
+    ),
+  )('the iPhone wake word flow %s (docs/design/33 section 24.1)', (_, flow) => {
+    it('is iPhone only, in no published build, keeps parsed commands on the phone and sends nothing new', () => {
+      expect(flow.status).toBe('notPublic');
+      expect(flow.platforms).toEqual(['ios']);
+      expect(flow.permissions).toEqual(['microphone', 'notifications']);
+      expect(flow.modelFrom).toBe('insideApp');
+      expect(flow.listening).toBe('background');
+      // Recognised text is parsed in memory and dropped; no guided test on the iPhone (design 51 D10).
+      expect(flow.derivedText).toBe('memoryOnly');
+      expect(flow.testCounters).toBeUndefined();
+      expect(flow.queuedCommands).toBe('deviceUntilApplied');
+      // Night mode's answer as a local notification (policy 22, extended before release): local and quiet, no new recipient.
+      expect(flow.nightNotice).toBe('localQuiet');
+      expect(flow.savedEntries).toBe('spokenCommands');
+      expect(flow.recipients).toEqual([]);
+      // "Not available to the public" stays true only while no published build turns the mode on.
+      const native = readFileSync(resolve(__dirname, '..', '..', '.env.native'), 'utf8');
+      expect(native).not.toMatch(/^\s*VITE_WAKE_WORD\s*=\s*\S/m);
+    });
+
+    it.each(Object.keys(POLICY_DOCUMENTS) as Locale[])(
+      'is described in the %s policy: the hands-free row, retention and device storage',
+      (locale) => {
+        const row = JSON.stringify(dataRow(locale, flow.dataCategory));
+        for (const [key, pattern] of Object.entries(WAKE_IPHONE_WORDS[locale]))
+          expect(row, key).toMatch(pattern);
+        expect(row).toMatch(WAKE_WORDS[locale].notPublic);
+        expect(JSON.stringify(sectionOf(locale, 'retention'))).toMatch(
+          locale === 'en'
+            ? /On the iPhone, the copy of the recent entries and the understood commands that wait to be logged stay on the phone/
+            : /No iPhone, a cópia dos registros recentes e os comandos entendidos que esperam para ser anotados ficam no celular/,
+        );
+        expect(JSON.stringify(sectionOf(locale, 'device-storage'))).toMatch(
+          locale === 'en'
+            ? /If you turn on listening for “Lotties” in an iPhone app that has it/
+            : /Se você ligar a escuta de “lótis” em um app de iPhone que a tenha/,
+        );
+      },
+    );
+
+    it('raised the policy version with it (version 22 or later)', () => {
+      expect(Number(PRIVACY_POLICY_VERSION)).toBeGreaterThanOrEqual(22);
+    });
+  });
+
+  /* The ledger of answers about voice entries (design 33 section 24.2, design 51 section 17.10). */
+  const VOICE_CHECK_WORDS: Readonly<Record<Locale, Record<string, RegExp>>> = {
+    en: {
+      row: /Checking entries: in a phone app[^]*at most 500 rows[^]*never holds what was said or heard, the amount or time the entry recorded[^]*a note, a baby or a person, or any sound/,
+      local: /not synced, not in the Lotties backup file or export, and not sent anywhere/,
+      file: /report file the app writes in its own cache for sharing is removed when you tap “Clear results”, share again, sign out, switch account or delete your account/,
+      share:
+        /only if you tap “Share results” and choose, in the phone's share sheet, where to send the text report/,
+    },
+    'pt-BR': {
+      row: /Conferir os registros: em um app de celular[^]*no máximo 500 linhas[^]*nunca guarda o que foi dito ou ouvido, a quantidade ou o horário que o registro anotou[^]*uma observação, um bebê ou uma pessoa, nem qualquer som/,
+      local:
+        /não é sincronizada, não vai para o arquivo de backup nem para a exportação do Lotties e não é enviada a lugar nenhum/,
+      file: /arquivo do relatório que o app grava no próprio cache para compartilhar é removido quando você toca em “Limpar resultados”, compartilha de novo, sai da conta, troca de conta ou apaga a sua conta/,
+      share:
+        /só sai do celular se você tocar em “Compartilhar resultados” e escolher, na folha de compartilhamento do celular, para onde enviar o relatório em texto/,
+    },
+  };
+
+  describe('the voice check ledger (docs/design/33 section 24.2)', () => {
+    it('is kept only by the phone flows, never by the web cry monitor', () => {
+      const ids = ON_DEVICE_FLOWS.filter((f) => f.voiceCheckResults).map((f) => f.id);
+      expect(ids.sort()).toEqual(['handsFree', 'wakeWord', 'wakeWordIphone']);
+      for (const f of ON_DEVICE_FLOWS.filter((f) => f.voiceCheckResults)) {
+        expect(f.voiceCheckResults).toBe('deviceUntilCleared');
+        expect(f.platforms).not.toContain('web');
+        expect(f.recipients).toEqual([]);
+      }
+    });
+
+    it.each(Object.keys(POLICY_DOCUMENTS) as Locale[])(
+      'is described in the %s policy: the hands-free row, retention and device storage',
+      (locale) => {
+        const row = JSON.stringify(dataRow(locale, 'handsFree'));
+        expect(row).toMatch(VOICE_CHECK_WORDS[locale].row);
+        expect(row).toMatch(VOICE_CHECK_WORDS[locale].local);
+        expect(row).toMatch(VOICE_CHECK_WORDS[locale].share);
+        expect(JSON.stringify(sectionOf(locale, 'retention'))).toMatch(
+          locale === 'en'
+            ? /until you sign out, switch to another account or tap “Clear results”, not when you turn hands-free off/
+            : /até você sair da conta, trocar de conta ou tocar em “Limpar resultados”, e não quando você desliga o mãos livres/,
+        );
+        expect(JSON.stringify(sectionOf(locale, 'device-storage'))).toMatch(
+          locale === 'en'
+            ? /a list of at most 500 rows[^]*Never any sound, recognised text, the amount or time an entry recorded, note or baby/
+            : /uma lista de no máximo 500 linhas[^]*Nunca som, texto reconhecido, a quantidade ou o horário que um registro anotou, observação ou bebê/,
+        );
+      },
+    );
   });
 
   describe.each(ON_DEVICE_FLOWS.map((flow) => [flow.id, flow] as const))(
@@ -386,7 +552,7 @@ describe('the data flows behind the privacy policy', () => {
       askedAgain:
         /if you had turned on the earlier voice test, which logged nothing, or an earlier hands-free that could not pause or resume, you are asked again/,
       purpose:
-        /used to log entries by speaking, to stop, pause or resume a running timer, to answer two questions/,
+        /used to log entries by speaking, to stop, pause or resume a running timer, to answer four questions/,
       noAskOnSwitch: /Turning it on asks for no permission/,
       askOnTap: /only when you tap to speak and the permission was not given yet/,
       onDevice: /on the phone itself \(on-device mode\)/,
@@ -424,7 +590,7 @@ describe('the data flows behind the privacy policy', () => {
       askedAgain:
         /se você tinha ligado o teste de voz anterior, que não registrava nada, ou uma versão anterior do Mãos livres, que não pausava nem retomava, ele pergunta de novo/,
       purpose:
-        /Serve para registrar falando, para parar, pausar ou retomar um cronômetro em andamento, para responder duas perguntas/,
+        /Serve para registrar falando, para parar, pausar ou retomar um cronômetro em andamento, para responder quatro perguntas/,
       noAskOnSwitch: /Ao ligar, nenhuma permissão é pedida/,
       askOnTap: /quando você toca para falar e a permissão ainda não foi dada/,
       onDevice: /no próprio aparelho \(modo no aparelho\)/,
@@ -452,6 +618,110 @@ describe('the data flows behind the privacy policy', () => {
       signOut: /Sair da conta também o desliga/,
     },
   };
+
+  /* The words the policy must use for the wake word's medicine commands (design 33 section 24.4, design 51 section 18.7). */
+  const WAKE_MEDICINE_WORDS: Readonly<Record<Locale, Record<string, RegExp>>> = {
+    en: {
+      tapNever: /It never logs a medicine/,
+      dose: /Unlike tap to speak, it can log that the medicine was given \(“gave the medicine”\)/,
+      oneOnly: /only when exactly one medicine your family registered is active with a fixed dose/,
+      yes: /always only after you say “yes”/,
+      copied:
+        /copying the registered medicine, prescription and dose as the app's “Give now” button does/,
+      reminders: /it can read your own medicine reminders \(how many are due and the next time\)/,
+      unsaid: /It never says a medicine's name, an amount or a unit/,
+      snapshot:
+        /which registered medicines are active, as internal codes without a name or a dose, and the number of medicine reminders due with the next reminder time/,
+    },
+    'pt-BR': {
+      tapNever: /Ele nunca registra remédio/,
+      dose: /Diferente do tocar para falar, ela pode registrar que o remédio foi dado \(“dei o remédio”\)/,
+      oneOnly: /só quando há exatamente um remédio cadastrado pela sua família ativo com dose fixa/,
+      yes: /sempre só depois que você diz “sim”/,
+      copied:
+        /copiando o remédio, a receita e a dose cadastrados como faz o botão “Dar agora” do app/,
+      reminders:
+        /pode ler os seus próprios lembretes de remédio \(quantos estão pendentes e o próximo horário\)/,
+      unsaid: /Ela nunca diz o nome de um remédio, uma quantidade ou uma unidade/,
+      snapshot:
+        /quais remédios cadastrados estão ativos, como códigos internos sem nome nem dose, e o número de lembretes de remédio pendentes com o horário do próximo/,
+    },
+  };
+
+  describe('the wake word medicine commands (docs/design/33 section 24.4)', () => {
+    it('only the wake word flows have them, with no new recipient', () => {
+      for (const flow of ON_DEVICE_FLOWS) {
+        const wake = flow.id === 'wakeWord' || flow.id === 'wakeWordIphone';
+        expect(flow.medicines, flow.id).toBe(wake ? 'doseAfterYes' : undefined);
+        if (wake) expect(flow.recipients).toEqual([]);
+      }
+    });
+
+    it.each(Object.keys(POLICY_DOCUMENTS) as Locale[])(
+      'are described in the %s policy',
+      (locale) => {
+        const row = JSON.stringify(dataRow(locale, 'handsFree'));
+        for (const [name, words] of Object.entries(WAKE_MEDICINE_WORDS[locale])) {
+          expect(row, name).toMatch(words);
+        }
+      },
+    );
+  });
+
+  const ADDED_PHRASE_WORDS: Readonly<Record<Locale, Record<string, RegExp>>> = {
+    en: {
+      global: /one list that is the same for everyone/,
+      ownServer: /download it from our own server with your usual sign-in/,
+      nothingSent: /nothing about you, the baby or what you said is sent with that request/,
+      kept: /It is kept on the phone until a newer list replaces it or you sign out/,
+      iphone: /on the iPhone, a copy also goes into the file the locked phone reads/,
+      locked: /never a medicine, an undo or a delete/,
+      tap: /tap to speak uses only the ones Lotties has confirmed and the questions/,
+      audit: /who on the Lotties team added or published each phrase is recorded on our server/,
+      erased: /that link to the person is removed if their account is deleted/,
+      asks: /a phrase Lotties added recently\)/,
+      snapshot: /together with the extra phrases list described above/,
+    },
+    'pt-BR': {
+      global: /uma lista igual para todos/,
+      ownServer: /a baixam do nosso próprio servidor com o seu login de sempre/,
+      nothingSent: /nada sobre você, o bebê ou o que você falou é enviado nesse pedido/,
+      kept: /Ela fica no celular até uma lista mais nova a substituir ou você sair da conta/,
+      iphone: /no iPhone, uma cópia também vai para o arquivo que o celular bloqueado lê/,
+      locked: /nunca um remédio, desfazer ou apagar/,
+      tap: /o tocar para falar usa só as que o Lotties já confirmou e as perguntas/,
+      audit:
+        /quem da equipe do Lotties adicionou ou publicou cada frase fica registrado no nosso servidor/,
+      erased: /esse vínculo com a pessoa é removido se a conta dela for apagada/,
+      asks: /uma frase que o Lotties adicionou há pouco\)/,
+      snapshot: /junto com a lista de frases extras descrita acima/,
+    },
+  };
+
+  describe('the admin-published voice phrases (docs/design/33 section 24.5)', () => {
+    it('every voice flow downloads the one global list from our own server, with no new recipient', () => {
+      for (const flow of ON_DEVICE_FLOWS) {
+        const voice = flow.dataCategory === 'handsFree';
+        expect(flow.addedPhrases, flow.id).toBe(voice ? 'globalListOwnServer' : undefined);
+        if (voice) expect(flow.recipients).toEqual([]);
+      }
+    });
+
+    it.each(Object.keys(POLICY_DOCUMENTS) as Locale[])(
+      'are described in the %s policy: the hands-free row and device storage',
+      (locale) => {
+        const row = JSON.stringify(dataRow(locale, 'handsFree'));
+        for (const [name, words] of Object.entries(ADDED_PHRASE_WORDS[locale])) {
+          expect(row, name).toMatch(words);
+        }
+        expect(JSON.stringify(sectionOf(locale, 'device-storage'))).toMatch(
+          locale === 'en'
+            ? /the list of extra voice phrases Lotties publishes for everyone \(no personal data\)/
+            : /a lista de frases de voz extras que o Lotties publica para todos \(sem dados pessoais\)/,
+        );
+      },
+    );
+  });
 
   /* The app's own words that the policy row quotes (Settings path and the first mode), per language. */
   const VOICE_TEST_UI: Readonly<Record<Locale, string>> = {

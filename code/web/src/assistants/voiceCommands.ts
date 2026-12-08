@@ -12,8 +12,9 @@
  *   pipeline (handsFree/tapPipeline.test.ts), in English and in Portuguese (experimental, phone apps
  *   only, docs/design/49b-hands-free-logging.md; the tab shows only where hands-free exists);
  * - `wake`: the command or session control of the wake word mode ("lótis" / "Lotties") that every quoted
- *   phrase gives through the wake parser (handsFree/wakeParser.ts), in the catalog's own language (Android app
- *   only, in builds with VITE_WAKE_WORD, docs/design/51-wake-word.md; not yet run on a real phone).
+ *   phrase gives through the wake parser (handsFree/wakeParser.ts), in the catalog's own language (Android app,
+ *   and the iPhone wake variant of design 51 section 17, in builds with VITE_WAKE_WORD, docs/design/51-wake-word.md;
+ *   not yet run on a real phone, the iPhone not even compiled).
  * Texts live in the catalog: `voiceCommands.say.<say>` (the phrase or shortcut, per assistant) and
  * `voiceCommands.actions.<action>.does|answer` (shared: the same server sentence answers every
  * assistant). Static content: nothing here reads or sends data.
@@ -51,9 +52,14 @@ export type HandsFreeKind =
   | 'diaper'
   | 'ask_milk_today'
   | 'ask_last_feed'
+  | 'ask_last_diaper'
+  | 'ask_last_sleep'
   | 'undo'
   | 'pause'
-  | 'resume';
+  | 'resume'
+  /** The wake word mode only (design 51 section 18.7): tap and speak never reads these. */
+  | 'log_medication'
+  | 'ask_medication_reminder';
 
 /** The activities of the generic Siri and Android "activity" entry (SiriActivity, VoiceCatalog.ACTIVITIES). */
 const ACTIVITY_TOOLS = [
@@ -422,6 +428,18 @@ export const VOICE_COMMANDS = {
       topic: 'ask',
       handsFree: 'ask_milk_today',
     },
+    {
+      say: 'handsFreeLastDiaper',
+      action: 'handsFreeLastDiaper',
+      topic: 'ask',
+      handsFree: 'ask_last_diaper',
+    },
+    {
+      say: 'handsFreeLastSleep',
+      action: 'handsFreeLastSleep',
+      topic: 'ask',
+      handsFree: 'ask_last_sleep',
+    },
     { say: 'handsFreeUndo', action: 'handsFreeUndo', topic: 'undo', handsFree: 'undo' },
     { say: 'handsFreeNoMedication', action: 'handsFreeNoMedication', topic: 'medication' },
   ],
@@ -436,6 +454,8 @@ export const VOICE_COMMANDS = {
     { say: 'wakeDiaper', action: 'wakeDiaper', topic: 'log', wake: 'diaper' },
     { say: 'wakeLastFeed', action: 'wakeLastFeed', topic: 'ask', wake: 'ask_last_feed' },
     { say: 'wakeMilkToday', action: 'wakeMilkToday', topic: 'ask', wake: 'ask_milk_today' },
+    { say: 'wakeLastDiaper', action: 'wakeLastDiaper', topic: 'ask', wake: 'ask_last_diaper' },
+    { say: 'wakeLastSleep', action: 'wakeLastSleep', topic: 'ask', wake: 'ask_last_sleep' },
     { say: 'wakeUndo', action: 'wakeUndo', topic: 'undo', wake: 'undo' },
     {
       say: 'wakeStopListening',
@@ -449,14 +469,27 @@ export const VOICE_COMMANDS = {
       topic: 'listening',
       wake: 'pause_listening',
     },
+    {
+      say: 'wakeMedicationLog',
+      action: 'wakeMedicationLog',
+      topic: 'medication',
+      wake: 'log_medication',
+    },
+    {
+      say: 'wakeMedicationReminder',
+      action: 'wakeMedicationReminder',
+      topic: 'medication',
+      wake: 'ask_medication_reminder',
+    },
     { say: 'wakeNoMedication', action: 'wakeNoMedication', topic: 'medication' },
   ],
 } as const satisfies Record<VoiceAssistant, readonly VoiceCommandShape[]>;
 
 /**
  * The assistants whose tab shows here: hands-free only in the phone app of a build that has it
- * (VITE_VOICE_LAB, docs/design/49b-hands-free-logging.md), the wake word only in the Android app of a build that
- * also has VITE_WAKE_WORD (docs/design/51-wake-word.md), the others everywhere.
+ * (VITE_VOICE_LAB, docs/design/49b-hands-free-logging.md), the wake word where the caller says it is here (today
+ * VoiceCommandsScreen's `wakeHere`: the Android app of a build that also has VITE_WAKE_WORD, not yet the iPhone
+ * variant; docs/design/51-wake-word.md), the others everywhere.
  */
 export function shownAssistants(handsFreeHere: boolean, wakeHere = false): VoiceAssistant[] {
   return VOICE_ASSISTANTS.filter(

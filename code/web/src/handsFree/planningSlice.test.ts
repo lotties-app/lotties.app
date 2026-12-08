@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { BabyEvent } from '../db/models';
-import { allContexts, busyDay, EVERY_COMMAND, evening, night } from '../test/handsFreeContexts';
+import { DIAPER_TYPE, FEEDING_TYPE } from '../test/builtInTypes';
+import {
+  allContexts,
+  busyDay,
+  entry,
+  EVERY_COMMAND,
+  evening,
+  MIN,
+  night,
+} from '../test/handsFreeContexts';
 import handsFreeVectors from '../voice/handsFreeCommandVectors.json';
 import type { HandsFreeCommand } from '../voice/commandParser';
 import type { SpeechLocale } from '../voice/numberWords';
@@ -10,12 +19,13 @@ import {
   contextFromSlice,
   PLANNING_SLICE_KEYS,
   planningSlice,
+  RECENT_CREATED_MS,
   FREE_TEXT_KEYS,
   withoutFreeText,
   type PlanningSlice,
 } from './planningSlice';
 import wakeVectors from './wakeCommandVectors.json';
-import { understandWake } from './wakeRules';
+import { planWake, TWIN_WINDOW_MS, understandWake, wakeTier } from './wakeRules';
 
 /*
  * The snapshot slice of design 51 section 3.3: the guard (every vector plans the same on the slice as on the full
@@ -119,8 +129,9 @@ describe('planningSlice holds nothing more than design 51 section 3.3 lists', ()
       context.events.filter(test).map((e) => e.id);
     const of = (key: string, value: unknown) => (e: BabyEvent) => e.payload[key] === value;
     // Kept: today's two finished bottles, the running breastfeed, the last breastfeed of the week, the bottle timer
-    // that starts later (running, as the rules count it), the bed time 100 minutes ago, the running pump; dropped: the deleted bottle, yesterday's bottle and nap, the old breastfeed, the
-    // bed time 5 hours ago, both diapers (the undo entry travels as `lastStored`), the deleted timer.
+    // that starts later (running, as the rules count it), the bed time 100 minutes ago, the running pump, yesterday's
+    // nap (the newest sleep: the last-sleep question), the newest diaper of each kind (the last-diaper question);
+    // dropped: the deleted bottle, yesterday's bottle, the old breastfeed, the bed time 5 hours ago, the deleted timer.
     expect(context.events.filter((e) => kept.has(e.id)).map((e) => e.payload)).toEqual([
       { method: 'bottle', amount_ml: 120, drunk_ml: 100 },
       { method: 'bottle', amount_ml: 90, formula_id: 'f-now', formula_name: 'Stage 1' },
@@ -128,11 +139,13 @@ describe('planningSlice holds nothing more than design 51 section 3.3 lists', ()
       expect.objectContaining({ method: 'breast', last_side: 'right' }),
       { method: 'bottle', amount_ml: 80 },
       { method: 'bottle', amount_ml: 70 },
+      { kind: 'nap' },
       { kind: 'bed_time' },
+      { content: 'DIRTY' },
       { amount_left_ml: 40, note_text: 'family words' },
+      { content: 'WET', via: 'handsfree' },
     ]);
     expect(byPayload(of('amount_ml', 150)).some((id) => kept.has(id))).toBe(false);
-    expect(byPayload(of('content', 'DIRTY')).some((id) => kept.has(id))).toBe(false);
   });
 
   it("keeps only the pause state of a timer the rules never write (its fields are the family's)", () => {
@@ -196,5 +209,74 @@ describe('planningSlice holds nothing more than design 51 section 3.3 lists', ()
     for (const command of COMMANDS) {
       expect(plan(command, contextFromSlice(revived, context.now))).toEqual(plan(command, context));
     }
+  });
+});
+
+describe('T10: the snapshot a locked phone plans on for a whole night', () => {
+  /** The plan and the tier the core gives (the repeat check included), without the family's words. */
+  const decided = (command: HandsFreeCommand, context: HandsFreeContext) => {
+    const planned = planWake(command, context);
+    return {
+      plan: decision(planned),
+      tier: wakeTier(planned, context, { noisy: false, amountsAgree: true, checkTwins: true }),
+    };
+  };
+
+  it.each(allContexts())(
+    '%s: plans and tiers the same up to 24 h after the snapshot, with no other writer',
+    (_, context) => {
+      const slice = sliceOf(context);
+      for (const minutes of [0, 1, 30, 90, 180, 360, 720, 1080, 1440]) {
+        const later = new Date(context.now.getTime() + minutes * MIN);
+        for (const command of COMMANDS) {
+          expect(
+            decided(command, contextFromSlice(slice, later)),
+            `${minutes} min: ${JSON.stringify(command)}`,
+          ).toEqual(decided(command, { ...context, now: later }));
+        }
+      }
+    },
+  );
+
+  it('keeps the entries created in the last 2 minutes, so a repeat asks on the locked phone too', () => {
+    expect(RECENT_CREATED_MS).toBeGreaterThanOrEqual(Math.max(...Object.values(TWIN_WINDOW_MS)));
+    const base = busyDay();
+    const at = (minutes: number) => new Date(base.now.getTime() - minutes * MIN);
+    const recentDiaper = entry(
+      DIAPER_TYPE.id,
+      at(1),
+      { endedAt: at(1).toISOString() },
+      { content: 'WET' },
+    );
+    const recentBottle = entry(
+      FEEDING_TYPE.id,
+      at(1.5),
+      { endedAt: at(1).toISOString(), createdAt: at(1).toISOString() },
+      { method: 'bottle', amount_ml: 120 },
+    );
+    // An older wet diaper: not the newest of its kind (the last-diaper question reads `recentDiaper`).
+    const older = entry(
+      DIAPER_TYPE.id,
+      at(3),
+      { endedAt: at(3).toISOString() },
+      { content: 'WET' },
+    );
+    const context = { ...base, events: [...base.events, recentDiaper, recentBottle, older] };
+    const kept = sliceOf(context).events.map((e) => e.id);
+    expect(kept).toContain(recentDiaper.id);
+    expect(kept).toContain(recentBottle.id);
+    expect(kept).not.toContain(older.id);
+    for (const minutes of [0, 1, 2, 3]) {
+      const later = new Date(context.now.getTime() + minutes * MIN);
+      for (const command of COMMANDS) {
+        expect(decided(command, contextFromSlice(sliceOf(context), later))).toEqual(
+          decided(command, { ...context, now: later }),
+        );
+      }
+    }
+    expect(
+      decided({ kind: 'diaper', diaper: 'wet' }, contextFromSlice(sliceOf(context), context.now))
+        .tier,
+    ).toEqual({ tier: 'B', reasons: ['duplicate'] });
   });
 });

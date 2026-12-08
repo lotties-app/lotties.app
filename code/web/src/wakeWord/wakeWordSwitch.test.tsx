@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -56,8 +56,13 @@ const GUARDED: readonly { file: string; target: string; kind: 'lazy' | 'import' 
   { file: 'voiceLab/VoiceTestSetting.tsx', target: '../wakeWord/WakeWordSetting', kind: 'lazy' },
   { file: 'session/endSession.ts', target: '../wakeWord/wakeSignOut', kind: 'import' },
   { file: 'session/deviceState.ts', target: '../wakeWord/wakeSettings', kind: 'import' },
+  // Design 51 17.11: the iPhone wake test build's cycle log goes with the account's other device state.
+  { file: 'session/deviceState.ts', target: '../wakeWord/wakeSignOut', kind: 'import' },
   { file: 'voiceLab/useWakeMicHold.ts', target: '../wakeWord/wakeActivity', kind: 'import' },
   { file: 'voiceLab/VoiceLabPage.tsx', target: '../wakeWord/WakeLab', kind: 'lazy' },
+  // T10 (design 51 section 17, D4): sign-out and an ended session drain the iOS queue before counting.
+  { file: 'session/useSignOut.ts', target: '../wakeWord/iosQueueHost', kind: 'import' },
+  { file: 'auth/useEndedSessionUnsynced.ts', target: '../wakeWord/iosQueueHost', kind: 'import' },
 ];
 
 describe('the wake word switch', () => {
@@ -78,6 +83,26 @@ describe('the wake word switch', () => {
     const reached = staticGraph(path.join(SRC, 'main.tsx'));
     expect(reached.length).toBeGreaterThan(50);
     expect(reached.filter((file) => file.startsWith('wakeWord/'))).toEqual([]);
+    // The native contract (Android plugin, iOS WebKit platform) is reached only from wakeWord/.
+    expect(reached.filter((file) => /^platform\/wakeWord/.test(file))).toEqual([]);
+  });
+
+  it('lists every file outside wakeWord/ that loads it (no unguarded lazy reach)', () => {
+    const outside: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const full = path.join(dir, name);
+        if (statSync(full).isDirectory()) walk(full);
+        else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name)) {
+          const rel = path.relative(SRC, full).replace(/\\/g, '/');
+          if (!rel.startsWith('wakeWord/') && /import\('(\.{1,2}\/)+wakeWord\//.test(read(rel))) {
+            outside.push(rel);
+          }
+        }
+      }
+    };
+    walk(SRC);
+    expect(outside.sort()).toEqual([...new Set(GUARDED.map((g) => g.file))].sort());
   });
 
   it('reaches wakeWord/ only behind the inline build-time comparison', () => {
@@ -91,7 +116,7 @@ describe('the wake word switch', () => {
     }
     // The voice commands page shows the wake word tab only behind the same comparison.
     expect(read('assistants/VoiceCommandsScreen.tsx')).toMatch(
-      /const wakeHere = \(\) =>\s*import\.meta\.env\.VITE_WAKE_WORD === 'true' && isNativeApp\(\) && nativePlatform\(\) === 'android';/,
+      /const wakeHere = \(\) =>\s*import\.meta\.env\.VITE_WAKE_WORD === 'true' &&\s*isNativeApp\(\) &&\s*\(nativePlatform\(\) === 'android' \|\| nativePlatform\(\) === 'ios'\);/,
     );
     // No file outside wakeWord/ imports it statically.
     const outside = staticGraph(path.join(SRC, 'main.tsx'))

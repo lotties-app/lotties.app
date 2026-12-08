@@ -6,6 +6,7 @@ using System.Text.Json;
 using Lotties.Api.Tests.Backups;
 using Lotties.Api.Tests.Board;
 using Lotties.Api.Tests.Support;
+using Lotties.Api.Tests.VoicePhrases;
 using Lotties.Domain.Babies;
 using Lotties.Domain.Board;
 using Lotties.Domain.CommunityInsights;
@@ -14,6 +15,7 @@ using Lotties.Domain.Notifications;
 using Lotties.Domain.SilentPush;
 using Lotties.Domain.Stores;
 using Lotties.Domain.Users;
+using Lotties.Domain.VoicePhrases;
 using Lotties.Infrastructure.Persistence;
 using Lotties.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
@@ -138,6 +140,11 @@ public sealed class AccountErasureTests(ApiFactory factory) : IClassFixture<ApiF
         ["user_unit_settings.user_id"] = Rule.Erase,
         ["user_feeding_settings.user_id"] = Rule.Erase,
         ["vaccinations.created_by"] = Rule.KeepForTheFamily,
+
+        // The voice phrases are one global list (docs/design/53 section 3.1): the versions she published and the changes she
+        // made stay, unlinked from her (the log keeps no name of its own).
+        ["voice_phrase_changes.actor_user_id"] = Rule.Clear,
+        ["voice_phrase_versions.published_by_user_id"] = Rule.Clear,
     };
 
     private static readonly DateTimeOffset Start = new(2026, 1, 10, 8, 0, 0, TimeSpan.Zero);
@@ -270,6 +277,27 @@ public sealed class AccountErasureTests(ApiFactory factory) : IClassFixture<ApiF
         Assert.False(await factory.QueryAsync(context => context.BoardItemEvents.AnyAsync(row => row.ActorUserId == userId)));
         Assert.False(await factory.QueryAsync(context => context.BoardApiKeys.AnyAsync(row => row.CreatedByUserId == userId)));
         Assert.False(await factory.QueryAsync(context => context.BoardItems.AnyAsync(row => row.CreatedByName == "Board Author")));
+    }
+
+    [Fact]
+    public async Task Delete_KeepsTheVoicePhrasesSheChangedAndPublishedWithoutHerId()
+    {
+        var subject = TestUsers.NewSubject();
+        var author = factory.VoiceAdmin(subject, "Voice Author");
+        await author.PostAsJsonAsync($"{VoicePhraseTestKit.AdminPath}/draft/reset", new { }).Ok();
+        var entry = await VoicePhraseTestKit.AddAsync(author, VoicePhraseTestKit.Entry("fralda de caca", "diaper", ("diaper", "dirty")));
+        var published = await VoicePhraseTestKit.PublishAsync(author);
+        var userId = await factory.UserIdAsync(subject);
+
+        await factory.CreateClientFor(subject).DeleteAsync(MePath).Ok();
+
+        var versions = await (await factory.VoiceAdmin().GetAsync($"{VoicePhraseTestKit.AdminPath}/versions")).ReadAsync<JsonElement>();
+        var kept = versions.EnumerateArray().Single(row => row.GetProperty("version").GetInt32() == published);
+        Assert.Equal(JsonValueKind.Null, kept.GetProperty("publishedBy").ValueKind);
+        Assert.False(await factory.QueryAsync(context => context.VoicePhraseVersions.AnyAsync(row => row.PublishedByUserId == userId)));
+        Assert.False(await factory.QueryAsync(context => context.VoicePhraseChanges.AnyAsync(row => row.ActorUserId == userId)));
+        Assert.True(await factory.QueryAsync(context => context.VoicePhraseChanges.AnyAsync(row => row.EntryId == entry && row.ActorUserId == null)));
+        Assert.True(await factory.QueryAsync(context => context.VoicePhraseEntries.AnyAsync(row => row.Id == entry)));
     }
 
     private static IReadOnlyList<Reference> ReferencesIn(IModel model) =>
@@ -508,8 +536,20 @@ public sealed class AccountErasureTests(ApiFactory factory) : IClassFixture<ApiF
             actor,
             Start);
         var (boardKey, _) = BoardApiKey.Create("Her key", BoardKeyScope.Read, null, null, actor, Start);
+        var voiceVersionNumber = await factory.QueryAsync(async context => (await context.VoicePhraseVersions.MaxAsync(row => (int?)row.Version) ?? 0) + 1);
+        var voiceVersion = VoicePhraseVersion.Publish(
+            voiceVersionNumber,
+            $$$"""{"format":"lotties-voice-phrases","schema":1,"version":{{{voiceVersionNumber}}},"publishedAt":null,"languages":{}}""",
+            new string('0', VoicePhraseVersion.Sha256Length),
+            0,
+            VoicePhrasePublishChecks.None,
+            userId,
+            null,
+            Start);
         await factory.SeedAsync(context =>
         {
+            context.VoicePhraseVersions.Add(voiceVersion);
+            context.VoicePhraseChanges.Add(VoicePhraseChange.OfVersion(userId, voiceVersion, Start));
             context.BoardItems.Add(boardItem);
             context.BoardItemEvents.Add(boardCreated);
             context.BoardApiKeys.Add(boardKey);

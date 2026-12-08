@@ -453,7 +453,11 @@ function ptWords(): Omit<StrictWords, 'vocabulary' | 'seqOnly' | 'sequences'> {
     ),
     changeVerbs: set('troquei', 'trocou', 'troque', 'troca', 'trocar'),
     connector: 'e',
-    questionVocabulary: set('foi', 'hoje', 'tempo', 'que', 'faz', 'desde', 'ela', 'ele'),
+    questionVocabulary: set(
+      ...['foi', 'hoje', 'tempo', 'que', 'faz', 'desde', 'ela', 'ele'],
+      // The last-sleep question: "há quanto tempo ela está dormindo", "faz quanto tempo que ela dorme".
+      ...['ha', 'esta', 'dorme', 'era', 'fez'],
+    ),
     extraVocabulary: set('troquei', 'trocou', 'troque', 'troca', 'trocar'),
   };
 }
@@ -499,7 +503,11 @@ function enWords(): Omit<StrictWords, 'vocabulary' | 'seqOnly' | 'sequences'> {
     ),
     changeVerbs: set('changed', 'change'),
     connector: 'and',
-    questionVocabulary: set('was', 'today', 'did', 'she', 'he', 'since', 'the', 'have', 'has'),
+    questionVocabulary: set(
+      ...['was', 'today', 'did', 'she', 'he', 'since', 'the', 'have', 'has'],
+      // The last-diaper and last-sleep questions: "how long has she been sleeping", "is she asleep", "a diaper".
+      ...['been', 'is', 'a', 'her', 'his', 'baby', 'up', 'fall', 'go', 'down', 'change'],
+    ),
     extraVocabulary: set('fell', 'changed', 'change'),
   };
 }
@@ -567,6 +575,9 @@ function singleRoles(
     lexicon.last,
     lexicon.feedTopic,
     lexicon.when,
+    lexicon.next,
+    lexicon.today,
+    lexicon.sleepTopic,
     words.questionVocabulary,
     words.extraVocabulary,
     [BREAST_MILK, FORMULA, APPROX],

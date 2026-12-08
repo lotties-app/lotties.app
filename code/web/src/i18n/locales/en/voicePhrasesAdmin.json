@@ -1,0 +1,279 @@
+{
+  "voicePhrasesAdmin": {
+    "title": "Voice phrases",
+    "retry": "Try again",
+    "intro": "Extra sentences the wake word and tap and speak understand, on top of the built-in commands. Each one gives an existing command with fixed values; medicines, undo and delete stay out.",
+    "offline": {
+      "title": "Needs a connection",
+      "text": "The voice phrases are read from the server and nothing of them is kept on this device. Connect to the internet to open them."
+    },
+    "access": {
+      "checking": "Checking your access to the voice phrases",
+      "failed": "Couldn't reach the voice phrases. Check the connection and try again.",
+      "none": "The voice phrases are not available for your account."
+    },
+    "tabs": {
+      "label": "Voice phrases sections",
+      "phrases": "Phrases",
+      "try": "Try",
+      "publish": "Publish",
+      "history": "History"
+    },
+    "languages": {
+      "label": "Language",
+      "pt-BR": "Portuguese (Brazil)",
+      "en": "English"
+    },
+    "states": {
+      "new": "New",
+      "changed": "Changed",
+      "published": "Published",
+      "trusted": "Trusted",
+      "asksFirst": "Asks “yes” first"
+    },
+    "intents": {
+      "bottle": "Bottle",
+      "nursing_start": "Start nursing",
+      "nursing_stop": "Stop nursing",
+      "sleep_start": "Fell asleep",
+      "sleep_end": "Woke up",
+      "diaper": "Diaper",
+      "pause": "Pause",
+      "resume": "Resume",
+      "ask_milk_today": "Question: milk today",
+      "ask_last_feed": "Question: last feed",
+      "ask_last_sleep": "Question: last sleep",
+      "ask_last_diaper": "Question: last diaper"
+    },
+    "slots": {
+      "content": {
+        "label": "Content",
+        "none": "Not said",
+        "formula": "Formula",
+        "breast_milk": "Breast milk"
+      },
+      "side": {
+        "label": "Side",
+        "none": "Not said",
+        "left": "Left",
+        "right": "Right"
+      },
+      "diaper": {
+        "label": "Diaper",
+        "none": "Any",
+        "wet": "Wet",
+        "dirty": "Dirty",
+        "both": "Wet and dirty"
+      },
+      "target": {
+        "label": "What",
+        "none": "Whatever is running",
+        "nursing": "Nursing",
+        "bottle": "Bottle",
+        "sleep": "Sleep"
+      }
+    },
+    "list": {
+      "title": "Draft",
+      "count_one": "{{count}} phrase",
+      "count_other": "{{count}} phrases",
+      "empty": "No phrases in this language yet.",
+      "add": "Add a phrase",
+      "edit": "Edit “{{phrase}}”",
+      "remove": "Remove “{{phrase}}”",
+      "removed": "Removed “{{phrase}}”",
+      "removedTitle": "Removed at the next publish",
+      "loadFailed": "Couldn't load the draft.",
+      "dropped": "Phones of this app version would drop it: {{problem}}",
+      "unknownWords": "Not in the speech model: {{words}}"
+    },
+    "form": {
+      "titleAdd": "Add a phrase",
+      "titleEdit": "Edit a phrase",
+      "phrase": "Phrase",
+      "phraseHelp": "Lower case, words only, as speech recognition writes them (with accents in Portuguese). For a bottle, write {amount} where the number goes.",
+      "intent": "Command",
+      "trusted": "Trusted",
+      "trustedHelp": "A trusted phrase that logs no longer asks “yes” first. A phrase in the past tense can also be a question: trust it only after testing it on a phone.",
+      "trustedDisabled": "Only a published phrase can be trusted: publish it first.",
+      "variants": "Variants",
+      "variantsHelp": "Optional: one more phrase per line, each added with the same command.",
+      "privacy": "Phrases are public: every family's phone gets them and every user sees them in Voice commands. Never write a name, a place, a medicine or a health detail.",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "added": "Added “{{phrase}}”",
+      "saved": "Saved “{{phrase}}”",
+      "savedUntrusted": "Saved “{{phrase}}” as not trusted: a changed phrase can be trusted only after it is published.",
+      "variantFailed": "“{{phrase}}” was not added: {{error}}",
+      "required": "Write the phrase."
+    },
+    "problems": {
+      "unknown": "refused ({{code}})",
+      "entry_shape": "the entry is incomplete",
+      "language": "a language Lotties does not listen in",
+      "intent": "a command phrases cannot give",
+      "slots": "values the command does not take",
+      "phrase_form": "only lower-case letters of the language and single spaces",
+      "phrase_length": "too long (at most 8 words and 60 characters)",
+      "amount_slot": "{amount} only once, only for a bottle, and a bottle needs it",
+      "locked_medicine": "contains a medicine or dose word",
+      "locked_negation": "contains a negation",
+      "locked_delete": "contains a delete word",
+      "locked_undo": "contains an undo word",
+      "locked_wake": "contains the wake word or a request word",
+      "locked_confirm": "contains a yes or no word",
+      "locked_session": "contains a listening control word",
+      "locked_report": "contains a word about another day or a report",
+      "locked_time": "contains a time word",
+      "locked_number": "contains a number outside {amount}",
+      "locked_unit": "contains a unit outside right after {amount}",
+      "locked_question": "contains a question word, and the command logs",
+      "locked_person": "is about someone other than the baby (a parent, a grandparent, a neighbour…)",
+      "locked_measure": "contains a measure the bottle does not read (scoops, cups, spoons…); right after {amount} only ml, oz or words such as “of” may follow",
+      "duplicate_id": "the same entry twice",
+      "duplicate": "repeats another phrase of the list",
+      "corpus": "is a sentence of the test list (TV, talk, reports) the app must ignore",
+      "never_matches": "never matches what speech recognition writes",
+      "not_teachable": "the app already refuses it on purpose",
+      "changes_command": "the app already understands it as another command",
+      "limit_entries": "too many phrases in this language (at most 200)",
+      "limit_amount": "too many {amount} phrases in this language (at most 4)",
+      "limit_grammar": "the speech grammar would grow too large",
+      "limit_document": "the published list would be too large",
+      "not_published": "only a published phrase can be trusted",
+      "detail": "Detail: {{detail}}",
+      "conflictsWith": "Repeats “{{phrase}}”"
+    },
+    "check": {
+      "title": "Check in this browser",
+      "running": "Checking the draft…",
+      "ok": "Every phrase passes this app version's checks.",
+      "failing_one": "{{count}} phrase would be dropped by the phones.",
+      "failing_other": "{{count}} phrases would be dropped by the phones.",
+      "unknown_one": "{{count}} phrase has words the speech model lacks: it may never be heard.",
+      "unknown_other": "{{count}} phrases have words the speech model lacks: they may never be heard.",
+      "vocabularyUnchecked": "Vocabulary not checked for {{languages}}: the speech model's word list is not on this site.",
+      "vocabularyLoading": "Reading the speech model's word list…",
+      "buildNote": "This is what this app version does. Phones on other versions check every phrase again with their own parser."
+    },
+    "try": {
+      "title": "Try this phrase",
+      "sentence": "Sentence",
+      "sentenceHelp": "Never sent, stored or logged.",
+      "mode": "Mode",
+      "modes": {
+        "wake": "After the wake word",
+        "tap": "Tap and speak"
+      },
+      "units": "Units",
+      "unitOptions": {
+        "metric": "Metric",
+        "us": "US"
+      },
+      "run": "Try",
+      "note": "Read with the draft's phrases, for no baby and an empty log: it cannot show what a real log would change, such as stopping a timer someone else started or a repeat.",
+      "result": "Result",
+      "answers": "Answers the question: {{command}}",
+      "writes": "Logs at once: {{command}}",
+      "writesWake": "Logs: {{command}}. With “Ask before logging” on (the default) it asks “yes” first.",
+      "asks": "Asks “yes” first, then logs: {{command}}",
+      "session": "Listening control: {{control}}",
+      "refuses": "Does nothing: {{reason}}",
+      "reasonsTitle": "Why it asks",
+      "builtIn": "Read by the built-in parser.",
+      "byPhrase": "Read by the draft phrase “{{phrase}}”.",
+      "controls": {
+        "stop": "stop listening",
+        "pause": "pause listening"
+      },
+      "outcomes": {
+        "needs_amount": "no amount",
+        "out_of_range": "an amount out of range ({{amount}})",
+        "ambiguous": "it could mean more than one thing",
+        "low_confidence": "unsure what was heard"
+      },
+      "tierReasons": {
+        "undo": "it deletes",
+        "others_entry": "it changes an entry someone else made",
+        "large_bottle": "a large bottle",
+        "small_bottle": "a small bottle",
+        "amounts_disagree": "the amounts heard disagree",
+        "noisy": "a noisy room",
+        "may_be_question": "it could be a question",
+        "duplicate": "a like entry was just logged",
+        "always_ask": "“Ask before logging” is on",
+        "heard_loosely": "heard loosely",
+        "medication": "a medicine dose",
+        "added_phrase": "a phrase added recently, not trusted yet"
+      }
+    },
+    "publish": {
+      "title": "Publish",
+      "currentVersion": "Current version: {{version}}",
+      "summary": "Changes: {{added}} new, {{changed}} changed, {{removed}} removed.",
+      "noChanges": "The draft is the same as the current version.",
+      "audience": "Published phrases reach every family's phone at its next update (within an hour while online) and are listed in every user's Voice commands page.",
+      "server": "Server check",
+      "runServer": "Run the server check",
+      "serverRunning": "Checking…",
+      "serverOk": "The server's checks pass ({{bytes}} bytes).",
+      "serverProblems_one": "The server found {{count}} problem.",
+      "serverProblems_other": "The server found {{count}} problems.",
+      "serverStale": "The draft changed since the server check: run it again.",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "published": "Version {{version}} published.",
+      "blocked": "Publishing is off until the problems above are fixed.",
+      "needsServer": "Run the server check before publishing.",
+      "reset": "Reset the draft",
+      "resetTitle": "Reset the draft?",
+      "resetText": "Every change not yet published is discarded and the draft goes back to version {{version}}.",
+      "resetDone": "The draft is back to version {{version}}."
+    },
+    "history": {
+      "title": "Versions",
+      "empty": "Nothing published yet: phones use the built-in commands only.",
+      "version": "Version {{version}}",
+      "current": "Current",
+      "entries_one": "{{count}} phrase",
+      "entries_other": "{{count}} phrases",
+      "publishedBy": "{{when}}, {{who}}",
+      "deletedAccount": "a deleted account",
+      "republishedFrom": "republished from version {{version}}",
+      "republish": "Republish",
+      "republishLabel": "Republish version {{version}}",
+      "republishTitle": "Republish version {{version}}?",
+      "republishText": "Its phrases, checked again by today's server checks, become the next version and reach every phone at its next update. The draft stays as it is.",
+      "turnOff": "Turn all phrases off",
+      "turnOffTitle": "Turn all phrases off?",
+      "turnOffText": "An empty version is published: phones go back to the built-in commands at their next update. The draft stays as it is: reset it to match, or publish it later.",
+      "done": "Version {{version}} published.",
+      "audit": "Changes",
+      "auditEmpty": "No changes yet.",
+      "loadMore": "Show older changes",
+      "loadFailed": "Couldn't load the history.",
+      "actions": {
+        "add": "Added a phrase",
+        "edit": "Edited a phrase",
+        "remove": "Removed a phrase",
+        "trust": "Trusted a phrase",
+        "untrust": "Stopped trusting a phrase",
+        "publish": "Published version {{version}}",
+        "republish": "Republished as version {{version}}",
+        "reset_draft": "Reset the draft"
+      }
+    },
+    "errors": {
+      "voice_phrase_invalid": "Refused: {{problem}}.",
+      "voice_phrase_entry_version_mismatch": "Someone changed this phrase meanwhile. The list was reloaded: check it and try again.",
+      "voice_phrase_draft_changed": "The draft changed since it was checked. It was reloaded: check it again, then publish.",
+      "voice_phrase_check_failed": "The server's checks failed: the problems are listed below.",
+      "voice_phrase_entry_not_found": "This phrase is no longer in the draft. The list was reloaded.",
+      "voice_phrase_version_not_found": "This version no longer exists.",
+      "concurrent_modification": "Someone else was changing the phrases at the same moment. Try again.",
+      "validation_failed": "Something in the phrase is missing or too long.",
+      "rate_limited": "Too many changes in a short time. Wait a minute, then try again."
+    }
+  }
+}

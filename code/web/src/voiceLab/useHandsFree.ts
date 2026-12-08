@@ -6,6 +6,7 @@ import type { HandsFreeOutcome } from '../handsFree/handsFreeRules';
 import { readLastWrite, subscribeLastWrite } from '../handsFree/lastWrite';
 import type { SpeechErrorCode } from '../platform/speechTypes';
 import { currentUnitSystem } from '../units/state';
+import { useVoicePhrases } from '../voice/phrases/useVoicePhrases';
 import type { VoiceLab } from './useVoiceLab';
 import { useWakeMicHold } from './useWakeMicHold';
 
@@ -44,6 +45,8 @@ export function useHandsFree(
   const last = useSyncExternalStore(subscribeLastWrite, readLastWrite, readLastWrite);
   // A running wake word session holds the microphone: Speak stays off meanwhile (docs/design/51-wake-word.md).
   const wakeHold = useWakeMicHold();
+  // The voice phrases (design 53): tap and speak reads only questions and trusted phrases from them.
+  const phrases = useVoicePhrases(lab.settings.locale);
 
   const add = (entry: Omit<HandsFreeEntry, 'id' | 'at'>) => {
     counter.current += 1;
@@ -55,6 +58,7 @@ export function useHandsFree(
     baby: forBaby,
     locale: lab.settings.locale,
     units: currentUnitSystem(),
+    ...(phrases === null ? {} : { phrases }),
   });
 
   async function guarded(work: () => Promise<void>) {

@@ -6,14 +6,19 @@ import type {
   WakeLastStop,
   WakeModelStatus,
   WakePermissions,
+  WakeQueueChange,
+  WakeQueuePlatform,
   WakeRef,
+  WakeSnapshotFile,
   WakeStartOptions,
   WakeStatus,
   WakeStopReason,
   WakeUtterance,
   WakeWordPlatform,
 } from '../platform/wakeWordTypes';
+import { checkStart } from '../platform/wakeWordIos';
 import { WakeError } from '../platform/wakeWordTypes';
+import { WAKE_FILE_VERSION, WAKE_QUEUE_FORMAT } from '../handsFree/wakeQueue';
 
 /*
  * A wake word service in memory, for tests and the dev preview (docs/design/51-wake-word.md section 3.6): it keeps the
@@ -258,5 +263,119 @@ export class FakeWakePlatform implements WakeWordPlatform {
   /** Listeners still subscribed. */
   listeners(): number {
     return this.handlers.length;
+  }
+}
+
+/**
+ * The iOS service in memory (design 51 section 17): native decides itself, so claims and answers are refused; the
+ * snapshot files, the queue files (as native writes them), acknowledgements and folder deletions are recorded.
+ */
+export class FakeIosWakePlatform extends FakeWakePlatform implements WakeQueuePlatform {
+  readonly kind = 'ios' as const;
+  /** Every snapshot written, in order. */
+  readonly snapshots: { accountKey: string; snapshot: WakeSnapshotFile }[] = [];
+  /** Entries per account (native's queue files). */
+  readonly queues = new Map<string, unknown[]>();
+  readonly acks: { accountKey: string; ids: string[] }[] = [];
+  readonly cleared: string[] = [];
+  readonly clearedOthers: string[] = [];
+  /** Native's cycle log files per account (their text), and how often all of them were deleted. */
+  readonly cycleFiles = new Map<string, string>();
+  cyclesCleared = 0;
+  reads = 0;
+  private readonly queueListeners = new Set<(change: WakeQueueChange) => void>();
+
+  override async claim(ref: WakeRef) {
+    this.calls.push(`claim ${ref.id}`);
+    return false;
+  }
+
+  override async answer(answer: WakeAnswer) {
+    this.calls.push(`answer ${answer.kind}`);
+    return false;
+  }
+
+  async writeSnapshot(accountKey: string, snapshot: WakeSnapshotFile) {
+    this.calls.push('writeSnapshot');
+    this.snapshots.push({ accountKey, snapshot });
+  }
+
+  /** The real platform's check first (platform/wakeWordIos.ts `checkStart`, the voice phrases' version included). */
+  override async start(options: WakeStartOptions) {
+    const last = this.snapshots.filter((s) => s.accountKey === options.accountKey).at(-1);
+    checkStart(options, last ? (last.snapshot.phrases?.version ?? null) : undefined);
+    return super.start(options);
+  }
+
+  async readQueue(accountKey: string) {
+    this.reads += 1;
+    return JSON.stringify({
+      format: WAKE_QUEUE_FORMAT,
+      version: WAKE_FILE_VERSION,
+      accountKey,
+      entries: this.queues.get(accountKey) ?? [],
+    });
+  }
+
+  async ackQueue(accountKey: string, ids: string[]) {
+    this.acks.push({ accountKey, ids });
+    const left = (this.queues.get(accountKey) ?? []).filter(
+      (entry) => !ids.includes((entry as { id?: string }).id ?? ''),
+    );
+    this.queues.set(accountKey, left);
+    return left.length;
+  }
+
+  async clearAccount(accountKey: string) {
+    this.calls.push(`clearAccount ${accountKey}`);
+    this.cleared.push(accountKey);
+    this.queues.delete(accountKey);
+    this.cycleFiles.delete(accountKey);
+  }
+
+  async clearOthers(accountKey: string) {
+    this.calls.push(`clearOthers ${accountKey}`);
+    this.clearedOthers.push(accountKey);
+    for (const key of [...this.queues.keys()]) if (key !== accountKey) this.queues.delete(key);
+    for (const key of [...this.cycleFiles.keys()])
+      if (key !== accountKey) this.cycleFiles.delete(key);
+  }
+
+  async readCycles(accountKey: string) {
+    this.calls.push('readCycles');
+    return (
+      this.cycleFiles.get(accountKey) ??
+      JSON.stringify({ format: 'lotties-wake-cycles', version: 1, accountKey, cycles: [] })
+    );
+  }
+
+  async clearCycles() {
+    this.calls.push('clearCycles');
+    this.cyclesCleared += 1;
+    this.cycleFiles.clear();
+  }
+
+  onQueue(listener: (change: WakeQueueChange) => void) {
+    this.queueListeners.add(listener);
+    return () => {
+      this.queueListeners.delete(listener);
+    };
+  }
+
+  /** Queue listeners still registered. */
+  queueListenerCount(): number {
+    return this.queueListeners.size;
+  }
+
+  /** Native appended entries to an account's queue without an event (the page was hidden, or it was lost). */
+  appendQuietly(accountKey: string, entries: unknown[]): void {
+    this.queues.set(accountKey, [...(this.queues.get(accountKey) ?? []), ...entries]);
+  }
+
+  /** Native appended entries to an account's queue and sent the `queue` event. */
+  enqueue(accountKey: string, entries: unknown[]): void {
+    const all = [...(this.queues.get(accountKey) ?? []), ...entries];
+    this.queues.set(accountKey, all);
+    for (const listener of [...this.queueListeners]) listener({ accountKey, count: all.length });
   }
 }

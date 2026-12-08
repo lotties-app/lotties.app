@@ -14,6 +14,7 @@ import type { WakeLanguage, WakeUtterance } from '../platform/wakeWordTypes';
 import { FakeWakePlatform } from './fakeWakePlatform';
 import { readWakeActivity } from './wakeActivity';
 import { WakeHost, wakeAccountKey, type WakeAppState } from './wakeHost';
+import { clearWakeSettings, DEFAULT_WAKE_SETTINGS, writeWakeSettings } from './wakeSettings';
 
 /*
  * The web host of the wake word mode against a fake plugin and a real local store (docs/design/51-wake-word.md
@@ -32,6 +33,11 @@ let fake: FakeWakePlatform;
 let host: WakeHost;
 let app: WakeAppState;
 let ids: number;
+/**
+ * The policy "ask before every write" (design 51 section 17, D6). The tests written before it run with it off, as the
+ * tiers were then; the T10 tests below turn it on or leave it to the stored setting.
+ */
+let policy: boolean | null;
 
 const owner = (role: BabyRole = 'Owner') => ({ id: BABY_ID, role, userId: 'me' });
 
@@ -50,11 +56,15 @@ beforeEach(async () => {
   await db.eventTypes.bulkPut([FEEDING_TYPE, SLEEP_TYPE, DIAPER_TYPE]);
   fake = new FakeWakePlatform({ now: () => clock });
   app = { baby: owner(), consentOk: true, units: 'metric' };
+  policy = false;
+  // Hosts a test makes itself read the stored choice: off too, as the tiers were before T10.
+  writeWakeSettings(KEY, { ...DEFAULT_WAKE_SETTINGS, confirmEveryWrite: false });
   host = new WakeHost({
     platform: fake,
     db,
     accountKey: KEY,
     app: () => app,
+    confirmEveryWrite: () => policy ?? undefined,
     now: () => clock,
     newToken: () => `token-${++ids}`,
     timeBottles: false,
@@ -64,6 +74,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await host.dispose();
+  clearWakeSettings();
   rememberLastWrite(null);
   await db.delete();
 });
@@ -437,7 +448,10 @@ describe('the wake host: fix round 1', () => {
     for (const text of ['did she poop', 'has he pooped', 'is she asleep', 'did she fall asleep']) {
       await say(utterance(`Lotties, ${text}`, session, {}, 'en'));
     }
-    expect(fake.answers.map((a) => a.kind).every((kind) => kind === 'refused')).toBe(true);
+    // "quando ela dormiu", "is she asleep", "did she fall asleep" ask for the last sleep: answered, never written.
+    expect(fake.answers.map((a) => a.kind).every((kind) => kind === 'refused' || kind === 'info')).toBe(
+      true,
+    );
     expect(fake.claims).toEqual([]);
     expect(await live()).toEqual([]);
   });
@@ -617,4 +631,108 @@ describe('the wake host: the adversarial corpora on a real store', () => {
       vectors.prefixes.en.flatMap((prefix) => en.map((text) => prefix + text)),
     );
   }, 120_000);
+});
+
+describe('T10 D6: the policy "ask before every write" on Android', () => {
+  const confirmYes = (u: WakeUtterance, token: string) =>
+    fake.confirm({
+      id: u.id,
+      sessionId: u.sessionId,
+      accountKey: KEY,
+      language: u.language,
+      token,
+      answer: 'yes',
+      answerBy: clock + 3000,
+    });
+
+  it('on: every write asks first, in both languages, and writes after a yes', async () => {
+    policy = true;
+    const session = fake.running(KEY, 'pt-BR');
+    const u = utterance('lótis, mamadeira de 120 ml', session);
+    await say(u);
+    expect(fake.answers).toEqual([
+      expect.objectContaining({
+        id: u.id,
+        kind: 'ask',
+        speech: 'Diga sim para anotar uma mamadeira de 120 mililitros.',
+      }),
+    ]);
+    expect(fake.claims).toEqual([]);
+    expect(await live()).toEqual([]);
+    confirmYes(u, (fake.answers[0] as { token: string }).token);
+    await host.idle();
+    expect(await db.events.get(u.id)).toMatchObject({ payload: { amount_ml: 120 } });
+    expect(fake.answers.at(-1)).toMatchObject({
+      kind: 'logged',
+      speech: 'Mamadeira de 120 mililitros anotada.',
+    });
+
+    const en = fake.running(KEY, 'en');
+    const w = utterance('lotties, wet diaper', en, {}, 'en');
+    await say(w);
+    expect(fake.answers.at(-1)).toMatchObject({
+      kind: 'ask',
+      speech: 'Say yes to log a wet diaper.',
+    });
+  });
+
+  it('on: a repeat still asks with the repeat question', async () => {
+    policy = true;
+    const session = fake.running(KEY, 'pt-BR');
+    await createEvent(
+      db,
+      {
+        babyId: BABY_ID,
+        typeId: DIAPER_TYPE.id,
+        startedAt: new Date(clock - 60_000).toISOString(),
+        endedAt: new Date(clock - 60_000).toISOString(),
+        payload: { content: 'WET' },
+      },
+      { now: () => new Date(clock - 60_000) },
+    );
+    await say(utterance('lótis, fralda de xixi', session));
+    expect(fake.answers.at(-1)).toMatchObject({
+      kind: 'ask',
+      speech: 'Já existe uma fralda anotada agora há pouco. Diga sim para anotar de novo.',
+    });
+  });
+
+  it('on: questions, refusals and session controls answer at once, as before', async () => {
+    policy = true;
+    const session = fake.running(KEY, 'pt-BR');
+    await say(utterance('lótis, quanto leite hoje', session));
+    await say(utterance('lótis, pare de ouvir', session));
+    expect(fake.answers.map((a) => a.kind)).toEqual(['info', 'control']);
+  });
+
+  it('reads the stored setting per utterance: absent means on, an explicit off writes at once', async () => {
+    policy = null;
+    clearWakeSettings();
+    const session = fake.running(KEY, 'pt-BR');
+    await say(utterance('lótis, fralda de cocô', session));
+    expect(fake.answers.at(-1)).toMatchObject({ kind: 'ask' });
+    // An older stored object without the member reads on too.
+    const stored = { owner: KEY, ...DEFAULT_WAKE_SETTINGS, optedIn: true } as Record<
+      string,
+      unknown
+    >;
+    delete stored.confirmEveryWrite;
+    window.localStorage.setItem('lotties.wake-word.settings', JSON.stringify(stored));
+    await say(utterance('lótis, fralda de xixi', session));
+    expect(fake.answers.at(-1)).toMatchObject({ kind: 'ask' });
+    writeWakeSettings(KEY, { ...DEFAULT_WAKE_SETTINGS, optedIn: true, confirmEveryWrite: false });
+    const u = utterance('lótis, mamadeira de 90 ml', session);
+    await say(u);
+    expect(fake.answers.at(-1)).toMatchObject({ kind: 'logged' });
+    expect(await db.events.get(u.id)).toBeTruthy();
+    // Another account's choice is not this one's: on.
+    writeWakeSettings(OTHER_KEY, {
+      ...DEFAULT_WAKE_SETTINGS,
+      optedIn: true,
+      confirmEveryWrite: false,
+    });
+    clock += 3 * 60_000;
+    await say(utterance('lótis, mamadeira de 150 ml', session));
+    expect(fake.answers.at(-1)).toMatchObject({ kind: 'ask' });
+  });
 });

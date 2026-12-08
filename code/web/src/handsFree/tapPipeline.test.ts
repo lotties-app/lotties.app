@@ -689,7 +689,8 @@ describe('the tap vectors through tap and speak', () => {
   const commands = (vectors.cases as VectorCase[]).filter((c) => c.expect.kind !== undefined);
 
   it('reads every command vector as before, except the ones listed', () => {
-    expect(commands).toHaveLength(155);
+    // Five question vectors read as the last-sleep question since design 51 section 18 (155 before).
+    expect(commands).toHaveLength(160);
     const refused: Record<string, string> = {};
     for (const c of commands) {
       const events = [
@@ -834,7 +835,16 @@ function logFor(say: string, text: string): HandsFreeContext {
   return context(NOW, []);
 }
 
-const ANSWERS = new Set(['last_feed', 'milk_today', 'no_feeds', 'no_milk_today']);
+const ANSWERS = new Set([
+  'last_feed',
+  'milk_today',
+  'no_feeds',
+  'no_milk_today',
+  'last_diaper',
+  'no_diapers',
+  'last_sleep',
+  'no_sleeps',
+]);
 
 describe('every phrase the voice commands page advertises logs or answers', () => {
   const says = Object.keys(
@@ -946,10 +956,14 @@ describe('what the wake mode asks about first: refused, or written as approved',
   it('decides every tier B reason (a new one does not compile until it is decided)', () => {
     expect(Object.keys(TAP_TIER_B).sort()).toEqual(
       [
+        'added_phrase',
+        'always_ask',
         'amounts_disagree',
         'duplicate',
+        'heard_loosely',
         'large_bottle',
         'may_be_question',
+        'medication',
         'noisy',
         'others_entry',
         'small_bottle',

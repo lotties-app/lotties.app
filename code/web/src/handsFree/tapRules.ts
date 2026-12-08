@@ -33,6 +33,18 @@ export const TAP_TIER_B: Readonly<Record<TierReason, HandsFreeOutcome | null>> =
   // Never reached: `tapGate` does not ask for the repeat check (design 51 section 3.8; the owner decides). Refused if
   // ever reached.
   duplicate: { code: 'low_confidence' },
+  // Never reached: the wake mode's "ask before every write" policy (design 51 section 17, D6) is not a tap and speak
+  // setting and `tapGate` does not pass it. Refused if ever reached.
+  always_ask: { code: 'low_confidence' },
+  // Never reached: tap and speak reads the list strictly, never by pooling it (wakeIntent.ts is the wake mode's only).
+  heard_loosely: { code: 'low_confidence' },
+  // Never reached: tap and speak refuses every medicine word in its parser (voice/commandParser.ts `medication`); the
+  // wake mode's dose command is not one it can give. Refused as a medicine if it ever is (design 51 section 18.7).
+  medication: { code: 'not_understood', reason: 'medication' },
+  // Never reached: `understand` reads only trusted phrases and questions (handsFreeRules.ts `tapPhrases`), so an
+  // untrusted phrase that writes gives tap and speak's built-in refusal (design 53 section 2.5). Refused as an unsure
+  // hearing if it ever is.
+  added_phrase: { code: 'low_confidence' },
 };
 
 /** What `understand` read in the n-best list that the tier check needs. */
@@ -41,6 +53,8 @@ export interface TapSignals {
   amountsAgree: boolean;
   /** Some alternative is worded as a statement that could be a question (voice/statementShape.ts). */
   statement: boolean;
+  /** Some alternative was read through an untrusted voice phrase that writes (design 53 section 2.5). */
+  addedPhrase?: boolean;
 }
 
 /** `plan`, or nothing with the answer when the wake mode would ask before writing it and tap and speak may not. */
@@ -53,6 +67,7 @@ export function tapGate(
     noisy: false,
     amountsAgree: signals.amountsAgree,
     statement: signals.statement,
+    addedPhrase: signals.addedPhrase === true,
   });
   if (tier.tier !== 'B') return plan;
   const refusal = tier.reasons.map((reason) => TAP_TIER_B[reason]).find((r) => r !== null);

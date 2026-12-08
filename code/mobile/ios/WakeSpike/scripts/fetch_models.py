@@ -7,8 +7,8 @@ path check (no absolute path, no "..", no link) under <out>/<lang>/model, next t
 Sources (docs/design/51-wake-word.md section 15):
   pt-BR  code/web/src/handsFree/wakeModel.json, wakeConfig.json, commandGrammar.json (main)
   en     code/web/src/handsFree/wakeModel.en.json, wakeConfig.en.json, commandGrammar.en.json when they exist and are
-         pinned; until then code/mobile/ios/WakeSpike/data/* (copies of branch feat/wake-en at f86c5d5, plus the
-         SHA-256 this prototype pinned).
+         pinned; until then code/mobile/ios/WakeSpike/data/* (byte copies of the final files of branch feat/wake-en,
+         PR #138, head ed147e2: wake phrases lottie, lot ease, hey lottie, ask lottie; the same SHA-256 pin).
 Usage: python3 -I fetch_models.py <out-dir>
 """
 

@@ -52,6 +52,7 @@ describe('schema', () => {
         'syncState',
         'vaccinations',
         'vaccineSchedules',
+        'voicePhrases',
       ].sort(),
     );
     const eventIndexes = db.events.schema.indexes.map((i) => i.name);

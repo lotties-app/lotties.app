@@ -1,4 +1,5 @@
 import {
+  isReadOnlyCommand,
   parseCommand,
   sameCommand,
   type HandsFreeCommand,
@@ -22,7 +23,7 @@ import { tokenize, type Tokenized } from './tokens';
  * - `fragment`: a command never starts with "de", "da", "com"... (the rest of "lotes de fralda" on TV);
  * - `report`: another form of a request verb ("marcou"), a past feed verb outside a bottle ("acordou e mamou"), or
  *   "acabar" / "terminar" + "de" + a verb that no "just did" phrase reads ("termina de dormir", tokens.ts);
- * - `state`: a copula or a gerund ("ela está dormindo"), except in the two questions (they only read);
+ * - `state`: a copula or a gerund ("ela está dormindo"), except in the questions (they only read);
  * - `unknown_word`: a word no command has (the closed vocabulary), or a sequence word outside its sequence;
  * - `cut_number`: a number cut after its connector ("mamadeira de cento e");
  * - `undo_alone`: "desfazer" with a subject;
@@ -179,8 +180,7 @@ function commandChecks(
       ? parsed
       : refuse('undo_alone');
   }
-  const asks = command?.kind === 'ask_last_feed' || command?.kind === 'ask_milk_today';
-  if (asks) return parsed;
+  if (command !== null && isReadOnlyCommand(command)) return parsed;
   const stopWords = has(lexicon.stop) || has(lexicon.bareStop) || has(lexicon.weakStop);
   const nursingStop = command?.kind === 'nursing_stop';
   if (parsed.outcome !== 'needs_amount' && stopWords && !isStop(parsed)) return refuse('conflict');
@@ -217,9 +217,7 @@ export function parseCommandStrict(
   if (strict.fragmentStarts.has(t.words[0])) return refuse('fragment');
   const parsed = parseCommand(text, context);
   if (isFinalRefusal(parsed)) return parsed;
-  const asks =
-    parsed.outcome === 'command' &&
-    (parsed.command.kind === 'ask_last_feed' || parsed.command.kind === 'ask_milk_today');
+  const asks = parsed.outcome === 'command' && isReadOnlyCommand(parsed.command);
   if (!asks) {
     if (t.words.some((word) => strict.requestReports.has(word))) return refuse('report');
     // "termina de dormir", "acabei de mamar": a "just did" no phrase reads (voice/tokens.ts `JUST_DID`).

@@ -6,6 +6,14 @@ vi.hoisted(() => {
   vi.stubEnv('VITE_VOICE_LAB', 'true');
 });
 
+// Sign-out in the phone app also deletes a shared voice check report from the cache. That import loads the real Capacitor
+// plugins, which replace this file's fake `Capacitor` global (the phone-app group would turn into a browser's): the file
+// deletion has its own test (session/deviceState.reportFile.test.ts).
+vi.mock('../voiceCheck/voiceCheckShare', async (original) => ({
+  ...(await original<typeof import('../voiceCheck/voiceCheckShare')>()),
+  deleteCheckReportFiles: async () => undefined,
+}));
+
 import { AppRoutes } from '../AppRoutes';
 import type { BabyRoutineDb } from '../db/database';
 import { setSpeechPluginForTests, type LottiesSpeechPlugin } from '../platform/speech';

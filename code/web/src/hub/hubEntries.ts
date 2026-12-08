@@ -36,6 +36,7 @@ export const HUB_ENTRY_IDS = [
   'doctorAccess',
   'settings',
   'board',
+  'voicePhrases',
   'import',
   'export',
   'backupImport',
@@ -75,6 +76,8 @@ export const HUB_ENTRIES: readonly HubEntry[] = [
   { id: 'settings', section: 'app', icon: 'settings', to: '/settings' },
   // The project board (docs/design/36-project-board.md): internal, no baby data, board roles only.
   { id: 'board', section: 'app', icon: 'board', to: '/hub/board' },
+  // Admin-editable voice phrases (docs/design/53-voice-synonym-catalog.md section 6): global, no baby data, voice admins only.
+  { id: 'voicePhrases', section: 'app', icon: 'microphone', to: '/admin/voice-phrases' },
   { id: 'import', section: 'app', icon: 'upload-file', to: '/hub/import' },
   { id: 'export', section: 'app', icon: 'archive', to: '/hub/export' },
   { id: 'backupImport', section: 'app', icon: 'cloud-upload', to: '/hub/backup' },
@@ -103,6 +106,8 @@ export interface HubContext {
   cryMonitorSupported: boolean;
   /** `GET /board/me` granted read access to the project board (unknown or none: false). */
   board?: boolean;
+  /** `GET /voice-phrases/admin/me` answered 200 (the feature on and the voice admin role; unknown or none: false). */
+  voicePhrases?: boolean;
   /** A demo account (docs/design/45-try-it-demo.md): no invites, doctor access, import, export or backup restore. */
   demo?: boolean;
 }
@@ -125,6 +130,9 @@ export function isEntryVisible(id: HubEntryId, ctx: HubContext): boolean {
     case 'board':
       // Online only, never in the native app nor for a Doctor with no family of her own.
       return !!ctx.board && !ctx.native && !(ctx.hasPatients && !baby);
+    case 'voicePhrases':
+      // As the board: online only, never in the native app nor for a Doctor with no family of her own.
+      return !!ctx.voicePhrases && !ctx.native && !(ctx.hasPatients && !baby);
     case 'patients':
       return ctx.hasPatients;
     case 'appointments':

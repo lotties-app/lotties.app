@@ -192,8 +192,11 @@ object WakeWire {
         session: SessionRef? = null,
         lastWake: WakeMoment? = null,
         meters: Meters? = null,
+        /** The extra grammar phrases the model dropped (design 53 section 5.2); null: absent (no extra on Vosk). */
+        extraDropped: Int? = null,
     ): JSONObject =
         JSONObject()
+            .also { json -> extraDropped?.let { json.put("extraDropped", it) } }
             .put("available", true)
             .put("sessionId", session?.sessionId?.takeIf(String::isNotEmpty) ?: JSONObject.NULL)
             .put("accountKey", session?.accountKey ?: JSONObject.NULL)

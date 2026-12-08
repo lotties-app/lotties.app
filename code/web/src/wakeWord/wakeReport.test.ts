@@ -129,6 +129,52 @@ const input = (includeText: boolean) => ({
 });
 
 describe('the wake word report', () => {
+  it('lists the recogniser counters of an iPhone status as numbers and codes, and none without them', () => {
+    expect(buildReport(input(false)).text).not.toContain('recogniser fed');
+    const diagnostic = {
+      sessionMs: 20_000,
+      spotterFedMs: 12_340,
+      lastSpotFeedAtMs: 15_000,
+      spotArms: 3,
+      audioFedMs: 20_000,
+      audioChunks: 200,
+      silentChunks: 4,
+      inputPeakDb: -23,
+      inputRmsDb: -38,
+      spotterPartials: 17,
+      spotterFinals: 3,
+      rejectedWakes: 1,
+      stalled: true,
+      audioMode: 'measurement' as const,
+    };
+    const withCounters = { ...input(false), status: { ...STATUS, diagnostic } };
+    const report = buildReport(withCounters);
+    const feed =
+      'recogniser fed 12340 ms of 20000 ms audio, armed 3, last feed 15000 ms into the session, session 20000 ms, stalled yes, audio mode measurement';
+    const levels =
+      'recogniser input (last 5 s) peak -23 dBFS, rms -38 dBFS, silent chunks 4 of 200, results partial 17 final 3, rejected wakes 1';
+    expect(report.text).toContain(feed);
+    expect(report.text).toContain(levels);
+    const codes = (JSON.parse(report.json) as { codes: string[] }).codes;
+    expect(codes).toContain(feed);
+    expect(codes).toContain(levels);
+    const never = buildReport({
+      ...withCounters,
+      status: {
+        ...STATUS,
+        diagnostic: {
+          ...diagnostic,
+          lastSpotFeedAtMs: null,
+          stalled: false,
+          inputPeakDb: null,
+          inputRmsDb: null,
+        },
+      },
+    });
+    expect(never.text).toContain('last feed none, session 20000 ms, stalled no');
+    expect(never.text).toContain('peak none, rms none');
+  });
+
   it('uses the iPhone prototype format: same keys, ISO times without milliseconds, nulls left out', () => {
     const report = buildReport(input(false));
     const json = JSON.parse(report.json) as Record<string, unknown>;
@@ -271,6 +317,107 @@ describe('the wake word report', () => {
       model: null,
       android: null,
     });
+  });
+});
+
+describe('the iPhone wake report (design 51 17.11)', () => {
+  const KEY = 'a0123456789abcdef';
+  const UA =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+  const cycle = {
+    wakeAt: T0,
+    heardAt: T0 + 50,
+    endedAt: T0 + 9_000,
+    phrase: 'lotis',
+    confidence: 0.9,
+    partial: false,
+    screenLocked: true,
+    listenOnly: false,
+    night: false,
+    voice: true,
+    steps: [
+      { step: 'wake', ms: 0 },
+      { step: 'tone', ms: 1_000 },
+      { step: 'empty', ms: 8_900 },
+      { step: 'end', ms: 8_950 },
+    ],
+    tone: true,
+    speech: 'unk_only',
+    heard: [] as string[],
+    result: 'empty',
+    rewakes: 0,
+    decide: null,
+    confirmDecide: null,
+    question: null,
+    cue: null,
+    answer: null,
+    outcome: 'silent_return',
+    code: null,
+  };
+  const ios = (cycles: (typeof cycle)[] = [cycle]) => ({
+    ...input(false),
+    runs: [],
+    soak: new Soak(),
+    platform: 'ios' as const,
+    device: deviceFromUserAgent(UA),
+    status: {
+      ...STATUS,
+      lastWake: { phrase: 'lotis', confidence: 0.9, partial: false, at: T0, screenLocked: true },
+      diagnostic: {
+        sessionMs: 20_000,
+        spotterFedMs: 15_000,
+        lastSpotFeedAtMs: 19_000,
+        spotArms: 2,
+        audioFedMs: 20_000,
+        audioChunks: 200,
+        silentChunks: 0,
+        inputPeakDb: -20,
+        inputRmsDb: -40,
+        spotterPartials: 3,
+        spotterFinals: 1,
+        rejectedWakes: 0,
+        stalled: false,
+        audioMode: 'default' as const,
+        cycles: { wakes: 1, stage2_began: 1, partial_unk_only: 1, answer_yes: 0 },
+      },
+    },
+    cycles: { cycles, diagnostic: null },
+  });
+
+  it('reads an iPhone user agent', () => {
+    expect(deviceFromUserAgent(UA)).toEqual({ model: 'iPhone', android: null, ios: '18.2.1' });
+  });
+
+  it('names the iPhone, prints the last wake, the session counters and the cycle log', () => {
+    const report = buildReport(ios());
+    expect(report.text).toMatch(/^Lotties wake word report \(iPhone\)\n/);
+    expect(report.text).toContain('device iPhone iOS 18.2.1 (as the WebView reports it)');
+    expect(report.text).toContain('last wake 2026-11-29T21:00:00Z lotis 0.90 final, locked');
+    expect(report.text).toContain('session counters: wakes 1, stage2_began 1, partial_unk_only 1');
+    expect(report.text).toContain('-> silent_return');
+    expect(report.text).toContain('tone played, speech unk_only, result empty, heard -');
+    const json = JSON.parse(report.json) as Record<string, Record<string, unknown>>;
+    expect(json.meta).toMatchObject({ platform: 'ios', device: 'iPhone', ios: '18.2.1' });
+    expect(json.meta).not.toHaveProperty('android');
+    expect(json.cycleLog.cycles).toHaveLength(1);
+    expect(report.text).not.toContain(KEY);
+    expect(report.text).not.toContain('session-secret-id');
+    // Nothing heard: no warning.
+    expect(report.holdsText).toBe(false);
+  });
+
+  it('warns when the cycle log holds what was heard', () => {
+    const heard = { ...cycle, heard: ['mamadeira de cento e vinte'], outcome: 'refused' };
+    const report = buildReport(ios([heard]));
+    expect(report.holdsText).toBe(true);
+    expect(report.text).toContain('NOTE: this report includes what the recognisers heard');
+    expect(report.text).toContain('heard "mamadeira de cento e vinte"');
+  });
+
+  it('keeps the Android report as it was', () => {
+    const report = buildReport(input(false));
+    expect(report.text).toMatch(/^Lotties wake word report \(Android\)\n/);
+    expect(report.text).not.toContain('wake cycles');
   });
 });
 

@@ -579,7 +579,7 @@
       "id": "pt-q-03",
       "locale": "pt-BR",
       "text": "quando ela acordou",
-      "expect": { "outcome": "not_understood", "reason": "question" }
+      "expect": { "kind": "ask_last_sleep" }
     },
     {
       "id": "pt-q-04",
@@ -615,7 +615,7 @@
       "id": "pt-q-09",
       "locale": "pt-BR",
       "text": "quanto tempo ela dormiu",
-      "expect": { "outcome": "not_understood", "reason": "question" }
+      "expect": { "kind": "ask_last_sleep" }
     },
     {
       "id": "pt-q-10",
@@ -1194,19 +1194,19 @@
       "id": "en-q-01",
       "locale": "en",
       "text": "did she wake up",
-      "expect": { "outcome": "not_understood", "reason": "question" }
+      "expect": { "kind": "ask_last_sleep" }
     },
     {
       "id": "en-q-02",
       "locale": "en",
       "text": "when did she fall asleep",
-      "expect": { "outcome": "not_understood", "reason": "question" }
+      "expect": { "kind": "ask_last_sleep" }
     },
     {
       "id": "en-q-03",
       "locale": "en",
       "text": "is she asleep",
-      "expect": { "outcome": "not_understood", "reason": "question" }
+      "expect": { "kind": "ask_last_sleep" }
     },
     {
       "id": "en-q-04",

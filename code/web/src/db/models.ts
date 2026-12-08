@@ -385,6 +385,23 @@ export interface AgeNormsCache {
   checkedAt: string;
 }
 
+/**
+ * The published voice phrases document (docs/design/53-voice-synonym-catalog.md section 5.1), one row: the same list
+ * for everybody, no family data. Kept only in the phone builds with hands-free.
+ */
+export interface VoicePhrasesCache {
+  /** Always `current`. */
+  key: string;
+  /** The `ETag` the server sent with it (sent back as `If-None-Match`); `null` when it sent none. */
+  etag: string | null;
+  /** The document as it passed the shape check (voice/phrases/phraseFormat.ts); checked again on every read. */
+  document: unknown;
+  /** UTC ISO instant the content last changed on this device. */
+  fetchedAt: string;
+  /** UTC ISO instant the server was last asked. */
+  checkedAt: string;
+}
+
 /** What a note is; `recommendation` gets the parents' inbox in step 2 (docs/design/16-doctor-access.md). */
 export type NoteKind = 'note' | 'recommendation';
 

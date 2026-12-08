@@ -3,6 +3,7 @@ import { useDatabase } from '../db/DatabaseContext';
 import { editEvent } from '../db/eventCommands';
 import type { BabyEvent, EventType } from '../db/models';
 import { useEventTypeText } from '../i18n/eventTypeText';
+import { autoSignal } from '../voiceCheck/voiceCheckLedger';
 import { deleteEventWithWakeUp } from '../now/nightEndsWakeUp';
 import { withoutDeleteRequest } from './assistantOrigin';
 import { announceEventDeleted } from './deletedEvents';
@@ -19,6 +20,7 @@ export function useDeleteRequestResponse(typeOf: (event: BabyEvent) => EventType
   return {
     approve: async (event: BabyEvent) => {
       const { deleted, wakeUp } = await deleteEventWithWakeUp(db, event.id);
+      autoSignal(event.id, 'deleted');
       const type = typeOf(event);
       announceEventDeleted(deleted, type ? names.typeName(type) : t('common.event'), wakeUp);
     },

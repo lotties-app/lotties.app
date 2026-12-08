@@ -6,19 +6,26 @@ import { wakeLanguageFor } from '../handsFree/wakeLanguage';
 import { useLocale } from '../i18n/useLocale';
 import type { WakePermissionState } from '../platform/wakeWordTypes';
 import { SwitchRow } from '../ui/form';
+import { LockedResults } from './LockedResultsList';
 import { useWakeController } from './useWakeController';
+import { WakeDiagnosticLine } from './WakeDiagnosticLine';
 import type { WakeController, WakeView } from './wakeController';
 import { WakeExplainer } from './WakeExplainer';
 import { WakeModelPanel } from './WakeModelPanel';
+import { WakeReportPanel } from './WakeReportPanel';
 import { wakePhrases } from './wakePhrases';
 import { phaseText } from './wakeStateText';
 import { limitChoices, type WakeLanguageChoice, type WakeSettings } from './wakeSettings';
 
 /*
  * Settings > Experimental > Hands-free > Listen for "lótis" / "Lotties" (docs/design/51-wake-word.md sections 7 and
- * 9): shown only where the shell's wake host found the service (the Android app of a build with VITE_WAKE_WORD), under
- * the hands-free switch. Off until the explainer's two boxes are ticked; then the session language, the speech model,
- * the permissions, the battery guide, the session limit, night tones, listen-only, Start / Pause / Stop and the state.
+ * 9): shown only where the shell's wake host found the service (the Android app of a build with VITE_WAKE_WORD, or the
+ * iOS wake build, section 17), under the hands-free switch. Off until the explainer's two boxes are ticked; then the
+ * session language, the speech model, the permissions, the battery guide, the session limit, "Ask before logging"
+ * (D6), night tones, listen-only, Start / Pause / Stop and the state. On iOS: no model download (the models are part
+ * of the app), no notifications row, no battery guide, no listen-only, the "Said while the phone was locked" list
+ * under the state, and the "Wake report" (design 51 17.11: the wake test build's cycle log, preview, share, copy). A
+ * listen-only session (the guided test's) says so while it runs: it logs nothing and says nothing (F3).
  */
 
 const START_PROBLEMS = new Set([
@@ -31,10 +38,20 @@ const START_PROBLEMS = new Set([
   'command_engine_unavailable',
   'battery',
   'invalid',
+  'core_problem',
 ] as const);
 type KnownStartProblem = typeof START_PROBLEMS extends Set<infer T> ? T : never;
 
-function startProblemKey(code: string): `wakeWord.startError.${KnownStartProblem | 'other'}` {
+/** iOS has the models in the app: its two model problems say so. */
+function startProblemKey(
+  code: string,
+  ios: boolean,
+):
+  | `wakeWord.startError.${KnownStartProblem | 'other'}`
+  | `wakeWord.startErrorIos.${'model_absent' | 'model_problem'}` {
+  if (ios && (code === 'model_absent' || code === 'model_problem')) {
+    return `wakeWord.startErrorIos.${code}`;
+  }
   return START_PROBLEMS.has(code as KnownStartProblem)
     ? `wakeWord.startError.${code as KnownStartProblem}`
     : 'wakeWord.startError.other';
@@ -66,8 +83,15 @@ function Controls({
   return (
     <Stack spacing={1}>
       {status && running && <Typography variant="body2">{phaseText(status, locale)}</Typography>}
+      {running && status?.listenOnly && (
+        <Alert severity="warning" data-testid="wake-listen-only-active">
+          {t('wakeWord.settings.listenOnlyActive')}
+        </Alert>
+      )}
+      {running && <WakeDiagnosticLine controller={controller} status={status} />}
+      {controller.ios && <LockedResults accountKey={controller.accountKey} />}
       {view.startProblem && (
-        <Alert severity="warning">{t(startProblemKey(view.startProblem))}</Alert>
+        <Alert severity="warning">{t(startProblemKey(view.startProblem, controller.ios))}</Alert>
       )}
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
         {!running && (
@@ -105,6 +129,19 @@ function Controls({
       </Stack>
     </Stack>
   );
+}
+
+/** "Ask before logging" (design 51 D6), the same on both platforms; read at the next command, so never locked. */
+function confirmDescriptionKey(
+  on: boolean,
+  ios: boolean,
+): `wakeWord.settings.confirmEveryWrite${'Off' | 'OffIos' | 'On' | 'OnIos'}` {
+  // iOS: while Lotties is not on the screen a command enters the log when it is opened (design 51 D1).
+  if (!on)
+    return ios
+      ? 'wakeWord.settings.confirmEveryWriteOffIos'
+      : 'wakeWord.settings.confirmEveryWriteOff';
+  return ios ? 'wakeWord.settings.confirmEveryWriteOnIos' : 'wakeWord.settings.confirmEveryWriteOn';
 }
 
 function Choices({
@@ -172,19 +209,30 @@ function Choices({
         )}
       </TextField>
       <SwitchRow
+        checked={settings.confirmEveryWrite}
+        onChange={(confirmEveryWrite) => controller.saveSettings({ confirmEveryWrite })}
+        label={t('wakeWord.settings.confirmEveryWrite')}
+        description={t(confirmDescriptionKey(settings.confirmEveryWrite, controller.ios))}
+      />
+      <SwitchRow
         checked={settings.night}
         disabled={locked}
         onChange={(night) => controller.saveSettings({ night })}
         label={t('wakeWord.settings.night')}
         description={t('wakeWord.settings.nightDescription', { yes })}
       />
-      <SwitchRow
-        checked={settings.listenOnly}
-        disabled={locked}
-        onChange={(listenOnly) => controller.saveSettings({ listenOnly })}
-        label={t('wakeWord.settings.listenOnly')}
-        description={t('wakeWord.settings.listenOnlyDescription')}
-      />
+      {settings.night && settings.confirmEveryWrite && (
+        <Alert severity="warning">{t('wakeWord.settings.nightAskWarning')}</Alert>
+      )}
+      {!controller.ios && (
+        <SwitchRow
+          checked={settings.listenOnly}
+          disabled={locked}
+          onChange={(listenOnly) => controller.saveSettings({ listenOnly })}
+          label={t('wakeWord.settings.listenOnly')}
+          description={t('wakeWord.settings.listenOnlyDescription')}
+        />
+      )}
     </Stack>
   );
 }
@@ -201,10 +249,11 @@ function Opted({
   const { t } = useTranslation();
   const language = controller.sessionLanguage() ?? 'pt-BR';
   const running = controller.running();
+  const ios = controller.ios;
   const permissions = view.permissions;
   const missing =
     permissions !== null &&
-    (permissions.microphone !== 'granted' || permissions.notifications !== 'granted');
+    (permissions.microphone !== 'granted' || (!ios && permissions.notifications !== 'granted'));
   return (
     <Stack spacing={2} data-testid="wake-word-settings">
       <Typography variant="body2">{t('wakeWord.settings.on')}</Typography>
@@ -212,14 +261,23 @@ function Opted({
         <Alert severity="warning">{t('wakeWord.settings.lottieWarning')}</Alert>
       )}
       <Choices controller={controller} settings={settings} locked={running} />
-      <WakeModelPanel controller={controller} view={view} language={language} disabled={running} />
+      {!ios && (
+        <WakeModelPanel
+          controller={controller}
+          view={view}
+          language={language}
+          disabled={running}
+        />
+      )}
       <Stack spacing={0.5}>
         <Typography variant="subtitle2">{t('wakeWord.permissions.title')}</Typography>
         <Permission label={t('wakeWord.permissions.microphone')} state={permissions?.microphone} />
-        <Permission
-          label={t('wakeWord.permissions.notifications')}
-          state={permissions?.notifications}
-        />
+        {!ios && (
+          <Permission
+            label={t('wakeWord.permissions.notifications')}
+            state={permissions?.notifications}
+          />
+        )}
         {missing && (
           <Button
             variant="outlined"
@@ -230,15 +288,18 @@ function Opted({
           </Button>
         )}
       </Stack>
-      <Stack spacing={0.5}>
-        <Typography variant="subtitle2">{t('wakeWord.battery.title')}</Typography>
-        <Typography variant="body2" color="text.secondary">
-          {t('wakeWord.battery.text', {
-            percent: WAKE_CONFIGS[language].session.stopBelowBatteryPercent,
-          })}
-        </Typography>
-      </Stack>
+      {!ios && (
+        <Stack spacing={0.5}>
+          <Typography variant="subtitle2">{t('wakeWord.battery.title')}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {t('wakeWord.battery.text', {
+              percent: WAKE_CONFIGS[language].session.stopBelowBatteryPercent,
+            })}
+          </Typography>
+        </Stack>
+      )}
       <Controls controller={controller} view={view} language={language} />
+      {ios && <WakeReportPanel controller={controller} view={view} />}
       <Stack spacing={0.5}>
         <Button
           color="error"
@@ -248,7 +309,7 @@ function Opted({
           {t('wakeWord.settings.turnOff')}
         </Button>
         <Typography variant="body2" color="text.secondary">
-          {t('wakeWord.settings.turnOffNote')}
+          {ios ? t('wakeWord.settings.turnOffNoteIos') : t('wakeWord.settings.turnOffNote')}
         </Typography>
       </Stack>
     </Stack>
@@ -269,12 +330,17 @@ export default function WakeWordSetting() {
         checked={settings.optedIn}
         onChange={(next) => (next ? setAsking(true) : void controller.optOut())}
         label={t('wakeWord.settings.title', { word })}
-        description={t('wakeWord.settings.description', { word })}
+        description={
+          controller.ios
+            ? t('wakeWord.settings.descriptionIos', { word })
+            : t('wakeWord.settings.description', { word })
+        }
       />
       {settings.optedIn && <Opted controller={controller} view={view} settings={settings} />}
       {asking && (
         <WakeExplainer
           language={language}
+          ios={controller.ios}
           onCancel={() => setAsking(false)}
           onConfirm={() => {
             setAsking(false);

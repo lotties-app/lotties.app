@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 5,
   "model": "vosk-model-small-pt-0.3",
   "language": "pt-BR",
   "phrases": [
@@ -1597,6 +1597,7 @@
     "terminou de mamar",
     "terminou a mamada",
     "acabou de mamar",
+    "acaba de mamar",
     "largou o peito",
     "dormiu",
     "ela dormiu",
@@ -1605,11 +1606,14 @@
     "pegou no sono",
     "caiu no sono",
     "acabou de dormir",
+    "acaba de dormir",
+    "ela acaba de dormir",
     "começou a soneca",
     "acordou",
     "ela acordou",
     "ele acordou",
     "acabou de acordar",
+    "acaba de acordar",
     "terminou a soneca",
     "despertou",
     "fralda de xixi",
@@ -1625,6 +1629,11 @@
     "quando foi a última mamada",
     "quanto leite hoje",
     "quanto ela tomou hoje",
+    "quando foi a última fralda",
+    "quando foi a última fralda de xixi",
+    "quando foi a última fralda de cocô",
+    "quando ela dormiu",
+    "quando ela acordou",
     "desfazer",
     "desfazer isso",
     "desfaz",
@@ -1680,6 +1689,9 @@
     "para anotar que ela dormiu",
     "para registrar fralda de cocô",
     "pra marcar fralda de xixi",
+    "dei o remédio",
+    "tem algum remédio para dar",
+    "tem remédio para dar",
     "[unk]"
   ]
 }

@@ -4,6 +4,7 @@ using Lotties.Api.Board;
 using Lotties.Api.Board.Mcp;
 using Lotties.Api.CommunityInsights;
 using Lotties.Api.Consents;
+using Lotties.Api.VoicePhrases;
 
 namespace Lotties.Api.Endpoints;
 
@@ -61,6 +62,7 @@ public static class ApiEndpoints
         api.MapBabyScopedGroup().MapNotificationPreferenceEndpoints();
         api.MapAlexaEndpoints();
         api.MapBoardEndpoints();
+        api.MapVoicePhraseEndpoints();
         app.MapMcpEndpoints();
         app.MapBoardMcpEndpoints();
         return app;
