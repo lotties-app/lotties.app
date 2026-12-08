@@ -410,7 +410,7 @@ and P2 to the server. That is Q3; it is not recommended for v1.
 - Each kept entry adds its phrase to `extra.phrases`, or about 1,550 spelled amounts for an `{amount}` phrase (2.4).
 - More grammar phrases make Vosk more likely to map TV talk onto them. The `added_phrase` tier and the wake word in
   front limit the harm. After a big change, the owner runs the listen-only soak (design 51 section 6.4) before
-  marking phrases trusted. The compile time of about 8,000 phrases on a phone is UNVERIFIED (what V7 could measure: 5.7).
+  marking phrases trusted. The compile time of about 8,000 phrases on a phone is UNVERIFIED (what V7 could measure: 5.8).
 - The admin's vocabulary warning (W) needs each pinned model's word list. The web Dockerfile's `wake-model` stage
   already downloads and verifies both models (`scripts/fetch-wake-model.mjs`). V8 (done) writes each model's word
   list next to its zip, at image build time only, from the verified bytes (`scripts/wake-model-words.mjs`); nothing
@@ -459,7 +459,7 @@ kept and dropped counts. They hold no words.
 - Wake mode, Android: `WakeController.start` asks the server (at most 2 s, then the copy serves), applies the list for
   the session language, sends `commandGrammar` with `extra` and hands the same list to the host for that session id
   (`WakeHost.setSessionPhrases`). A session the page did not start (the app reopened) reads the cached list once. The
-  guided test's would-be outcomes (`wakeMeasure.ts`) still use the built-in parser. iPhone: 5.7 (V7).
+  guided test's would-be outcomes (`wakeMeasure.ts`) still use the built-in parser. iPhone: 5.8 (V7).
 - The `extra` contract (`platform/wakeWordTypes.ts`, `handsFree/commandGrammar.ts`):
   `commandGrammar.extra?: { phrasesVersion: number; phrases: string[] }`, absent when the phone kept no phrase.
   `phrasesVersion` is the document's version (a positive integer). `phrases`: non-empty, the grammar's phrase rule
@@ -664,7 +664,7 @@ Migration deploy: take the usual backup before the first deploy (it adds tables)
 - The teachable reasons in 2.5 (to be pinned by V1 over real phrases).
 - The word-list file inside each Vosk model (V8 reads `graph/words.txt`, else the `HCLG.fst`/`Gr.fst` output symbols,
   as Vosk does; which one each pinned model has, and the image build itself, are not yet run; section 5.4).
-- The Vosk compile time and memory with about 8,000 phrases on the phones (V7 measured the core's side only, 5.7), and
+- The Vosk compile time and memory with about 8,000 phrases on the phones (V7 measured the core's side only, 5.8), and
   every Swift change of V7 (never compiled).
 - Whether the system recognisers write family words ("mamá", "caca") as the admin spells them.
 - Whether `CommandGrammar.from` (Android) and `CoreCalls.swift` tolerate an unknown member today. This does not matter
