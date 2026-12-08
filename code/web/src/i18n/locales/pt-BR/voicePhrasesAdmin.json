@@ -87,6 +87,19 @@
       "dropped": "Os celulares desta versão do app a descartariam: {{problem}}",
       "unknownWords": "Fora do modelo de fala: {{words}}"
     },
+    "builtIn": {
+      "title": "Já incluídas",
+      "explain": "Aqui só se adicionam frases extras. As frases já incluídas sempre funcionam e não podem ser alteradas nem removidas.",
+      "help": "O que o app já entende, por comando, para consulta. {amount} representa qualquer quantidade. Outras variações também são entendidas, como outras quantidades, unidades e jeitos de dizer.",
+      "locked": "Já incluída, não pode ser alterada",
+      "addTo": "Adicionar uma frase para {{command}}",
+      "noMatch": "Nenhuma frase já incluída corresponde à busca."
+    },
+    "search": {
+      "label": "Buscar frases",
+      "clear": "Limpar a busca",
+      "noMatch": "Nenhuma das suas frases corresponde à busca."
+    },
     "form": {
       "titleAdd": "Adicionar uma frase",
       "titleEdit": "Editar uma frase",

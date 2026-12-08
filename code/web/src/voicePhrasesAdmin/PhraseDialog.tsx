@@ -36,6 +36,16 @@ function defaultSlots(intent: PhraseIntent): Slots {
   );
 }
 
+/** The entry's slots when editing a known intent, else the preset's over the intent's defaults. */
+function initialSlots(
+  entry: DraftEntry | null,
+  preset: { slots: Slots } | undefined,
+  intent: PhraseIntent,
+): Slots {
+  if (entry) return phraseIntentOf(entry.intent) ? entry.slots : defaultSlots(intent);
+  return { ...defaultSlots(intent), ...preset?.slots };
+}
+
 /** Spaces as the phrase rule wants them: single, none at the ends (the checks refuse everything else). */
 const tidy = (text: string) => text.normalize('NFC').trim().replace(/\s+/g, ' ');
 
@@ -57,6 +67,8 @@ interface Props {
   language: PhraseLanguage;
   /** The entry to edit, or null to add. */
   entry: DraftEntry | null;
+  /** When adding: the command and fixed values to start with (a built-in group's "Add a phrase"). */
+  preset?: { intent: PhraseIntent; slots: Slots };
   onClose: () => void;
   onSaved: (announcement: string) => void;
   /** The entry changed or went meanwhile (409, 404): the dialog closes and the list shows why. */
@@ -67,16 +79,14 @@ interface Props {
  * Add or edit a phrase: the phrase, the command and its fixed values, "trusted" (only for a published entry), and,
  * when adding, variants (one more entry per line with the same command). Errors from the server are shown by class.
  */
-export function PhraseDialog({ language, entry, onClose, onSaved, onStale }: Props) {
+export function PhraseDialog({ language, entry, preset, onClose, onSaved, onStale }: Props) {
   const { t } = useTranslation();
   const api = useApiClient();
   const refresh = useVoicePhrasesRefresh();
-  const initialIntent = (entry && phraseIntentOf(entry.intent)) ?? 'diaper';
+  const initialIntent = (entry ? phraseIntentOf(entry.intent) : preset?.intent) ?? 'diaper';
   const [phrase, setPhrase] = useState(entry?.phrase ?? '');
   const [intent, setIntent] = useState<PhraseIntent>(initialIntent);
-  const [slots, setSlots] = useState<Slots>(
-    entry && phraseIntentOf(entry.intent) ? entry.slots : defaultSlots(initialIntent),
-  );
+  const [slots, setSlots] = useState<Slots>(() => initialSlots(entry, preset, initialIntent));
   const [trusted, setTrusted] = useState(entry?.trusted ?? false);
   const [variants, setVariants] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
