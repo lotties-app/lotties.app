@@ -56,7 +56,10 @@ export type HandsFreeKind =
   | 'ask_last_sleep'
   | 'undo'
   | 'pause'
-  | 'resume';
+  | 'resume'
+  /** The wake word mode only (design 51 section 18.7): tap and speak never reads these. */
+  | 'log_medication'
+  | 'ask_medication_reminder';
 
 /** The activities of the generic Siri and Android "activity" entry (SiriActivity, VoiceCatalog.ACTIVITIES). */
 const ACTIVITY_TOOLS = [
@@ -465,6 +468,18 @@ export const VOICE_COMMANDS = {
       action: 'wakePauseListening',
       topic: 'listening',
       wake: 'pause_listening',
+    },
+    {
+      say: 'wakeMedicationLog',
+      action: 'wakeMedicationLog',
+      topic: 'medication',
+      wake: 'log_medication',
+    },
+    {
+      say: 'wakeMedicationReminder',
+      action: 'wakeMedicationReminder',
+      topic: 'medication',
+      wake: 'ask_medication_reminder',
     },
     { say: 'wakeNoMedication', action: 'wakeNoMedication', topic: 'medication' },
   ],

@@ -365,7 +365,7 @@
           "night": "The last night sleep was from {{start}} to {{end}}, it ended {{ago}}."
         },
         "noSleeps": "No sleep logged in the last 30 days.",
-        "medicationDue_one": "One medicine reminder is due now.",
+        "medicationDue_one": "{{count}} medicine reminder is due now.",
         "medicationDue_other": "{{count}} medicine reminders are due now.",
         "medicationNoneDue": "No medicine reminder is due now.",
         "medicationNext": "The next one is at {{time}}.",

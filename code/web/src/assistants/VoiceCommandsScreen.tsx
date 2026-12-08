@@ -39,7 +39,7 @@ const WAKE_SAFETY = [
   'wakeAlways',
   'wakeAnyone',
   'wakeYes',
-  'handsFreeMedication',
+  'wakeMedication',
   'wakeSpoken',
   'handsFreeUndo',
   'handsFreeOffline',

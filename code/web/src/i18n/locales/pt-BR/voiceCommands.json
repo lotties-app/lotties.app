@@ -44,7 +44,7 @@
       "title": "Bom saber",
       "facts": "As respostas são fatos e estimativas do seu próprio registro, nunca diagnóstico ou orientação médica.",
       "cry": "A resposta a “por que o bebê está chorando” sempre termina com os sinais para ligar para o pediatra ou para a emergência.",
-      "medication": "Nenhum assistente calcula, confere ou sugere dose, nem diz quantidade de remédio. Só a Alexa pode registrar que uma dose de um remédio que você cadastrou foi dada e ler os seus próprios lembretes; essas respostas de lembrete terminam com “são lembretes dos medicamentos que você cadastrou no Lotties, não recomendações do Lotties”.",
+      "medication": "Nenhum assistente calcula, confere ou sugere dose, nem diz quantidade de remédio. Só a Alexa e a palavra de ativação podem registrar que uma dose de um remédio que você cadastrou foi dada e ler os seus próprios lembretes; essas respostas de lembrete terminam com “são lembretes dos medicamentos que você cadastrou no Lotties, não recomendações do Lotties” (a palavra de ativação diz “o aplicativo” no lugar de “Lotties”).",
       "names": "As respostas dizem “o bebê”, a menos que você ative “Falar o nome do bebê nas respostas”, e nomes de remédios só se você ativar “Falar o nome dos remédios nas respostas”. Nada que alguém digitou, como notas, títulos de consultas ou o nome de um médico, é dito.",
       "undo": "“Desfazer” nunca apaga: pede para apagar o último registro que aquele mesmo assistente fez nos últimos 30 minutos, e você aprova ou mantém no app.",
       "internet": "A voz precisa de internet: quando o Lotties não responde, nada é registrado.",
@@ -58,6 +58,7 @@
       "wakeAlways": "Enquanto estiver ligado, o microfone ouve o tempo todo, com a tela bloqueada também: o Android mostra uma notificação, o iPhone o indicador de microfone. Pare no app ou por voz (no Android, também na notificação).",
       "wakeAnyone": "Qualquer pessoa perto do celular, e a TV, pode dar um comando: as anotações ficam marcadas “Feito pelo Mãos livres”.",
       "wakeYes": "Com “Perguntar antes de anotar” ligado (o padrão), todo comando só é anotado depois que você diz “sim”. Com ele desligado, desfazer, um cronômetro que outra pessoa começou, uma quantidade fora do comum, uma anotação igual a uma feita por qualquer pessoa nos últimos 2 minutos, uma frase que também pode ser pergunta (“ela acordou”: o reconhecimento de fala não escreve ponto de interrogação) ou um comando ouvido em um lugar barulhento só são anotados depois que você diz “sim”.",
+      "wakeMedication": "Remédios: só “dei o remédio” anota uma dose, sempre depois que você diz “sim”, e só quando há exatamente um remédio ativo com dose fixa. Ele copia o que a sua família cadastrou; nunca calcula, confere ou sugere dose e nunca diz um nome ou uma quantidade. As respostas sobre lembretes sempre terminam com o aviso dos lembretes.",
       "wakeSpoken": "As respostas são faladas, curtas, no idioma que você escolheu para a escuta, e nunca dizem o nome do bebê. O que o celular ouviu não é guardado nem enviado.",
       "wakeExperimental": "Experimental e ainda não testado em celulares de verdade: confira o que ele anotou."
     },
@@ -157,7 +158,9 @@
       "wakeUndo": "“Lótis, desfazer”",
       "wakeStopListening": "“Lótis, pare de ouvir”",
       "wakePauseListening": "“Lótis, pausa a escuta”",
-      "wakeNoMedication": "Nada: não há comando de remédio"
+      "wakeMedicationLog": "“Lótis, dei o remédio” (pede um sim antes, sempre)",
+      "wakeMedicationReminder": "“Lótis, tem algum remédio para dar”, “Lótis, tem remédio para dar”",
+      "wakeNoMedication": "Qualquer outra coisa sobre remédio: um nome, uma quantidade, uma dose, “não dei”"
     },
     "actions": {
       "sleepStart": {
@@ -484,9 +487,17 @@
         "does": "Pausa a escuta por 30 minutos (a notificação pode retomar).",
         "answer": "Escuta pausada por 30 minutos."
       },
+      "wakeMedicationLog": {
+        "does": "Anota que o remédio foi dado agora, como o botão “Dado” do app: o remédio, a receita e a dose que a sua família cadastrou, copiados como estão. Nada é calculado, conferido ou sugerido, e nenhuma quantidade é dita. Só quando há exatamente um remédio ativo, com dose fixa; com nenhum, dois ou mais, ou uma dose por kg, nada é anotado e ele diz para usar o app. Sempre pede um sim antes, seja qual for o “Perguntar antes de anotar”; no iPhone bloqueado, à noite, não anota nada e a notificação avisa. Novo: ainda não testado num celular.",
+        "answer": "Diga sim para anotar que a dose do remédio foi dada."
+      },
+      "wakeMedicationReminder": {
+        "does": "Lê os lembretes de remédios que a sua família cadastrou, como o app mostra: quantos estão pendentes agora e o próximo horário. Nunca um nome, uma dose, uma quantidade ou um horário próprio, e sempre termina com o aviso dos lembretes. Novo: ainda não testado num celular.",
+        "answer": "1 lembrete de remédio está pendente agora. O próximo é às 20:00. São lembretes dos medicamentos que você cadastrou no aplicativo, não recomendações do aplicativo. Confira a receita e, em caso de dúvida, fale com o médico ou o farmacêutico."
+      },
       "wakeNoMedication": {
-        "does": "Não há comando de remédio: qualquer coisa sobre remédio ou dose não anota nada.",
-        "answer": "Remédios não são anotados por voz."
+        "does": "Só as frases acima funcionam. Um nome de remédio, uma quantidade, uma dose, uma negação ou uma pergunta não anotam nada.",
+        "answer": "Não anotei. Para remédio, diga só: dei o remédio."
       }
     }
   }

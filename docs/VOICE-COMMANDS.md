@@ -36,11 +36,12 @@ What is certain on Android: the launcher shortcuts. Everything that depends on G
   (babies under 3 months need a call right away), crying you cannot soothe, refusing feeds, unusual sleepiness or
   being hard to wake, a bulging or stiff soft spot.
 - **Medicines:** no assistant computes, checks or suggests a dose, or speaks an amount, unit or schedule. Only Alexa
-  has medicine commands: record that a dose of a medicine registered in Lotties (an active prescription) was given, and
-  read the family's own reminders. Every reminder answer ends with "These are reminders of the medicines you registered
-  in Lotties, not recommendations from Lotties. Check the prescription, and ask your doctor or pharmacist if you have
-  doubts." The logged-dose answer ends with "Lotties doesn't check or suggest doses." Siri, Android and the MCP server
-  have no medicine command or tool by design.
+  and the wake word (section 5b, not yet tried on a phone) have medicine commands: record that a dose of a medicine
+  registered in Lotties (an active prescription) was given, and read the family's own reminders. Every reminder answer
+  ends with "These are reminders of the medicines you registered in Lotties, not recommendations from Lotties. Check the
+  prescription, and ask your doctor or pharmacist if you have doubts." (the wake word says "the app" for "Lotties": it
+  never says its own wake word). The logged-dose answer of Alexa ends with "Lotties doesn't check or suggest doses."
+  Siri, Android, tap and speak and the MCP server have no medicine command or tool by design.
 - **Names:** answers say "the baby" unless "Say my baby's name in answers" is on (default off); medicine names only
   with "Say the names of my medicines in answers" (default off). Nothing anyone typed (notes, appointment titles,
   formula names, a doctor's or clinic's name, place, phone) is ever said; an appointment is described only by a known
@@ -270,7 +271,17 @@ the baby is), talk to or about them can be taken as a command; do not turn it on
 | Undo | "Lotties, undo" | "lótis, desfazer" | Asked first, then hands-free's undo | "Say yes to remove the last diaper hands-free logged." |
 | Stop listening | "Lotties, stop listening" | "lótis, pare de ouvir" | Ends the session (start it again in the app) | "Listening stopped." / "Parei de ouvir." |
 | Pause listening | "Lotties, pause listening" | "lótis, pausa a escuta" | Pauses 30 minutes (the notification can resume; on the iPhone the microphone closes and listening comes back when Lotties is opened after that) | "Listening paused for 30 minutes." |
-| Medicines | (anything about a medicine or dose) | (remédio, dose, gotas...) | Nothing, by design | "Medicines are not logged by voice." |
+| Medicine given (new, not yet tried on a phone) | "Lotties, gave the medicine" | "lótis, dei o remédio" | Always asked first, whatever "Ask before logging" says; then logs the dose as the app's "Given" button does (the registered medicine, prescription and dose, copied; nothing computed, checked or suggested). Only with exactly one active medicine with a fixed dose: none, two or more, or a dose per kg log nothing and say to use the app | "Say yes to log that the medicine dose was given." then "I recorded that a medication dose was given, as you told me. The app doesn’t check or suggest doses." |
+| Medicine reminders (new, not yet tried on a phone) | "Lotties, is any medicine due" | "lótis, tem algum remédio para dar", "lótis, tem remédio para dar" | Reads the family's own reminders, as the app computes them: how many are due now and the next time within 12 hours. Always ends with the reminder notice | "1 medicine reminder is due now. The next one is at 20:00. These are reminders of the medicines you registered in the app, not recommendations from the app. Check the prescription, and ask your doctor or pharmacist if you have doubts." |
+| Anything else about medicines | (a medicine name, an amount, a dose, "didn't give", "gave the medicine?") | (um nome, "dei 5 ml", "não dei o remédio", "dei o remédio?") | Nothing, by design | "I didn't log it. For a medicine, say only: gave the medicine." |
+
+Medicines in the wake word mode (design 51 section 18.7): only the exact sentences above, and every alternative the
+recogniser heard must be that sentence; a name, a number, a negation, a question or any other word logs nothing. The
+answers never say a medicine's name, an amount, a unit or an interval. A dose queued on a locked iPhone is checked
+again when Lotties opens: still exactly that one medicine and prescription, and no dose of it logged since it was
+spoken; otherwise it is listed under "Voice commands not logged". The iPhone's file of what the phone knows holds only
+the medicine ids, whether a dose is per kg, and the reminder count and next time, never a name or an amount. Tones only
+(night): the dose is not logged, the notification says so.
 
 The answers never say the wake word (the phone would wake on its own voice), the baby's name, a formula's, a person's
 or a medicine's name. **A question it cannot answer** says so and names what it can: "I can't answer that yet. I can
@@ -304,7 +315,8 @@ iPhone's own setting. UNVERIFIED: not compiled or run.
 
 ## 6. What is not possible by voice
 
-- Medicine doses, amounts or advice, on any assistant; medicine commands at all on Siri, Android and MCP.
+- Medicine doses, amounts or advice, on any assistant; medicine commands at all on Siri, Android, tap and speak and
+  MCP (the wake word has only "gave the medicine" and "is any medicine due", section 5b).
 - Deleting anything: assistants only ask, a person approves in the app. Hands-free's "undo" of its own last entry
   (section 5a) is the only exception.
 - Free text (notes, names, titles): every value is a number or an option of the event's own field.
