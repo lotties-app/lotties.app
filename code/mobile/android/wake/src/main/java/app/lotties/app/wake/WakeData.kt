@@ -248,8 +248,29 @@ data class CommandGrammar(
     val model: String,
     val language: String,
     val phrases: List<String>,
+    /**
+     * The admin-published voice phrases the page kept (`WakeCommandGrammar.extra`, docs/design/53-voice-synonym-catalog.md
+     * section 5.2), or null. Unlike `phrases`, a word the model lacks drops only that phrase (`keepExtra`).
+     */
+    val extra: GrammarExtra? = null,
 ) {
+    /** The base grammar's words: checked fail closed (a missing one means no session). Never the extra phrases'. */
     fun words(): List<String> = phrases.flatMap(::words).distinct()
+
+    /** Every word of the extra phrases, once (empty without `extra`), to look up in the model. */
+    fun extraWords(): List<String> = extra?.phrases.orEmpty().flatMap(::words).distinct()
+
+    /**
+     * The extra phrases whose every word the model knows, and how many were dropped. `missing`: the extra words the
+     * model lacks or could not check (`VoskEngine.missingWords` of `extraWords()`). Never fails: an extra phrase never
+     * stops listening.
+     */
+    fun keepExtra(missing: Collection<String>): ExtraKept {
+        val all = extra?.phrases.orEmpty()
+        val lacking = missing.toSet()
+        val kept = all.filter { phrase -> phrase.split(' ').none { it in lacking } }
+        return ExtraKept(kept, all.size - kept.size)
+    }
 
     /** `sessionLanguage`: the session's wake language; the grammar must be that language's, for that language's pin. */
     fun problems(pin: ModelPin, sessionLanguage: String): List<String> {
@@ -271,12 +292,47 @@ data class CommandGrammar(
         fun from(value: Any?): CommandGrammar? {
             if (value == null || value == JSONObject.NULL) return null
             val root = value as? JSONObject ?: throw org.json.JSONException("commandGrammar must be an object")
+            val language = root.getString("language")
+            val phrases = root.getJSONArray("phrases").strings()
             return CommandGrammar(
                 version = root.getInt("version"),
                 model = root.getString("model"),
-                language = root.getString("language"),
-                phrases = root.getJSONArray("phrases").strings(),
+                language = language,
+                phrases = phrases,
+                extra = GrammarExtra.from(root.opt("extra"), language, phrases),
             )
+        }
+    }
+}
+
+/** What `CommandGrammar.keepExtra` kept of the extra phrases, and how many it dropped (`WakeStatus.extraDropped`). */
+data class ExtraKept(val phrases: List<String>, val dropped: Int)
+
+/** `WakeCommandGrammar.extra`: the expanded voice phrases and the document version they come from. */
+data class GrammarExtra(val phrasesVersion: Int, val phrases: List<String>) {
+    companion object {
+        /**
+         * The extra member, or null when absent or malformed: a bad `extra` is ignored as a whole and the base grammar
+         * is still used (design 53 section 5.6). Malformed: `phrasesVersion` not a positive integer; `phrases` not a
+         * non-empty array of strings; a phrase outside the language's phrase rule (lower-case words, single spaces,
+         * NFC), `[unk]`, a duplicate, one already in `base`; or base plus extra over `CommandGrammar.MAX_PHRASES`.
+         */
+        fun from(value: Any?, language: String, base: List<String>): GrammarExtra? {
+            val root = value as? JSONObject ?: return null
+            val version =
+                when (val raw = root.opt("phrasesVersion")) {
+                    is Int -> raw.toLong()
+                    is Long -> raw
+                    else -> return null
+                }
+            if (version !in 1..Int.MAX_VALUE.toLong()) return null
+            val array = root.opt("phrases") as? JSONArray ?: return null
+            val phrases = (0 until array.length()).map { array.opt(it) as? String ?: return null }
+            if (phrases.isEmpty() || base.size + phrases.size > CommandGrammar.MAX_PHRASES) return null
+            if (phrases.toSet().size != phrases.size) return null
+            val baseSet = base.toSet()
+            if (phrases.any { it == UNK || it in baseSet || !isPhrase(it, language) }) return null
+            return GrammarExtra(version.toInt(), phrases)
         }
     }
 }

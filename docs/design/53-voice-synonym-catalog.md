@@ -473,7 +473,24 @@ kept and dropped counts. They hold no words.
 - Report: `voice phrases version N, kept K, dropped D` (the session's list) and `voice phrase grammar extras dropped by
   the model N` (from the status), counts only.
 
-### 5.7 As built (V7): the locked iPhone
+### 5.7 As built (V6): Android native
+
+- Read: `CommandGrammar.from` (`WakeData.kt`) reads `extra` through `GrammarExtra.from`. Anything outside the contract of
+  5.6 (`phrasesVersion` not a positive integer, `phrases` empty or not all strings, a phrase outside the language's
+  phrase rule, `[unk]`, a duplicate, one already in `phrases`, or more than 20,000 phrases in all) makes the whole
+  `extra` null. The start is never refused for it, and the base grammar is used as before.
+- Check: `CommandGrammar.words()` stays the base words only, and `LottiesWakeService.prepare` checks them with the wake
+  words exactly as before (a missing word: `model_problem`). Then, on Vosk only, it looks up `extraWords()` in the model
+  and `keepExtra` drops each extra phrase with a word the model lacks or cannot check (when nothing is checkable, every
+  extra phrase is dropped). The recogniser compiles `phrases` plus the kept extras.
+- Status: `WakeWire.status` sends `extraDropped` (a count, never the words) only when the session runs on Vosk with an
+  `extra`; otherwise (no extra, system recogniser, before prepare) the member is absent.
+- Tests: `WakeDataTest` (reading, every malformed case, the 20,000 limit, the drop and the fail-closed base) and
+  `WakeWireTest` (start options with a good and a bad `extra`, the status member). They run in CI
+  (`android-compile-check.yml`, `testDebugUnitTest`); there is no Android SDK on the dev machine, so they were not run
+  there. UNVERIFIED on a phone: a session with extras on a real model.
+
+### 5.8 As built (V7): the locked iPhone
 
 - **Snapshot.** `phrases: { version, bundle, entries }` (`handsFree/wakeQueue.ts` `WakeSnapshotPhrases`), `entries` per
   wake language (`{ "pt-BR": [...], "en": [...] }`, a language with no kept entry left out) holding the kept entries as

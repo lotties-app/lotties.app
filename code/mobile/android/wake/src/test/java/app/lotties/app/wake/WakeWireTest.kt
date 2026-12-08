@@ -208,6 +208,43 @@ class WakeWireTest {
     }
 
     @Test
+    fun theExtraDroppedCountIsSentOnlyWhenKnown() {
+        val none = WakeWire.status(Phase.LISTENING, null, 1, null, null, false, false, null, false, emptyList(), emptyMap(), "unknown", ref)
+        assertFalse(none.has("extraDropped"))
+        val zero = WakeWire.status(
+            Phase.LISTENING, null, 1, null, null, false, false, CommandEngine.VOSK, false, emptyList(), emptyMap(), "unknown", ref,
+            extraDropped = 0,
+        )
+        assertEquals(0, zero.getInt("extraDropped"))
+        val two = WakeWire.status(
+            Phase.LISTENING, null, 1, null, null, false, false, CommandEngine.VOSK, false, emptyList(), emptyMap(), "unknown", ref,
+            extraDropped = 2,
+        )
+        assertEquals(2, two.getInt("extraDropped"))
+    }
+
+    @Test
+    fun startOptionsReadTheExtraPhrasesAndIgnoreABadOne() {
+        fun start(extra: String) =
+            WakeWire.startOptions(
+                JSONObject(
+                    """{"language":"pt-BR","locale":"pt-BR","accountKey":"acct-key-0001","limitHours":8,"commandEngine":"vosk",
+                       "commandGrammar":{"version":1,"model":"vosk-model-small-pt-0.3","language":"pt-BR",
+                       "phrases":["fralda","[unk]"]$extra}}""",
+                ),
+                languages,
+            ).commandGrammar
+        val good = start(""","extra":{"phrasesVersion":3,"phrases":["trocou a fralda","nanou"]}""")
+        assertEquals(GrammarExtra(3, listOf("trocou a fralda", "nanou")), good?.extra)
+        // A malformed extra never refuses the start: the base grammar is used without it.
+        val bad = start(""","extra":{"phrasesVersion":0,"phrases":["nanou"]}""")
+        assertEquals(listOf("fralda", UNK), bad?.phrases)
+        assertNull(bad?.extra)
+        assertNull(start(""","extra":"nanou"""")?.extra)
+        assertNull(start("")?.extra)
+    }
+
+    @Test
     fun claimsAndAnswersNameTheirSessionAndAccount() {
         val read = WakeWire.ref(JSONObject("""{"id":"u1","sessionId":"s-1","accountKey":"acct-key-0001"}"""))
         assertTrue(ref.matches(read))

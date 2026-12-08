@@ -146,6 +146,68 @@ class WakeDataTest {
         assertTrue(pt.problems(pin, "en").isNotEmpty())
     }
 
+    private fun extraOf(json: String, base: List<String> = listOf("fralda", UNK)) =
+        GrammarExtra.from(JSONObject(json), "pt-BR", base)
+
+    @Test
+    fun theExtraPhrasesAreReadOnlyWhenWellFormed() {
+        assertEquals(GrammarExtra(7, listOf("trocou a fralda", "nanou")), extraOf("""{"phrasesVersion":7,"phrases":["trocou a fralda","nanou"]}"""))
+        assertNull(GrammarExtra.from(null, "pt-BR", listOf(UNK)))
+        assertNull(GrammarExtra.from(JSONObject.NULL, "pt-BR", listOf(UNK)))
+        listOf(
+            """{"phrases":["nanou"]}""",
+            """{"phrasesVersion":0,"phrases":["nanou"]}""",
+            """{"phrasesVersion":-1,"phrases":["nanou"]}""",
+            """{"phrasesVersion":1.5,"phrases":["nanou"]}""",
+            """{"phrasesVersion":"1","phrases":["nanou"]}""",
+            """{"phrasesVersion":4294967296,"phrases":["nanou"]}""",
+            """{"phrasesVersion":1}""",
+            """{"phrasesVersion":1,"phrases":[]}""",
+            """{"phrasesVersion":1,"phrases":"nanou"}""",
+            """{"phrasesVersion":1,"phrases":["nanou",3]}""",
+            """{"phrasesVersion":1,"phrases":["nanou","nanou"]}""",
+            """{"phrasesVersion":1,"phrases":["[unk]"]}""",
+            // Already in the base grammar.
+            """{"phrasesVersion":1,"phrases":["fralda"]}""",
+            // Outside the phrase rule: upper case, double space, trailing space, punctuation, not NFC.
+            """{"phrasesVersion":1,"phrases":["Nanou"]}""",
+            """{"phrasesVersion":1,"phrases":["trocou  a fralda"]}""",
+            """{"phrasesVersion":1,"phrases":["nanou "]}""",
+            """{"phrasesVersion":1,"phrases":["nanou?"]}""",
+            """{"phrasesVersion":1,"phrases":["mamou no pé"]}""",
+        ).forEach { assertNull(it, extraOf(it)) }
+        // English: its own rule (one inner apostrophe), and a pt-BR accent is not an English word.
+        assertEquals(listOf("she's asleep"), GrammarExtra.from(JSONObject("""{"phrasesVersion":1,"phrases":["she's asleep"]}"""), "en", listOf(UNK))?.phrases)
+        assertNull(GrammarExtra.from(JSONObject("""{"phrasesVersion":1,"phrases":["mamãe"]}"""), "en", listOf(UNK)))
+        // Base plus extra at most MAX_PHRASES.
+        val base = (1 until CommandGrammar.MAX_PHRASES).map { "f" + "a".repeat(it % 50 + 1) + "b".repeat(it / 50 + 1) } + UNK
+        assertEquals(CommandGrammar.MAX_PHRASES, base.toSet().size)
+        assertNull(extraOf("""{"phrasesVersion":1,"phrases":["nanou"]}""", base))
+        assertEquals(listOf("nanou"), extraOf("""{"phrasesVersion":1,"phrases":["nanou"]}""", base.drop(1))?.phrases)
+    }
+
+    @Test
+    fun anExtraPhraseWithAMissingWordIsDroppedWhileTheBaseStaysFailClosed() {
+        val grammar = CommandGrammar(
+            1, pin.name, "pt-BR", listOf("fralda de xixi", UNK),
+            GrammarExtra(2, listOf("trocou a fralda", "nanou", "a bebê nanou", "xixi")),
+        )
+        // The base words are only the base grammar's: an extra word never makes the session fail.
+        assertEquals(listOf("fralda", "de", "xixi", UNK), grammar.words())
+        assertEquals(listOf("trocou", "a", "fralda", "nanou", "bebê", "xixi"), grammar.extraWords())
+        assertEquals(emptyList<String>(), grammar.problems(pin, "pt-BR"))
+        val known = setOf("trocou", "a", "fralda", "xixi")
+        val missing = WordCheck.missing(grammar.extraWords()) { if (it in known) 1 else -1 }
+        assertEquals(listOf("nanou", "bebê"), missing)
+        assertEquals(ExtraKept(listOf("trocou a fralda", "xixi"), 2), grammar.keepExtra(missing))
+        assertEquals(ExtraKept(grammar.extra!!.phrases, 0), grammar.keepExtra(emptyList()))
+        // Nothing checkable (VoskEngine.missingWords returns every word): every extra is dropped, none is used.
+        assertEquals(ExtraKept(emptyList(), 4), grammar.keepExtra(grammar.extraWords()))
+        // No extra: nothing kept, nothing dropped.
+        assertEquals(ExtraKept(emptyList(), 0), grammar.copy(extra = null).keepExtra(listOf("nanou")))
+        assertEquals(emptyList<String>(), grammar.copy(extra = null).extraWords())
+    }
+
     @Test
     fun aMissingOrUncheckableWordFailsClosed() {
         val known = setOf("lotes", UNK)
