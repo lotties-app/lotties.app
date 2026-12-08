@@ -54,14 +54,21 @@ const ERROR_CODES = [
   'voice_phrase_version_not_found',
   'concurrent_modification',
   'validation_failed',
+  'rate_limited',
 ] as const;
 
-/** A failed admin request in words: a refused entry names its problem; 409 and 422 say what to do next. */
+/**
+ * A failed admin request in words: a refused entry names its problem; 409 and 422 say what to do next; 429 (with or
+ * without the `rate_limited` code) says to wait.
+ */
 export function adminErrorText(error: unknown): string {
   if (error instanceof ApiError && error.code === 'voice_phrase_invalid') {
     const problem = error.problem as { problem?: unknown } | null;
     const code = typeof problem?.problem === 'string' ? problem.problem : 'unknown';
     return t('voicePhrasesAdmin.errors.voice_phrase_invalid', { problem: problemText(code) });
+  }
+  if (error instanceof ApiError && error.status === 429) {
+    return t('voicePhrasesAdmin.errors.rate_limited');
   }
   const overrides = Object.fromEntries(
     ERROR_CODES.map((code) => [code, () => t(`voicePhrasesAdmin.errors.${code}`)]),

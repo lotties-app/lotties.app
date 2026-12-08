@@ -484,9 +484,12 @@ Logs carry item and key ids, the actor kind and result codes only (never a secre
 ## Voice phrases
 
 `/api/v1/voice-phrases` serves one global list of extra spoken phrases (synonyms of existing voice commands) that an
-admin edits, checks and publishes (docs/design/53-voice-synonym-catalog.md; contract in its section 3.6; the API is
-built, the app's reader and admin screen are tasks V5 and V9). It holds **no baby data** and calls no third party.
-Phones are to read `GET /api/v1/voice-phrases?schema=1` (any signed-in person, cached an hour); the admin routes `/api/v1/voice-phrases/admin/*` need the Keycloak realm role `lotties-voice-admin`.
+admin edits, checks and publishes (docs/design/53-voice-synonym-catalog.md; contract in its section 3.6). It holds
+**no baby data** and calls no third party. The phone apps of a hands-free or wake word build read
+`GET /api/v1/voice-phrases?schema=1` (any signed-in person, cached an hour) and check every phrase again before using it;
+the web app does not fetch it. The admin screen is `/admin/voice-phrases` on the web (online only, shown in the Hub only
+to a holder of the role); it and the admin routes `/api/v1/voice-phrases/admin/*` need the Keycloak realm role
+`lotties-voice-admin`.
 It needs migration `AddVoicePhrases` (tables `voice_phrase_entries`, `voice_phrase_versions`, `voice_phrase_changes`):
 take the `pg_dump` backup first and apply it as in "Applying migrations". No secret is configured.
 

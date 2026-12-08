@@ -1,5 +1,5 @@
 {
-  "_doc": "Generated from the TypeScript sources by code/web/src/voice/phrases/phraseRules.test.ts (WRITE_VOICE_PHRASE_RULES=1 npx vitest run src/voice/phrases/phraseRules.test.ts); never edit by hand. The structural checks of the admin-editable voice phrases (docs/design/53-voice-synonym-catalog.md sections 4.1 and 4.2): S1 intents and slots, S2 letters and limits, S3 locked words (classes in order on the phrase key; `writesOnly` classes and question openers only for an intent that writes; number words; unit words only right after #), S4 keys, S5 corpus keys (as said and after the wake form), S6 limits. Reference implementation: phraseRules.ts `serverEntryProblem`, pinned by voicePhraseVectors.json. The phone re-checks every entry with its own parser and decides.",
+  "_doc": "Generated from the TypeScript sources by code/web/src/voice/phrases/phraseRules.test.ts (WRITE_VOICE_PHRASE_RULES=1 npx vitest run src/voice/phrases/phraseRules.test.ts); never edit by hand. The structural checks of the admin-editable voice phrases (docs/design/53-voice-synonym-catalog.md sections 4.1 and 4.2): S1 intents and slots, S2 letters and limits, S3 locked words (classes in order on the phrase key, a word inside one of the class `except` sequences not counted; `writesOnly` classes and question openers only for an intent that writes; number words; unit words only right after #; right after # only a unit word or one of `amountFollowers`, else locked_measure), S4 keys, S5 corpus keys (as said and after the wake form), S6 limits. Reference implementation: phraseRules.ts `serverEntryProblem`, pinned by voicePhraseVectors.json. The phone re-checks every entry with its own parser and decides.",
   "format": "lotties-voice-phrase-rules",
   "schema": 1,
   "document": {
@@ -322,6 +322,7 @@
             "zyrtec"
           ],
           "sequences": [],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -338,6 +339,7 @@
             "sem"
           ],
           "sequences": [],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -357,16 +359,60 @@
             "remover"
           ],
           "sequences": [],
+          "except": [],
           "writesOnly": false
         },
         {
           "name": "undo",
           "words": [
+            "cancela",
+            "cancelada",
+            "cancelado",
+            "cancelar",
+            "cancele",
+            "cancelei",
+            "cancelou",
             "desfaca",
             "desfaz",
-            "desfazer"
+            "desfazer",
+            "enganei",
+            "engano",
+            "enganou",
+            "errada",
+            "errado",
+            "errei",
+            "erro",
+            "errou",
+            "esqueca",
+            "esquece",
+            "esquecer",
+            "esqueci",
+            "opa",
+            "ops"
           ],
-          "sequences": [],
+          "sequences": [
+            [
+              "deixa",
+              "para",
+              "la"
+            ],
+            [
+              "deixa",
+              "pra",
+              "la"
+            ],
+            [
+              "deixe",
+              "para",
+              "la"
+            ],
+            [
+              "deixe",
+              "pra",
+              "la"
+            ]
+          ],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -415,6 +461,7 @@
               "pro"
             ]
           ],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -426,6 +473,7 @@
             "sim"
           ],
           "sequences": [],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -482,6 +530,7 @@
               "escuta"
             ]
           ],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -626,6 +675,7 @@
             "§clock"
           ],
           "sequences": [],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -643,6 +693,7 @@
             "vezes"
           ],
           "sequences": [],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -682,7 +733,83 @@
               "horas"
             ]
           ],
+          "except": [],
           "writesOnly": true
+        },
+        {
+          "name": "person",
+          "words": [
+            "avo",
+            "avos",
+            "baba",
+            "esposa",
+            "irma",
+            "irmao",
+            "irmaos",
+            "irmas",
+            "madrinha",
+            "mae",
+            "mainha",
+            "mamae",
+            "marido",
+            "padrinho",
+            "pai",
+            "painho",
+            "papai",
+            "prima",
+            "primo",
+            "tia",
+            "tio",
+            "titia",
+            "titio",
+            "vizinha",
+            "vizinho",
+            "vizinhos",
+            "vo",
+            "vovo"
+          ],
+          "sequences": [],
+          "except": [
+            [
+              "leite",
+              "da",
+              "mae"
+            ]
+          ],
+          "writesOnly": false
+        },
+        {
+          "name": "measure",
+          "words": [
+            "colher",
+            "colherada",
+            "colheradas",
+            "colheres",
+            "colherinha",
+            "colherinhas",
+            "concha",
+            "conchas",
+            "copinho",
+            "copinhos",
+            "copo",
+            "copos",
+            "dosador",
+            "dosadores",
+            "medida",
+            "medidas",
+            "medidinha",
+            "medidinhas",
+            "medidor",
+            "pitada",
+            "pitadas",
+            "scoop",
+            "scoops",
+            "xicara",
+            "xicaras"
+          ],
+          "sequences": [],
+          "except": [],
+          "writesOnly": false
         }
       ],
       "numberWords": [
@@ -750,6 +877,18 @@
         "onca",
         "oncas",
         "oz"
+      ],
+      "amountFollowers": [
+        "com",
+        "da",
+        "de",
+        "do",
+        "formula",
+        "leite",
+        "na",
+        "no",
+        "para",
+        "pra"
       ],
       "openers": [
         "ai",
@@ -1216,6 +1355,7 @@
             "zyrtec"
           ],
           "sequences": [],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -1247,6 +1387,7 @@
             "wouldnt"
           ],
           "sequences": [],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -1257,16 +1398,35 @@
             "remove"
           ],
           "sequences": [],
+          "except": [],
           "writesOnly": false
         },
         {
           "name": "undo",
           "words": [
             "cancel",
+            "mistake",
+            "nevermind",
+            "oops",
             "scratch",
-            "undo"
+            "undo",
+            "whoops"
           ],
-          "sequences": [],
+          "sequences": [
+            [
+              "my",
+              "bad"
+            ],
+            [
+              "never",
+              "mind"
+            ],
+            [
+              "wrong",
+              "one"
+            ]
+          ],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -1300,6 +1460,7 @@
               "tell"
             ]
           ],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -1312,6 +1473,7 @@
             "yes"
           ],
           "sequences": [],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -1329,6 +1491,7 @@
               "listening"
             ]
           ],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -1435,6 +1598,7 @@
               "to"
             ]
           ],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -1460,6 +1624,7 @@
             "times"
           ],
           "sequences": [],
+          "except": [],
           "writesOnly": false
         },
         {
@@ -1474,7 +1639,80 @@
             "yet"
           ],
           "sequences": [],
+          "except": [],
           "writesOnly": true
+        },
+        {
+          "name": "person",
+          "words": [
+            "aunt",
+            "auntie",
+            "babysitter",
+            "brother",
+            "cousin",
+            "dad",
+            "daddy",
+            "father",
+            "grandfather",
+            "grandma",
+            "grandmother",
+            "grandpa",
+            "granny",
+            "husband",
+            "mama",
+            "mom",
+            "mommy",
+            "mother",
+            "mum",
+            "mummy",
+            "nana",
+            "nanny",
+            "neighbor",
+            "neighbour",
+            "papa",
+            "sibling",
+            "sister",
+            "uncle",
+            "wife"
+          ],
+          "sequences": [],
+          "except": [],
+          "writesOnly": false
+        },
+        {
+          "name": "measure",
+          "words": [
+            "cup",
+            "cupful",
+            "cupfuls",
+            "cups",
+            "dropper",
+            "droppers",
+            "glass",
+            "glasses",
+            "measure",
+            "measures",
+            "pinch",
+            "pint",
+            "pints",
+            "scoop",
+            "scoopful",
+            "scoopfuls",
+            "scoops",
+            "spoon",
+            "spoonful",
+            "spoonfuls",
+            "spoons",
+            "tablespoon",
+            "tablespoons",
+            "tbsp",
+            "teaspoon",
+            "teaspoons",
+            "tsp"
+          ],
+          "sequences": [],
+          "except": [],
+          "writesOnly": false
         }
       ],
       "numberWords": [
@@ -1526,6 +1764,18 @@
         "ounces",
         "oz",
         "ozs"
+      ],
+      "amountFollowers": [
+        "breast",
+        "breastmilk",
+        "expressed",
+        "for",
+        "formula",
+        "in",
+        "milk",
+        "of",
+        "pumped",
+        "with"
       ],
       "openers": [
         "ai",

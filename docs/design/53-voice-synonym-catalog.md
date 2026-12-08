@@ -100,6 +100,16 @@ corpus suite re-run against every combination, which no publish step can do.
   the queue and the writer see nothing new.
 - A phrase may not contain a number word or a unit word except right after the slot. This keeps "uma" and "um" as
   words, never numbers, and means a phrase never fixes an amount.
+- **Measures fail closed** (fixed 2026-12-08 after a tester's report: "baba of {amount} cups" with US units wrote a
+  59 ml bottle, because the parser read "cups" as a plain word and the number as fl oz). Right after the slot only a
+  volume unit word or one of a short per-language list of words that cannot be a measure may stand (pt-BR: de, da,
+  do, no, na, com, pra, para, leite, fórmula; en: of, in, with, for, formula, milk, breast, breastmilk, pumped,
+  expressed); nothing after the slot is fine. Anything else there is `locked_measure`. The measure words the bottle
+  does not read (pt-BR scoop, colher, colherada, colherinha, medida, medidinha, medidor, xícara, copo, copinho, concha,
+  dosador, pitada and their plurals; en scoop, scoopful, cup, cupful, spoon, spoonful, tablespoon, teaspoon, tbsp, tsp,
+  glass, dropper, measure, pint, pinch and their plurals) are `locked_measure` anywhere in any phrase. Dose words
+  ("dose", "gotas", "drops") were medicine words already. So "mamadeira de {amount}", "{amount} ml de fórmula",
+  "bottle of {amount}" and "{amount} of formula" pass this rule, and "{amount} fl oz" does not (write "{amount} oz").
 - Grammar: one `{amount}` phrase expands the way `bottlePhrases()` / `enBottlePhrases()` in
   `handsFree/commandGrammar.ts` do, which is about 1,550 phrases. The current files have 1,690 (pt-BR) and 1,732 (en)
   phrases, and the cap is `COMMAND_GRAMMAR_MAX_PHRASES` = 20,000. Limit: **4 `{amount}` phrases per language**, which
@@ -161,7 +171,20 @@ one optional argument. `voice/commandParser.ts` stays unchanged, as the strict p
    - time units, number words, and unit words outside the slot;
    - wake spellings, ask forms and request verbs (`wakeLexicon.ts`);
    - the yes/no confirmation words (`wakeConfig*.json`) and the session-control words;
-   - question words, for intents that write.
+   - question words, for intents that write;
+   - other ways to say undo (added 2026-12-08): pt-BR "cancela" (and cancelar, cancele, cancelei, cancelou,
+     cancelado/a), "esquece" (esqueça, esquecer, esqueci), "deixa pra lá" (deixa/deixe pra/para lá), "engano"
+     ("foi engano", enganei, enganou), "errei" (errou, errado/a, erro), "ops", "opa"; en "cancel", "scratch",
+     "oops", "whoops", "mistake", "nevermind", "never mind", "wrong one", "my bad". They are part of the `undo`
+     class, so a sentence holding one is also refused before any phrase is tried (`holdsHardRefusal`);
+   - another person (`person`, added 2026-12-08; section 2.1): pt-BR mãe, mamãe, mainha, pai, papai, painho, vó, vô,
+     vovó, avó, avô, avós, irmã, irmão and plurals, tia, tio, titia, titio, prima, primo, vizinha, vizinho,
+     vizinhos, madrinha, padrinho, babá, marido, esposa; en mom, mommy, mum, mummy, mama, mother, dad, daddy, papa,
+     father, grandma, grandpa, granny, grandmother, grandfather, nana, sister, brother, sibling, aunt, auntie,
+     uncle, cousin, neighbor, neighbour, nanny, babysitter, husband, wife. "leite da mãe" stays allowed: the tokenizer
+     reads it as breast milk (`voice/tokens.ts`), so the class carries it as an `except` sequence. No built-in or
+     documented phrase needs any of these words;
+   - measures the bottle does not read (`measure`, section 2.4).
 
    The server refuses them with the class as the error code, and so does each phone (section 4). The point of the
    wake spellings is that the wake mode treats them as unknown words (`exclude`), which would otherwise make them
@@ -270,6 +293,13 @@ version 0 without any admin action. Phones apply the new version at their next r
 online (5.1).
 
 ### 3.6 As built (V4): the HTTP contract
+
+Rules file additions (2026-12-08): every locked class has `except` (word sequences inside which its single words do not
+count; today only pt-BR `person`: "leite da mae"), each language has `amountFollowers` (section 2.4), and the validator
+requires the classes `person` and `measure` besides the four hard-refusal ones. Document encoding: the writer keeps Latin
+letters (Basic Latin and Latin-1 Supplement, so every pt-BR accent) as UTF-8 instead of `\uXXXX` escapes, so 200
+accented pt-BR entries fit the 64 KiB limit (before, a fully accented draft passed add and failed publish with
+`limit_document`); the phone reads either form, and the ETag follows the bytes.
 
 Code: `Domain/VoicePhrases` (entities, the structural checks ported from `phraseRules.ts`, pinned by
 `voicePhraseVectors.json` linked into `Lotties.Domain.Tests`), `Application/VoicePhrases` (rules provider, document
@@ -546,7 +576,8 @@ Placement and states only; the visual design is left to the orchestrator and the
 - **List.** Per language (pt-BR and English catalogs, whatever the UI language), grouped by intent. Each entry shows
   its state: new in the draft, changed, published, or trusted.
 - **Add or edit.** Phrase, intent, the intent's slot choices, and a "trusted" switch that is enabled only for
-  published entries. An optional "variants" box adds one entry per line with the same intent and slots. Server errors
+  published entries. Editing what a trusted entry says (its phrase, command or values) saves it untrusted, and the
+  screen says so: trust belongs to the published words (the API answers `not_published` otherwise). An optional "variants" box adds one entry per line with the same intent and slots. Server errors
   are shown by class (for example "contains a medicine word", "is a TV sentence of the test list", "already
   understood as Diaper, wet").
 - **Try this phrase.** A text box plus language, mode (after the wake word / tap and speak) and units. It runs

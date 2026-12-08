@@ -104,6 +104,7 @@
       "cancel": "Cancel",
       "added": "Added “{{phrase}}”",
       "saved": "Saved “{{phrase}}”",
+      "savedUntrusted": "Saved “{{phrase}}” as not trusted: a changed phrase can be trusted only after it is published.",
       "variantFailed": "“{{phrase}}” was not added: {{error}}",
       "required": "Write the phrase."
     },
@@ -128,6 +129,8 @@
       "locked_number": "contains a number outside {amount}",
       "locked_unit": "contains a unit outside right after {amount}",
       "locked_question": "contains a question word, and the command logs",
+      "locked_person": "is about someone other than the baby (a parent, a grandparent, a neighbour…)",
+      "locked_measure": "contains a measure the bottle does not read (scoops, cups, spoons…); right after {amount} only ml, oz or words such as “of” may follow",
       "duplicate_id": "the same entry twice",
       "duplicate": "repeats another phrase of the list",
       "corpus": "is a sentence of the test list (TV, talk, reports) the app must ignore",
@@ -269,7 +272,8 @@
       "voice_phrase_entry_not_found": "This phrase is no longer in the draft. The list was reloaded.",
       "voice_phrase_version_not_found": "This version no longer exists.",
       "concurrent_modification": "Someone else was changing the phrases at the same moment. Try again.",
-      "validation_failed": "Something in the phrase is missing or too long."
+      "validation_failed": "Something in the phrase is missing or too long.",
+      "rate_limited": "Too many changes in a short time. Wait a minute, then try again."
     }
   }
 }

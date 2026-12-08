@@ -175,6 +175,78 @@ describe('the draft', () => {
     expect(within(add).queryByRole('switch', { name: 'Trusted' })).toBeNull();
   });
 
+  it('saves a new wording of a trusted phrase untrusted, and says so', async () => {
+    const { server } = renderAdmin({
+      published: [
+        {
+          id: '0b9c0000-0000-4000-8000-000000000001',
+          language: 'pt-BR',
+          phrase: 'fralda de caca',
+          intent: 'diaper',
+          slots: { diaper: 'dirty' },
+          trusted: true,
+        },
+      ],
+    });
+    await draftReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit “fralda de caca”' }));
+    const dialog = await screen.findByRole('dialog', { name: /Edit a phrase/ });
+    expect(
+      (within(dialog).getByRole('switch', { name: 'Trusted' }) as HTMLInputElement).checked,
+    ).toBe(true);
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Phrase' }), {
+      target: { value: 'fralda de cacazinha' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.entries()[0]).toMatchObject({ phrase: 'fralda de cacazinha', trusted: false });
+    expect(status()).toContain('as not trusted');
+  });
+
+  it('keeps a trusted phrase trusted when only the trust switch is left as it is', async () => {
+    const { server } = renderAdmin({
+      published: [
+        {
+          id: '0b9c0000-0000-4000-8000-000000000001',
+          language: 'pt-BR',
+          phrase: 'fralda de caca',
+          intent: 'diaper',
+          slots: { diaper: 'dirty' },
+          trusted: true,
+        },
+      ],
+    });
+    await draftReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit “fralda de caca”' }));
+    const dialog = await screen.findByRole('dialog', { name: /Edit a phrase/ });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(server.entries()[0].trusted).toBe(true);
+    expect(status()).toContain('Saved “fralda de caca”');
+    expect(status()).not.toContain('not trusted');
+  });
+
+  it('says to wait when the server limits the requests (429)', async () => {
+    renderAdmin({
+      before: (call) => {
+        if (call.method === 'POST' && call.path.endsWith('/entries')) {
+          throw new ApiError(429, { code: 'rate_limited' });
+        }
+        return undefined;
+      },
+    });
+    await draftReady();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a phrase' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Phrase' }), {
+      target: { value: 'nanou no berço' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toContain(
+      'Too many changes in a short time',
+    );
+  });
+
   it('says so when someone changed the phrase meanwhile (409)', async () => {
     renderAdmin({
       before: (call) => {

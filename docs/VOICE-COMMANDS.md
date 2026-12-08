@@ -330,9 +330,11 @@ under "Also understood" on the Hands-free and wake word tabs, in the app's langu
   ("fralda de caca" = diaper, dirty), or a bottle sentence with one amount spoken in it. Nothing before, between or after
   the words; it never changes how a sentence the app already understands is read, and never lifts a refusal the app
   makes on purpose (rule T in design 53 section 2.5).
-- **Locked, never by an added phrase.** Medicine (logging a dose or the reminders), undo or delete, negation, other
-  days, report words, time units, the wake word, the yes/no words and the session controls. A phrase cannot add a new
-  command.
+- **Locked, never by an added phrase.** Medicine (logging a dose or the reminders), undo or delete (also said as
+  "cancela", "esquece isso", "deixa pra lá", "foi engano", "errei", "oops", "wrong one"), negation, other days, report
+  words, time units, the wake word, the yes/no words, the session controls, words about another person ("a mãe",
+  "grandma", "a vizinha") and measures a bottle does not read (scoops, cups, spoons, "colheres", "medidas"; right
+  after the amount only ml, oz or words such as "de" or "of" may follow). A phrase cannot add a new command.
 - **Asks first.** In the wake mode, a phrase that writes asks for a spoken "yes" until an admin marks it trusted (on
   top of "Ask before logging", which is on by default). Tap and speak has no "yes", so it reads only questions and
   trusted phrases; an untrusted phrase that writes is refused there. Questions are answered at once.

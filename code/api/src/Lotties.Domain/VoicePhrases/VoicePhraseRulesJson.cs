@@ -93,6 +93,7 @@ public static class VoicePhraseRulesJson
             locked,
             Words(rules, "numberWords", at),
             Words(rules, "unitWords", at),
+            Words(rules, "amountFollowers", at),
             Words(rules, "openers", at),
             Words(rules, "questionOpeners", at),
             Words(rules, "corpusKeys", at));
@@ -101,12 +102,19 @@ public static class VoicePhraseRulesJson
     private static VoicePhraseLockedClass Locked(JsonElement locked, string at)
     {
         Expect(locked, JsonValueKind.Object, at);
-        var sequences = Member(locked, "sequences", JsonValueKind.Array, at)
-            .EnumerateArray()
-            .Select((sequence, index) => (IReadOnlyList<string>)StringArray(sequence, $"{at}.sequences[{index}]"))
-            .ToArray();
-        return new VoicePhraseLockedClass(String(locked, "name", at), Words(locked, "words", at), sequences, Bool(locked, "writesOnly", at));
+        return new VoicePhraseLockedClass(
+            String(locked, "name", at),
+            Words(locked, "words", at),
+            Sequences(locked, "sequences", at),
+            Sequences(locked, "except", at),
+            Bool(locked, "writesOnly", at));
     }
+
+    private static IReadOnlyList<string>[] Sequences(JsonElement locked, string name, string at) =>
+        Member(locked, name, JsonValueKind.Array, at)
+            .EnumerateArray()
+            .Select((sequence, index) => (IReadOnlyList<string>)StringArray(sequence, $"{at}.{name}[{index}]"))
+            .ToArray();
 
     private static FrozenSet<string> Words(JsonElement element, string name, string at) =>
         StringArray(Member(element, name, JsonValueKind.Array, at), $"{at}.{name}").ToFrozenSet(StringComparer.Ordinal);

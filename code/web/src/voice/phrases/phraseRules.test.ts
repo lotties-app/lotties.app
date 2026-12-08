@@ -90,6 +90,28 @@ const HAND: Readonly<Record<SpeechLocale, readonly EntryInput[]>> = {
     { phrase: 'nanou dois', intent: 'sleep_start', slots: {} },
     { phrase: 'nanou um', intent: 'sleep_start', slots: {} },
     { phrase: 'fralda de cocô', intent: 'diaper', slots: { diaper: 'dirty' } },
+    // A measure the bottle does not read, and what may follow the slot (design 53 section 2.4).
+    { phrase: 'mamá de {amount} colheres', intent: 'bottle', slots: { content: null } },
+    { phrase: 'mamá com {amount} medidas', intent: 'bottle', slots: { content: 'formula' } },
+    { phrase: 'mamá de {amount} bem cheia', intent: 'bottle', slots: { content: null } },
+    { phrase: 'mamá de {amount} de fórmula', intent: 'bottle', slots: { content: 'formula' } },
+    { phrase: 'mamá de {amount} ml de fórmula', intent: 'bottle', slots: { content: 'formula' } },
+    { phrase: 'mamá de {amount} leite', intent: 'bottle', slots: { content: 'breast_milk' } },
+    {
+      phrase: 'mamá de {amount} de leite da mãe',
+      intent: 'bottle',
+      slots: { content: 'breast_milk' },
+    },
+    { phrase: 'mamá no copinho', intent: 'nursing_start', slots: { side: null } },
+    // Undo said in other words, and another person.
+    { phrase: 'cancela', intent: 'sleep_end', slots: {} },
+    { phrase: 'esquece isso', intent: 'nursing_stop', slots: {} },
+    { phrase: 'deixa pra lá', intent: 'sleep_end', slots: {} },
+    { phrase: 'foi engano', intent: 'sleep_end', slots: {} },
+    { phrase: 'errei', intent: 'nursing_stop', slots: {} },
+    { phrase: 'a mãe dormiu', intent: 'sleep_start', slots: {} },
+    { phrase: 'o bebê da vizinha fez caca', intent: 'diaper', slots: { diaper: 'dirty' } },
+    { phrase: 'cadê a vovó', intent: 'ask_last_feed', slots: {} },
   ],
   en: [
     { phrase: 'stinky diaper', intent: 'diaper', slots: { diaper: 'dirty' } },
@@ -106,6 +128,17 @@ const HAND: Readonly<Record<SpeechLocale, readonly EntryInput[]>> = {
     { phrase: 'conked out one', intent: 'sleep_start', slots: {} },
     { phrase: 'conked out ml', intent: 'sleep_start', slots: {} },
     { phrase: 'the parking lot is full', intent: 'sleep_start', slots: {} },
+    { phrase: 'formula {amount} scoops', intent: 'bottle', slots: { content: 'formula' } },
+    { phrase: 'baba of {amount} cups', intent: 'bottle', slots: { content: null } },
+    { phrase: 'baba of {amount} big', intent: 'bottle', slots: { content: null } },
+    { phrase: 'bottle of {amount}', intent: 'bottle', slots: { content: null } },
+    { phrase: 'baba {amount} of formula', intent: 'bottle', slots: { content: 'formula' } },
+    { phrase: 'baba {amount} oz of formula', intent: 'bottle', slots: { content: 'formula' } },
+    { phrase: 'baba {amount} breast milk', intent: 'bottle', slots: { content: 'breast_milk' } },
+    { phrase: 'oops', intent: 'sleep_end', slots: {} },
+    { phrase: 'wrong one', intent: 'nursing_stop', slots: {} },
+    { phrase: 'grandma fell asleep', intent: 'sleep_start', slots: {} },
+    { phrase: 'whens the baba for mommy', intent: 'ask_last_feed', slots: {} },
   ],
 };
 
@@ -254,6 +287,8 @@ describe('the exported files', () => {
       'locked_number',
       'locked_unit',
       'locked_question',
+      'locked_person',
+      'locked_measure',
     ];
     for (const problem of every) expect(seen, String(problem)).toContain(problem);
   });

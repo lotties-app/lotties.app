@@ -146,6 +146,9 @@ public sealed class VoicePhraseEndpointTests(ApiFactory factory) : IClassFixture
     [InlineData("Nanou", "sleep_start", "phrase_form")]
     [InlineData("nanou", "undo", "intent")]
     [InlineData("nanou", "log_medication", "intent")]
+    [InlineData("esquece isso", "sleep_end", "locked_undo")]
+    [InlineData("foi engano", "nursing_stop", "locked_undo")]
+    [InlineData("a mãe dormiu", "sleep_start", "locked_person")]
     public async Task Add_AnEntryTheChecksRefuse_Is422WithTheProblem(string phrase, string intent, string expected)
     {
         var admin = factory.VoiceAdmin();
@@ -154,6 +157,53 @@ public sealed class VoicePhraseEndpointTests(ApiFactory factory) : IClassFixture
 
         var problem = await response.AssertProblemAsync(HttpStatusCode.UnprocessableEntity, "voice_phrase_invalid");
         Assert.Equal(expected, problem.GetProperty("problem").GetString());
+    }
+
+    [Theory]
+    [InlineData("pt-BR", "mamá de {amount} colheres", null, "locked_measure")]
+    [InlineData("en", "baba of {amount} cups", null, "locked_measure")]
+    [InlineData("en", "formula {amount} scoops", "formula", "locked_measure")]
+    [InlineData("pt-BR", "mamá de {amount} de fórmula", "formula", null)]
+    public async Task Add_ABottlePhrase_RefusesAMeasureTheBottleDoesNotRead(string language, string phrase, string? content, string? expected)
+    {
+        var admin = factory.VoiceAdmin();
+        await VoicePhraseTestKit.CleanSlateAsync(admin);
+
+        var response = await admin.PostAsJsonAsync($"{AdminPath}/entries", VoicePhraseTestKit.EntryIn(language, phrase, "bottle", [("content", content)]));
+
+        if (expected is null)
+        {
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return;
+        }
+
+        var problem = await response.AssertProblemAsync(HttpStatusCode.UnprocessableEntity, "voice_phrase_invalid");
+        Assert.Equal(expected, problem.GetProperty("problem").GetString());
+    }
+
+    [Fact]
+    public async Task Publish_TwoHundredAccentedPortugueseEntries_FitsTheDocumentLimit_WithTheLettersUnescaped()
+    {
+        var admin = factory.VoiceAdmin();
+        await VoicePhraseTestKit.CleanSlateAsync(admin);
+        const string Accented = "ççççççççççç ãããããããããã õõõõõõõõõõ éééééééééé áááááááááá";
+        for (var index = 0; index < 200; index++)
+        {
+            var code = $"z{(char)('a' + (index / 26))}{(char)('a' + (index % 26))}";
+            await VoicePhraseTestKit.AddAsync(admin, VoicePhraseTestKit.Entry($"{code} {Accented}", "sleep_start"));
+        }
+
+        var check = await (await admin.PostAsJsonAsync($"{AdminPath}/check", new { })).ReadAsync<JsonElement>();
+        var version = await VoicePhraseTestKit.PublishAsync(admin);
+        var served = await factory.CreateClientFor(TestUsers.NewSubject()).GetAsync(Path);
+        var bytes = await served.Content.ReadAsByteArrayAsync();
+        var text = System.Text.Encoding.UTF8.GetString(bytes);
+
+        Assert.True(check.GetProperty("ok").GetBoolean());
+        Assert.InRange(check.GetProperty("documentBytes").GetInt32(), 40_000, 65_536);
+        Assert.Equal(version, JsonDocument.Parse(bytes).RootElement.GetProperty("version").GetInt32());
+        Assert.Contains($"\"zaa {Accented}\"", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\\u00", text, StringComparison.Ordinal);
     }
 
     [Fact]

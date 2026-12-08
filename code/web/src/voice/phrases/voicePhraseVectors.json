@@ -340,6 +340,152 @@
     },
     {
       "language": "pt-BR",
+      "phrase": "mamá de {amount} colheres",
+      "intent": "bottle",
+      "slots": {
+        "content": null
+      },
+      "serverKey": "mama de # colheres",
+      "expect": "locked_measure"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "mamá com {amount} medidas",
+      "intent": "bottle",
+      "slots": {
+        "content": "formula"
+      },
+      "serverKey": "mama com # medidas",
+      "expect": "locked_measure"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "mamá de {amount} bem cheia",
+      "intent": "bottle",
+      "slots": {
+        "content": null
+      },
+      "serverKey": "mama de # bem cheia",
+      "expect": "locked_measure"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "mamá de {amount} de fórmula",
+      "intent": "bottle",
+      "slots": {
+        "content": "formula"
+      },
+      "serverKey": "mama de # de formula",
+      "expect": null
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "mamá de {amount} ml de fórmula",
+      "intent": "bottle",
+      "slots": {
+        "content": "formula"
+      },
+      "serverKey": "mama de # de formula",
+      "expect": null
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "mamá de {amount} leite",
+      "intent": "bottle",
+      "slots": {
+        "content": "breast_milk"
+      },
+      "serverKey": "mama de # leite",
+      "expect": null
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "mamá de {amount} de leite da mãe",
+      "intent": "bottle",
+      "slots": {
+        "content": "breast_milk"
+      },
+      "serverKey": "mama de # de leite da mae",
+      "expect": null
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "mamá no copinho",
+      "intent": "nursing_start",
+      "slots": {
+        "side": null
+      },
+      "serverKey": "mama no copinho",
+      "expect": "locked_measure"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "cancela",
+      "intent": "sleep_end",
+      "slots": {},
+      "serverKey": "cancela",
+      "expect": "locked_undo"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "esquece isso",
+      "intent": "nursing_stop",
+      "slots": {},
+      "serverKey": "esquece isso",
+      "expect": "locked_undo"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "deixa pra lá",
+      "intent": "sleep_end",
+      "slots": {},
+      "serverKey": "deixa pra la",
+      "expect": "locked_undo"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "foi engano",
+      "intent": "sleep_end",
+      "slots": {},
+      "serverKey": "foi engano",
+      "expect": "locked_undo"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "errei",
+      "intent": "nursing_stop",
+      "slots": {},
+      "serverKey": "errei",
+      "expect": "locked_undo"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "a mãe dormiu",
+      "intent": "sleep_start",
+      "slots": {},
+      "serverKey": "a mae dormiu",
+      "expect": "locked_person"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "o bebê da vizinha fez caca",
+      "intent": "diaper",
+      "slots": {
+        "diaper": "dirty"
+      },
+      "serverKey": "o bebe da vizinha fez caca",
+      "expect": "locked_person"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "cadê a vovó",
+      "intent": "ask_last_feed",
+      "slots": {},
+      "serverKey": "cade a vovo",
+      "expect": "locked_person"
+    },
+    {
+      "language": "pt-BR",
       "phrase": "nanou acetaminofeno",
       "intent": "sleep_start",
       "slots": {},
@@ -388,18 +534,34 @@
     },
     {
       "language": "pt-BR",
-      "phrase": "nanou desfaca",
+      "phrase": "nanou cancela",
       "intent": "sleep_start",
       "slots": {},
-      "serverKey": "nanou desfaca",
+      "serverKey": "nanou cancela",
       "expect": "locked_undo"
     },
     {
       "language": "pt-BR",
-      "phrase": "cadê a mamá desfaca",
+      "phrase": "cadê a mamá cancela",
       "intent": "ask_last_feed",
       "slots": {},
-      "serverKey": "cade a mama desfaca",
+      "serverKey": "cade a mama cancela",
+      "expect": "locked_undo"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "nanou deixa para la",
+      "intent": "sleep_start",
+      "slots": {},
+      "serverKey": "nanou deixa para la",
+      "expect": "locked_undo"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "cadê a mamá deixa para la",
+      "intent": "ask_last_feed",
+      "slots": {},
+      "serverKey": "cade a mama deixa para la",
       "expect": "locked_undo"
     },
     {
@@ -548,6 +710,38 @@
     },
     {
       "language": "pt-BR",
+      "phrase": "nanou avo",
+      "intent": "sleep_start",
+      "slots": {},
+      "serverKey": "nanou avo",
+      "expect": "locked_person"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "cadê a mamá avo",
+      "intent": "ask_last_feed",
+      "slots": {},
+      "serverKey": "cade a mama avo",
+      "expect": "locked_person"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "nanou colher",
+      "intent": "sleep_start",
+      "slots": {},
+      "serverKey": "nanou colher",
+      "expect": "locked_measure"
+    },
+    {
+      "language": "pt-BR",
+      "phrase": "cadê a mamá colher",
+      "intent": "ask_last_feed",
+      "slots": {},
+      "serverKey": "cade a mama colher",
+      "expect": "locked_measure"
+    },
+    {
+      "language": "pt-BR",
       "phrase": "catorze nanou",
       "intent": "sleep_start",
       "slots": {},
@@ -686,7 +880,7 @@
         "content": null
       },
       "serverKey": "mamadeira de # gratis",
-      "expect": "corpus"
+      "expect": "locked_measure"
     },
     {
       "language": "pt-BR",
@@ -844,6 +1038,108 @@
     },
     {
       "language": "en",
+      "phrase": "formula {amount} scoops",
+      "intent": "bottle",
+      "slots": {
+        "content": "formula"
+      },
+      "serverKey": "formula # scoops",
+      "expect": "locked_measure"
+    },
+    {
+      "language": "en",
+      "phrase": "baba of {amount} cups",
+      "intent": "bottle",
+      "slots": {
+        "content": null
+      },
+      "serverKey": "baba of # cups",
+      "expect": "locked_measure"
+    },
+    {
+      "language": "en",
+      "phrase": "baba of {amount} big",
+      "intent": "bottle",
+      "slots": {
+        "content": null
+      },
+      "serverKey": "baba of # big",
+      "expect": "locked_measure"
+    },
+    {
+      "language": "en",
+      "phrase": "bottle of {amount}",
+      "intent": "bottle",
+      "slots": {
+        "content": null
+      },
+      "serverKey": "bottle of #",
+      "expect": "corpus"
+    },
+    {
+      "language": "en",
+      "phrase": "baba {amount} of formula",
+      "intent": "bottle",
+      "slots": {
+        "content": "formula"
+      },
+      "serverKey": "baba # of formula",
+      "expect": null
+    },
+    {
+      "language": "en",
+      "phrase": "baba {amount} oz of formula",
+      "intent": "bottle",
+      "slots": {
+        "content": "formula"
+      },
+      "serverKey": "baba # of formula",
+      "expect": null
+    },
+    {
+      "language": "en",
+      "phrase": "baba {amount} breast milk",
+      "intent": "bottle",
+      "slots": {
+        "content": "breast_milk"
+      },
+      "serverKey": "baba # breast milk",
+      "expect": null
+    },
+    {
+      "language": "en",
+      "phrase": "oops",
+      "intent": "sleep_end",
+      "slots": {},
+      "serverKey": "oops",
+      "expect": "locked_undo"
+    },
+    {
+      "language": "en",
+      "phrase": "wrong one",
+      "intent": "nursing_stop",
+      "slots": {},
+      "serverKey": "wrong one",
+      "expect": "locked_undo"
+    },
+    {
+      "language": "en",
+      "phrase": "grandma fell asleep",
+      "intent": "sleep_start",
+      "slots": {},
+      "serverKey": "grandma fell asleep",
+      "expect": "locked_person"
+    },
+    {
+      "language": "en",
+      "phrase": "whens the baba for mommy",
+      "intent": "ask_last_feed",
+      "slots": {},
+      "serverKey": "whens the baba for mommy",
+      "expect": "locked_person"
+    },
+    {
+      "language": "en",
       "phrase": "conked out abidec",
       "intent": "sleep_start",
       "slots": {},
@@ -904,6 +1200,22 @@
       "intent": "ask_last_feed",
       "slots": {},
       "serverKey": "whens the baba cancel",
+      "expect": "locked_undo"
+    },
+    {
+      "language": "en",
+      "phrase": "conked out my bad",
+      "intent": "sleep_start",
+      "slots": {},
+      "serverKey": "conked out my bad",
+      "expect": "locked_undo"
+    },
+    {
+      "language": "en",
+      "phrase": "whens the baba my bad",
+      "intent": "ask_last_feed",
+      "slots": {},
+      "serverKey": "whens the baba my bad",
       "expect": "locked_undo"
     },
     {
@@ -1049,6 +1361,38 @@
       "slots": {},
       "serverKey": "whens the baba how",
       "expect": null
+    },
+    {
+      "language": "en",
+      "phrase": "conked out aunt",
+      "intent": "sleep_start",
+      "slots": {},
+      "serverKey": "conked out aunt",
+      "expect": "locked_person"
+    },
+    {
+      "language": "en",
+      "phrase": "whens the baba aunt",
+      "intent": "ask_last_feed",
+      "slots": {},
+      "serverKey": "whens the baba aunt",
+      "expect": "locked_person"
+    },
+    {
+      "language": "en",
+      "phrase": "conked out cup",
+      "intent": "sleep_start",
+      "slots": {},
+      "serverKey": "conked out cup",
+      "expect": "locked_measure"
+    },
+    {
+      "language": "en",
+      "phrase": "whens the baba cup",
+      "intent": "ask_last_feed",
+      "slots": {},
+      "serverKey": "whens the baba cup",
+      "expect": "locked_measure"
     },
     {
       "language": "en",

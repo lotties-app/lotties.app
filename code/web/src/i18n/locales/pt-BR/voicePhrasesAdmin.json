@@ -104,6 +104,7 @@
       "cancel": "Cancelar",
       "added": "“{{phrase}}” adicionada",
       "saved": "“{{phrase}}” salva",
+      "savedUntrusted": "“{{phrase}}” salva como não confiável: uma frase alterada só pode ser confiável depois de publicada.",
       "variantFailed": "“{{phrase}}” não foi adicionada: {{error}}",
       "required": "Escreva a frase."
     },
@@ -128,6 +129,8 @@
       "locked_number": "contém um número fora de {amount}",
       "locked_unit": "contém uma unidade fora da posição logo após {amount}",
       "locked_question": "contém uma palavra de pergunta, e o comando registra",
+      "locked_person": "fala de outra pessoa, não do bebê (mãe, pai, avó, vizinha…)",
+      "locked_measure": "contém uma medida que a mamadeira não lê (colheres, medidas, copos…); logo após {amount} só vêm ml, oz ou palavras como “de”",
       "duplicate_id": "a mesma entrada duas vezes",
       "duplicate": "repete outra frase da lista",
       "corpus": "é uma frase da lista de teste (TV, conversa, relatos) que o app deve ignorar",
@@ -269,7 +272,8 @@
       "voice_phrase_entry_not_found": "Esta frase não está mais no rascunho. A lista foi recarregada.",
       "voice_phrase_version_not_found": "Esta versão não existe mais.",
       "concurrent_modification": "Outra pessoa estava mudando as frases no mesmo momento. Tente de novo.",
-      "validation_failed": "Falta algo na frase ou ela está longa demais."
+      "validation_failed": "Falta algo na frase ou ela está longa demais.",
+      "rate_limited": "Mudanças demais em pouco tempo. Espere um minuto e tente de novo."
     }
   }
 }

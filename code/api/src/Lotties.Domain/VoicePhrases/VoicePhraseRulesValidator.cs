@@ -14,8 +14,11 @@ public static partial class VoicePhraseRulesValidator
     /// <summary>The commands no phrase may ever give (design 53 section 2.3: never delete; medicine by voice stays in code).</summary>
     public static readonly IReadOnlyList<string> LockedIntents = ["undo", "log_medication", "ask_medication_reminder"];
 
-    /// <summary>The classes that refuse before any phrase is tried (design 53 section 2.5): the file must lock them.</summary>
-    public static readonly IReadOnlyList<string> RequiredClasses = ["medicine", "negation", "delete", "undo"];
+    /// <summary>
+    /// The classes the file must lock: those that refuse before any phrase is tried (medicine, negation, delete, undo; design 53
+    /// section 2.5), another person (section 2.1) and the measures the bottle does not read (section 2.4).
+    /// </summary>
+    public static readonly IReadOnlyList<string> RequiredClasses = ["medicine", "negation", "delete", "undo", "person", "measure"];
 
     /// <summary>Every rule broken, as readable messages; empty when the rules are valid.</summary>
     public static IReadOnlyList<string> Validate(VoicePhraseRules rules)
@@ -94,8 +97,9 @@ public static partial class VoicePhraseRulesValidator
         CheckLocked(language, at, errors);
         Check(language.NumberWords.Count > 0, $"{at}: numberWords must not be empty.", errors);
         Check(language.UnitWords.Count > 0, $"{at}: unitWords must not be empty.", errors);
+        Check(!language.AmountFollowers.Overlaps(language.UnitWords) && !language.Locked.Any(locked => language.AmountFollowers.Overlaps(locked.Words)), $"{at}: amountFollowers must hold no unit word and no locked word.", errors);
         Check(language.CorpusKeys.Count > 0, $"{at}: corpusKeys must not be empty.", errors);
-        string[][] lists = [[.. language.ContractionParts], [.. language.NumberWords], [.. language.UnitWords], [.. language.Openers], [.. language.QuestionOpeners]];
+        string[][] lists = [[.. language.ContractionParts], [.. language.NumberWords], [.. language.UnitWords], [.. language.AmountFollowers], [.. language.Openers], [.. language.QuestionOpeners]];
         Check(lists.All(list => list.All(IsKeyWord)), $"{at}: every word must be in key form (lower case, no accents).", errors);
         Check(language.CorpusKeys.All(key => key.Length > 0), $"{at}: corpus keys must not be empty.", errors);
     }
@@ -109,7 +113,7 @@ public static partial class VoicePhraseRulesValidator
         {
             Check(ClassName().IsMatch(locked.Name), $"{at}: locked class {locked.Name} must be lower-case letters.", errors);
             Check(locked.Words.Count + locked.Sequences.Count > 0, $"{at}: locked class {locked.Name} must hold a word or a sequence.", errors);
-            Check(locked.Words.All(IsKeyWord) && locked.Sequences.All(sequence => sequence.Count > 0 && sequence.All(IsKeyWord)), $"{at}: locked class {locked.Name} must hold words in key form.", errors);
+            Check(locked.Words.All(IsKeyWord) && locked.Sequences.Concat(locked.Except).All(sequence => sequence.Count > 0 && sequence.All(IsKeyWord)), $"{at}: locked class {locked.Name} must hold words in key form.", errors);
         }
     }
 

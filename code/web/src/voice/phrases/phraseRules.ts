@@ -27,8 +27,10 @@ import {
  * committed file differs). The API embeds the file and runs S1-S6 from it, without a JavaScript engine:
  * - S1: `intents` (writes, amount, slot choices);
  * - S2: `letters`, `contractionParts`, `limits.phraseWords` / `phraseChars`, the slot rules;
- * - S3: `locked` (classes in order, words and word sequences of the phrase key; `writesOnly` for the question words),
- *   then `numberWords`, `unitWords` (allowed only right after `#`), `questionOpeners` after `openers` (writes only);
+ * - S3: `locked` (classes in order, words and word sequences of the phrase key, a word inside one of the class's
+ *   `except` sequences not counted; `writesOnly` for the question words), then `numberWords`, `unitWords` (allowed only
+ *   right after `#`), right after `#` only a unit word or one of `amountFollowers` (`locked_measure`), then
+ *   `questionOpeners` after `openers` (writes only);
  * - S4: `serverKey` equality, and two `{amount}` phrases with the same key unless both fix different units;
  * - S5: `corpusKeys`, the keys of every corpus sentence as said and after its wake form;
  * - S6: `limits` and `baseGrammarPhrases`.
@@ -51,6 +53,8 @@ export interface LanguageRules {
   locked: LockedWordsData['classes'];
   numberWords: readonly string[];
   unitWords: readonly string[];
+  /** Besides a unit word, the only words allowed right after `#` (`locked_measure` otherwise). */
+  amountFollowers: readonly string[];
   openers: readonly string[];
   questionOpeners: readonly string[];
   /** `corpusKeyOf` of every corpus sentence, as said and after its wake form, sorted. */
@@ -112,6 +116,7 @@ function languageRules(locale: SpeechLocale): LanguageRules {
     locked: locked.classes,
     numberWords: locked.numberWords,
     unitWords: locked.unitWords,
+    amountFollowers: locked.amountFollowers,
     openers: locked.openers,
     questionOpeners: locked.questionOpeners,
     corpusKeys: [...new Set(keys)].filter((key) => key !== '').sort(byText),
@@ -127,7 +132,7 @@ export function voicePhraseRules(): VoicePhraseRules {
     ]),
   );
   return {
-    _doc: 'Generated from the TypeScript sources by code/web/src/voice/phrases/phraseRules.test.ts (WRITE_VOICE_PHRASE_RULES=1 npx vitest run src/voice/phrases/phraseRules.test.ts); never edit by hand. The structural checks of the admin-editable voice phrases (docs/design/53-voice-synonym-catalog.md sections 4.1 and 4.2): S1 intents and slots, S2 letters and limits, S3 locked words (classes in order on the phrase key; `writesOnly` classes and question openers only for an intent that writes; number words; unit words only right after #), S4 keys, S5 corpus keys (as said and after the wake form), S6 limits. Reference implementation: phraseRules.ts `serverEntryProblem`, pinned by voicePhraseVectors.json. The phone re-checks every entry with its own parser and decides.',
+    _doc: 'Generated from the TypeScript sources by code/web/src/voice/phrases/phraseRules.test.ts (WRITE_VOICE_PHRASE_RULES=1 npx vitest run src/voice/phrases/phraseRules.test.ts); never edit by hand. The structural checks of the admin-editable voice phrases (docs/design/53-voice-synonym-catalog.md sections 4.1 and 4.2): S1 intents and slots, S2 letters and limits, S3 locked words (classes in order on the phrase key, a word inside one of the class `except` sequences not counted; `writesOnly` classes and question openers only for an intent that writes; number words; unit words only right after #; right after # only a unit word or one of `amountFollowers`, else locked_measure), S4 keys, S5 corpus keys (as said and after the wake form), S6 limits. Reference implementation: phraseRules.ts `serverEntryProblem`, pinned by voicePhraseVectors.json. The phone re-checks every entry with its own parser and decides.',
     format: VOICE_PHRASE_RULES_FORMAT,
     schema: VOICE_PHRASE_RULES_SCHEMA,
     document: { format: PHRASE_FORMAT, schema: PHRASE_SCHEMA },
@@ -162,9 +167,25 @@ export function serverKey(phrase: string, language: LanguageRules): string {
   ).join(' ');
 }
 
+const seqAt = (keys: readonly string[], seq: readonly string[], i: number) =>
+  seq.length > 0 && i + seq.length <= keys.length && seq.every((w, k) => keys[i + k] === w);
+
 const hasSeq = (keys: readonly string[], seq: readonly string[]) =>
-  seq.length > 0 &&
-  keys.some((_, i) => i + seq.length <= keys.length && seq.every((w, k) => keys[i + k] === w));
+  keys.some((_, i) => seqAt(keys, seq, i));
+
+/** A locked class's word outside its `except` sequences, or one of its sequences. */
+function holdsLocked(keys: readonly string[], cls: LanguageRules['locked'][number]): boolean {
+  const excepted = new Set<number>();
+  keys.forEach((_, i) => {
+    for (const seq of cls.except) {
+      if (seqAt(keys, seq, i)) seq.forEach((__, k) => excepted.add(i + k));
+    }
+  });
+  return (
+    keys.some((key, i) => !excepted.has(i) && cls.words.includes(key)) ||
+    cls.sequences.some((seq) => hasSeq(keys, seq))
+  );
+}
 
 /** S1, S2, S3 and S5 of one entry in the order the phone checks them (phraseGate.ts `applyPhrases`), or null. */
 export function serverEntryProblem(
@@ -201,18 +222,25 @@ export function serverEntryProblem(
   const keys = phraseKey(phrase).split(' ').filter(Boolean);
   for (const cls of language.locked) {
     if (cls.writesOnly && !intent.writes) continue;
-    if (
-      keys.some((key) => cls.words.includes(key)) ||
-      cls.sequences.some((seq) => hasSeq(keys, seq))
-    ) {
-      return `locked_${cls.name}`;
-    }
+    if (holdsLocked(keys, cls)) return `locked_${cls.name}`;
   }
   if (keys.some((key) => key !== rules.amountKey && language.numberWords.includes(key))) {
     return 'locked_number';
   }
   if (keys.some((key, i) => language.unitWords.includes(key) && keys[i - 1] !== rules.amountKey)) {
     return 'locked_unit';
+  }
+  const after = (i: number) => keys[i + 1];
+  if (
+    keys.some(
+      (key, i) =>
+        key === rules.amountKey &&
+        after(i) !== undefined &&
+        !language.unitWords.includes(after(i)) &&
+        !language.amountFollowers.includes(after(i)),
+    )
+  ) {
+    return 'locked_measure';
   }
   if (intent.writes) {
     const first = keys.find((key) => !language.openers.includes(key));

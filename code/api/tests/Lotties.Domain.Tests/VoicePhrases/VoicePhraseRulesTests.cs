@@ -80,7 +80,9 @@ public sealed class VoicePhraseRulesTests
     [InlineData("negation")]
     [InlineData("delete")]
     [InlineData("undo")]
-    public void Validator_RefusesALanguageWithoutAHardRefusalClass(string lockedClass)
+    [InlineData("person")]
+    [InlineData("measure")]
+    public void Validator_RefusesALanguageWithoutARequiredClass(string lockedClass)
     {
         var rules = ShippedVoicePhraseRules.With(root =>
         {
@@ -97,6 +99,38 @@ public sealed class VoicePhraseRulesTests
         var rules = ShippedVoicePhraseRules.With(root => root["languages"]!["pt-BR"]!["numberWords"]!.AsArray().Add("Dois"));
 
         Assert.Contains("language pt-BR: every word must be in key form (lower case, no accents).", VoicePhraseRulesValidator.Validate(rules));
+    }
+
+    [Theory]
+    [InlineData("ml")]
+    [InlineData("cups")]
+    public void Validator_RefusesAnAmountFollowerThatIsAUnitOrALockedWord(string follower)
+    {
+        var rules = ShippedVoicePhraseRules.With(root => root["languages"]!["en"]!["amountFollowers"]!.AsArray().Add(follower));
+
+        Assert.Contains("language en: amountFollowers must hold no unit word and no locked word.", VoicePhraseRulesValidator.Validate(rules));
+    }
+
+    [Theory]
+    [InlineData("pt-BR", "mamá de {amount} colheres", "bottle", "content", null, "locked_measure")]
+    [InlineData("pt-BR", "mamá de {amount} bem cheia", "bottle", "content", null, "locked_measure")]
+    [InlineData("en", "baba of {amount} cups", "bottle", "content", null, "locked_measure")]
+    [InlineData("en", "formula {amount} scoops", "bottle", "content", "formula", "locked_measure")]
+    [InlineData("pt-BR", "mamá de {amount} de fórmula", "bottle", "content", "formula", null)]
+    [InlineData("pt-BR", "mamá de {amount} de leite da mãe", "bottle", "content", "breast_milk", null)]
+    [InlineData("en", "baba {amount} of formula", "bottle", "content", "formula", null)]
+    [InlineData("pt-BR", "esquece isso", "nursing_stop", null, null, "locked_undo")]
+    [InlineData("pt-BR", "deixa pra lá", "sleep_end", null, null, "locked_undo")]
+    [InlineData("en", "wrong one", "nursing_stop", null, null, "locked_undo")]
+    [InlineData("pt-BR", "a mãe dormiu", "sleep_start", null, null, "locked_person")]
+    [InlineData("en", "grandma fell asleep", "sleep_start", null, null, "locked_person")]
+    public void Checks_RefuseMeasuresUndoAndAnotherPerson(string language, string phrase, string intent, string? slot, string? value, string? expected)
+    {
+        var slots = slot is null ? new Dictionary<string, string?>() : new Dictionary<string, string?> { [slot] = value };
+
+        var problem = VoicePhraseChecks.EntryProblem(new VoicePhraseContent(language, phrase, intent, slots, false), ShippedVoicePhraseRules.Rules);
+
+        Assert.Equal(expected, problem);
     }
 
     [Fact]

@@ -52,8 +52,16 @@ public sealed record VoicePhraseSlotRules(string Name, IReadOnlyList<string?> Ch
 /// <summary>An intent of the registry (design 53 section 2.3): whether it writes, whether it takes the amount slot, its slots.</summary>
 public sealed record VoicePhraseIntentRules(string Name, bool Writes, bool Amount, IReadOnlyList<VoicePhraseSlotRules> Slots);
 
-/// <summary>A locked class (design 53 section 2.5 point 6): its words and word sequences of the phrase key.</summary>
-public sealed record VoicePhraseLockedClass(string Name, IReadOnlySet<string> Words, IReadOnlyList<IReadOnlyList<string>> Sequences, bool WritesOnly);
+/// <summary>
+/// A locked class (design 53 section 2.5 point 6): its words and word sequences of the phrase key, and the sequences inside
+/// which its single words do not count (<c>leite da mae</c> is breast milk, not a person).
+/// </summary>
+public sealed record VoicePhraseLockedClass(
+    string Name,
+    IReadOnlySet<string> Words,
+    IReadOnlyList<IReadOnlyList<string>> Sequences,
+    IReadOnlyList<IReadOnlyList<string>> Except,
+    bool WritesOnly);
 
 /// <summary>The rules of one language, every word list normalized as a phrase key is (lower case, no accents).</summary>
 public sealed record VoicePhraseLanguageRules(
@@ -64,6 +72,7 @@ public sealed record VoicePhraseLanguageRules(
     IReadOnlyList<VoicePhraseLockedClass> Locked,
     IReadOnlySet<string> NumberWords,
     IReadOnlySet<string> UnitWords,
+    IReadOnlySet<string> AmountFollowers,
     IReadOnlySet<string> Openers,
     IReadOnlySet<string> QuestionOpeners,
     IReadOnlySet<string> CorpusKeys)

@@ -55,11 +55,15 @@ export const SAMPLE_PUBLISHED: NonNullable<FakeVoicePhrasesOptions['published']>
 
 const MEDICINE_WORDS = new Set(['remedio', 'remédio', 'medicine', 'dipirona', 'dose']);
 
+/** The slots as the server compares them: by name, whatever the order they were sent in. */
+const slotsKey = (slots: Content['slots']) =>
+  JSON.stringify(Object.entries(slots).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+
 const sameContent = (a: Content, b: Content) =>
   a.phrase === b.phrase &&
   a.intent === b.intent &&
   a.trusted === b.trusted &&
-  JSON.stringify(a.slots) === JSON.stringify(b.slots);
+  slotsKey(a.slots) === slotsKey(b.slots);
 
 export function fakeVoicePhrasesServer(options: FakeVoicePhrasesOptions = {}) {
   const access = options.access ?? 'admin';
@@ -183,6 +187,10 @@ export function fakeVoicePhrasesServer(options: FakeVoicePhrasesOptions = {}) {
       conflictsWith: problem.conflictsWith,
     });
 
+  /**
+   * As the API (VoicePhraseEntry.Create / Change): `trusted: true` is accepted only when the current version holds this
+   * entry saying the same (phrase, command, values), else 422 `not_published`; a new entry is never trusted.
+   */
   function checkTrust(id: string | null, content: Content) {
     if (!content.trusted) return;
     const live = id ? versions.get(current())?.get(id) : undefined;

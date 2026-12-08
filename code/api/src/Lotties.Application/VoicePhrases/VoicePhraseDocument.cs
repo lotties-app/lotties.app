@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Unicode;
 using Lotties.Domain.VoicePhrases;
 
 namespace Lotties.Application.VoicePhrases;
@@ -10,11 +12,17 @@ namespace Lotties.Application.VoicePhrases;
 /// phone by <c>voice/phrases/phraseFormat.ts</c>): <c>format</c>, <c>schema</c>, <c>version</c>, <c>publishedAt</c> (UTC, whole
 /// seconds; <c>null</c> for version 0) and per language the entries <c>{ id, phrase, intent, slots, trusted }</c>. The bytes
 /// written are the bytes served and hashed, so the output is deterministic: languages in the rules' order (any other after
-/// them, ordinal), entries in the given order, slot names ordinal.
+/// them, ordinal), entries in the given order, slot names ordinal. Latin letters (the pt-BR accents included) are written as
+/// themselves, not as <c>\uXXXX</c> escapes, so an accented phrase costs its UTF-8 bytes against the document size limit; the
+/// encoder still escapes the HTML-sensitive characters (phrases are letters only, so none ever appears in one).
 /// </summary>
 internal static class VoicePhraseDocument
 {
-    private static readonly JsonWriterOptions WriterOptions = new() { Indented = false };
+    private static readonly JsonWriterOptions WriterOptions = new()
+    {
+        Indented = false,
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.BasicLatin, UnicodeRanges.Latin1Supplement),
+    };
 
     /// <summary>The document of <paramref name="version"/> holding <paramref name="entries"/> (each under its language).</summary>
     public static byte[] Write(int version, DateTimeOffset? publishedAt, IReadOnlyList<VoicePhraseItem> entries, VoicePhraseRules rules)

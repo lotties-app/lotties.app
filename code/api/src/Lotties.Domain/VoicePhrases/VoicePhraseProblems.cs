@@ -17,6 +17,9 @@ public static class VoicePhraseProblems
     public const string LockedNumber = "locked_number";
     public const string LockedUnit = "locked_unit";
     public const string LockedQuestion = "locked_question";
+
+    /// <summary>A measure the bottle does not read (a scoop, a cup), or a word right after the slot that is not a unit or an allowed follower.</summary>
+    public const string LockedMeasure = "locked_measure";
     public const string Corpus = "corpus";
     public const string Duplicate = "duplicate";
     public const string LimitEntries = "limit_entries";

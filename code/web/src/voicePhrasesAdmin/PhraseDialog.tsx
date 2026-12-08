@@ -39,6 +39,17 @@ function defaultSlots(intent: PhraseIntent): Slots {
 /** Spaces as the phrase rule wants them: single, none at the ends (the checks refuse everything else). */
 const tidy = (text: string) => text.normalize('NFC').trim().replace(/\s+/g, ' ');
 
+/** Whether the edit changes what the entry says (its phrase, command or fixed values), trust aside. */
+function saysSomethingElse(entry: DraftEntry, phrase: string, intent: string, slots: Slots) {
+  const names = new Set([...Object.keys(entry.slots), ...Object.keys(slots)]);
+  return (
+    entry.phrase !== phrase ||
+    entry.intent !== intent ||
+    [...names].some((name) => (entry.slots[name] ?? null) !== (slots[name] ?? null)) ||
+    Object.keys(entry.slots).length !== Object.keys(slots).length
+  );
+}
+
 /** The slot's choices travel as text in the select: `''` is null. */
 const choiceValue = (value: string | null) => value ?? '';
 
@@ -112,13 +123,19 @@ export function PhraseDialog({ language, entry, onClose, onSaved, onStale }: Pro
     setErrors([]);
     try {
       if (entry) {
-        await changeEntry(api, entry, {
-          phrase: main,
-          intent,
-          slots,
-          trusted: canTrust && trusted,
-        });
-        onSaved(t('voicePhrasesAdmin.form.saved', { phrase: main }));
+        // Trust belongs to the words as published: a new phrase, command or value is not trusted until it is
+        // published again (the server refuses `trusted` with `not_published` otherwise).
+        const reworded = saysSomethingElse(entry, main, intent, slots);
+        const keepsTrust = canTrust && trusted && !reworded;
+        await changeEntry(api, entry, { phrase: main, intent, slots, trusted: keepsTrust });
+        onSaved(
+          t(
+            canTrust && trusted && reworded
+              ? 'voicePhrasesAdmin.form.savedUntrusted'
+              : 'voicePhrasesAdmin.form.saved',
+            { phrase: main },
+          ),
+        );
         return;
       }
       const extra = variants.split('\n').map(tidy).filter(Boolean);

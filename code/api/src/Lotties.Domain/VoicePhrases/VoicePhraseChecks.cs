@@ -8,8 +8,9 @@ namespace Lotties.Domain.VoicePhrases;
 /// <item>S1: the language and the intent are the rules', the slots are exactly the intent's with one of their choices;</item>
 /// <item>S2: lower-case letters of the language in NFC, single spaces, at most 8 words and 60 characters, one <c>{amount}</c>
 /// exactly when the intent takes it and another word with it, no English contraction part;</item>
-/// <item>S3: no word or word sequence of a locked class (question words only for an intent that writes), no number word, a
-/// unit word only right after the slot, and (writes only) no question opener first;</item>
+/// <item>S3: no word (outside the class's <c>except</c> sequences) or word sequence of a locked class (question words only for
+/// an intent that writes), no number word, a unit word only right after the slot, right after the slot only a unit word or
+/// an allowed follower (<c>locked_measure</c>), and (writes only) no question opener first;</item>
 /// <item>S4 (<see cref="IsDuplicate"/>): no two entries of a language with the same key, or two <c>{amount}</c> phrases that
 /// read the same amount unless both fix different units;</item>
 /// <item>S5: the phrase's <see cref="ServerKey"/> is not the key of a sentence of the adversarial corpus;</item>
@@ -145,6 +146,11 @@ public static class VoicePhraseChecks
             return VoicePhraseProblems.LockedUnit;
         }
 
+        if (keys.Where((key, index) => key == VoicePhraseText.AmountKey && index + 1 < keys.Count && !IsAllowedAfterSlot(keys[index + 1], language)).Any())
+        {
+            return VoicePhraseProblems.LockedMeasure;
+        }
+
         return intent.Writes && keys.FirstOrDefault(key => !language.Openers.Contains(key)) is { } first && language.QuestionOpeners.Contains(first)
             ? VoicePhraseProblems.LockedQuestion
             : null;
@@ -153,11 +159,26 @@ public static class VoicePhraseChecks
     private static string? CorpusProblem(string phrase, VoicePhraseLanguageRules language) =>
         language.CorpusKeys.Contains(ServerKey(phrase, language)) ? VoicePhraseProblems.Corpus : null;
 
-    private static bool Holds(IReadOnlyList<string> keys, VoicePhraseLockedClass locked) =>
-        keys.Any(locked.Words.Contains) || locked.Sequences.Any(sequence => HoldsSequence(keys, sequence));
+    private static bool Holds(IReadOnlyList<string> keys, VoicePhraseLockedClass locked)
+    {
+        var excepted = ExceptedPositions(keys, locked.Except);
+        return keys.Where((key, index) => !excepted.Contains(index) && locked.Words.Contains(key)).Any()
+            || locked.Sequences.Any(sequence => HoldsSequence(keys, sequence));
+    }
 
-    private static bool HoldsSequence(IReadOnlyList<string> keys, IReadOnlyList<string> sequence) =>
-        sequence.Count > 0 && Enumerable.Range(0, Math.Max(0, keys.Count - sequence.Count + 1)).Any(start => sequence.Select((word, offset) => keys[start + offset] == word).All(same => same));
+    /// <summary>The positions of <paramref name="keys"/> inside an occurrence of one of <paramref name="sequences"/>.</summary>
+    private static HashSet<int> ExceptedPositions(IReadOnlyList<string> keys, IReadOnlyList<IReadOnlyList<string>> sequences) =>
+        [.. sequences.SelectMany(sequence => StartsOf(keys, sequence).SelectMany(start => Enumerable.Range(start, sequence.Count)))];
+
+    private static bool HoldsSequence(IReadOnlyList<string> keys, IReadOnlyList<string> sequence) => StartsOf(keys, sequence).Any();
+
+    private static IEnumerable<int> StartsOf(IReadOnlyList<string> keys, IReadOnlyList<string> sequence) =>
+        sequence.Count == 0
+            ? []
+            : Enumerable.Range(0, Math.Max(0, keys.Count - sequence.Count + 1)).Where(start => sequence.Select((word, offset) => keys[start + offset] == word).All(same => same));
+
+    private static bool IsAllowedAfterSlot(string key, VoicePhraseLanguageRules language) =>
+        language.UnitWords.Contains(key) || language.AmountFollowers.Contains(key);
 
     private static bool IsWord(string word, VoicePhraseLanguageRules language) => word.Length > 0 && word.All(language.IsLetter);
 
