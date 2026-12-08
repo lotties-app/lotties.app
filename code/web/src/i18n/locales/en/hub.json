@@ -105,6 +105,11 @@
         "hint": "Tasks, gaps and decisions of the project",
         "keywords": "board project tasks gaps decisions notes memories assistant claude api keys"
       },
+      "voicePhrases": {
+        "title": "Voice phrases",
+        "hint": "Extra sentences the voice modes understand, for every family",
+        "keywords": "voice phrases synonyms wake word hands-free tap speak admin publish"
+      },
       "import": {
         "title": "Import",
         "hint": "Bring history from another app",
