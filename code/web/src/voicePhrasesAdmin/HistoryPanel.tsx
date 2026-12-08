@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Box, Button, Chip, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useApiClient } from '../api/ApiClientContext';
-import { catalogText } from '../i18n/catalog';
+import { catalogTextIn } from '../i18n/catalog';
 import { formatDateTime } from '../i18n/format';
 import { ConfirmDialog } from '../settings/ConfirmDialog';
 import { adminErrorText } from './phraseTexts';
+import { useScreenLanguage } from './screenLanguageContext';
 import { changesKey, useVoicePhrasesRefresh, versionsKey } from './voicePhrasesQueries';
 import {
   fetchChanges,
@@ -28,6 +29,7 @@ function VersionRow({
   onRepublish: () => void;
 }) {
   const { t } = useTranslation();
+  const { language } = useScreenLanguage();
   return (
     <Paper
       variant="outlined"
@@ -55,7 +57,7 @@ function VersionRow({
           {t('voicePhrasesAdmin.history.entries', { count: version.entryCount })}
           {' · '}
           {t('voicePhrasesAdmin.history.publishedBy', {
-            when: formatDateTime(version.publishedAt),
+            when: formatDateTime(version.publishedAt, language),
             who: version.publishedBy ?? t('voicePhrasesAdmin.history.deletedAccount'),
           })}
           {version.republishedFrom !== null &&
@@ -77,8 +79,9 @@ function VersionRow({
 
 function ChangeRow({ change }: { change: Change }) {
   const { t } = useTranslation();
+  const { language } = useScreenLanguage();
   const action =
-    catalogText('voicePhrasesAdmin', 'history', 'actions', change.action) !== undefined
+    catalogTextIn(language, 'voicePhrasesAdmin', 'history', 'actions', change.action) !== undefined
       ? t(`voicePhrasesAdmin.history.actions.${change.action as 'add'}`, {
           version: change.version ?? '',
         })
@@ -86,7 +89,7 @@ function ChangeRow({ change }: { change: Change }) {
   return (
     <Typography component="li" variant="body2" sx={{ listStyle: 'none' }}>
       <Box component="span" sx={{ color: 'text.secondary' }}>
-        {formatDateTime(change.at)} ·{' '}
+        {formatDateTime(change.at, language)} ·{' '}
         {change.actor ?? t('voicePhrasesAdmin.history.deletedAccount')}:
       </Box>{' '}
       {action}
@@ -102,6 +105,7 @@ interface Props {
 /** Versions with republish and "turn all phrases off" (republish version 0), and the audit list. */
 export function HistoryPanel({ currentVersion, announce }: Props) {
   const { t } = useTranslation();
+  const { language } = useScreenLanguage();
   const api = useApiClient();
   const refresh = useVoicePhrasesRefresh();
   const [confirm, setConfirm] = useState<number | null>(null);
@@ -129,7 +133,7 @@ export function HistoryPanel({ currentVersion, announce }: Props) {
       const next = await republishVersion(api, version);
       announce(t('voicePhrasesAdmin.history.done', { version: next.version }));
     } catch (error) {
-      setFailure(adminErrorText(error));
+      setFailure(adminErrorText(error, language));
     } finally {
       setConfirm(null);
       setPending(false);

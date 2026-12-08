@@ -14,16 +14,15 @@ import {
 } from '@mui/material';
 import { useApiClient } from '../api/ApiClientContext';
 import { Icon } from '../ui/Icon';
-import { SegmentedControl } from '../ui/form';
 import { PHRASE_INTENTS, type PhraseIntent } from '../voice/phrases/phraseIntents';
 import { BuiltInPhraseList } from './BuiltInPhraseList';
 import { matchesSearch } from './builtInPhrases';
 import type { BrowserCheck } from './browserCheck';
 import { PhraseDialog } from './PhraseDialog';
+import { useScreenLanguage } from './screenLanguageContext';
 import { adminErrorText, commandSummary, intentText, problemText } from './phraseTexts';
 import { useVoicePhrasesRefresh } from './voicePhrasesQueries';
 import {
-  PHRASE_LANGUAGES,
   removeEntry,
   type Draft,
   type DraftEntry,
@@ -55,6 +54,7 @@ interface RowProps {
 
 function PhraseRow({ entry, check, onEdit, onRemove, busy }: RowProps) {
   const { t } = useTranslation();
+  const { language } = useScreenLanguage();
   const dropped = check?.dropped.find((d) => d.id === entry.id && d.language === entry.language);
   const unknown = check?.unknown.find((u) => u.entryId === entry.id);
   const writes = PHRASE_INTENTS[entry.intent as keyof typeof PHRASE_INTENTS]?.writes ?? false;
@@ -68,7 +68,7 @@ function PhraseRow({ entry, check, onEdit, onRemove, busy }: RowProps) {
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{entry.phrase}</Typography>
         <Typography variant="body2" color="text.secondary">
-          {commandSummary(entry.intent, entry.slots)}
+          {commandSummary(entry.intent, entry.slots, language)}
         </Typography>
         <Stack direction="row" spacing={0.5} sx={{ mt: 0.5, flexWrap: 'wrap', rowGap: 0.5 }}>
           <Chip size="small" label={t(`voicePhrasesAdmin.states.${entry.state}`)} />
@@ -81,7 +81,7 @@ function PhraseRow({ entry, check, onEdit, onRemove, busy }: RowProps) {
         </Stack>
         {dropped && (
           <Typography variant="body2" color="error" sx={{ mt: 0.5 }}>
-            {t('voicePhrasesAdmin.list.dropped', { problem: problemText(dropped.code) })}
+            {t('voicePhrasesAdmin.list.dropped', { problem: problemText(dropped.code, language) })}
             {dropped.detail && (
               <Box
                 component="span"
@@ -129,14 +129,14 @@ interface Props {
 }
 
 /**
- * The draft of one language at a time, grouped by command, with add, edit and remove, then the built-in phrases of
- * that language (read only), both filtered by one search.
+ * The draft of the screen's language (screenLanguage.tsx), grouped by command, with add, edit and remove, then the
+ * built-in phrases of that language (read only), both filtered by one search.
  */
 export function PhraseList({ draft, check, announce }: Props) {
   const { t } = useTranslation();
   const api = useApiClient();
   const refresh = useVoicePhrasesRefresh();
-  const [language, setLanguage] = useState<PhraseLanguage>('pt-BR');
+  const { language } = useScreenLanguage();
   const [editing, setEditing] = useState<Editing>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -155,7 +155,7 @@ export function PhraseList({ draft, check, announce }: Props) {
       await removeEntry(api, entry);
       announce(t('voicePhrasesAdmin.list.removed', { phrase: entry.phrase }));
     } catch (error) {
-      setFailure(adminErrorText(error));
+      setFailure(adminErrorText(error, language));
     } finally {
       setBusy(null);
       refresh();
@@ -164,15 +164,6 @@ export function PhraseList({ draft, check, announce }: Props) {
 
   return (
     <Stack spacing={2}>
-      <SegmentedControl<PhraseLanguage>
-        value={language}
-        onChange={(next) => next && setLanguage(next)}
-        aria-label={t('voicePhrasesAdmin.languages.label')}
-        options={PHRASE_LANGUAGES.map((value) => ({
-          value,
-          label: t(`voicePhrasesAdmin.languages.${value}`),
-        }))}
-      />
       <Typography variant="body2" color="text.secondary">
         {t('voicePhrasesAdmin.builtIn.explain')}
       </Typography>
@@ -242,7 +233,7 @@ export function PhraseList({ draft, check, announce }: Props) {
       {groupByIntent(entries).map(([intent, group]) => (
         <Box component="section" key={intent} aria-labelledby={`intent-${intent}`}>
           <Typography component="h3" variant="subtitle2" id={`intent-${intent}`} sx={{ mb: 1 }}>
-            {intentText(intent)}
+            {intentText(intent, language)}
           </Typography>
           <Stack component="ul" spacing={1} sx={{ p: 0, m: 0 }}>
             {group.map((entry) => (
@@ -272,7 +263,7 @@ export function PhraseList({ draft, check, announce }: Props) {
               >
                 {entry.phrase}{' '}
                 <Typography component="span" variant="body2" color="text.secondary">
-                  {commandSummary(entry.intent, entry.slots)}
+                  {commandSummary(entry.intent, entry.slots, language)}
                 </Typography>
               </Typography>
             ))}

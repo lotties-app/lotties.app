@@ -7,6 +7,7 @@ import { formatList } from '../i18n/format';
 import { ConfirmDialog } from '../settings/ConfirmDialog';
 import { browserReport, type BrowserCheck } from './browserCheck';
 import { adminErrorText, checkFailedProblems, problemText } from './phraseTexts';
+import { useScreenLanguage } from './screenLanguageContext';
 import { useVoicePhrasesRefresh } from './voicePhrasesQueries';
 import {
   checkDraft,
@@ -25,13 +26,14 @@ interface ProblemListProps {
 /** Server problems with the phrase each one is about. */
 function ProblemList({ draft, problems }: ProblemListProps) {
   const { t } = useTranslation();
+  const { language } = useScreenLanguage();
   const phraseOf = (id: string | null) => draft.entries.find((e) => e.id === id)?.phrase;
   return (
     <Box component="ul" sx={{ m: 0, pl: 3 }} data-testid="server-problems">
       {problems.map((p, index) => (
         <li key={`${p.entryId ?? 'list'}-${p.problem}-${index}`}>
           {phraseOf(p.entryId) ? `“${phraseOf(p.entryId)}”: ` : ''}
-          {problemText(p.problem)}
+          {problemText(p.problem, language)}
           {phraseOf(p.conflictsWith) && (
             <>
               {' '}
@@ -48,6 +50,7 @@ function ProblemList({ draft, problems }: ProblemListProps) {
 
 function BrowserCheckSummary({ check }: { check: BrowserCheck | null }) {
   const { t } = useTranslation();
+  const { language } = useScreenLanguage();
   if (check === null) {
     return (
       <Typography color="text.secondary">
@@ -76,6 +79,8 @@ function BrowserCheckSummary({ check }: { check: BrowserCheck | null }) {
           {t('voicePhrasesAdmin.check.vocabularyUnchecked', {
             languages: formatList(
               check.vocabularyUnchecked.map((l) => t(`voicePhrasesAdmin.languages.${l}`)),
+              'conjunction',
+              language,
             ),
           })}
         </Alert>
@@ -99,6 +104,7 @@ interface Props {
  */
 export function PublishPanel({ draft, check, announce }: Props) {
   const { t } = useTranslation();
+  const { language } = useScreenLanguage();
   const api = useApiClient();
   const refresh = useVoicePhrasesRefresh();
   const [server, setServer] = useState<ServerCheck | null>(null);
@@ -125,7 +131,7 @@ export function PublishPanel({ draft, check, announce }: Props) {
     try {
       setServer(await checkDraft(api));
     } catch (error) {
-      setFailure({ text: adminErrorText(error), problems: [] });
+      setFailure({ text: adminErrorText(error, language), problems: [] });
     } finally {
       setChecking(false);
     }
@@ -140,7 +146,7 @@ export function PublishPanel({ draft, check, announce }: Props) {
       setServer(null);
       announce(t('voicePhrasesAdmin.publish.published', { version: version.version }));
     } catch (error) {
-      setFailure({ text: adminErrorText(error), problems: checkFailedProblems(error) });
+      setFailure({ text: adminErrorText(error, language), problems: checkFailedProblems(error) });
       if (error instanceof ApiError && error.status === 409) setServer(null);
     } finally {
       setPublishing(false);
@@ -157,7 +163,7 @@ export function PublishPanel({ draft, check, announce }: Props) {
       announce(t('voicePhrasesAdmin.publish.resetDone', { version: next.currentVersion }));
     } catch (error) {
       setConfirmReset(false);
-      setFailure({ text: adminErrorText(error), problems: [] });
+      setFailure({ text: adminErrorText(error, language), problems: [] });
     } finally {
       setResetting(false);
       refresh();

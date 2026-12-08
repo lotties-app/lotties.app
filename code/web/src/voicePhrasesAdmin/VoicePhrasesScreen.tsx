@@ -3,14 +3,22 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Box, Button, Skeleton, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useApiClient } from '../api/ApiClientContext';
+import { SegmentedControl } from '../ui/form';
 import { checkDraftInBrowser, type BrowserCheck } from './browserCheck';
 import { HistoryPanel } from './HistoryPanel';
 import { useModelWords } from './modelWords';
 import { PhraseList } from './PhraseList';
 import { PublishPanel } from './PublishPanel';
+import { useScreenLanguage } from './screenLanguageContext';
 import { TryPanel } from './TryPanel';
 import { draftKey } from './voicePhrasesQueries';
-import { fetchDraft, type Draft, type VoicePhrasesMe } from './voicePhrasesApi';
+import {
+  fetchDraft,
+  PHRASE_LANGUAGES,
+  type Draft,
+  type PhraseLanguage,
+  type VoicePhrasesMe,
+} from './voicePhrasesApi';
 
 const TABS = ['phrases', 'try', 'publish', 'history'] as const;
 type TabId = (typeof TABS)[number];
@@ -30,11 +38,13 @@ interface Props {
 
 /**
  * The voice phrases admin screen (docs/design/53-voice-synonym-catalog.md section 6): the draft per language, the try
- * box, publish with the browser and server checks, and the version history with republish and turn-off.
+ * box, publish with the browser and server checks, and the version history with republish and turn-off. One language
+ * switch above the tabs picks the phrases (list, built-in, try) and the language the whole screen is shown in.
  */
 export function VoicePhrasesScreen({ me }: Props) {
   const { t } = useTranslation();
   const api = useApiClient();
+  const { choice, choose } = useScreenLanguage();
   const [tab, setTab] = useState<TabId>('phrases');
   const [status, setStatus] = useState<{ text: string; n: number }>({ text: '', n: 0 });
   const announce = (text: string) => setStatus((s) => ({ text, n: s.n + 1 }));
@@ -85,6 +95,15 @@ export function VoicePhrasesScreen({ me }: Props) {
   return (
     <Stack spacing={2}>
       <Typography color="text.secondary">{t('voicePhrasesAdmin.intro')}</Typography>
+      <SegmentedControl<PhraseLanguage>
+        value={choice}
+        onChange={(next) => next && choose(next)}
+        aria-label={t('voicePhrasesAdmin.languages.label')}
+        options={PHRASE_LANGUAGES.map((value) => ({
+          value,
+          label: t(`voicePhrasesAdmin.languages.${value}`),
+        }))}
+      />
       <Tabs
         value={tab}
         onChange={(_, next: TabId) => setTab(next)}

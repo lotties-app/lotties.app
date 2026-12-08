@@ -1,6 +1,7 @@
 import { EventCommandError } from '../db/errors';
 import { InvalidMedicationError } from '../db/medicationCommands';
 import { renderCatalogText } from '../i18n/catalog';
+import type { Locale } from '../i18n/config';
 import { t } from '../i18n/i18n';
 import { ApiError } from './ApiError';
 import { getOwn } from '../util/ownProperty';
@@ -8,24 +9,25 @@ import { getOwn } from '../util/ownProperty';
 /** Per-screen wording for a problem `code`, evaluated when the message is built. */
 export type ErrorOverrides = Record<string, () => string>;
 
-export const offlineMessage = () => t('errors.offline');
+/** `lng` renders in that (loaded) language instead of the active one; the same for the functions below. */
+export const offlineMessage = (lng?: Locale) => t('errors.offline', { lng });
 
 const LOCAL_ERRORS = {
-  EventNotFoundError: () => t('errors.local.eventNotFound'),
-  EventDeletedError: () => t('errors.local.eventDeleted'),
-  EventAlreadyStoppedError: () => t('errors.local.eventNotRunning'),
-  InvalidEventTimeRangeError: () => t('errors.local.invalidTimeRange'),
-} satisfies Record<string, () => string>;
+  EventNotFoundError: (lng?: Locale) => t('errors.local.eventNotFound', { lng }),
+  EventDeletedError: (lng?: Locale) => t('errors.local.eventDeleted', { lng }),
+  EventAlreadyStoppedError: (lng?: Locale) => t('errors.local.eventNotRunning', { lng }),
+  InvalidEventTimeRangeError: (lng?: Locale) => t('errors.local.invalidTimeRange', { lng }),
+} satisfies Record<string, (lng?: Locale) => string>;
 
 /** Wording for failures raised by local (Dexie) commands; `null` when the error is not one. */
-function describeLocalError(error: unknown): string | null {
+function describeLocalError(error: unknown, lng?: Locale): string | null {
   if (error instanceof EventCommandError) {
-    return getOwn(LOCAL_ERRORS, error.name)?.() ?? t('errors.generic');
+    return getOwn(LOCAL_ERRORS, error.name)?.(lng) ?? t('errors.generic', { lng });
   }
   if (error instanceof InvalidMedicationError) {
     return error.code === 'gone'
-      ? t('errors.local.medicationGone')
-      : t('errors.local.medicationNameRequired');
+      ? t('errors.local.medicationGone', { lng })
+      : t('errors.local.medicationNameRequired', { lng });
   }
   return null;
 }
@@ -34,19 +36,23 @@ function describeLocalError(error: unknown): string | null {
  * A user-facing sentence for a failed operation: the API problem `code` (catalog `errors.<code>`),
  * then the HTTP status, then network and local failures. Server `detail` text is never shown.
  */
-export function describeApiError(error: unknown, overrides: ErrorOverrides = {}): string {
+export function describeApiError(
+  error: unknown,
+  overrides: ErrorOverrides = {},
+  lng?: Locale,
+): string {
   if (error instanceof ApiError) {
     const override = error.code ? getOwn(overrides, error.code) : undefined;
     if (override) return override();
     const known = error.code
-      ? renderCatalogText(['errors', error.code], { ...error.problem })
+      ? renderCatalogText(['errors', error.code], { ...error.problem }, lng)
       : undefined;
     if (known) return known;
-    if (error.status === 429) return t('errors.tooManyRequests');
-    if (error.status === 413) return t('errors.tooLarge');
-    if (error.status === 403) return t('errors.forbidden');
-    return t('errors.serverUnavailable');
+    if (error.status === 429) return t('errors.tooManyRequests', { lng });
+    if (error.status === 413) return t('errors.tooLarge', { lng });
+    if (error.status === 403) return t('errors.forbidden', { lng });
+    return t('errors.serverUnavailable', { lng });
   }
-  if (error instanceof TypeError) return offlineMessage();
-  return describeLocalError(error) ?? t('errors.generic');
+  if (error instanceof TypeError) return offlineMessage(lng);
+  return describeLocalError(error, lng) ?? t('errors.generic', { lng });
 }
