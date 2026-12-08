@@ -45,6 +45,7 @@ import type {
 } from '../voice/commandParser';
 import type { SpeechLocale } from '../voice/numberWords';
 import { parseTapAlternatives, type TapReason } from '../voice/tapParser';
+import { phrasesForTap, type AppliedPhrases } from '../voice/phrases/phraseReading';
 import type { MedicationFacts } from './medicationFacts';
 
 /*
@@ -276,6 +277,11 @@ export interface UnderstandContext {
   units: UnitSystem;
   events: readonly BabyEvent[];
   types: readonly EventType[];
+  /**
+   * The voice phrases this phone kept for `locale` (voice/phrases/phraseGate.ts `applyPhrases`, design 53); none
+   * (the default): the built-in parser only. Tap and speak reads only questions and trusted phrases.
+   */
+  phrases?: AppliedPhrases | null;
 }
 
 export type Understood =
@@ -290,6 +296,8 @@ export type Understood =
        * already refused a command that writes; the tier check of tapRules.ts reads it again.
        */
       statement: boolean;
+      /** Read through an untrusted voice phrase that writes (never in tap and speak: `phrasesForTap`). */
+      addedPhrase?: true;
     }
   | { ok: false; outcome: HandsFreeOutcome; index: number | null };
 
@@ -303,18 +311,25 @@ export function understand(heard: Heard, context: UnderstandContext): Understood
     nursing: runningNursing(context.events, context.types).length > 0,
     sleep: runningSleeps(context.events, context.types).length > 0,
   };
-  const { result, index, amountsAgree, statement } = parseTapAlternatives(heard.alternatives, {
-    locale: context.locale,
-    units: context.units,
-    running,
-  });
+  const { result, index, amountsAgree, statement, addedPhrase } = parseTapAlternatives(
+    heard.alternatives,
+    { locale: context.locale, units: context.units, running },
+    phrasesForTap(context.phrases ?? null),
+  );
   switch (result.outcome) {
     case 'command': {
       const confidence = index === null ? null : (heard.confidences[index] ?? null);
       if (confidence !== null && confidence > 0 && confidence < LOW_CONFIDENCE) {
         return { ok: false, outcome: { code: 'low_confidence' }, index };
       }
-      return { ok: true, command: result.command, index, amountsAgree, statement };
+      return {
+        ok: true,
+        command: result.command,
+        index,
+        amountsAgree,
+        statement,
+        ...(addedPhrase ? { addedPhrase } : {}),
+      };
     }
     case 'needs_amount':
       return { ok: false, outcome: { code: 'needs_amount' }, index };

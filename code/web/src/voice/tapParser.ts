@@ -24,6 +24,7 @@ import {
 import { statementShaped } from './statementShape';
 import { strictWords } from './strictLexicon';
 import { FORMULA } from './tokens';
+import { phraseReading, type AppliedPhrases, type PhraseReading } from './phrases/phraseReading';
 import { mlToFlOz } from '../units/convert';
 import type { UnitSystem } from '../units/system';
 
@@ -86,6 +87,11 @@ export interface TapReading {
    * (handsFree/tapRules.ts `tapGate`) reads it again.
    */
   statement: boolean;
+  /**
+   * Some alternative was read through a voice phrase that writes and is not trusted yet (design 53 section 2.5): the
+   * plan check reads it (tier B `added_phrase`, refused by tap and speak). Present only when true.
+   */
+  addedPhrase?: true;
 }
 
 /** An alternative without command words is noise with at most this many words outside the closed vocabulary. */
@@ -344,10 +350,39 @@ export function tapReadingOf(
   text: string,
   strict: StrictParseResult,
   context: ParseContext,
+  phrases: AppliedPhrases | null = null,
 ): TapAlternativeResult {
+  return tapPhrasedReadingOf(text, strict, context, phrases).result;
+}
+
+/** `tapReadingOf` with the phrase that read the words, if any (null without a list: the built-in reading). */
+export interface TapPhrasedReading {
+  result: TapAlternativeResult;
+  phrase: PhraseReading | null;
+}
+
+/**
+ * `tapReadingOf` with the voice phrases a phone kept (docs/design/53-voice-synonym-catalog.md section 2.5): the
+ * built-in reading first; only when it is `not_understood` with a reason the matched entry may teach does the phrase
+ * read the words (voice/phrases/phraseReading.ts), and tap and speak's word rules (`tapRefusal`) then read the phrase's
+ * result as they read a built-in one. Without a list (the default) this is the built-in reading.
+ */
+export function tapPhrasedReadingOf(
+  text: string,
+  strict: StrictParseResult,
+  context: ParseContext,
+  phrases: AppliedPhrases | null,
+): TapPhrasedReading {
   const read = englishReading(text, strict, context);
   const tapReason = tapRefusal(text, read, context.locale);
-  return tapReason ? { outcome: 'not_understood', reason: tapReason } : read;
+  const builtIn: TapAlternativeResult = tapReason
+    ? { outcome: 'not_understood', reason: tapReason }
+    : read;
+  const phrase = phraseReading(text, builtIn, phrases, context);
+  if (phrase === null) return { result: builtIn, phrase: null };
+  const again = tapRefusal(text, phrase.result, context.locale);
+  if (again) return { result: { outcome: 'not_understood', reason: again }, phrase: null };
+  return { result: phrase.result, phrase };
 }
 
 /** One alternative read by `tapReadingOf`: never a bottle limit (those are decided over the whole list). */
@@ -418,19 +453,35 @@ export function tapHeard(text: string, locale: SpeechLocale): string {
  * forms and imperatives ("fralda de xixi", "fim do sono", "stop nursing", "asleep") still write. Only the two
  * questions, which write nothing, answer.
  */
-export function parseTapAlternatives(heard: readonly string[], context: ParseContext): TapReading {
+export function parseTapAlternatives(
+  heard: readonly string[],
+  context: ParseContext,
+  phrases: AppliedPhrases | null = null,
+): TapReading {
   const alternatives = heard.map((text) => tapHeard(text, context.locale));
-  const read = alternatives.map((text) => ({
-    text,
-    result: tapReadingOf(text, parseCommandStrict(text, context), context),
-    tap: parseCommand(text, context),
-  }));
+  const read = alternatives.map((text) => {
+    const phrased = tapPhrasedReadingOf(text, parseCommandStrict(text, context), context, phrases);
+    // A phrase's bottle amount counts in the n-best amounts as a built-in one does.
+    return {
+      text,
+      result: phrased.result,
+      tap: phrased.phrase?.result ?? parseCommand(text, context),
+      phrase: phrased.phrase,
+    };
+  });
   const decided = decideTapAlternatives(read, context.locale);
   const { index } = decided;
   const result: TapParseResult = decided.result;
   const amountsAgree = decided.amountsMl.length <= 1;
   const statement = alternatives.some((text) => statementShaped(text, context.locale, false));
-  const answer = (r: TapParseResult): TapReading => ({ result: r, index, amountsAgree, statement });
+  const added = read.some((alt) => alt.phrase?.addedPhrase === true);
+  const answer = (r: TapParseResult): TapReading => ({
+    result: r,
+    index,
+    amountsAgree,
+    statement,
+    ...(added ? { addedPhrase: true as const } : {}),
+  });
   if (result.outcome !== 'command') return answer(result);
   if (statement && !READS_ONLY.has(result.command.kind)) return answer(refuse('may_be_question'));
   if (result.command.kind !== 'bottle') return answer(result);

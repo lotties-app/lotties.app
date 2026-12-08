@@ -56,6 +56,8 @@ export type WakeUnderstood =
       statement: boolean;
       /** Read by pooling the whole n-best list (wakeIntent.ts), not by the strict rule: a write is tier B. */
       loose: boolean;
+      /** Read through a voice phrase that writes and is not trusted yet (design 53): a write is tier B. */
+      addedPhrase?: true;
     }
   | { ok: true; session: SessionControl; index: number | null }
   | { ok: false; outcome: WakeRefusal; index: number | null };
@@ -66,11 +68,16 @@ export type WakeUnderstood =
  */
 export function understandWake(heard: Heard, context: UnderstandContext): WakeUnderstood {
   const timers = runningTimersOf(context.events, context.types);
-  const { result, index, amountsMl, statement, loose } = parseWakeAlternatives(heard.alternatives, {
-    locale: context.locale,
-    units: context.units,
-    running: { nursing: timers.nursing.length > 0, sleep: timers.sleep.length > 0 },
-  });
+  const { result, index, amountsMl, statement, loose, addedPhrase } = parseWakeAlternatives(
+    heard.alternatives,
+    {
+      locale: context.locale,
+      units: context.units,
+      running: { nursing: timers.nursing.length > 0, sleep: timers.sleep.length > 0 },
+    },
+    undefined,
+    context.phrases ?? null,
+  );
   switch (result.outcome) {
     case 'session':
       return { ok: true, session: result.control, index };
@@ -86,6 +93,7 @@ export function understandWake(heard: Heard, context: UnderstandContext): WakeUn
         amountsAgree: amountsMl.length <= 1,
         statement,
         loose,
+        ...(addedPhrase ? { addedPhrase } : {}),
       };
     }
     case 'needs_amount':
@@ -131,7 +139,12 @@ export type TierReason =
    * A medicine dose (design 51 section 18.7): always asked, even on an exact match and whatever the policy says, so a
    * dose is never written without a spoken "sim"; at night (no question can be asked) it is never written.
    */
-  | 'medication';
+  | 'medication'
+  /**
+   * Read through a voice phrase an admin added that writes and is not trusted yet (docs/design/53-voice-synonym-catalog.md
+   * section 2.5): asked whatever the policy; tap and speak refuses it (tapRules.ts).
+   */
+  | 'added_phrase';
 
 /** Every tier reason, in the order `wakeTier` lists them (readers of stored reasons check against it). */
 export const TIER_REASONS: readonly TierReason[] = [
@@ -146,6 +159,7 @@ export const TIER_REASONS: readonly TierReason[] = [
   'always_ask',
   'heard_loosely',
   'medication',
+  'added_phrase',
 ];
 
 /**
@@ -167,6 +181,8 @@ export interface TierSignals {
   confirmEveryWrite?: boolean;
   /** From `understandWake`: read by pooling the n-best list (the wake mode only): every write is tier B. */
   loose?: boolean;
+  /** From `understandWake` / `understand`: read through an untrusted voice phrase that writes: tier B. */
+  addedPhrase?: boolean;
 }
 
 const isOthers = (context: Pick<HandsFreeContext, 'baby'>, stored: BabyEvent | undefined) =>
@@ -211,6 +227,7 @@ export function wakeTier(
   if (signals.checkTwins && recentTwin(plan, context)) reasons.add('duplicate');
   if (signals.confirmEveryWrite) reasons.add('always_ask');
   if (signals.loose) reasons.add('heard_loosely');
+  if (signals.addedPhrase) reasons.add('added_phrase');
   return reasons.size === 0 ? { tier: 'A' } : { tier: 'B', reasons: [...reasons] };
 }
 

@@ -456,23 +456,36 @@ describe('phraseReading', () => {
 });
 
 /*
- * Design gaps found while pinning the teachable reasons (reported to the orchestrator, not changed here). Tap and
- * speak's word rules (voice/tapParser.ts `tapRefusal`: an order to someone else, a comment on how much, "hoje" /
- * "today", a sentence cut short, a question tag) only run when the strict parser read a command. A phrase that is a
- * teachable refusal skips them, so rule T as designed keeps these. If the design adds a check, these flip.
+ * A phrase never lifts a deliberate refusal (orchestrator decision during V2, recorded in design 53 section 2.5 point
+ * 3). Tap and speak's word rules (voice/tapParser.ts `tapRefusal`: an order to someone else, a comment on how much,
+ * "hoje" / "today", a sentence cut short, a question tag) only run when the strict parser read a command, so rule T
+ * runs them with the entry's own command; and a `diaper_kind` refusal needs a word outside the closed vocabulary.
  */
-describe('reported gaps: rule T keeps phrases the tap rules would refuse', () => {
+describe('rule T keeps the refusals tap and speak makes on purpose', () => {
   it.each([
-    ['pt-BR', 'troca a fralda', 'diaper', { diaper: 'wet' }],
-    ['pt-BR', 'fralda', 'diaper', { diaper: 'wet' }],
-    ['pt-BR', 'fez muito caca', 'diaper', { diaper: 'dirty' }],
-    ['pt-BR', 'fez caca hoje', 'diaper', { diaper: 'dirty' }],
-    ['pt-BR', 'fralda de caca de', 'diaper', { diaper: 'dirty' }],
-    ['en', 'change the diaper', 'diaper', { diaper: 'wet' }],
-    ['en', 'she pooped a ton', 'diaper', { diaper: 'dirty' }],
-    ['en', 'stinky diaper today', 'diaper', { diaper: 'dirty' }],
-    ['en', 'conked out right', 'sleep_start', {}],
-  ] as const)('%s "%s" -> %s is kept today', (locale, phrase, intent, slots) => {
-    expect(ruleT(phrase, intent, slots, locale)).toBeNull();
+    ['pt-BR', 'troca a fralda', 'diaper', { diaper: 'wet' }, 'diaper_kind (troca a fralda)'],
+    ['pt-BR', 'troca a fralda de caca', 'diaper', { diaper: 'dirty' }, 'instruction'],
+    ['pt-BR', 'fralda', 'diaper', { diaper: 'wet' }, 'diaper_kind (fralda)'],
+    ['pt-BR', 'fralda', 'diaper', { diaper: 'both' }, 'diaper_kind (fralda)'],
+    ['pt-BR', 'fez muito caca', 'diaper', { diaper: 'dirty' }, 'report'],
+    ['pt-BR', 'fez caca hoje', 'diaper', { diaper: 'dirty' }, 'report'],
+    ['pt-BR', 'fralda de caca de', 'diaper', { diaper: 'dirty' }, 'cut_short'],
+    ['en', 'change the diaper', 'diaper', { diaper: 'wet' }, 'diaper_kind (change the diaper)'],
+    ['en', 'change the stinky diaper', 'diaper', { diaper: 'dirty' }, 'instruction'],
+    ['en', 'stinky diaper today', 'diaper', { diaper: 'dirty' }, 'report'],
+    ['en', 'conked out right', 'sleep_start', {}, 'question'],
+  ] as const)('%s "%s" -> %s is refused (%s)', (locale, phrase, intent, slots, said) => {
+    const problem = ruleT(phrase, intent, slots, locale);
+    expect(problem?.code).toBe('not_teachable');
+    expect(problem?.detail).toContain(said);
+  });
+
+  it('still keeps a diaper_kind phrase with a word the parser lacks', () => {
+    expect(ruleT('fralda de caca', 'diaper', { diaper: 'dirty' })).toBeNull();
+    expect(ruleT('stinky diaper', 'diaper', { diaper: 'dirty' }, 'en')).toBeNull();
+  });
+
+  it('keeps "she pooped a ton": "ton" is no quality word of the lexicon (a lexicon gap, reported, not changed)', () => {
+    expect(ruleT('she pooped a ton', 'diaper', { diaper: 'dirty' }, 'en')).toBeNull();
   });
 });

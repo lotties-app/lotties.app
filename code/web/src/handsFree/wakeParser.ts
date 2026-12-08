@@ -13,7 +13,17 @@ import {
   type StrictParseResult,
   type StrictReason,
 } from '../voice/strictParser';
-import { decideTapAlternatives, tapReadingOf, type TapWordReason } from '../voice/tapParser';
+import {
+  phraseReading,
+  type AppliedPhrases,
+  type PhraseReading,
+} from '../voice/phrases/phraseReading';
+import {
+  decideTapAlternatives,
+  tapPhrasedReadingOf,
+  tapReadingOf,
+  type TapWordReason,
+} from '../voice/tapParser';
 import { tokenize } from '../voice/tokens';
 import { committedWakeWords, wakeKey, type WakeLexicon, type WakeWords } from './wakeLexicon';
 import { statementShaped } from '../voice/statementShape';
@@ -158,6 +168,8 @@ interface Detailed {
   text: string;
   /** Worded as a statement that could be a question without its mark (voice/statementShape.ts). */
   statement: boolean;
+  /** The voice phrase that read the words (design 53 section 2.5), and the built-in reading it replaced. */
+  phrase?: { reading: PhraseReading; builtIn: WakeParseResult };
 }
 
 /** The command reading of what follows the wake form: strict; English also through tap and speak's English rules. */
@@ -168,7 +180,28 @@ function commandReading(rest: string, context: ParseContext, words: WakeWords): 
   return tapReadingOf(rest, strict, context);
 }
 
-function parseDetailed(text: string, context: ParseContext, words: WakeWords): Detailed {
+/**
+ * `commandReading` with the voice phrases a phone kept (docs/design/53-voice-synonym-catalog.md section 2.5): only a
+ * teachable refusal of the built-in reading is read by a phrase; English through tap and speak's reading.
+ */
+function phrasedReading(
+  rest: string,
+  context: ParseContext,
+  words: WakeWords,
+  phrases: AppliedPhrases,
+): { result: WakeParseResult; phrase: PhraseReading | null } {
+  const strict = parseCommandStrict(rest, context, { exclude: words.wake.spellings });
+  if (context.locale === 'en') return tapPhrasedReadingOf(rest, strict, context, phrases);
+  const phrase = phraseReading(rest, strict, phrases, context);
+  return phrase ? { result: phrase.result, phrase } : { result: strict, phrase: null };
+}
+
+function parseDetailed(
+  text: string,
+  context: ParseContext,
+  words: WakeWords,
+  phrases: AppliedPhrases | null = null,
+): Detailed {
   const lexicon = LEXICONS[context.locale];
   const { rest, verb } = stripWakeForm(text, context.locale, words.wake);
   const tap = parseCommand(rest, context);
@@ -180,7 +213,15 @@ function parseDetailed(text: string, context: ParseContext, words: WakeWords): D
   // Recognisers rarely write "?" (Vosk never): the mark refuses when present, `statement` covers its absence.
   const control = tokenized.questionMark ? null : sessionControl(tokenized.words, words.wake);
   if (control) return { result: { outcome: 'session', control }, tap, text: rest, statement };
-  return { result: commandReading(rest, context, words), tap, text: rest, statement };
+  if (phrases === null) {
+    return { result: commandReading(rest, context, words), tap, text: rest, statement };
+  }
+  const read = phrasedReading(rest, context, words, phrases);
+  if (read.phrase === null) return { result: read.result, tap, text: rest, statement };
+  const builtIn = commandReading(rest, context, words);
+  // A phrase's bottle amount counts in the n-best amounts as a built-in one does.
+  const phrase = { reading: read.phrase, builtIn };
+  return { result: read.result, tap: read.phrase.result, text: rest, statement, phrase };
 }
 
 /** One recognised sentence after the wake word to a command, a session control, or why nothing is done. */
@@ -211,6 +252,11 @@ export interface WakeAlternativesResult {
    * write then always needs a spoken "sim" (tier B `heard_loosely`); a question is answered.
    */
   loose: boolean;
+  /**
+   * Some alternative was read through a voice phrase that writes and is not trusted yet (design 53 section 2.5): a
+   * write then needs a spoken "sim" (tier B `added_phrase`). Present only when true.
+   */
+  addedPhrase?: true;
 }
 
 /** Strict refusals of the whole list that the pooled reading may look past (design 51 section 18). */
@@ -252,10 +298,13 @@ export function parseWakeAlternatives(
   alternatives: readonly string[],
   context: ParseContext,
   words: WakeWords = committedWakeWords(context.locale),
+  phrases: AppliedPhrases | null = null,
 ): WakeAlternativesResult {
-  const read = alternatives.map((text) => parseDetailed(text, context, words));
-  const decided =
-    context.locale === 'en' ? decideTapAlternatives(read, 'en') : withoutNumberNoise(read);
+  const read = alternatives.map((text) => parseDetailed(text, context, words, phrases));
+  const decided = {
+    ...(context.locale === 'en' ? decideTapAlternatives(read, 'en') : withoutNumberNoise(read)),
+    ...(read.some((r) => r.phrase?.reading.addedPhrase) ? { addedPhrase: true as const } : {}),
+  };
   const statement = read.some((reading) => reading.statement);
   const strict = decided.result as WakeParseResult;
   if (strict.outcome === 'not_understood' && strict.reason === 'medication') {
@@ -271,7 +320,9 @@ export function parseWakeAlternatives(
   if (strict.outcome !== 'not_understood' || !POOLABLE.has(strict.reason)) {
     return { ...decided, result: strict, statement, loose: false };
   }
-  const pooled = pooledIntent(read, context.locale, words.wake.spellings, (text) =>
+  // The pooled reading never uses phrases (design 53 section 2.5 point 4): it reads the built-in readings.
+  const builtIn = read.map((r) => (r.phrase ? { ...r, result: r.phrase.builtIn } : r));
+  const pooled = pooledIntent(builtIn, context.locale, words.wake.spellings, (text) =>
     commandReading(text, context, words),
   );
   if (!pooled) return { ...decided, result: strict, statement, loose: false };

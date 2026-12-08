@@ -92,6 +92,16 @@ describe('queueEntryOf: native data is read strictly', () => {
     expect(queueEntryOf(stop)?.target).toBe('e-0001');
   });
 
+  it('reads the reason of a voice phrase an admin added (design 53 section 2.5)', () => {
+    const asked = {
+      ...raw,
+      tier: 'B',
+      asked: ['added_phrase'],
+      confirmedAt: valid.spokenAt + 1000,
+    };
+    expect(queueEntryOf(asked)?.asked).toEqual(['added_phrase']);
+  });
+
   it.each([
     ['a member that is not in the contract (a transcript)', { text: 'ela dormiu' }],
     ['an id that is not a UUID', { id: 'abc' }],

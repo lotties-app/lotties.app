@@ -369,6 +369,7 @@ export async function planWakeHeard(
     checkTwins: true,
     confirmEveryWrite: context.confirmEveryWrite === true,
     loose: understood.loose,
+    addedPhrase: understood.addedPhrase === true,
   });
   return { kind: 'plan', command: understood.command, plan, tier };
 }

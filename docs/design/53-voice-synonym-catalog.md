@@ -130,6 +130,16 @@ one optional argument. `voice/commandParser.ts` stays unchanged, as the strict p
    - "lado esquerdo" -> `nursing_start` is refused, because `side_alone` is deliberate.
    - "dormiu no berço" -> `sleep_start` is allowed: the tap parser reads `sleep_start` and only the closed vocabulary
      refuses it.
+
+   A phrase never lifts a deliberate refusal (orchestrator decision, 2026-12-08, during V2). Tap and speak's word rules
+   (`voice/tapParser.ts` `tapRefusal`: an order to someone else, a comment on how much or on the day, a sentence cut
+   short, a question tag, "já"/"yet") only run when the strict parser read a command, so a teachable refusal would skip
+   them. Rule T therefore also runs `tapRefusal` on the phrase with the **entry's own command**, and refuses the entry
+   when it refuses. And a `diaper_kind` refusal is teachable only when the phrase has at least one word outside the
+   closed vocabulary: "fralda de caca" is kept, a bare "fralda" mapped to one kind is not (the parser asks which kind
+   on purpose). Refused by this: "troca a fralda (de caca)", "change the (stinky) diaper", "fralda", "fez muito caca",
+   "fez caca hoje", "fralda de caca de", "stinky diaper today", "conked out right". Still kept, a lexicon gap rather
+   than a rule T one: "she pooped a ton" ("ton" is no quality word).
 4. **n-best.** A match only changes how that one alternative reads. `decideAlternatives` and `decideTapAlternatives`
    then run unchanged: the best alternative decides, and a medicine word, a negation or a different command in any
    alternative refuses. The pooled reading (`handsFree/wakeIntent.ts`) never uses phrases in v1, so a phrase acts only
@@ -137,7 +147,11 @@ one optional argument. `voice/commandParser.ts` stays unchanged, as the strict p
 5. **Tier.** A matched entry that writes and is not trusted adds the tier B reason `added_phrase`. It goes into
    `TIER_REASONS` (`wakeRules.ts`) and passes the queue's `asked` validation (`wakeQueue.ts:333`). `TAP_TIER_B`
    refuses it in tap and speak (`not_understood`, `added_phrase`): the record does not compile without an entry for
-   it, which is the guard. A trusted entry follows the ordinary tiers, `always_ask` included. Other tier B reasons
+   it, which is the guard. As built (V2): tap and speak's `understand` reads only questions and trusted phrases
+   (`phrasesForTap`), so an untrusted phrase that writes gets the built-in refusal it gets today; the
+   `TAP_TIER_B.added_phrase` entry is the guard behind it, `low_confidence` like the other "never reached" entries, so
+   no new answer text was needed. A dedicated answer ("a phrase Lotties added recently: use the wake mode") would need
+   a `TapReason` and strings in `voiceLab.json` and `wakeWord.json`; that copy is open. A trusted entry follows the ordinary tiers, `always_ask` included. Other tier B reasons
    still apply: `may_be_question` is computed on the words heard, and the bottle limits stay. Read-only intents are
    answered at once.
 6. **Locked words.** A phrase may not contain any word from these classes of the live lexicon:

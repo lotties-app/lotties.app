@@ -356,8 +356,8 @@ export function pendingEntries(
 /**
  * Whether `plan` (the entry's command planned again) may be applied only with a "sim": its tier recomputed on the data
  * it touches now (undo, another's entry, a bottle above 300 ml or of 20 ml or less: design 51 section 4.3), or the tier
- * native stored, which can only add strictness. The noisy state and the n-best amounts are known at speak time only:
- * native stores tier B for them.
+ * native stored, which can only add strictness. The noisy state, the n-best amounts and an untrusted voice phrase
+ * (`added_phrase`, design 53) are known at speak time only: native stores tier B for them.
  */
 export function needsConfirmation(
   entry: WakeQueueEntry,
