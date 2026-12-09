@@ -27,8 +27,11 @@ import { wakeAccountKey } from './wakeHost';
 export interface WakeQueueIo {
   /** The queue file of `accountKey`, as JSON text or already parsed; the drain reads it strictly. */
   readQueue(accountKey: string): Promise<unknown>;
-  /** Removes these entry ids from the queue; resolves with the count left. */
-  ackQueue(accountKey: string, ids: string[]): Promise<number>;
+  /**
+   * Removes these entry ids from the queue; resolves with the count left. `written`: those of them that are in the log
+   * (the Live Activity's "logged", design 51 T11).
+   */
+  ackQueue(accountKey: string, ids: string[], written: string[]): Promise<number>;
 }
 
 export type QueueVerdict = DrainVerdict | 'failed' | 'unreadable';
@@ -90,6 +93,8 @@ async function drainOnce(
   const acknowledged: string[] = [];
   const rows: LockedResult[] = [];
   const done: string[] = [];
+  // The same entries as `done`, spelled as the file spells them (what native acknowledges by).
+  const inLog: string[] = [];
   // Each readable entry with the id as the file spells it (native removes by that spelling).
   const readable: { entry: WakeQueueEntry; fileId: string }[] = [];
   for (const raw of file.entries) {
@@ -124,7 +129,10 @@ async function drainOnce(
         verdict = 'failed';
       }
     }
-    if (verdict === 'written' || verdict === 'replayed') done.push(entry.id);
+    if (verdict === 'written' || verdict === 'replayed') {
+      done.push(entry.id);
+      inLog.push(fileId);
+    }
     if (verdict === 'written') {
       written += 1;
       rememberDrained(accountKey, entry.id);
@@ -144,7 +152,8 @@ async function drainOnce(
   forgetLockedResults(accountKey, done);
   addLockedResults(accountKey, rows);
   const left = file.entries.length - acknowledged.length;
-  const remaining = acknowledged.length > 0 ? await io.ackQueue(accountKey, acknowledged) : left;
+  const remaining =
+    acknowledged.length > 0 ? await io.ackQueue(accountKey, acknowledged, inLog) : left;
   return { written, listed: rows.length, remaining };
 }
 

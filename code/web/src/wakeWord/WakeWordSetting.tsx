@@ -4,7 +4,7 @@ import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
 import { WAKE_CONFIGS, WAKE_LANGUAGES, type WakeLanguage } from '../handsFree/wakeConfig';
 import { wakeLanguageFor } from '../handsFree/wakeLanguage';
 import { useLocale } from '../i18n/useLocale';
-import type { WakePermissionState } from '../platform/wakeWordTypes';
+import type { WakePermissionState, WakeVoiceQuality } from '../platform/wakeWordTypes';
 import { SwitchRow } from '../ui/form';
 import { LockedResults } from './LockedResultsList';
 import { useWakeController } from './useWakeController';
@@ -23,9 +23,10 @@ import { limitChoices, type WakeLanguageChoice, type WakeSettings } from './wake
  * iOS wake build, section 17), under the hands-free switch. Off until the explainer's two boxes are ticked; then the
  * session language, the speech model, the permissions, the battery guide, the session limit, "Ask before logging"
  * (D6), night tones, listen-only, Start / Pause / Stop and the state. On iOS: no model download (the models are part
- * of the app), no notifications row, no battery guide, no listen-only, the "Said while the phone was locked" list
- * under the state, and the "Wake report" (design 51 17.11: the wake test build's cycle log, preview, share, copy). A
- * listen-only session (the guided test's) says so while it runs: it logs nothing and says nothing (F3).
+ * of the app), no notifications row, no battery guide, no listen-only, "Beep when listening" (T11), the voice's quality
+ * while listening with a hint when it is the basic voice (D7), the "Said while the phone was locked" list under the
+ * state, and the "Wake report" (design 51 17.11: the wake test build's cycle log, preview, share, copy). A listen-only
+ * session (the guided test's) says so while it runs: it logs nothing and says nothing (F3).
  */
 
 const START_PROBLEMS = new Set([
@@ -66,6 +67,25 @@ function Permission({ label, state }: { label: string; state: WakePermissionStat
   );
 }
 
+/** iOS (design 51 D7): the quality of the session's voice, and where to get a better one when it is the basic voice. */
+function VoiceQualityLine({ quality }: { quality: WakeVoiceQuality }) {
+  const { t } = useTranslation();
+  return (
+    <Stack spacing={0.5} data-testid="wake-voice-quality">
+      <Typography variant="body2">
+        {t('wakeWord.settings.voiceQuality', {
+          quality: t(`wakeWord.settings.voiceQualityNames.${quality}`),
+        })}
+      </Typography>
+      {quality === 'default' && (
+        <Typography variant="body2" color="text.secondary">
+          {t('wakeWord.settings.voiceHint')}
+        </Typography>
+      )}
+    </Stack>
+  );
+}
+
 function Controls({
   controller,
   view,
@@ -89,6 +109,9 @@ function Controls({
         </Alert>
       )}
       {running && <WakeDiagnosticLine controller={controller} status={status} />}
+      {running && controller.ios && status?.voiceQuality && (
+        <VoiceQualityLine quality={status.voiceQuality} />
+      )}
       {controller.ios && <LockedResults accountKey={controller.accountKey} />}
       {view.startProblem && (
         <Alert severity="warning">{t(startProblemKey(view.startProblem, controller.ios))}</Alert>
@@ -157,7 +180,7 @@ function Choices({
   const { locale } = useLocale();
   const appLanguage = wakeLanguageFor(locale);
   const language = controller.sessionLanguage() ?? 'pt-BR';
-  const yes = wakePhrases(language).yes;
+  const { yes, word } = wakePhrases(language);
   return (
     <Stack spacing={1.5}>
       <TextField
@@ -223,6 +246,15 @@ function Choices({
       />
       {settings.night && settings.confirmEveryWrite && (
         <Alert severity="warning">{t('wakeWord.settings.nightAskWarning')}</Alert>
+      )}
+      {controller.ios && (
+        <SwitchRow
+          checked={settings.beepOnWake}
+          disabled={locked}
+          onChange={(beepOnWake) => controller.saveSettings({ beepOnWake })}
+          label={t('wakeWord.settings.beepOnWake')}
+          description={t('wakeWord.settings.beepOnWakeDescription', { word })}
+        />
       )}
       {!controller.ios && (
         <SwitchRow

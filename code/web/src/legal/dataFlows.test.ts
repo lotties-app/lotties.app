@@ -388,6 +388,8 @@ describe('the data flows behind the privacy policy', () => {
       expect(flow.queuedCommands).toBe('deviceUntilApplied');
       // Night mode's answer as a local notification (policy 22, extended before release): local and quiet, no new recipient.
       expect(flow.nightNotice).toBe('localQuiet');
+      // The lock-screen Live Activity (design 51 18.10): made on the phone, no push token, no recipient.
+      expect(flow.lockScreenActivity).toBe('localQuiet');
       expect(flow.savedEntries).toBe('spokenCommands');
       expect(flow.recipients).toEqual([]);
       // "Not available to the public" stays true only while no published build turns the mode on.

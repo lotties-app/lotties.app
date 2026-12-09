@@ -478,6 +478,8 @@ export function stateCodes(status: WakeStatus | null, lastStop: WakeLastStop | n
   if (status?.extraDropped !== undefined) {
     codes.push(`voice phrase grammar extras dropped by the model ${status.extraDropped}`);
   }
+  const ios = iosSessionCodes(status);
+  if (ios) codes.push(ios);
   if (status && status.missingWords.length > 0) {
     codes.push(`words missing from the model: ${status.missingWords.join(' ')}`);
   }
@@ -489,6 +491,17 @@ export function stateCodes(status: WakeStatus | null, lastStop: WakeLastStop | n
   if (lastStop)
     codes.push(`last stop while closed ${isoTime(lastStop.stoppedAt)} ${lastStop.reason}`);
   return codes;
+}
+
+/** iOS (design 51 D7 and T11): the voice's quality (never its name), "Beep when listening" and the Live Activity. */
+function iosSessionCodes(status: WakeStatus | null): string | null {
+  if (!status) return null;
+  const { voiceQuality, beepOnWake, liveActivity } = status;
+  if (voiceQuality === undefined && beepOnWake === undefined && liveActivity === undefined)
+    return null;
+  return `voice quality ${voiceQuality ?? '?'}, beep when listening ${
+    beepOnWake === undefined ? '?' : beepOnWake ? 'on' : 'off'
+  }, live activity ${liveActivity ?? '?'}`;
 }
 
 /** The voice phrases line (design 53 section 5.5): counts only. */

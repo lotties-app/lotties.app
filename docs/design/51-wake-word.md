@@ -1197,7 +1197,7 @@ ones (CLAUDE.md); one worktree per task; native code compiled only by CI (`andro
 | T8 Commands step 2, then step 3 | Section 5 rows, vectors, catalog, grammar, vocabulary list; step 3 with tier B | M + M | T1 (T4 for tier B) | Android v1.1, v1.2 (iOS when it ships) |
 | T9 iOS Vosk build | xcframework from source in CI (timebox 3 days; go/no-go) | L | T2 | iOS |
 | T10 iOS service | Audio session and engine, background mode, Vosk stages, JavaScriptCore core host and parity test, snapshot and queue, drain on foreground, tones and speech-to-buffer, interruptions, states | L (5-7 d) | T9 go, T1, T4 | iOS |
-| T11 iOS Live Activity (optional) | Lock-screen state with Pause and Stop, no data | M | T10 | later |
+| T11 iOS Live Activity (optional) | Lock-screen state, no buttons, no data (built 2026-12-09, section 18.10) | M | T10 | wake build |
 | T12 True "lótis" model (optional) | livekit-wakeword training run, licence check, ONNX Runtime port on Android | M-L | false wakes above target after tuning; owner Q9 | v2 |
 
 **Ships first**: Android, step-1 commands, experimental, off by default, internal track (T1-T7). **Android only until iOS
@@ -1965,7 +1965,7 @@ of the session language (an unheard question is never confirmed, section 3.6).
 | Moment | Sound |
 | --- | --- |
 | Wake, then speech within 1 s | nothing (stage 2 partials show the speech; no energy gate on iOS) |
-| Wake, then 1 s of empty partials | the wake tone, then 5 s more for the command |
+| Wake, then 1 s of empty partials | the wake tone (iPhone: only with "Beep when listening" or when no Live Activity shows, 18.10), then 5 s more for the command |
 | Nothing heard, an empty command, listen-only | nothing |
 | A refusal (parser, rules, a `blocked` snapshot) | refusal tone, then the reason |
 | One of the two questions | the answer; from a snapshot older than 15 min, followed by `wakeCore.speech.asOfPhone` ("as far as this phone knows") |
@@ -1983,7 +1983,7 @@ Speech path: `AVSpeechSynthesizer.write(_:toBufferCallback:)` into `AVAudioPCMBu
 format and played by an `AVAudioPlayerNode` on the **same** `AVAudioEngine` that records; "spoken to its end" means every
 buffer was delivered and the node reported `.dataPlayedBack`. Not `speak()` (it pauses at lock, [W21]) unless P0 shows
 the opposite. Voice: `AVSpeechSynthesisVoice(language:)` of the session locale (English: the region, then any English
-voice), else `speech: tones_only`. Whether this works locked is device item 1.
+voice), else `speech: tones_only` (changed 2026-12-09: the best installed quality of those tags, section 18.10). Whether this works locked is device item 1.
 
 **D8. The iOS state machine** (`LottiesWakeCore/WakeMachine.swift`: Android's `WakeMachine` without the page round trip;
 pure, `now` passed in, effects out, Linux-tested). Phases keep the web's names: `waiting_page` while the core decides,
@@ -2809,3 +2809,56 @@ check (`withoutNumberNoise`), in the wake mode in pt-BR only; tap and speak and 
   `wakeFieldVectors.json` field-11 to field-13 (the field lists) and adv-25 to adv-40; tests `wakeBottle.test.ts`. The
   iPhone gets the rules with the core bundle (`ios-wake.yml` builds it and its vector file from these sources; nothing
   generated is committed).
+
+### 18.10 A more natural voice and the Live Activity (T11 built, 2026-12-09, branch `feat/wake-bottle`; unverified on a device)
+
+**Voice (D7 changed).** `Speaker.pickVoice` now asks LottiesWakeCore `VoicePick.choose` for the best installed voice of
+each candidate tag (`VoiceTags`, unchanged: pt-BR only pt-BR, never pt-PT; English the locale, the region, US, GB, then
+any English voice): premium before enhanced before the default voice; for equal quality the system's own voice of that
+tag (`AVSpeechSynthesisVoice(language:)`), then a stable order. Never a novelty or Personal Voice (`voiceTraits`, iOS 17)
+nor an Eloquence or old `com.apple.speech.synthesis.voice.*` voice, whatever its quality. English keeps its tag order: a
+premium en-GB voice does not beat a default en-US voice for an en-US session. The status carries `voiceQuality`
+(`premium`, `enhanced`, `default`; never the voice's name), the iOS settings show it while listening and, for the
+default voice, say where to download a better one (Settings > Accessibility > Spoken Content > Voices, worded as "the
+names may differ"; it applies at the next start); the wake report and the saved diagnostic carry it.
+
+**Live Activity (T11 as built; replaces the row "Pause and Stop": no buttons).** One per session (`LiveActivity.swift`,
+iOS 16.2+): requested at the session's start (a tap, the app in front), updated while listening in the background,
+ended at the stop (at once for a stop by the person, by voice, sign-out, account switch, opt-out, consent or role;
+otherwise it shows "listening stopped, open the app" until iOS or the person removes it), and every one left by an
+earlier run ended when the bridge starts and before a session starts. Local only: `pushType: nil`, no push token, no
+server, no `AlertConfiguration`, no sound or vibration. The widget (`Wake/Widget/LottiesWakeActivityWidget.swift`, added
+to `LottiesWidgets` by `prepare_wake_variant.py` with `NSSupportsLiveActivities`; the normal build has neither) shows an
+SF Symbol (`mic`, `waveform`, `mic.slash`), a bold state line and one detail line, the same in the Dynamic Island's
+compact, minimal and expanded forms. What it shows is pure (`LottiesWakeCore/WakeActivity.swift`, Linux-tested), in the
+session language, from `wakeData.activity` and the core's label (`label` on a write or a question,
+`wakeWord/liveActivityText.ts`):
+
+| Moment | State line / detail |
+| --- | --- |
+| Listening | "Ouvindo" / "Diga “Lótis”" ("Listening" / "Say “Lotties”") |
+| After the wake word, the command | "Pode falar" / "Diga o comando" ("Go ahead" / "Say the command") |
+| A question | "Mamadeira 120 ml?" (the label; "Anotar?" without one) / "Responda sim ou não" |
+| Appended to the phone's queue | "Na fila" / the label ("Queued"): never "logged" before the page wrote it |
+| The page wrote it (`wakeAckQueue` now sends `written`, the drain's written and replayed ids) | "Anotado" / the label |
+| A confirmed undo | "Removido" / the label |
+| Drained meanwhile, or the write timed out | "Confira no aplicativo" / the core's `checkInApp` |
+| Refused, not confirmed, question cut, no voice, night's refusal | "Não anotei" / the core's sentence, or a fixed reason |
+| An answer to a question, a pause or stop by voice | back to listening (an answer is not shown) |
+| Paused | "Escuta pausada" / when it comes back |
+| Stale (the app was killed: no heartbeat for 3 minutes) | "Pode não estar ouvindo" / "Abra o aplicativo para conferir" |
+
+A result stays 30 s or until the next wake. Content limits are the night notification's (18.4, 18.7): the core's own
+words and labels only; never a baby's or a person's name, a formula's name, free text or what was heard; a medicine
+dose shows only "Dose de remédio dada" / "Medicine dose given" (no name, amount, unit or interval).
+
+**The wake tone.** "Bipe ao ouvir" / "Beep when listening" (iOS settings, `beepOnWake`, default off, sent in the start
+options, fixed for the session). The tone of the "wake, then 1 s of silence" row (D7) plays when it is on, or whenever
+no Live Activity shows (iOS before 16.2, Live Activities off for Lotties, a failed request, ended or dismissed, past
+Apple's 8 hours): `WakeTone.plays`, read at every tick. Without the tone nothing else moves: the window after it is
+timed from the same moment and no echo guard is owed (`wake_tone_silent` counter). The yes/no cue, the success and
+refusal tones and the spoken answers are unchanged. Android is unchanged (its listening notification stays).
+
+Not verified on a device (no Mac here; only `ios-wake.yml` compiles Swift): that the activity can be updated while the
+app runs in the background with its audio, that the widget picks up the attributes of the package module (same type
+name, compiled into both), the Dynamic Island layout, and the weak link of ActivityKit on iOS 16.0/16.1.

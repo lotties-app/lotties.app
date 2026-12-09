@@ -31,6 +31,12 @@ enviado. O que não puder ser anotado como o celular disse aparece em **"Comando
 - **Só bipes (noite)** com "Perguntar antes de anotar" ligado **não anota nada** (a pergunta precisa ser falada). O
   mesmo vale se o iPhone não tiver voz offline do idioma.
 - Não há teste guiado nem modo só ouvir no iPhone nesta versão.
+- **Tela bloqueada (Atividade ao Vivo, a partir da versão com T11).** Enquanto ouve, a tela bloqueada mostra "Ouvindo";
+  depois de "lótis" mostra "Pode falar" **no lugar do bipe** (o bipe só toca com **"Bipe ao ouvir"** ligado, ou se as
+  Atividades ao Vivo do Lotties estiverem desligadas nos ajustes do iPhone). Depois de um comando: "Na fila" até o
+  Lotties anotar, "Anotado" depois, ou "Não anotei" com o motivo. A linha "Voz:" nos ajustes diz a qualidade da voz; se
+  for "básica", baixe uma voz Aprimorada ou Premium em Ajustes > Acessibilidade > Conteúdo Falado > Vozes e comece a
+  ouvir de novo.
 
 ## Lista de verificação (nesta ordem)
 

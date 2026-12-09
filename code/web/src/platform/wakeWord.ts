@@ -13,6 +13,7 @@ import {
   type WakeLastStop,
   type WakeLanguage,
   type WakeLastStopReason,
+  type WakeLiveActivity,
   type WakeMeters,
   type WakeMoment,
   type WakeModelProblem,
@@ -28,6 +29,7 @@ import {
   type WakeStatus,
   type WakeStopReason,
   type WakeUtterance,
+  type WakeVoiceQuality,
   type WakeWordPlatform,
 } from './wakeWordTypes';
 
@@ -176,6 +178,14 @@ const MODEL_PROBLEM = oneOf<WakeModelProblem>([
   'load',
 ]);
 const ENGINE = oneOf<WakeCommandEngine>(['system', 'vosk']);
+const VOICE_QUALITY = oneOf<WakeVoiceQuality>(['premium', 'enhanced', 'default']);
+const LIVE_ACTIVITY = oneOf<WakeLiveActivity>([
+  'showing',
+  'unsupported',
+  'disabled',
+  'failed',
+  'ended',
+]);
 /** The wake languages of the contract (handsFree/wakeConfig.ts `WAKE_LANGUAGES`; a test keeps them equal). */
 export const WAKE_PLATFORM_LANGUAGES: readonly WakeLanguage[] = ['pt-BR', 'en'];
 const LANGUAGE = oneOf<WakeLanguage>(WAKE_PLATFORM_LANGUAGES);
@@ -376,7 +386,16 @@ export function readStatus(raw: unknown): WakeStatus {
     ...(s.resumeTries !== undefined ? { resumeTries: count(s.resumeTries) } : {}),
     // The extra voice phrases native dropped (design 53 section 5.2); an older native build sends none.
     ...(s.extraDropped !== undefined ? { extraDropped: count(s.extraDropped) } : {}),
+    // iOS only (design 51 D7 and T11): the voice's quality, "Beep when listening" and the Live Activity of a session.
+    ...optional('voiceQuality', VOICE_QUALITY(s.voiceQuality)),
+    ...(typeof s.beepOnWake === 'boolean' ? { beepOnWake: s.beepOnWake } : {}),
+    ...optional('liveActivity', LIVE_ACTIVITY(s.liveActivity)),
   };
+}
+
+/** `{ [key]: value }`, or nothing for a value native did not send (or not a known code). */
+function optional<K extends string, V>(key: K, value: V | null): Partial<Record<K, V>> {
+  return value === null ? {} : ({ [key]: value } as Record<K, V>);
 }
 
 /** A native utterance, or null when it is not one (then the page ignores it and native times out). */

@@ -49,6 +49,8 @@ public struct CoreWakeData: Equatable {
     public var extraPhrasesVersion: Int? = nil
     /// Its phrases, none without any. `VoskStages` drops each one with a word the model lacks (`GrammarExtras`).
     public var extraPhrases: [String] = []
+    /// The Live Activity's fixed texts (design 51 T11); nil from an older core (no activity: the wake tone plays).
+    public var activity: ActivityTexts? = nil
 
     /// The spotter's grammar: the wake phrases, `[unk]` and the distractors.
     public var wakeGrammar: [String] { wakePhrases + [unk] + distractors }
@@ -119,6 +121,7 @@ public struct CoreWakeData: Equatable {
             data.extraPhrasesVersion = extra.version
             data.extraPhrases = extra.phrases
         }
+        data.activity = ActivityTexts.read(value["activity"])
         return data
     }
 }
@@ -280,6 +283,18 @@ public enum CoreCalls {
         default:
             return nil
         }
+    }
+
+    /// The short label a `write` or `ask` answer may carry for the Live Activity (design 51 T11, e.g. "Mamadeira 120 ml"):
+    /// one line of the core's own text, never what was heard. Nil when absent, empty, too long or on several lines.
+    public static func label(_ output: String) -> String? {
+        guard case .value(let raw) = answer(output), let value = JSONValue.object(raw),
+              let kind = value["kind"] as? String, kind == "write" || kind == "ask",
+              let label = value["label"] as? String
+        else { return nil }
+        let line = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty, line.count <= 80, !line.contains(where: { $0.isNewline }) else { return nil }
+        return line
     }
 
     /// A `confirmation` answer.

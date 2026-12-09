@@ -7,6 +7,74 @@
       "asOfPhone": "Pelo que este celular sabe.",
       "pauseUntilOpened": "Escuta pausada por {{minutes}} minutos. Ela volta quando você abrir o aplicativo depois disso.",
       "notLoggedNight": "Nada anotado: no modo noturno não posso pedir confirmação. Anote no aplicativo."
+    },
+    "activity": {
+      "listening": "Ouvindo",
+      "sayWake": "Diga “Lótis”",
+      "goAhead": "Pode falar",
+      "sayCommand": "Diga o comando",
+      "answerYesNo": "Responda sim ou não",
+      "askFallback": "Anotar?",
+      "queued": "Na fila",
+      "logged": "Anotado",
+      "removed": "Removido",
+      "check": "Confira no aplicativo",
+      "notLogged": "Não anotei",
+      "notConfirmed": "Não ouvi um “sim”",
+      "questionCut": "A pergunta foi interrompida",
+      "noVoice": "Sem voz para perguntar",
+      "paused": "Escuta pausada",
+      "pausedUser": "Volta quando você abrir o aplicativo depois da pausa",
+      "pausedInterrupted": "Pode voltar sozinha; se não, abra o aplicativo",
+      "stopped": "Escuta parada",
+      "stoppedDetail": "Abra o aplicativo para ouvir de novo",
+      "staleTitle": "Pode não estar ouvindo",
+      "staleDetail": "Abra o aplicativo para conferir",
+      "amountMl": "{{value}} ml",
+      "amountOz": "{{value}} oz",
+      "label": {
+        "bottle": "Mamadeira {{amount}}",
+        "bottleFormula": "Mamadeira {{amount}} de fórmula",
+        "bottleBreastMilk": "Mamadeira {{amount}} de leite materno",
+        "bottleStarted": "Começar mamadeira {{amount}}",
+        "bottleStartedFormula": "Começar mamadeira {{amount}} de fórmula",
+        "bottleStartedBreastMilk": "Começar mamadeira {{amount}} de leite materno",
+        "nursingStarted": {
+          "left": "Mamada, peito esquerdo",
+          "right": "Mamada, peito direito"
+        },
+        "nursingStopped": "Encerrar mamada",
+        "sleepStarted": {
+          "nap": "Soneca",
+          "night": "Sono da noite"
+        },
+        "sleepEnded": "Acordou",
+        "diaper": {
+          "wet": "Fralda de xixi",
+          "dirty": "Fralda de cocô",
+          "both": "Fralda de xixi e cocô"
+        },
+        "undone": {
+          "bottle": "Remover a última mamadeira",
+          "nursing": "Remover a última mamada",
+          "sleep": "Remover o último sono",
+          "diaper": "Remover a última fralda",
+          "medication": "Remover a última dose de remédio"
+        },
+        "paused": {
+          "nursing": "Pausar mamada",
+          "bottle": "Pausar mamadeira",
+          "sleep": "Pausar sono",
+          "waking": "Pausar despertar noturno"
+        },
+        "resumed": {
+          "nursing": "Retomar mamada",
+          "bottle": "Retomar mamadeira",
+          "sleep": "Retomar sono",
+          "waking": "Retomar despertar noturno"
+        },
+        "medication": "Dose de remédio dada"
+      }
     }
   }
 }

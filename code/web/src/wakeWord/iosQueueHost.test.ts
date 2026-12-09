@@ -131,7 +131,7 @@ describe('mount', () => {
     expect(fake.calls[0]).toBe(`clearOthers ${key}`);
     expect(fake.queues.has(OTHER)).toBe(false);
     expect(await db.events.get(ID(1))).toMatchObject({ typeId: DIAPER_TYPE.id });
-    expect(fake.acks).toEqual([{ accountKey: key, ids: [ID(1)] }]);
+    expect(fake.acks).toEqual([{ accountKey: key, ids: [ID(1)], written: [ID(1)] }]);
     const snapshot = lastSnapshot();
     expect(fake.snapshots.every((s) => s.accountKey === key)).toBe(true);
     expect(snapshot).toMatchObject({ accountKey: key, confirmEveryWrite: true, blocked: null });

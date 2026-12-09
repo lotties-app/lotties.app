@@ -1195,3 +1195,43 @@ then the server serves the empty version 0); not run on a phone.
   `addedPhrases: 'globalListOwnServer'` on the three voice flows, pinned by `dataFlows.test.ts`. `textDigest` of
   `2026-12-01.1` updated (the C# `ConsentVersions` holds no digest). Classified **minor**: no data about the person or the
   baby, no new recipient. If policy 22 had already been released, this would need a new minor entry instead.
+
+### 24.6 The Live Activity on the lock screen, and the voice quality (2026-12-09, design 51 section 18.10, T11; policy wording pending)
+
+Status: built on the branch `feat/wake-bottle`; the Swift side compiles only in `ios-wake.yml`, nothing is verified on a
+device.
+
+- **Live Activity (iPhone wake variant only, on-device surface).** While a session runs, `Sources/LottiesWake/
+  LiveActivity.swift` shows one Live Activity (ActivityKit, iOS 16.2+) on the lock screen and in the Dynamic Island: the
+  listening state ("Ouvindo", "Pode falar", "Escuta pausada"...) and, for 30 s or until the next wake, the last command's
+  result ("Na fila", "Anotado", "Não anotei" with the core's reason) with a short label of the command ("Mamadeira 120 ml",
+  "Fralda de xixi", "Dose de remédio dada"). Made and updated on the phone: `pushType: nil` (no push token, no APNs, no
+  server), no alert, sound or vibration, no buttons, no recipient. Ended at the stop, at sign-out, account switch, opt-out
+  and a consent or role stop; any left by a killed run is ended when the app starts. Content limits are the night
+  notification's (24.3, 24.4): the core's own words and labels only; never a baby's, formula's or person's name, free text
+  or what was heard; a medicine dose shows only that a dose was given, never a name, amount, unit or interval. What is new
+  for privacy: like the night notification, anyone who sees the phone can read the last result while it shows, now in the
+  day as well; the person can turn Live Activities off for Lotties in the iPhone's settings (then the wake tone plays as
+  before). `dataFlows.ts` `lockScreenActivity: 'localQuiet'` on `wakeWordIphone`, pinned by `dataFlows.test.ts`. The
+  setting "Beep when listening" is a choice kept with the other wake choices on the phone (no new data).
+- **Voice quality.** The phone speaks with the best installed voice of the session language (premium, enhanced, then the
+  default). The status, the settings line, the wake report and the saved diagnostic carry the quality code only
+  (`premium`, `enhanced`, `default`), never the voice's name; nothing is downloaded or sent by the app (the person may
+  download a better voice herself in the iPhone's settings).
+- **Policy: pending, no version spent here** (orchestrator's instruction for this change). Proposed wording for the
+  hands-free row's iPhone part, after the night notification sentence, to be added with the next policy text change
+  (minor: a local, quiet display of what the person asked for, no new recipient; if policy 22 has already reached people
+  outside internal TestFlight, a new minor entry in `consentVersions.json` and `ConsentVersions.cs` and a new
+  `textDigest`):
+  - en: "While it listens, the lock screen (and the Dynamic Island) shows its state and the result of the last command,
+    such as “Queued: Bottle 120 ml” or “Not logged”, never a name, the words you said, or a medicine's name, amount or
+    interval; it is made on the iPhone itself and sent nowhere, anyone who sees the phone can read it, you can turn Live
+    Activities off for Lotties in the phone's settings, and it ends when listening stops, you sign out, switch account or
+    turn the mode off."
+  - pt-BR: "Enquanto ela ouve, a tela bloqueada (e a Dynamic Island) mostra o estado e o resultado do último comando, como
+    “Na fila: Mamadeira 120 ml” ou “Não anotei”, nunca um nome, as palavras que você disse nem o nome, a quantidade ou o
+    intervalo de um remédio; isso é feito no próprio iPhone e não é enviado a lugar nenhum, qualquer pessoa que vir o
+    celular pode ler, dá para desligar as Atividades ao Vivo do Lotties nos ajustes do celular, e ela termina quando a
+    escuta para, quando você sai da conta, troca de conta ou desliga o modo."
+  - The sentence "On the iPhone, it asks only for the microphone, with no notification" stays true (a Live Activity needs
+    no notification permission); the beep sentence ("After a question the phone beeps") is unchanged (the yes/no cue).

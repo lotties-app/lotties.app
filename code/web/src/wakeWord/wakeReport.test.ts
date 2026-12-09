@@ -175,6 +175,20 @@ describe('the wake word report', () => {
     expect(never.text).toContain('peak none, rms none');
   });
 
+  it('says the iOS voice quality, the beep setting and the Live Activity, never a voice name (design 51 D7, T11)', () => {
+    expect(buildReport(input(false)).text).not.toContain('voice quality');
+    const status = {
+      ...STATUS,
+      voiceQuality: 'default' as const,
+      beepOnWake: false,
+      liveActivity: 'showing' as const,
+    };
+    const report = buildReport({ ...input(false), status });
+    const line = 'voice quality default, beep when listening off, live activity showing';
+    expect(report.text).toContain(line);
+    expect((JSON.parse(report.json) as { codes: string[] }).codes).toContain(line);
+  });
+
   it('uses the iPhone prototype format: same keys, ISO times without milliseconds, nulls left out', () => {
     const report = buildReport(input(false));
     const json = JSON.parse(report.json) as Record<string, unknown>;

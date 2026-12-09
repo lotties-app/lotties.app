@@ -45,6 +45,7 @@ final class SourceGuardTests: XCTestCase {
         for expected in [
             "WakeService.swift", "WakeBridge.swift", "WakeFiles.swift", "VoskStages.swift", "Speaker.swift",
             "AudioPipeline.swift", "Interruptions.swift", "WakeMachine.swift", "QueueStore.swift", "WakeCoreHost.swift",
+            "LiveActivity.swift", "WakeActivityAttributes.swift", "WakeActivity.swift",
         ] {
             XCTAssertTrue(names.contains(expected), expected)
         }
@@ -122,5 +123,24 @@ extension SourceGuardTests {
         XCTAssertEqual(matches(#"\.sound\b|UNNotificationSound|registerForRemoteNotifications|\.timeSensitive|\.critical"#, notifications), 0)
         XCTAssertEqual(matches(#"trigger: nil"#, notifications), 1, "shown now, never scheduled")
         XCTAssertEqual(matches(#"\.passive"#, notifications), 1)
+    }
+}
+
+/// The Live Activity (design 51 T11): one file requests, updates and ends it, locally (no push token), with no alert or
+/// sound; the widget that draws it has no button, link or intent. Unverified on this machine.
+extension SourceGuardTests {
+    func testOnlyLiveActivityRequestsItLocallyAndQuietly() throws {
+        let all = try sources()
+        for source in all where !["LiveActivity.swift", "WakeActivityAttributes.swift"].contains(source.name) {
+            XCTAssertEqual(matches(#"\bimport ActivityKit\b|\bActivity<"#, code(source.text)), 0, source.name)
+        }
+        let live = code(try XCTUnwrap(all.first { $0.name == "LiveActivity.swift" }).text)
+        XCTAssertEqual(matches(#"\.request\("#, live), 1)
+        XCTAssertEqual(matches(#"pushType: nil"#, live), 1, "never a push token")
+        XCTAssertEqual(matches(#"pushType: \.token|pushTokenUpdates|AlertConfiguration|alertConfiguration"#, live), 0)
+        let widget = code(
+            try String(contentsOf: RepoData.wake.appendingPathComponent("Widget/LottiesWakeActivityWidget.swift"), encoding: .utf8))
+        XCTAssertEqual(matches(#"\bButton\b|\bLink\b|AppIntent|widgetURL|\bprint\(|URLSession"#, widget), 0)
+        XCTAssertGreaterThan(matches(#"ActivityConfiguration\(for: LottiesWakeActivityAttributes\.self\)"#, widget), 0)
     }
 }

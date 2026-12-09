@@ -127,6 +127,15 @@ export interface OnDeviceFlow {
    */
   nightNotice?: 'localQuiet';
   /**
+   * The session's Live Activity (the wake word mode on the iPhone, design 51 section 18.10, T11): the listening state and the
+   * last command's short result ("Queued", "Logged", "Not logged" and why; a label such as "Bottle 120 ml") shown on the
+   * lock screen and in the Dynamic Island, made and updated on the phone (no push token, no server, no recipient), with no
+   * sound, ended when the session stops and at sign-out, account switch and opt-out. Same limits as the night
+   * notification (no baby or person name, no free text or heard words, no medicine name, amount, unit or interval). Readable
+   * by anyone who sees the phone while it shows. `localQuiet`. Policy wording pending (design 33 section 24.6).
+   */
+  lockScreenActivity?: 'localQuiet';
+  /**
    * Medicines (the wake word mode only, design 51 section 18.7; tap and speak never logs one): `doseAfterYes`: "gave the
    * medicine" logs the dose the app's own button logs (the registered medicine, prescription and dose, copied) only with
    * exactly one active medicine with a fixed dose and only after a spoken "yes", and "is any medicine due" reads the family's
@@ -231,6 +240,8 @@ export const ON_DEVICE_FLOWS: readonly OnDeviceFlow[] = [
     voiceCheckResults: 'deviceUntilCleared',
     // Policy 22 as extended before release: the night-mode notification (design 51 section 18), local to the iPhone.
     nightNotice: 'localQuiet',
+    // The lock-screen Live Activity (design 51 section 18.10), local to the iPhone; policy wording pending (design 33 24.6).
+    lockScreenActivity: 'localQuiet',
     medicines: 'doseAfterYes',
     addedPhrases: 'globalListOwnServer',
     recipients: [],

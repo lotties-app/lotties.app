@@ -36,7 +36,16 @@
       "turnOff": "Turn listening off on this phone",
       "turnOffNote": "Stops listening and deletes the speech models from this phone.",
       "speakBlocked": "Listening for “{{word}}” is on: say “{{word}}” and the command instead of tapping.",
-      "listenOnlyActive": "Listen only is on: nothing is logged and nothing is said. Stop and start again to log by voice."
+      "listenOnlyActive": "Listen only is on: nothing is logged and nothing is said. Stop and start again to log by voice.",
+      "beepOnWake": "Beep when listening",
+      "beepOnWakeDescription": "A beep after “{{word}}” when you pause before the command. Off: the lock screen shows “Go ahead” instead, and the beep plays only when the lock screen cannot show it (Live Activities turned off or not available).",
+      "voiceQuality": "Voice: {{quality}}",
+      "voiceQualityNames": {
+        "premium": "premium",
+        "enhanced": "enhanced",
+        "default": "basic"
+      },
+      "voiceHint": "For a more natural voice, download an Enhanced or Premium voice of this language in the iPhone's Settings, under Accessibility > Spoken Content > Voices (the names may differ on your iOS version). Then stop and start listening again."
     },
     "model": {
       "title": "Speech model ({{language}})",

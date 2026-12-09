@@ -320,6 +320,16 @@ only if Lotties may post notifications (the night session asks iOS quietly, with
 turn it off). Its text follows the spoken rules (no baby name unless turned on, never an amount of medicine). It is
 removed at sign-out, account switch and opt-out. Whether it shows on the lock screen and with what preview is the
 iPhone's own setting. UNVERIFIED: not compiled or run.
+**Lock screen on the iPhone (design 51 section 18.10, UNVERIFIED on a device).** While listening, a Live Activity on the
+lock screen and in the Dynamic Island shows "Ouvindo" / "Listening" with "Diga “Lótis”" / "Say “Lotties”"; after the
+wake word it shows "Pode falar" / "Go ahead" instead of the beep; a question shows the command ("Mamadeira 120 ml?",
+"Responda sim ou não"); then "Na fila" / "Queued" until Lotties writes it, "Anotado" / "Logged" once written, or "Não
+anotei" / "Not logged" with the reason, for 30 seconds or until the next wake. No buttons, no sound, never a name or what
+was heard; a medicine dose shows only "Dose de remédio dada" / "Medicine dose given". The wake beep plays only with
+**"Bipe ao ouvir" / "Beep when listening"** on (off by default), or when no Live Activity shows (iOS before 16.2, Live
+Activities turned off for Lotties, or ended). The phone now speaks with the best installed voice of the session language
+(premium, then enhanced, then the default one); the settings show which, and with the default voice suggest downloading
+a better one in the iPhone's Settings (Accessibility > Spoken Content > Voices).
 
 ## 5c. Phrases added by Lotties (hands-free and the wake word; not published, unverified on real phones)
 

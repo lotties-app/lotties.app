@@ -271,6 +271,42 @@ describe('Listen for “Lotties” on the iPhone', () => {
     expect(screen.getByTestId('wake-status').textContent).not.toContain('failed so far');
   });
 
+  it('offers "Beep when listening", off by default, sends it at the start and locks it while listening (T11)', async () => {
+    optedIn();
+    renderScreens();
+    const beep = await screen.findByRole('switch', { name: /^Beep when listening/ });
+    expect(beep.getAttribute('aria-checked')).toBe('false');
+    expect(beep.textContent).toContain('the lock screen shows “Go ahead” instead');
+    fireEvent.click(beep);
+    expect(readWakeSettings(key).beepOnWake).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Start listening' }));
+    await waitFor(() => expect(fake.starts).toHaveLength(1));
+    expect(fake.starts[0]).toMatchObject({ beepOnWake: true });
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: /^Beep when listening/ })).toHaveProperty(
+        'disabled',
+        true,
+      ),
+    );
+  });
+
+  it('shows the voice quality while listening, with the download hint for the basic voice (D7)', async () => {
+    optedIn();
+    renderScreens();
+    await screen.findByTestId('wake-word-settings');
+    expect(screen.queryByTestId('wake-voice-quality')).toBeNull();
+    act(() => fake.running(key, 'en', { voiceQuality: 'default' }));
+    const line = await screen.findByTestId('wake-voice-quality');
+    expect(line.textContent).toContain('Voice: basic');
+    expect(line.textContent).toContain('Accessibility > Spoken Content > Voices');
+    act(() => fake.emitState({ voiceQuality: 'premium' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('wake-voice-quality').textContent).toBe('Voice: premium'),
+    );
+    act(() => fake.emitState({ phase: 'stopped', reason: 'user' }));
+    await waitFor(() => expect(screen.queryByTestId('wake-voice-quality')).toBeNull());
+  });
+
   it('writes the snapshot before it starts, with the core grammar', async () => {
     optedIn();
     renderScreens();
@@ -510,6 +546,11 @@ describe('Ask before logging on Android', () => {
     expect(policy.textContent).toContain('logs only after your “yes”');
     expect(policy.textContent).not.toContain('beep');
     expect(screen.queryByTestId('wake-locked')).toBeNull();
+    // No Live Activity on Android: no beep setting, and the start never carries it.
+    expect(screen.queryByRole('switch', { name: /^Beep when listening/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Start listening' }));
+    await waitFor(() => expect(fake.starts).toHaveLength(1));
+    expect(fake.starts[0]).not.toHaveProperty('beepOnWake');
   });
 });
 

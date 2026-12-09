@@ -116,3 +116,96 @@ public enum VoiceTags {
         language == "en"
     }
 }
+
+/// The quality of the session's voice (`AVSpeechSynthesisVoiceQuality`): what the status and the report show, never a
+/// voice's name or identifier.
+public enum VoiceQuality: String, Equatable {
+    case premium
+    case enhanced
+    /// The basic (compact) voice every iPhone has.
+    case basic = "default"
+
+    /// From `AVSpeechSynthesisVoiceQuality.rawValue`: 3 premium (iOS 16), 2 enhanced, anything else the default.
+    public init(rawQuality: Int) {
+        switch rawQuality {
+        case 3...: self = .premium
+        case 2: self = .enhanced
+        default: self = .basic
+        }
+    }
+}
+
+/// A voice the system lists, as the pick needs it (identifiers stay in memory; never saved or reported).
+public struct VoiceOption: Equatable {
+    public let identifier: String
+    public let language: String
+    /// `AVSpeechSynthesisVoiceQuality.rawValue`.
+    public let quality: Int
+    /// A novelty or personal voice by its traits (iOS 17 and later; false before).
+    public let noveltyOrPersonal: Bool
+
+    public init(identifier: String, language: String, quality: Int, noveltyOrPersonal: Bool) {
+        self.identifier = identifier
+        self.language = language
+        self.quality = quality
+        self.noveltyOrPersonal = noveltyOrPersonal
+    }
+}
+
+/// Which installed voice speaks (D7, 2026-12-09): the candidate tags in `VoiceTags` order (pt-BR only pt-BR; English the
+/// locale, the region, US, GB, then any English voice), and inside the first tag that has a usable voice the best
+/// quality installed (premium, then enhanced, then the default); for equal quality the system's own voice for that tag
+/// (`AVSpeechSynthesisVoice(language:)`), then the identifier, so the pick is stable. Never a novelty voice (Albert,
+/// Bubbles, the old MacinTalk voices), an Eloquence voice (Eddy, Flo, Reed and the others) or a personal voice.
+public enum VoicePick {
+    /// Identifiers of voices never used, whatever their traits say.
+    static let excludedPrefixes = ["com.apple.eloquence.", "com.apple.speech.synthesis.voice."]
+
+    public static func usable(_ voice: VoiceOption) -> Bool {
+        guard !voice.noveltyOrPersonal else { return false }
+        let id = voice.identifier.lowercased()
+        return !excludedPrefixes.contains { id.hasPrefix($0) }
+    }
+
+    /// `systemDefault(tag)`: the identifier of the system's voice for that tag, if any.
+    public static func choose(
+        _ voices: [VoiceOption], language: String, locale: String, region: String?,
+        systemDefault: (String) -> String?
+    ) -> VoiceOption? {
+        let usableVoices = voices.filter(usable)
+        for tag in VoiceTags.candidates(language: language, locale: locale, region: region) {
+            let wanted = normalized(tag)
+            let ofTag = usableVoices.filter {
+                normalized($0.language) == wanted && VoiceTags.belongs(voiceLanguage: $0.language, to: language)
+            }
+            if let best = best(ofTag, preferred: systemDefault(tag)) { return best }
+        }
+        guard VoiceTags.allowsAnyVariant(language) else { return nil }
+        return best(usableVoices.filter { VoiceTags.belongs(voiceLanguage: $0.language, to: language) }, preferred: nil)
+    }
+
+    static func best(_ voices: [VoiceOption], preferred: String?) -> VoiceOption? {
+        voices.min { a, b in
+            let qa = VoiceQuality.rank(a.quality), qb = VoiceQuality.rank(b.quality)
+            if qa != qb { return qa > qb }
+            let da = a.identifier == preferred, db = b.identifier == preferred
+            if da != db { return da }
+            return a.identifier < b.identifier
+        }
+    }
+
+    static func normalized(_ tag: String) -> String {
+        tag.replacingOccurrences(of: "_", with: "-").lowercased()
+    }
+}
+
+extension VoiceQuality {
+    /// premium 3, enhanced 2, default 1 (an unknown raw value counts as the default).
+    static func rank(_ rawQuality: Int) -> Int {
+        switch VoiceQuality(rawQuality: rawQuality) {
+        case .premium: return 3
+        case .enhanced: return 2
+        case .basic: return 1
+        }
+    }
+}

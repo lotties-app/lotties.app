@@ -437,6 +437,8 @@ export class WakeController {
         listenOnly,
         commandEngine: 'auto',
         commandGrammar: withPhraseGrammar(data.commandGrammar, usablePhrases(phrases)),
+        // iOS only (design 51 T11): Android's service has no Live Activity and never gets the option.
+        ...(this.ios ? { beepOnWake: settings.beepOnWake } : {}),
       });
       if (status.sessionId !== null)
         this.host.setSessionPhrases(status.sessionId, data.language, phrases);

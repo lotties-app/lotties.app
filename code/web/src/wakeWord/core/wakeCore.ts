@@ -55,6 +55,7 @@ import {
   type SpeechContext,
   type SpeechWords,
 } from '../wakeSpeech';
+import { activityLabel, activityTexts } from '../liveActivityText';
 import { PHRASE_FORMAT, PHRASE_SCHEMA } from '../../voice/phrases/phraseFormat';
 import { applyPhrases } from '../../voice/phrases/phraseGate';
 import { withPhraseGrammar } from '../../voice/phrases/phraseGrammar';
@@ -216,6 +217,7 @@ export function wakeData(language: Lang, phrases: unknown = undefined): CoreWake
       checkInApp: coreSpeech('checkInApp', say),
       notLoggedNight: coreSpeech('notLoggedNight', say),
     },
+    activity: activityTexts(say),
   };
 }
 
@@ -334,6 +336,12 @@ function accountOf(value: unknown): string {
   return value as string;
 }
 
+/** The Live Activity's label of a plan's outcome (design 51 T11), as an optional member: absent when none fits. */
+function labelOf(outcome: WakePlan['outcome'], context: SpeechContext): { label?: string } {
+  const label = activityLabel(outcome, context);
+  return label === null ? {} : { label };
+}
+
 /** The question for a tier B plan: the repeat's when `duplicate` is a reason, else the plan's. */
 function question(plan: WakePlan, reasons: readonly TierReason[], context: SpeechContext) {
   const asked = reasons.includes('duplicate')
@@ -448,6 +456,7 @@ export function decide(input: unknown): CoreDecision {
         asked: reasons,
         undoQueued,
       },
+      ...labelOf(plan.outcome, speech),
     };
   }
 
@@ -475,6 +484,7 @@ export function decide(input: unknown): CoreDecision {
       },
     },
     speech: checked,
+    ...labelOf(plan.outcome, speech),
   };
 }
 
@@ -563,6 +573,7 @@ export function confirm(input: unknown): CoreDecision {
       code: again.outcome.code,
       apply: { op: 'remove', id: undoQueued },
       speech: checked,
+      ...labelOf(again.outcome, speech),
     };
   }
   if (undoQueued !== null) return changed();
@@ -587,6 +598,7 @@ export function confirm(input: unknown): CoreDecision {
       },
     },
     speech: checked,
+    ...labelOf(again.outcome, speech),
   };
 }
 

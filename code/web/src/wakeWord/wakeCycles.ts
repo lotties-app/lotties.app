@@ -83,6 +83,9 @@ export interface SavedWakeDiagnostic {
   spotter: Record<string, number>;
   stalled: boolean;
   audioMode: string;
+  /** The session's voice quality (design 51 D7) and Live Activity state (T11); null from an older build. */
+  voiceQuality: string | null;
+  liveActivity: string | null;
   lastWake: {
     phrase: string;
     confidence: number | null;
@@ -218,6 +221,8 @@ function readSaved(raw: unknown): SavedWakeDiagnostic | null {
     spotter: readNumbers(d.spotter),
     stalled: d.stalled === true,
     audioMode: code(d.audioMode) ?? '?',
+    voiceQuality: code(d.voiceQuality),
+    liveActivity: code(d.liveActivity),
     lastWake:
       wakeAt === null
         ? null
@@ -332,6 +337,8 @@ export function cycleLines(log: WakeCycleLog | null): string[] {
         saved.running ? 'running' : `stopped ${saved.stopReason ?? '?'}`
       }, ${saved.language}${saved.listenOnly ? ', LISTEN ONLY' : ''}${saved.night ? ', night' : ''}, audio mode ${saved.audioMode}${
         saved.stalled ? ', stalled' : ''
+      }${saved.voiceQuality ? `, voice ${saved.voiceQuality}` : ''}${
+        saved.liveActivity ? `, live activity ${saved.liveActivity}` : ''
       })`,
       `  counters: ${countersText(saved.counters)}`,
       `  recogniser: ${countersText(saved.spotter)}`,

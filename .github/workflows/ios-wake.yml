@@ -46,6 +46,9 @@ on:
       - 'code/mobile/ios/App/App/LottiesBridgeViewController.swift'
       - 'code/mobile/ios/WakeSpike/scripts/check-app.sh'
       - 'code/web/src/wakeWord/core/**'
+      - 'code/web/src/wakeWord/liveActivityText.ts'
+      - 'code/web/src/i18n/locales/*/wakeCore.json'
+      - 'code/mobile/ios/App/LottiesWidgets/**'
       - 'code/web/src/handsFree/**'
       - '.github/workflows/ios-wake.yml'
 
