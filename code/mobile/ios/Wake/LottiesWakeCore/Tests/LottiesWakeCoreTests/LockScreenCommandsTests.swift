@@ -86,7 +86,12 @@ final class LockScreenCommandsTests: XCTestCase {
     func testTheWidgetRunsOnlyTheExistingIntents() throws {
         let code = try widgetSource()
         let intents = Set(matches(#"\b[A-Z][A-Za-z]*Intent\b"#, code))
-        XCTAssertEqual(intents, ["LogActivityIntent", "BabyFellAsleepIntent", "BabyWokeUpIntent"])
+        XCTAssertEqual(
+            intents,
+            ["LogActivityIntent", "BabyFellAsleepIntent", "BabyWokeUpIntent", "LockedDiaperIntent", "LockedFellAsleepIntent",
+             "LockedWokeUpIntent"])
+        // The buttons run only the wrappers that need the phone unlocked, each delegating to an existing intent.
+        XCTAssertEqual(matches(#"authenticationPolicy: IntentAuthenticationPolicy \{ \.requiresAuthentication \}"#, code).count, 3)
         XCTAssertEqual(matches(#"Button\(intent:"#, code).count, 3)
         XCTAssertEqual(matches(#"intent\.activity = \.diaper\b"#, code).count, 1)
         // No other write path, no network, no defaults, no log.

@@ -2921,8 +2921,10 @@ names checked against the Swift texts).
 outbox the widgets already write; the Speak listen is tap and speak's (on the phone, nothing kept). A widget on the lock
 screen is a "Lotties widget" for the silent widget refresh the policy already names (33 section 24.7).
 
-Not verified on a device: interactive `Button(intent:)` in a lock screen accessory widget (iOS 17), whether those
-intents run without unlocking (their `authenticationPolicy` is the default) or iOS asks for Face ID first, that the
+Not verified on a device: interactive `Button(intent:)` in a lock screen accessory widget (iOS 17), that the
+three buttons (wrappers `LockedDiaperIntent`, `LockedFellAsleepIntent`, `LockedWokeUpIntent` with
+`authenticationPolicy = .requiresAuthentication`, owner decision 2026-12-09, so a locked phone logs nothing; the home
+screen intents keep their policy) ask for Face ID or the passcode first, that the
 `widgetURL` tap asks to unlock and opens the app with the link (scene `openURLContexts` forwarded by `SceneDelegate`),
 that a reload after a WebView crash keeps sessionStorage (else the page may listen once more), the layout and the
 SF Symbol `mic.fill` next to the Tabler icons, and the pause and resume of a running session around the tap-and-speak

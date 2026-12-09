@@ -25,6 +25,40 @@ struct LottiesCommandsWidget: Widget {
     }
 }
 
+/// The lock screen buttons run the same intents as the home screen widgets, but only after the phone is unlocked
+/// (owner decision 2026-12-09): anyone holding a locked phone logs nothing. The home screen intents keep their policy.
+struct LockedDiaperIntent: AppIntent {
+    static var isDiscoverable: Bool { false }
+    static var title: LocalizedStringResource = "Log a diaper"
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        var intent = LogActivityIntent()
+        intent.activity = .diaper
+        return try await intent.perform()
+    }
+}
+
+struct LockedFellAsleepIntent: AppIntent {
+    static var isDiscoverable: Bool { false }
+    static var title: LocalizedStringResource = "Baby fell asleep"
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        try await BabyFellAsleepIntent().perform()
+    }
+}
+
+struct LockedWokeUpIntent: AppIntent {
+    static var isDiscoverable: Bool { false }
+    static var title: LocalizedStringResource = "Baby woke up"
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        try await BabyWokeUpIntent().perform()
+    }
+}
+
 private func said(_ text: CommandText) -> String {
     LottiesText.t(text.pt, text.en)
 }
@@ -83,19 +117,12 @@ private struct CommandButton: View {
         case .speak:
             CommandCell(command: command)
         case .diaper:
-            Button(intent: diaperNow()) { CommandCell(command: command) }.buttonStyle(.plain)
+            Button(intent: LockedDiaperIntent()) { CommandCell(command: command) }.buttonStyle(.plain)
         case .fellAsleep:
-            Button(intent: BabyFellAsleepIntent()) { CommandCell(command: command) }.buttonStyle(.plain)
+            Button(intent: LockedFellAsleepIntent()) { CommandCell(command: command) }.buttonStyle(.plain)
         case .wokeUp:
-            Button(intent: BabyWokeUpIntent()) { CommandCell(command: command) }.buttonStyle(.plain)
+            Button(intent: LockedWokeUpIntent()) { CommandCell(command: command) }.buttonStyle(.plain)
         }
-    }
-
-    /// The home screen widget's Diaper button: a wet diaper, now.
-    private func diaperNow() -> LogActivityIntent {
-        var intent = LogActivityIntent()
-        intent.activity = .diaper
-        return intent
     }
 }
 
