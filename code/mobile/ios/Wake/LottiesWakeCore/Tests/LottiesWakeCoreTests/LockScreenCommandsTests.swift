@@ -89,7 +89,7 @@ final class LockScreenCommandsTests: XCTestCase {
         XCTAssertEqual(
             intents,
             ["LogActivityIntent", "BabyFellAsleepIntent", "BabyWokeUpIntent", "LockedDiaperIntent", "LockedFellAsleepIntent",
-             "LockedWokeUpIntent"])
+             "LockedWokeUpIntent", "AppIntent"])
         // The buttons run only the wrappers that need the phone unlocked, each delegating to an existing intent.
         XCTAssertEqual(matches(#"authenticationPolicy: IntentAuthenticationPolicy \{ \.requiresAuthentication \}"#, code).count, 3)
         XCTAssertEqual(matches(#"Button\(intent:"#, code).count, 3)
@@ -127,7 +127,7 @@ final class LockScreenCommandsTests: XCTestCase {
             contentsOf: RepoData.wake.appendingPathComponent("scripts/prepare_wake_variant.py"), encoding: .utf8)
         XCTAssertTrue(script.contains("\"../Wake/Widget/LottiesCommandsWidget.swift\""))
         XCTAssertTrue(script.contains("\"../Wake/LottiesWakeCore/Sources/LottiesWakeCore/LockScreenCommands.swift\""))
-        XCTAssertTrue(script.contains("LottiesCommandsWidget()"))
+        XCTAssertTrue(script.contains("WAKE_WIDGETS = (\"LottiesWakeActivityWidget\", \"LottiesCommandsWidget\")"))
         // The normal widget bundle never names it.
         let bundle = try String(
             contentsOf: RepoData.wake.appendingPathComponent("../App/LottiesWidgets/LottiesWidgets.swift").standardizedFileURL,
