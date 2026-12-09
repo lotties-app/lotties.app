@@ -49,6 +49,9 @@ on:
       - 'code/web/src/wakeWord/liveActivityText.ts'
       - 'code/web/src/i18n/locales/*/wakeCore.json'
       - 'code/mobile/ios/App/LottiesWidgets/**'
+      # The lock screen widget "Comandos" (design 51 T13) runs the shared intents; its link is checked against the web's.
+      - 'code/mobile/ios/App/Shared/**'
+      - 'code/web/src/platform/handsFreeSpeakLink.ts'
       - 'code/web/src/handsFree/**'
       - '.github/workflows/ios-wake.yml'
 

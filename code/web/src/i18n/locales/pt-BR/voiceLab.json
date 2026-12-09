@@ -17,7 +17,8 @@
       "switch": "Mãos livres (experimental)",
       "description": "Registre mamadeiras, mamadas no peito, sono e fraldas falando. Fica desligado até você ligar.",
       "open": "Abrir o Mãos livres",
-      "changed": "O Mãos livres mudou: agora ele registra e pode pausar e retomar cronômetros em andamento, inclusive os que outra pessoa começou. Ligue de novo se quiser usar."
+      "changed": "O Mãos livres mudou: agora ele registra e pode pausar e retomar cronômetros em andamento, inclusive os que outra pessoa começou. Ligue de novo se quiser usar.",
+      "fromSpeakWidget": "O botão Falar do widget da tela bloqueada usa o Mãos livres. Ligue aqui e toque em Falar no widget de novo."
     },
     "optIn": {
       "title": "Ligar o Mãos livres?",

@@ -16,7 +16,9 @@ Never run for a normal build. It changes the working copy of the runner (nothing
      NSSupportsLiveActivities, for the session's Live Activity (design 51 T11);
   5. the widget extension (App.xcodeproj and App/LottiesWidgets/LottiesWidgets.swift): compiles
      Wake/Sources/LottiesWake/WakeActivityAttributes.swift and Wake/Widget/LottiesWakeActivityWidget.swift, and its
-     bundle gains LottiesWakeActivityWidget, which draws the Live Activity.
+     bundle gains LottiesWakeActivityWidget, which draws the Live Activity; it also compiles
+     Wake/LottiesWakeCore/Sources/LottiesWakeCore/LockScreenCommands.swift and Wake/Widget/LottiesCommandsWidget.swift,
+     and the bundle gains LottiesCommandsWidget, the lock screen widget "Comandos" (design 51 T13, section 18.11).
 code/mobile/ios/WakeSpike/scripts/check-app.sh <App.app> wake then proves the built app is the wake variant, and
 `default` fails on it. Usage:
   python3 -I prepare_wake_variant.py --vosk <dir> --models <dir> --core <dist-wake-core dir> --commit <git sha>
@@ -42,14 +44,21 @@ INFO_PLIST = IOS / "App/App/Info.plist"
 STRINGS = {"en": IOS / "App/App/en.lproj/InfoPlist.strings", "pt-BR": IOS / "App/App/pt-BR.lproj/InfoPlist.strings"}
 PBXPROJ = IOS / "App/App.xcodeproj/project.pbxproj"
 WIDGET_BUNDLE = IOS / "App/LottiesWidgets/LottiesWidgets.swift"
-# The Live Activity's two files in the widget extension (design 51 T11), by path from the project's folder (App/):
-# (file reference id, build file id, name, path). Ids are new to the project (checked).
+# The wake variant's files in the widget extension, by path from the project's folder (App/): the Live Activity's two
+# (design 51 T11), then the lock screen widget "Comandos" and its rules (T13): (file reference id, build file id, name,
+# path). Ids and names are new to the project (checked); no name is part of another.
 WIDGET_FILES = (
     ("C0DEA11A0000000000000001", "C0DEA11A0000000000000003", "WakeActivityAttributes.swift",
      "../Wake/Sources/LottiesWake/WakeActivityAttributes.swift"),
     ("C0DEA11A0000000000000002", "C0DEA11A0000000000000004", "LottiesWakeActivityWidget.swift",
      "../Wake/Widget/LottiesWakeActivityWidget.swift"),
+    ("C0DEA11A0000000000000005", "C0DEA11A0000000000000007", "LockScreenCommands.swift",
+     "../Wake/LottiesWakeCore/Sources/LottiesWakeCore/LockScreenCommands.swift"),
+    ("C0DEA11A0000000000000006", "C0DEA11A0000000000000008", "LottiesCommandsWidget.swift",
+     "../Wake/Widget/LottiesCommandsWidget.swift"),
 )
+# The widgets the wake variant adds to the extension's bundle, in this order.
+WAKE_WIDGETS = ("LottiesWakeActivityWidget", "LottiesCommandsWidget")
 CORE_FILE = "lotties-wake-core.js"
 LANGUAGES = ("pt-BR", "en")
 # The audio session mode of the build, a test option (N1): the default is what the app always did; `measurement` turns
@@ -199,7 +208,8 @@ def patch_strings():
 
 
 def patch_widget():
-    """The Live Activity in the widget extension: its two files in the LottiesWidgets target, its widget in the bundle."""
+    """The wake variant's widgets in the extension (the Live Activity, the lock screen widget "Comandos"): their files in
+    the LottiesWidgets target, the widgets in the bundle."""
     text = PBXPROJ.read_text(encoding="utf-8")
     for file_id, build_id, name, path in WIDGET_FILES:
         if file_id in text or build_id in text or name in text:
@@ -228,11 +238,13 @@ def patch_widget():
             "project.pbxproj LottiesWidgets sources")
     PBXPROJ.write_text(text, encoding="utf-8")
     bundle = WIDGET_BUNDLE.read_text(encoding="utf-8")
-    if "LottiesWakeActivityWidget" in bundle:
-        raise SystemExit("LottiesWidgets.swift already has the wake activity widget")
+    for widget in WAKE_WIDGETS:
+        if widget in bundle:
+            raise SystemExit(f"LottiesWidgets.swift already has {widget}")
+    added = "".join(f"        {widget}()\n" for widget in WAKE_WIDGETS)
     bundle = replace_once(
         bundle, "        LottiesAdaptiveWidget()\n    }\n}",
-        "        LottiesAdaptiveWidget()\n        LottiesWakeActivityWidget()\n    }\n}", "LottiesWidgets.swift bundle")
+        "        LottiesAdaptiveWidget()\n" + added + "    }\n}", "LottiesWidgets.swift bundle")
     WIDGET_BUNDLE.write_text(bundle, encoding="utf-8")
 
 
@@ -259,7 +271,8 @@ def main():
     print(f"  {CAP_SPM.relative_to(ROOT)}: + LottiesWake")
     print(f"  {INFO_PLIST.relative_to(ROOT)}: UIBackgroundModes + audio, LottiesWakeBuild, name Lotties Wake")
     print(f"  {INFO_PLIST.relative_to(ROOT)}: {AUDIO_MODE_KEY} = {audio_mode}, NSSupportsLiveActivities")
-    print(f"  {PBXPROJ.relative_to(ROOT)}, {WIDGET_BUNDLE.relative_to(ROOT)}: + the wake Live Activity widget")
+    print(f"  {PBXPROJ.relative_to(ROOT)}, {WIDGET_BUNDLE.relative_to(ROOT)}: + the wake Live Activity widget, "
+          "+ the lock screen widget Comandos")
     print(f"  core {CORE_FILE} sha256 {core_sha}")
     for path in sorted((WAKE / "Sources/LottiesWake/Bundle").rglob("*")):
         if path.is_file() and path.stat().st_size > 1_000_000:

@@ -45,7 +45,7 @@ final class SourceGuardTests: XCTestCase {
         for expected in [
             "WakeService.swift", "WakeBridge.swift", "WakeFiles.swift", "VoskStages.swift", "Speaker.swift",
             "AudioPipeline.swift", "Interruptions.swift", "WakeMachine.swift", "QueueStore.swift", "WakeCoreHost.swift",
-            "LiveActivity.swift", "WakeActivityAttributes.swift", "WakeActivity.swift",
+            "LiveActivity.swift", "WakeActivityAttributes.swift", "WakeActivity.swift", "LockScreenCommands.swift",
         ] {
             XCTAssertTrue(names.contains(expected), expected)
         }

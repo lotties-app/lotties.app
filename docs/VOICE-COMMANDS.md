@@ -25,7 +25,7 @@ then simply leave the name out: "Registrei uma fralda de xixi às 15:15.").
 
 | **Hands-free** (in the iPhone and Android apps) | **Experimental, unverified on real phones.** Built in the web code of the phone apps (`VITE_VOICE_LAB`, docs/design/49b-hands-free-logging.md): tap and speak inside the app, recognised on the phone (on-device only; English is asked for with the region of the phone's language list, else en-US, and the phone may serve it with another English variant it has), parsed and logged on the phone through the normal local store and outbox, so it works offline. Off by default. Not an assistant: no server, no account linking, no MCP. The native recogniser plugin was never compiled or run on a device here. | Settings > Experimental > Hands-free, read the explainer, Turn on; then the Hands-free button on Now. |
 
-| **Wake word** ("lótis" / "Lotties", Android app; iPhone wake variant) | **Not in any published app; unverified on real phones; the iPhone code has not even compiled yet (UNVERIFIED).** Built behind the web flag `VITE_WAKE_WORD` (not set in `code/web/.env.native`) and the Android Gradle flag `LOTTIES_WAKE_WORD` (docs/design/51-wake-word.md): the Android service listens with the screen locked too and hands what it heard to the page, which parses it with the wake rules and logs through the same local store as hands-free. On the iPhone (design 51 section 17, T10, the "Lotties Wake" TestFlight variant only): the app decides on the phone, locked too, and the command waits in a file until Lotties is open (section 5b). Never on the web. | In a build that has it: Settings > Experimental > Hands-free > Listen for "lótis" / "Lotties", read the explainer, tick both boxes, download the speech model, allow the microphone and notifications, Start listening. |
+| **Wake word** ("lótis" / "Lotties", Android app; iPhone wake variant) | **Not in any published app; unverified on real phones; the iPhone code has not even compiled yet (UNVERIFIED).** Built behind the web flag `VITE_WAKE_WORD` (not set in `code/web/.env.native`) and the Android Gradle flag `LOTTIES_WAKE_WORD` (docs/design/51-wake-word.md): the Android service listens with the screen locked too and hands what it heard to the page, which parses it with the wake rules and logs through the same local store as hands-free. On the iPhone (design 51 section 17, T10, the "Lotties Wake" TestFlight variant only): the app decides on the phone, locked too, and the command waits in a file until Lotties is open (section 5b); a lock screen widget "Commands" adds Speak, Diaper and Asleep / Woke up without the wake word (section 5b, UNVERIFIED). Never on the web. | In a build that has it: Settings > Experimental > Hands-free > Listen for "lótis" / "Lotties", read the explainer, tick both boxes, download the speech model, allow the microphone and notifications, Start listening. |
 
 What is certain on Android: the launcher shortcuts. Everything that depends on Google is marked unverified.
 
@@ -330,6 +330,20 @@ was heard; a medicine dose shows only "Dose de remédio dada" / "Medicine dose g
 Activities turned off for Lotties, or ended). The phone now speaks with the best installed voice of the session language
 (premium, then enhanced, then the default one); the settings show which, and with the default voice suggest downloading
 a better one in the iPhone's Settings (Accessibility > Spoken Content > Voices).
+**Lock screen widget "Comandos" / "Commands" on the iPhone (design 51 section 18.11, T13; UNVERIFIED: not compiled or
+run).** Only in the "Lotties Wake" TestFlight variant (iOS 17; the widget extension needs it). Add it from the lock screen's
+widget gallery (rectangular: three buttons; round: Speak only). It works without the wake word, whether listening for
+"lótis" / "Lotties" is on or off:
+
+| Button | English | Portuguese | What it does | Answer |
+| --- | --- | --- | --- | --- |
+| Speak | Speak | Falar | Opens Lotties (a widget cannot use the microphone, so the iPhone asks to unlock first) on the hands-free page, which listens for one command at once, with hands-free's rules (section 5a). Hands-free must be on: if it is off, Settings > Experimental opens with a line saying so. If listening for the wake word is on, it pauses for that one command and listens again after it (also after Cancel, an error or leaving the page); a pause you set stays as it is. | What hands-free shows: what it heard and what it logged. |
+| Diaper | Diaper | Fralda | Logs a wet diaper now, as the home screen widget's Diaper button (saved on the iPhone, synced when Lotties opens). | None on the widget. |
+| Asleep / Woke up | Asleep, Woke up | Dormiu, Acordou | Starts or ends a sleep now, as the home screen widgets' sleep button; it shows Woke up while the baby sleeps. | None on the widget; the button changes. |
+
+The widget shows only these words: no baby name (whatever "hide names on the lock screen" says), no person, no
+medicine, no text that was heard. Diaper and Asleep / Woke up use the existing widget actions; whether iOS runs them
+without unlocking the iPhone is not yet known (not tried on a phone).
 
 ## 5c. Phrases added by Lotties (hands-free and the wake word; not published, unverified on real phones)
 

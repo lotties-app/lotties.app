@@ -453,12 +453,19 @@ export class WakeController {
     }
   }
 
-  async pause(): Promise<void> {
-    await this.o.platform.pause().catch(() => undefined);
+  /** The person's pause; native's answer, null when the call failed (never rejects). */
+  async pause(): Promise<WakeStatus | null> {
+    return this.o.platform.pause().catch(() => null);
   }
 
-  async resume(): Promise<void> {
-    await this.o.platform.resume().catch(() => undefined);
+  /** The end of the person's pause; native's answer, null when the call failed (never rejects). */
+  async resume(): Promise<WakeStatus | null> {
+    return this.o.platform.resume().catch(() => null);
+  }
+
+  /** Native's status now, asked rather than the last event (the widget's Speak, wakeLoan.ts); null on a failure. */
+  async readStatus(): Promise<WakeStatus | null> {
+    return this.o.platform.status().catch(() => null);
   }
 
   /** iOS (D8): the app opened after a `user` pause ended: listening comes back (native does it too; idempotent). */

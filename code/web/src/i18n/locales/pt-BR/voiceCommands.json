@@ -151,6 +151,7 @@
       "wakeSleepStart": "“Lótis, marque que dormiu”; “lótis, dormiu”, “lótis, acaba de dormir” (cada um destes pede um sim antes)",
       "wakeSleepEnd": "“Lótis, marque que acordou”; “lótis, acordou”, “lótis, acaba de acordar” (cada um destes pede um sim antes)",
       "wakeDiaper": "“Lótis, fralda de xixi”, “lótis, fralda de cocô”",
+      "wakeLockWidget": "Widget Comandos da tela bloqueada (iPhone): Falar, Fralda, Dormiu ou Acordou",
       "wakeLastFeed": "“Lótis, quando foi a última mamada”",
       "wakeMilkToday": "“Lótis, quanto leite hoje”",
       "wakeLastDiaper": "“Lótis, quando foi a última fralda”, “lótis, quando foi a última fralda de cocô”",
@@ -458,6 +459,10 @@
       "wakeDiaper": {
         "does": "Anota uma troca de fralda agora: xixi, cocô ou os dois. “Fez cocô” ou “fez xixi” (pode ser pergunta) e uma fralda igual a uma anotada por qualquer pessoa nos últimos 2 minutos pedem um “sim” antes.",
         "answer": "Fralda de xixi anotada."
+      },
+      "wakeLockWidget": {
+        "does": "Funciona sem a palavra de ativação. Falar abre o Lotties (o iPhone pede para desbloquear antes) e ouve um comando, como o Falar do Mãos livres; o Mãos livres precisa estar ligado. Se a escuta de “lótis” estiver ligada, ela pausa para esse comando e volta a ouvir depois. Fralda anota uma fralda de xixi agora, e Dormiu ou Acordou começa ou termina um sono agora, como os botões dos widgets da tela de início: fica salvo no iPhone e é sincronizado quando o Lotties abre. O widget mostra só os botões: nenhum nome e nada sobre remédio. Só na versão de teste da palavra de ativação do iPhone (iOS 17). Novo: ainda não testado num celular.",
+        "answer": "Falar: a página do Mãos livres mostra o que ouviu e o que anotou. Os botões não respondem: depois de Dormiu, o botão de sono vira Acordou."
       },
       "wakeLastFeed": {
         "does": "Diz a última mamada pela cópia do registro neste celular.",

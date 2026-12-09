@@ -1199,6 +1199,7 @@ ones (CLAUDE.md); one worktree per task; native code compiled only by CI (`andro
 | T10 iOS service | Audio session and engine, background mode, Vosk stages, JavaScriptCore core host and parity test, snapshot and queue, drain on foreground, tones and speech-to-buffer, interruptions, states | L (5-7 d) | T9 go, T1, T4 | iOS |
 | T11 iOS Live Activity (optional) | Lock-screen state, no buttons, no data (built 2026-12-09, section 18.10) | M | T10 | wake build |
 | T12 True "lótis" model (optional) | livekit-wakeword training run, licence check, ONNX Runtime port on Android | M-L | false wakes above target after tuning; owner Q9 | v2 |
+| T13 iOS lock screen widget "Comandos" | Speak (opens the app, one tap-and-speak command, the session paused meanwhile), Diaper, Asleep / Woke up with the existing intents; no name, no medicine (built 2026-12-09 for build 63.12, section 18.11) | M | T10, T11 | wake build |
 
 **Ships first**: Android, step-1 commands, experimental, off by default, internal track (T1-T7). **Android only until iOS
 is solved**: everything while T9 is open; iOS keeps tap and speak. **Only the owner can do**: the decisions of section 10,
@@ -2862,3 +2863,67 @@ refusal tones and the spoken answers are unchanged. Android is unchanged (its li
 Not verified on a device (no Mac here; only `ios-wake.yml` compiles Swift): that the activity can be updated while the
 app runs in the background with its audio, that the widget picks up the attributes of the package module (same type
 name, compiled into both), the Dynamic Island layout, and the weak link of ActivityKit on iOS 16.0/16.1.
+
+### 18.11 The lock screen widget "Comandos" (T13 built, 2026-12-09, branch `feat/wake-widget`; unverified on a device)
+
+(Asked for as "T12"; numbered T13 here because T12 is the optional true "lótis" model of the task table.)
+
+**What.** A lock screen widget "Comandos" / "Commands" for build 63.12 that works without the wake word, whether a wake
+session runs or not: **Falar** / Speak, **Fralda** / Diaper, **Dormiu** / Asleep (**Acordou** / Woke up while the baby
+sleeps). Rectangular: the three; circular: Speak only. Signed out or no baby: "Abra o Lotties" / "Open Lotties" and no
+link or button. The words are fixed (`LottiesWakeCore/LockScreenCommands.swift`, Linux-tested; the widget picks the
+language with `LottiesText.t`, as every Lotties widget): never a baby's or a person's name (whatever
+`hideNamesOnLockScreen` says: the widget never reads a name), no medicine, no free text, nothing heard.
+
+**Where (decision, lowest risk).** Only in the wake variant: `prepare_wake_variant.py` compiles
+`Wake/Widget/LottiesCommandsWidget.swift` and `LockScreenCommands.swift` into the existing widget extension
+(`app.lotties.app.widgets`, same App Group) and adds `LottiesCommandsWidget()` to its bundle, as T11 does for the Live
+Activity. The normal build and its widget are untouched (no Swift it compiles changed), so the store app cannot break
+and the owner tests it in the "Lotties Wake" TestFlight build. Moving it to the normal build later is one line in the
+bundle plus the two files in the project, once a device confirms it.
+
+**Speak.** A widget cannot use the microphone, and an accessory widget has one tap target: the widget's
+`widgetURL(app.lotties.app://handsfree/speak)` (outside the buttons). iOS asks to unlock, the app opens, and the web
+follows the link (`platform/handsFreeSpeakLink.ts`, started with the other native links in `startNativeShell.ts`, the
+phone builds' `VITE_VOICE_LAB` only) to `/lab/voice?listen=widget`: the hands-free page drops the parameter (Back or a
+reload does not listen again; the launch link is followed once per web view, a cold start's double delivery counts once)
+and, once the page is in front, listens for one command through tap and speak (`useHandsFree.speakOnce`, the runner and
+its rules unchanged: tap and speak still never logs a medicine). Hands-free off (or not offered): Settings >
+Experimental opens with "The Speak button of the lock screen widget uses hands-free..." and nothing listens. No baby:
+the page's "create a baby first", nothing listens.
+
+**The wake session during Speak (`wakeWord/wakeLoan.ts`).** Never two listeners on the microphone, never a session left
+in the 30-minute pause: before the listen, a session of this account that holds the microphone (any running phase,
+an interruption pause included) gets the person's pause (native closes the microphone before it answers, D8); the
+listen runs only if native answered "paused by the person" for the same session; then, always (a command, Cancel, an
+error, the app going to the background, the page closing), `giveBack` asks native again and resumes it if it is still
+that pause (once more if native ignored the first resume; a failed resume is native's interruption pause, which it
+retries itself). A session the person had paused stays paused (and the page listens); another account's session, a
+pause native did not confirm or an unknown status: the page does not listen. A cold start from the widget asks native
+first and does not wait for the wake host when nothing listens. While the command runs, the Live Activity shows
+"Escuta pausada" for those seconds, and a wake cycle in progress at the tap is dropped (as by any pause).
+
+**Diaper, Asleep / Woke up.** `Button(intent:)` with the existing intents only: `LogActivityIntent` (`.diaper`: a wet
+diaper, source `widget`), `BabyFellAsleepIntent`, `BabyWokeUpIntent` (source `siri`, as the home screen widgets' sleep
+button). No new write path: the App Group outbox with client ids, drained by the app; the snapshot and every widget
+refresh after it. The widget extension's deployment target is iOS 17.0, so there is no iOS 16 path (no fallback code:
+it would never run).
+
+**Guards.** `LockScreenCommandsTests` (Linux): the layout, the texts, the icons in the widget's asset catalog, and the
+widget's source (only those three intents, three buttons, one `widgetURL` from `LockScreenCommands.speakLink`, no
+`Link`, no name, no medicine word, no literal text, no logger or network), the link equal to the web's constant, the
+prepare script adding it and the normal bundle not naming it. Web: `handsFreeSpeakLink.test.ts`, `wakeLoan.test.ts`,
+`voiceLab/widgetListen.test.tsx` (with a fake wake service: paused at the listen, listening after, also after Cancel,
+leaving the page or the background), `voiceLabRoute.test.tsx`, the voice commands catalog (`wakeLockWidget`, its button
+names checked against the Swift texts).
+
+**Privacy.** No new data, flow or third party: the widget reads the snapshot the widgets already read and writes the
+outbox the widgets already write; the Speak listen is tap and speak's (on the phone, nothing kept). A widget on the lock
+screen is a "Lotties widget" for the silent widget refresh the policy already names (33 section 24.7).
+
+Not verified on a device: interactive `Button(intent:)` in a lock screen accessory widget (iOS 17), whether those
+intents run without unlocking (their `authenticationPolicy` is the default) or iOS asks for Face ID first, that the
+`widgetURL` tap asks to unlock and opens the app with the link (scene `openURLContexts` forwarded by `SceneDelegate`),
+that a reload after a WebView crash keeps sessionStorage (else the page may listen once more), the layout and the
+SF Symbol `mic.fill` next to the Tabler icons, and the pause and resume of a running session around the tap-and-speak
+listen on a real iPhone.

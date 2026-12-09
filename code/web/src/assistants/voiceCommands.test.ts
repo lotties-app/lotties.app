@@ -303,4 +303,39 @@ describe('voice commands catalog', () => {
       );
     }
   });
+
+  it("names the lock screen widget's buttons as the iPhone widget shows them (design 51 T13)", () => {
+    const swift = read(
+      'code/mobile/ios/Wake/LottiesWakeCore/Sources/LottiesWakeCore/LockScreenCommands.swift',
+    );
+    const enumBody =
+      /public enum Command: String, Equatable, CaseIterable \{([\s\S]*?)\n {4}\}/.exec(swift);
+    const cases = matches(enumBody?.[1] ?? '', /^\s+case (\w+)$/gm);
+    const listed = all('wake').filter((command) => command.lockWidget);
+    expect(listed.map((command) => command.say)).toEqual(['wakeLockWidget']);
+    const buttons = listed.flatMap((command) => command.lockWidget ?? []);
+    expect(sorted(buttons)).toEqual(sorted(cases));
+    expect(cases.length).toBe(4);
+    for (const button of buttons) {
+      const text = new RegExp(
+        String.raw`case \.${button}: return CommandText\(pt: "([^"]+)", en: "([^"]+)"\)`,
+      ).exec(swift);
+      expect(text, button).not.toBeNull();
+      const [, pt, en] = text ?? [];
+      expect(String(at(ptBRCatalog, 'voiceCommands.say.wakeLockWidget'))).toContain(pt);
+      expect(String(at(enCatalog, 'voiceCommands.say.wakeLockWidget'))).toContain(en);
+    }
+    for (const catalog of [enCatalog, ptBRCatalog]) {
+      expect(String(at(catalog, 'voiceCommands.actions.wakeLockWidget.does'))).toMatch(
+        /not yet tried on a phone|ainda não testado num celular/,
+      );
+    }
+    // Only in the wake variant: the prepare script adds it, the normal widget bundle never names it.
+    expect(read('code/mobile/ios/Wake/scripts/prepare_wake_variant.py')).toContain(
+      'LottiesCommandsWidget',
+    );
+    expect(read('code/mobile/ios/App/LottiesWidgets/LottiesWidgets.swift')).not.toContain(
+      'LottiesCommandsWidget',
+    );
+  });
 });

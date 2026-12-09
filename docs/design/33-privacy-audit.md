@@ -1235,3 +1235,29 @@ device.
     escuta para, quando você sai da conta, troca de conta ou desliga o modo."
   - The sentence "On the iPhone, it asks only for the microphone, with no notification" stays true (a Live Activity needs
     no notification permission); the beep sentence ("After a question the phone beeps") is unchanged (the yes/no cue).
+
+### 24.7 The lock screen widget "Comandos" (2026-12-09, design 51 section 18.11, T13; policy wording pending)
+
+Status: built on the branch `feat/wake-widget`, iPhone wake variant only; the Swift side compiles only in
+`ios-wake.yml`, nothing is verified on a device.
+
+- **No new data, data flow, recipient or third party.** Diaper and Asleep / Woke up run the intents the home screen
+  widgets already run: an entry appended to the App Group outbox with a client id, drained by the app into the normal
+  local store and sync (as a tap on any Lotties widget). Speak opens the app on the hands-free page, which listens once
+  through tap and speak: the same on-device recognition, nothing recorded, stored or sent, the same runner and rules
+  (it never logs a medicine). The widget reads the snapshot the widgets already read and shows only fixed words: never
+  a baby's or a person's name (it reads none), no medicine, nothing heard. A widget on
+  the lock screen is a "Lotties widget" for the silent widget refresh the policy already names ("on your home screen
+  (or, in the iOS app, on your lock screen)"), so `dataFlows.ts` and its test are unchanged.
+- **What changes for the person.** The microphone still listens only after a tap to speak, now also the widget's Speak
+  (the iPhone asks to unlock and the app opens first). While listening for "lótis" / "Lotties" runs, that tap pauses it
+  for the one command and it listens again afterwards (the Live Activity shows "paused" for those seconds). Anyone with
+  the locked iPhone may tap Diaper or Asleep / Woke up if iOS runs those intents without unlocking (unverified; the
+  intents keep the default authentication policy, as the home screen widgets' buttons and Siri's do).
+- **Policy: pending, no version spent here** (orchestrator's instruction). The present text stays true. Proposed
+  clarification for the hands-free row, to be added with the next policy text change (minor: no new data or recipient):
+  - en, after "The microphone listens only after you tap to speak": "(in the app, or Speak on the iPhone lock screen
+    widget, which opens the app first; if listening for “Lotties” is on, it pauses for that one command and then listens
+    again)".
+  - pt-BR, after the matching sentence: "(no app, ou em Falar no widget da tela bloqueada do iPhone, que abre o app antes;
+    se a escuta de “lótis” estiver ligada, ela pausa para esse comando e depois volta a ouvir)".

@@ -7,11 +7,28 @@ import { readLastWrite, subscribeLastWrite } from '../handsFree/lastWrite';
 import type { SpeechErrorCode } from '../platform/speechTypes';
 import { currentUnitSystem } from '../units/state';
 import { useVoicePhrases } from '../voice/phrases/useVoicePhrases';
+import type { WakeLoan } from '../wakeWord/wakeLoan';
 import type { VoiceLab } from './useVoiceLab';
 import { useWakeMicHold } from './useWakeMicHold';
 
 /** Results shown at once (gone when the page closes; never exported). */
 const KEPT = 5;
+
+/**
+ * The microphone of a running wake word session, lent for one command (the lock screen widget's Speak,
+ * docs/design/51-wake-word.md section 18.11, T13). Only a build with VITE_WAKE_WORD loads the wake chunk (lazy, behind
+ * the inline comparison); every other build has no session, so the microphone is free (undefined).
+ */
+async function borrowWakeMicrophone(): Promise<WakeLoan | undefined> {
+  if (import.meta.env.VITE_WAKE_WORD !== 'true') return;
+  try {
+    const { borrowWakeMicrophone: borrow } = await import('../wakeWord/wakeLoan');
+    return await borrow();
+  } catch {
+    // The wake chunk did not load: whether a session holds the microphone is unknown, so do not listen.
+    return { kind: 'busy' };
+  }
+}
 
 /** One result of "Speak" on screen (memory only). */
 export interface HandsFreeEntry {
@@ -41,6 +58,9 @@ export function useHandsFree(
   const [entries, setEntries] = useState<HandsFreeEntry[]>([]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The widget's one command is running (the wake session paused for it, the listen, giving it back).
+  const [lending, setLending] = useState(false);
+  const lendingNow = useRef(false);
   const counter = useRef(0);
   const last = useSyncExternalStore(subscribeLastWrite, readLastWrite, readLastWrite);
   // A running wake word session holds the microphone: Speak stays off meanwhile (docs/design/51-wake-word.md).
@@ -74,8 +94,8 @@ export function useHandsFree(
     }
   }
 
-  async function speak() {
-    if (!baby || busy || wakeHold.active) return;
+  /** One listen and what the runner does with it (Speak and the widget's Speak). */
+  async function listenAndRun(forBaby: NonNullable<typeof baby>) {
     const heard = await lab.hearFree();
     if (!heard) return;
     if (!heard.listen) {
@@ -84,10 +104,36 @@ export function useHandsFree(
     }
     const { alternatives, confidences } = heard.listen;
     await guarded(async () => {
-      const run = await runHeard(db, { alternatives, confidences }, context(baby));
+      const run = await runHeard(db, { alternatives, confidences }, context(forBaby));
       const text = alternatives[run.index ?? 0]?.trim() ?? '';
       add({ heard: text, error: null, outcome: run.outcome, createdId: run.createdId });
     });
+  }
+
+  async function speak() {
+    if (!baby || busy || wakeHold.active) return;
+    await listenAndRun(baby);
+  }
+
+  /**
+   * The lock screen widget's Speak (docs/design/51-wake-word.md section 18.11, T13): one command, as Speak, also while
+   * a wake word session runs: the session pauses for it (never two listeners at once) and listens again afterwards,
+   * whatever happens (the result, an error, Cancel, the app going to the background, the page closing). A session the
+   * person paused stays paused; one that did not pause keeps the microphone, and nothing is heard here.
+   */
+  async function speakOnce() {
+    if (!baby || busy || lendingNow.current) return;
+    lendingNow.current = true;
+    setLending(true);
+    let loan: WakeLoan | undefined;
+    try {
+      loan = await borrowWakeMicrophone();
+      if (loan?.kind !== 'busy') await listenAndRun(baby);
+    } finally {
+      if (loan?.kind === 'lent') await loan.giveBack();
+      lendingNow.current = false;
+      setLending(false);
+    }
   }
 
   async function undo() {
@@ -104,7 +150,7 @@ export function useHandsFree(
       ? last.eventId
       : null;
 
-  return { entries, speak, undo, busy, failed, undoableId, wakeHold };
+  return { entries, speak, speakOnce, lending, undo, busy, failed, undoableId, wakeHold };
 }
 
 export type HandsFree = ReturnType<typeof useHandsFree>;

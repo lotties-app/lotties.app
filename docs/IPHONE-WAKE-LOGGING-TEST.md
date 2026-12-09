@@ -2,7 +2,8 @@
 
 Roteiro para o dono testar no iPhone a versão "Lotties Wake" do T10: com o celular bloqueado, "lótis, acaba de dormir"
 anota o começo do sono. Desenho e detalhes técnicos: docs/design/51-wake-word.md, seção 17 (lista do aparelho em 17.4,
-itens 7 a 18). Guia de comandos: docs/VOICE-COMMANDS.md, seção 5b.
+itens 7 a 18; o widget "Comandos" da tela bloqueada está na seção 18.11 e nos itens 18 a 25 deste roteiro). Guia de
+comandos: docs/VOICE-COMMANDS.md, seção 5b.
 
 **Atenção: nada disto rodou ainda.** O código Swift do T10 ainda não foi compilado nem rodou num aparelho. A primeira
 versão pode nem abrir a escuta; se der "Problema" logo ao começar, anote a mensagem e pare.
@@ -64,7 +65,27 @@ Fale a meio metro do celular, em voz normal. "Bloqueado" = tela apagada, com a e
     Lotties depois de 30 minutos: a escuta volta.
 16. Escolha "Parar de ouvir depois de" 2 horas e bloqueie: a escuta para na hora certa (o indicador some).
 17. Uma noite com a TV ligada perto e "Perguntar antes de anotar" ligado: de manhã, nada foi anotado sem alguém pedir.
-18. Volte para a versão normal (abaixo): os dados estão todos lá.
+18. Widget "Comandos" (versão 63.12 em diante): na tela bloqueada, toque e segure > Personalizar > tela bloqueada >
+    toque na área dos widgets > Lotties > **Comandos** (o retangular; o redondo tem só Falar). Ele mostra Falar, Fralda e
+    Dormiu (ou Acordou, se o bebê está dormindo). Nenhum nome de bebê, de pessoa ou de remédio aparece.
+19. Bloqueado, toque em **Fralda**. Anote se o iPhone pediu Face ID ou o código antes. Abra o Lotties: há uma fralda de
+    xixi na hora do toque, e ela sincroniza (confira em outro aparelho).
+20. Toque em **Dormiu**: o botão vira Acordou (anote quanto tempo leva e se pediu Face ID). Depois toque em **Acordou**.
+    Abra o Lotties: o sono tem começo e fim nas horas dos toques.
+21. Com o Mãos livres **desligado**: toque em **Falar** > desbloqueie > o Lotties abre em Ajustes > Experimental com a
+    frase "O botão Falar do widget da tela bloqueada usa o Mãos livres..." e não ouve nada.
+22. Com o Mãos livres ligado e a escuta de "lótis" desligada: toque em **Falar** > desbloqueie > o Lotties abre no Mãos
+    livres já ouvindo; diga "fralda de cocô": ela é anotada e aparece na tela. Volte para a tela bloqueada sem fechar o
+    app e toque em Falar de novo: ouve de novo, uma vez só.
+23. Com a escuta de "lótis" **ligada**: toque em **Falar** > desbloqueie > diga "mamadeira de 90". Enquanto ouve, a
+    Atividade ao Vivo mostra "Escuta pausada" (anote). Depois do comando ela volta para "Ouvindo", e "lótis, quando foi a
+    última mamada" com o celular bloqueado de novo funciona. Repita tocando em Cancelar durante a escuta, e repita
+    saindo do app (botão de início) durante a escuta: nos dois casos a escuta de "lótis" volta sozinha (ou só ao abrir o
+    Lotties? anote).
+24. Pause a escuta ("lótis, pausa a escuta") e toque em **Falar**: o Lotties ouve o comando e a escuta continua pausada.
+25. Feche o Lotties à força (deslize para cima no seletor) e toque em **Falar**: o app abre e ouve uma vez só (não duas);
+    feche e abra o app pelo ícone: não ouve de novo.
+26. Volte para a versão normal (abaixo): os dados estão todos lá.
 
 Também vale anotar: uma ligação, a Siri ou um alarme durante a escuta (a escuta fica pausada; ela volta sozinha ou só
 ao abrir o Lotties?).
@@ -92,4 +113,4 @@ Não mande prints com o nome do bebê.
 - Antes de voltar, abra a "Lotties Wake" com a internet ligada para os comandos que esperam serem anotados e
   sincronizados, e desligue "Ouvir “lótis”" (isso apaga os arquivos dela no iPhone).
 - Os dados ficam no mesmo app e devem continuar lá depois da troca (a Apple não garante isso para o TestFlight: confira
-  o item 18).
+  o item 26).
