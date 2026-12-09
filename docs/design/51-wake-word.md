@@ -913,7 +913,8 @@ Pure modules, nothing reachable yet (no host, no UI: T4). Tap and speak (`voice/
   - **n-best** (`decideAlternatives`): the best alternative decides and is never skipped for a later one; a medicine
     or a negation in any alternative refuses; any other alternative that is a different command (kind or slot), or a
     reason to do nothing, refuses (`alternatives_disagree`); only alternatives with no command words at all, and the
-    bottle amount (then tier B), may differ.
+    bottle amount (then tier B), may differ. Later exceptions, wake mode only: the pooled reading (section 18.3) and, pt-BR, the
+    two bottle rules of section 18.9 (broken pieces of the same bottle; the one common amount).
 - **Wake parser** (`handsFree/wakeParser.ts`, words in `wakeLexicon.ts`): strips the wake form **only at the start**
   (an opener "ok"/"ei" only before a spelling; an ask form from wakeConfig.json `recognized.askForms` only before a
   spelling; the spellings `recognized.spellings`, parser data, never grammar words, to be tuned by the guided test;
@@ -2779,3 +2780,32 @@ writes and is not trusted adds the tier B reason `added_phrase` (asks "sim"). An
 sends extra grammar phrases (`commandGrammar.extra`, dropped by native when the model lacks a word; design 53 sections
 5.6, 5.7). iPhone, locked: the list travels in the snapshot file (`phrases` member) and the core reads it only when its
 bundle id matches (design 53 section 5.8). Users see them under "Also understood" on the Voice commands page.
+
+### 18.9 Bottles with broken pieces, and the common amount (owner decision 2026-12-08, `handsFree/wakeBottle.ts`, pt-BR only)
+
+Field report: on the iPhone, "mamadeira de cento e vinte" came with alternatives such as "mamadeira de cento e vinte e"
+(`cut_number`) and "mamadeira cinco e vinte" (`ambiguous_amount`), and the n-best rule refused the whole list
+(`alternatives_disagree`) although the best one read fine. Two rules run after the strict n-best rule and its number-noise
+check (`withoutNumberNoise`), in the wake mode in pt-BR only; tap and speak and English are unchanged.
+
+- **A. Broken pieces of the same bottle.** Only when the strict rule refused with `alternatives_disagree`, the best
+  alternative is a complete bottle with an amount, not read through a voice phrase, and every other alternative is
+  either junk (`empty`, `no_intent`) with no number and no dose verb, the same bottle (same content, any amount), or a
+  `cut_number` / `ambiguous_amount` refusal whose words, numbers, "e", "de" and volume units left out, are exactly the
+  best one's (so no "ou", no other intent or content, no word outside the vocabulary, no wake spelling, no "às" or
+  "minutos"). The list then reads the best bottle with `loose`: always tier B `heard_loosely` (a spoken "sim" first,
+  whatever "Ask before logging" says; at night not logged). Never a direct write.
+- **B. The common amount.** When the complete bottle readings (strict, not through a phrase, same content) name different
+  amounts, the best one's is not a common amount (30, 60, 90, 120, 150, 180, 210, 240 ml) and exactly one other amount
+  is, the command (and `index`) is that alternative's. Metric only (`units: 'metric'`). The list still names more than
+  one amount, so it stays tier B `amounts_disagree`. If the best is common, or no other or several others are, the best
+  is kept. This is a deliberate, narrow exception to "the best alternative is never skipped" (section 5.1).
+- Unchanged: the medicine and negation vetoes; a best alternative that is itself cut or ambiguous refuses; different
+  intents or contents refuse; the number-noise rule (["mamadeira de 120", "madeira de 2 metros"] refuses); `amountsMl`
+  lists every amount tap reads; voice phrases (design 53) get no new power (a phrase-read best is never read by these
+  rules).
+- Vector changed: `wakeCommandVectors.json` wn-18 (["mamadeira de cento e vinte", "mamadeira de cento e"]) was
+  `alternatives_disagree`, now the 120 ml bottle read loosely (asked first). Vectors: wn-33 to wn-48,
+  `wakeFieldVectors.json` field-11 to field-13 (the field lists) and adv-25 to adv-40; tests `wakeBottle.test.ts`. The
+  iPhone gets the rules with the core bundle (`ios-wake.yml` builds it and its vector file from these sources; nothing
+  generated is committed).

@@ -1066,12 +1066,15 @@
       "id": "wn-18",
       "locale": "pt-BR",
       "alternatives": ["mamadeira de cento e vinte", "mamadeira de cento e"],
-      "index": 1,
+      "index": 0,
       "amountsMl": [120, 100],
+      "loose": true,
       "expect": {
-        "outcome": "not_understood",
-        "reason": "alternatives_disagree"
-      }
+        "kind": "bottle",
+        "amountMl": 120,
+        "content": null
+      },
+      "note": "was alternatives_disagree until 2026-12-08: the cut piece is the same bottle broken (design 51 section 18.9 rule A); read loose, so always asked first"
     },
     {
       "id": "wn-19",
@@ -1230,6 +1233,167 @@
       "expect": {
         "kind": "sleep_start"
       }
+    },
+    {
+      "id": "wn-33",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de cento e vinte", "mamadeira de cento e vinte ml", "mamadeira de cento e vinte e"],
+      "index": 0,
+      "amountsMl": [120],
+      "loose": true,
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null },
+      "note": "iPhone field list 2026-12-08 (rule A, design 51 section 18.9): a cut piece under the same bottle"
+    },
+    {
+      "id": "wn-34",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira cento e vinte", "mamadeira cento e vinte e", "mamadeira cinco e vinte"],
+      "index": 0,
+      "amountsMl": [120],
+      "loose": true,
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null },
+      "note": "iPhone field list 2026-12-08 (rule A): a cut piece and a split number (ambiguous_amount)"
+    },
+    {
+      "id": "wn-35",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira cento e vinte mililitros", "mamadeira cinco e vinte mililitros", "mamadeira cento e vinte e mililitros"],
+      "index": 0,
+      "amountsMl": [120],
+      "loose": true,
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null },
+      "note": "iPhone field list 2026-12-08 (rule A): with the unit"
+    },
+    {
+      "id": "wn-36",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de cento e vinte", "mamadeira de cento e vinte ou cento e cinquenta"],
+      "index": 1,
+      "amountsMl": [120],
+      "loose": false,
+      "expect": { "outcome": "not_understood", "reason": "alternatives_disagree" },
+      "note": "rule A: 'ou' is not a broken piece"
+    },
+    {
+      "id": "wn-37",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de fórmula de cento e vinte", "mamadeira de leite materno cento e vinte e"],
+      "index": 1,
+      "amountsMl": [120],
+      "loose": false,
+      "expect": { "outcome": "not_understood", "reason": "alternatives_disagree" },
+      "note": "rule A: a piece with another content"
+    },
+    {
+      "id": "wn-38",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de cento e vinte e", "mamadeira de cento e vinte"],
+      "index": 0,
+      "amountsMl": [120],
+      "loose": false,
+      "expect": { "outcome": "not_understood", "reason": "cut_number" },
+      "note": "rule A: the best is cut, nothing"
+    },
+    {
+      "id": "wn-39",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira cinco e vinte", "mamadeira cento e vinte"],
+      "index": 0,
+      "amountsMl": [120],
+      "loose": false,
+      "expect": { "outcome": "not_understood", "reason": "ambiguous_amount" },
+      "note": "rule A: the best is a split number, nothing"
+    },
+    {
+      "id": "wn-40",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de 125", "mamadeira de 120"],
+      "index": 1,
+      "amountsMl": [125, 120],
+      "loose": false,
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null },
+      "note": "rule B: the best is not a common amount, exactly one other is: ask about 120 (tier B amounts_disagree)"
+    },
+    {
+      "id": "wn-41",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de 120", "mamadeira de 125"],
+      "index": 0,
+      "amountsMl": [120, 125],
+      "loose": false,
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null },
+      "note": "rule B: the best is common, kept"
+    },
+    {
+      "id": "wn-42",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de 125", "mamadeira de 120", "mamadeira de 150"],
+      "index": 0,
+      "amountsMl": [125, 120, 150],
+      "loose": false,
+      "expect": { "kind": "bottle", "amountMl": 125, "content": null },
+      "note": "rule B: two common amounts, the best is kept"
+    },
+    {
+      "id": "wn-43",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de 125", "mamadeira de 135"],
+      "index": 0,
+      "amountsMl": [125, 135],
+      "loose": false,
+      "expect": { "kind": "bottle", "amountMl": 125, "content": null },
+      "note": "rule B: no common amount, the best is kept"
+    },
+    {
+      "id": "wn-44",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de 125", "mamadeira de 120", "mamadeira de cento e vinte"],
+      "index": 1,
+      "amountsMl": [125, 120],
+      "loose": false,
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null },
+      "note": "rule B: one common amount said twice is one amount"
+    },
+    {
+      "id": "wn-45",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de cento e vinte e cinco", "mamadeira de cento e vinte", "mamadeira de cento e vinte e"],
+      "index": 1,
+      "amountsMl": [125, 120],
+      "loose": true,
+      "expect": { "kind": "bottle", "amountMl": 120, "content": null },
+      "note": "rules A and B together: loose, and asked about the common amount"
+    },
+    {
+      "id": "wn-46",
+      "locale": "pt-BR",
+      "units": "us",
+      "alternatives": ["mamadeira de 125 ml", "mamadeira de 120 ml"],
+      "index": 0,
+      "amountsMl": [125, 120],
+      "loose": false,
+      "expect": { "kind": "bottle", "amountMl": 125, "content": null },
+      "note": "rule B is metric only"
+    },
+    {
+      "id": "wn-47",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de 125", "mamadeira de 4 onças"],
+      "index": 0,
+      "amountsMl": [125, 118],
+      "loose": false,
+      "expect": { "kind": "bottle", "amountMl": 125, "content": null },
+      "note": "rule B: 4 ounces (118 ml) is not a common amount"
+    },
+    {
+      "id": "wn-48",
+      "locale": "pt-BR",
+      "alternatives": ["mamadeira de fórmula de 125", "mamadeira de leite materno de 120"],
+      "index": 1,
+      "amountsMl": [125, 120],
+      "loose": false,
+      "expect": { "outcome": "not_understood", "reason": "alternatives_disagree" },
+      "note": "rule B never joins two contents"
     }
   ]
 }

@@ -295,7 +295,10 @@ tell you the last feed, the milk today, the last diaper and the last sleep." / "
 are fragments, near words like "frauda" for "fralda", or disagree only in small words), the wake mode reads the whole
 list together (design 51 section 18): a question all of them agree on is answered; a command is never logged that way
 without a "sim" / "yes" first (with tones only, it is not logged), and any number, medicine word, negation, other
-command or other question in the list refuses. Unverified on a phone. The Speak button of hands-free stays off while a session runs (the two would fight for the
+command or other question in the list refuses. Portuguese bottles (design 51 section 18.9): when the other alternatives are only the same
+bottle with its number cut or split ("mamadeira de cento e vinte e", "mamadeira cinco e vinte"), the bottle is asked
+about first ("sim" before it is logged); when the alternatives name two amounts and only one of them is a usual amount
+(30 to 240 ml in steps of 30), the question names that one. Unverified on a phone. The Speak button of hands-free stays off while a session runs (the two would fight for the
 microphone). Unverified: every phrase above has run only against the wake parser, the host tests with a fake service
 and a real local store, and the Android service's JVM tests, never a real phone's microphone or recogniser.
 

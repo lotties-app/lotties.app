@@ -54,7 +54,10 @@ export type WakeUnderstood =
       amountsAgree: boolean;
       /** Worded as a statement that could be a question by intonation (voice/statementShape.ts): tier B. */
       statement: boolean;
-      /** Read by pooling the whole n-best list (wakeIntent.ts), not by the strict rule: a write is tier B. */
+      /**
+       * Read by pooling the whole n-best list (wakeIntent.ts) or as a bottle over broken pieces of itself (wakeBottle.ts),
+       * not by the strict rule: a write is tier B.
+       */
       loose: boolean;
       /** Read through a voice phrase that writes and is not trusted yet (design 53): a write is tier B. */
       addedPhrase?: true;

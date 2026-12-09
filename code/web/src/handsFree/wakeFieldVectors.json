@@ -1,5 +1,5 @@
 {
-  "_doc": "n-best lists of the wake mode (docs/design/51-wake-word.md section 18): the owner's iPhone in the field (pt-BR, best first, as the recogniser gave them; no audio, no name) and adversarial lists for false writes. `expect`: the result of parseWakeAlternatives (a command, or a not_understood reason, or needs_amount); `loose`: read by pooling the whole list (wakeIntent.ts); every write read loosely plans tier B `heard_loosely` with the policy off (wakeIntent.test.ts). Synthetic apart from the field lists' words.",
+  "_doc": "n-best lists of the wake mode (docs/design/51-wake-word.md section 18): the owner's iPhone in the field (pt-BR, best first, as the recogniser gave them; no audio, no name) and adversarial lists for false writes. `expect`: the result of parseWakeAlternatives (a command, or a not_understood reason, or needs_amount); `loose`: read by pooling the whole list (wakeIntent.ts); every write read loosely plans tier B `heard_loosely` with the policy off (wakeIntent.test.ts). `rule: broken_bottle`: read loosely by the pt-BR bottle rule A (wakeBottle.ts, design 51 section 18.9), the only loose bottle. Synthetic apart from the field lists' words.",
   "field": [
     { "id": "field-01", "locale": "pt-BR", "alternatives": ["fralda de cocô", "de cocô", "a fralda de cocô"], "expect": { "command": { "kind": "diaper", "diaper": "dirty" } }, "loose": true },
     { "id": "field-02", "locale": "pt-BR", "alternatives": ["quanto leite hoje", "quanto", "quanto dois"], "expect": { "command": { "kind": "ask_milk_today" } }, "loose": true },
@@ -10,7 +10,10 @@
     { "id": "field-07", "locale": "pt-BR", "alternatives": ["de dormir", "de de dormir", "nove de dormir"], "expect": { "reason": "fragment" }, "loose": false },
     { "id": "field-08", "locale": "pt-BR", "alternatives": ["mamadeira", "ml"], "expect": { "outcome": "needs_amount" }, "loose": false },
     { "id": "field-09", "locale": "pt-BR", "alternatives": ["fralda", "de"], "expect": { "reason": "diaper_kind" }, "loose": false },
-    { "id": "field-10", "locale": "pt-BR", "alternatives": ["fralda de", "de"], "expect": { "reason": "diaper_kind" }, "loose": false }
+    { "id": "field-10", "locale": "pt-BR", "alternatives": ["fralda de", "de"], "expect": { "reason": "diaper_kind" }, "loose": false },
+    { "id": "field-11", "locale": "pt-BR", "rule": "broken_bottle", "note": "2026-12-08, design 51 section 18.9 rule A: a cut piece of the same bottle", "alternatives": ["mamadeira de cento e vinte", "mamadeira de cento e vinte ml", "mamadeira de cento e vinte e"], "expect": { "command": { "kind": "bottle", "amountMl": 120, "content": null } }, "loose": true },
+    { "id": "field-12", "locale": "pt-BR", "rule": "broken_bottle", "note": "2026-12-08, rule A: a cut piece and a split number", "alternatives": ["mamadeira cento e vinte", "mamadeira cento e vinte e", "mamadeira cinco e vinte"], "expect": { "command": { "kind": "bottle", "amountMl": 120, "content": null } }, "loose": true },
+    { "id": "field-13", "locale": "pt-BR", "rule": "broken_bottle", "note": "2026-12-08, rule A: with the unit", "alternatives": ["mamadeira cento e vinte mililitros", "mamadeira cinco e vinte mililitros", "mamadeira cento e vinte e mililitros"], "expect": { "command": { "kind": "bottle", "amountMl": 120, "content": null } }, "loose": true }
   ],
   "pooled": [
     { "id": "pool-01", "locale": "pt-BR", "alternatives": ["frauda de cocô", "fralda de coco"], "expect": { "command": { "kind": "diaper", "diaper": "dirty" } }, "loose": true },
@@ -47,6 +50,22 @@
     { "id": "adv-21", "locale": "en", "note": "a medicine anywhere", "alternatives": ["dirty diaper", "of tylenol"], "expect": { "reason": "medication" }, "loose": false },
     { "id": "adv-22", "locale": "en", "note": "a negation anywhere", "alternatives": ["dirty diaper", "no dirty diaper"], "expect": { "reason": "negation" }, "loose": false },
     { "id": "adv-23", "locale": "en", "note": "a question next to a state", "alternatives": ["is she asleep", "she is asleep"], "expect": { "not": "command" }, "loose": false },
-    { "id": "adv-24", "locale": "en", "note": "pooled lists never give a bottle", "alternatives": ["bottle of one twenty", "bottle of"], "expect": { "not": "command" }, "loose": false }
+    { "id": "adv-24", "locale": "en", "note": "pooled lists never give a bottle", "alternatives": ["bottle of one twenty", "bottle of"], "expect": { "not": "command" }, "loose": false },
+    { "id": "adv-25", "locale": "pt-BR", "note": "broken bottle: 'ou' is another amount, not a piece", "alternatives": ["mamadeira de cento e vinte", "mamadeira de cento e vinte ou cento e cinquenta"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-26", "locale": "pt-BR", "note": "broken bottle: a piece with another content", "alternatives": ["mamadeira de fórmula de cento e vinte", "mamadeira de leite materno cento e vinte e"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-27", "locale": "pt-BR", "note": "broken bottle: a piece without the content of the best", "alternatives": ["mamadeira de fórmula de cento e vinte", "mamadeira cento e vinte e"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-28", "locale": "pt-BR", "note": "broken bottle: a piece of another intent", "alternatives": ["mamadeira de cento e vinte", "fralda de cocô cinco e vinte"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-29", "locale": "pt-BR", "note": "broken bottle: the best is cut", "alternatives": ["mamadeira de cento e vinte e", "mamadeira de cento e vinte"], "expect": { "reason": "cut_number" }, "loose": false },
+    { "id": "adv-30", "locale": "pt-BR", "note": "broken bottle: the best is a split number", "alternatives": ["mamadeira cinco e vinte", "mamadeira cento e vinte"], "expect": { "reason": "ambiguous_amount" }, "loose": false },
+    { "id": "adv-31", "locale": "pt-BR", "note": "broken bottle: number noise still refuses", "alternatives": ["mamadeira de cento e vinte", "mamadeira de cento e vinte e", "madeira de dois metros"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-32", "locale": "pt-BR", "note": "broken bottle: a medicine anywhere", "alternatives": ["mamadeira de cento e vinte", "mamadeira de cento e vinte e", "dei novalgina"], "expect": { "reason": "medication" }, "loose": false },
+    { "id": "adv-33", "locale": "pt-BR", "note": "broken bottle: a negation anywhere", "alternatives": ["mamadeira de cento e vinte", "não mamadeira de cento e vinte e"], "expect": { "reason": "negation" }, "loose": false },
+    { "id": "adv-34", "locale": "pt-BR", "note": "broken bottle: a word outside the vocabulary in the piece", "alternatives": ["mamadeira cento e vinte", "mamadeira cinco e vinte reais"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-35", "locale": "pt-BR", "note": "broken bottle: a wake spelling in the piece", "alternatives": ["mamadeira de cento e vinte", "mamadeira lotes cinco e vinte"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-36", "locale": "pt-BR", "note": "broken bottle: a time, not a piece", "alternatives": ["mamadeira de cento e vinte", "mamadeira às cinco e vinte"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-37", "locale": "pt-BR", "note": "broken bottle: minutes, not a piece", "alternatives": ["mamadeira cento e vinte", "mamadeira cinco e vinte minutos"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-38", "locale": "pt-BR", "note": "broken bottle: a count of bottles", "alternatives": ["mamadeira de cento e vinte", "duas mamadeiras de cento e vinte e"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-39", "locale": "pt-BR", "note": "broken bottle: a sentence about someone", "alternatives": ["mamadeira de cento e vinte", "ela tomou cinco e vinte"], "expect": { "reason": "alternatives_disagree" }, "loose": false },
+    { "id": "adv-40", "locale": "en", "note": "English keeps its n-best rule: a cut piece refuses", "alternatives": ["bottle of 120", "bottle of 120 and"], "expect": { "reason": "alternatives_disagree" }, "loose": false }
   ]
 }

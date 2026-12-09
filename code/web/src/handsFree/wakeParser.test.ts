@@ -101,10 +101,12 @@ describe('wakeCommandVectors.json', () => {
   );
 
   it.each(vectors.nBest.map((c) => [c.id, c] as const))('n-best %s', (_, c) => {
-    const { result, index, amountsMl } = parseWakeAlternatives(c.alternatives, contextOf(c));
+    const { result, index, amountsMl, loose } = parseWakeAlternatives(c.alternatives, contextOf(c));
     check(result, c.expect as Expectation);
     expect(index).toBe(c.index);
     expect(amountsMl).toEqual(c.amountsMl);
+    // `loose` (asked first, tier B heard_loosely) is checked where the vector states it.
+    if ('loose' in c) expect(loose).toBe(c.loose);
   });
 });
 
