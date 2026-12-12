@@ -162,13 +162,13 @@
       "name": "@capacitor/android",
       "version": "8.5.3",
       "license": "MIT",
-      "homepage": "https://capacitorjs.com",
-      "repository": "https://github.com/ionic-team/capacitor",
+      "homepage": null,
+      "repository": null,
       "direct": true,
       "sources": [
         "mobile"
       ],
-      "licenseId": "aae5baa9aac1"
+      "licenseId": null
     },
     {
       "ecosystem": "npm",
@@ -231,26 +231,26 @@
       "name": "@capacitor/ios",
       "version": "8.5.3",
       "license": "MIT",
-      "homepage": "https://capacitorjs.com",
-      "repository": "https://github.com/ionic-team/capacitor",
+      "homepage": null,
+      "repository": null,
       "direct": true,
       "sources": [
         "mobile"
       ],
-      "licenseId": "aae5baa9aac1"
+      "licenseId": null
     },
     {
       "ecosystem": "npm",
       "name": "@capacitor/keyboard",
       "version": "8.0.6",
       "license": "MIT",
-      "homepage": "https://github.com/ionic-team/capacitor-keyboard",
-      "repository": "https://github.com/ionic-team/capacitor-keyboard",
+      "homepage": null,
+      "repository": null,
       "direct": true,
       "sources": [
         "mobile"
       ],
-      "licenseId": "823eb4573a98"
+      "licenseId": null
     },
     {
       "ecosystem": "npm",
@@ -271,13 +271,13 @@
       "name": "@capacitor/splash-screen",
       "version": "8.0.2",
       "license": "MIT",
-      "homepage": "https://github.com/ionic-team/capacitor-plugins",
-      "repository": "https://github.com/ionic-team/capacitor-plugins",
+      "homepage": null,
+      "repository": null,
       "direct": true,
       "sources": [
         "mobile"
       ],
-      "licenseId": "823eb4573a98"
+      "licenseId": null
     },
     {
       "ecosystem": "npm",
@@ -571,13 +571,13 @@
       "name": "@mui/icons-material",
       "version": "9.5.0",
       "license": "MIT",
-      "homepage": "https://mui.com/material-ui/material-icons/",
-      "repository": "https://github.com/mui/material-ui",
+      "homepage": null,
+      "repository": null,
       "direct": true,
       "sources": [
         "web"
       ],
-      "licenseId": "8988cb3634a0"
+      "licenseId": null
     },
     {
       "ecosystem": "npm",
@@ -1662,11 +1662,11 @@
     {
       "ecosystem": "nuget",
       "name": "Microsoft.Bcl.Cryptography",
-      "version": "10.0.2",
+      "version": "10.0.16",
       "license": "MIT",
       "homepage": "https://dot.net/",
       "repository": "https://github.com/dotnet/dotnet",
-      "direct": false,
+      "direct": true,
       "sources": [
         "api"
       ],

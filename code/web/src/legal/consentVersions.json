@@ -112,6 +112,14 @@
       "material": false,
       "date": "2026-12-01",
       "textDigest": "5d3ffe355c01d6409b54a5bcbedc7e2ded540ffea48f1b96eacd9cba2d792b00"
+    },
+    {
+      "version": "2026-12-11.1",
+      "terms": "1",
+      "privacyPolicy": "23",
+      "material": false,
+      "date": "2026-12-11",
+      "textDigest": "5c520fa16c0f247bc320ed29a205003c5e2a34076437558366c24f4b0c24831a"
     }
   ]
 }

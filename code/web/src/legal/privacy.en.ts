@@ -577,7 +577,7 @@ export const privacyEn: PolicyDocument = {
             "Your sign-in session (tokens from our sign-in server, with your name and email), in the browser's local storage. The sign-in server sets its own session cookies on its own address to keep you signed in.",
             "A copy of your babies' records and of the changes not yet sent, in the browser's database (one per account).",
             'Preferences and shortcuts: language, theme, the selected baby, pinned buttons, dismissed cards, recent values and estimates, and how often you open each place in the Hub (to order your shortcuts).',
-            'An invite link while you sign in, for a moment (session storage).',
+            'An invite link you opened, until you finish signing in or creating your account, for at most a day (local storage); it is deleted once used and when you sign out.',
             'If you use the Cry monitor: that you agreed on this device (when, and to which version of the text) and the sensitivity you chose. Never any sound.',
             'If you turn on the hands-free mode in a phone app: that it is on, and which entry it logged last, or that its last action was a stop, a pause or a resume, and when (so that Undo still works after the app was closed), until you turn it off or sign out. Never any sound or recognised text.',
             'If you turn on listening for “Lotties” in an Android app that has it: your choices for it (language, time limit, night tones, listen only), the speech models it downloaded, the time and reason of how listening last ended, and the counters of its listen-only test (times, counts, codes, battery and processor readings), until you turn it off or sign out (the counters also until you reset them). Never any sound or recognised text.',

@@ -8,7 +8,12 @@ Lotties itself is released under the [AGPL-3.0](LICENSE). It includes the third-
 
 These packages do not ship a license file; their license, as declared in their package metadata, is shown (the standard text is at <https://spdx.org/licenses/>).
 
+- @capacitor/android 8.5.3: MIT
+- @capacitor/ios 8.5.3: MIT
+- @capacitor/keyboard 8.0.6: MIT
+- @capacitor/splash-screen 8.0.2: MIT
 - @mediapipe/tasks-audio 1.1.1: Apache-2.0 (http://mediapipe.dev)
+- @mui/icons-material 9.5.0: MIT
 
 ## License texts
 
@@ -95,35 +100,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @capacitor/android 8.5.3, @capacitor/core 8.5.3, @capacitor/ios 8.5.3
-
-License: MIT
-
-```text
-MIT License
-
-Copyright (c) 2017-present Drifty Co.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-### @capacitor/app 8.1.2, @capacitor/browser 8.0.5, @capacitor/keyboard 8.0.6, @capacitor/share 8.0.3, @capacitor/splash-screen 8.0.2
+### @capacitor/app 8.1.2, @capacitor/browser 8.0.5, @capacitor/share 8.0.3
 
 License: MIT
 
@@ -151,6 +128,34 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+### @capacitor/core 8.5.3
+
+License: MIT
+
+```text
+MIT License
+
+Copyright (c) 2017-present Drifty Co.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 ### @capacitor/filesystem 8.1.5, @capacitor/synapse 1.0.4
@@ -388,7 +393,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### @mui/core-downloads-tracker 9.5.0, @mui/icons-material 9.5.0, @mui/material 9.5.0, @mui/private-theming 9.5.0, @mui/styled-engine 9.5.0, @mui/system 9.5.0, @mui/types 9.5.0, @mui/utils 9.5.0
+### @mui/core-downloads-tracker 9.5.0, @mui/material 9.5.0, @mui/private-theming 9.5.0, @mui/styled-engine 9.5.0, @mui/system 9.5.0, @mui/types 9.5.0, @mui/utils 9.5.0
 
 License: MIT
 
@@ -1493,7 +1498,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Microsoft.AspNetCore.Authentication.JwtBearer 10.0.13, Microsoft.Bcl.Cryptography 10.0.2, Microsoft.EntityFrameworkCore 10.0.13, Microsoft.EntityFrameworkCore.Abstractions 10.0.13, Microsoft.EntityFrameworkCore.Analyzers 10.0.13, Microsoft.EntityFrameworkCore.Relational 10.0.13, Microsoft.Extensions.AI.Abstractions 10.11.0, Microsoft.Extensions.Caching.Abstractions 10.0.13, Microsoft.Extensions.Caching.Memory 10.0.13, Microsoft.Extensions.Configuration 10.0.13, Microsoft.Extensions.Configuration.Abstractions 10.0.13, Microsoft.Extensions.Configuration.Binder 10.0.13, Microsoft.Extensions.DependencyInjection 10.0.13, Microsoft.Extensions.DependencyInjection.Abstractions 10.0.13, Microsoft.Extensions.Diagnostics 10.0.13, Microsoft.Extensions.Diagnostics.Abstractions 10.0.13, Microsoft.Extensions.FileProviders.Abstractions 10.0.13, Microsoft.Extensions.Hosting.Abstractions 10.0.13, Microsoft.Extensions.Http 10.0.13, Microsoft.Extensions.Logging 10.0.13, Microsoft.Extensions.Logging.Abstractions 10.0.13, Microsoft.Extensions.Options 10.0.13, Microsoft.Extensions.Options.ConfigurationExtensions 10.0.13, Microsoft.Extensions.Primitives 10.0.13, Microsoft.IdentityModel.Abstractions 8.19.2, Microsoft.IdentityModel.JsonWebTokens 8.19.2, Microsoft.IdentityModel.Logging 8.19.2, Microsoft.IdentityModel.Protocols 8.19.2, Microsoft.IdentityModel.Protocols.OpenIdConnect 8.19.2, Microsoft.IdentityModel.Tokens 8.19.2, System.IdentityModel.Tokens.Jwt 8.19.2
+### Microsoft.AspNetCore.Authentication.JwtBearer 10.0.13, Microsoft.Bcl.Cryptography 10.0.16, Microsoft.EntityFrameworkCore 10.0.13, Microsoft.EntityFrameworkCore.Abstractions 10.0.13, Microsoft.EntityFrameworkCore.Analyzers 10.0.13, Microsoft.EntityFrameworkCore.Relational 10.0.13, Microsoft.Extensions.AI.Abstractions 10.11.0, Microsoft.Extensions.Caching.Abstractions 10.0.13, Microsoft.Extensions.Caching.Memory 10.0.13, Microsoft.Extensions.Configuration 10.0.13, Microsoft.Extensions.Configuration.Abstractions 10.0.13, Microsoft.Extensions.Configuration.Binder 10.0.13, Microsoft.Extensions.DependencyInjection 10.0.13, Microsoft.Extensions.DependencyInjection.Abstractions 10.0.13, Microsoft.Extensions.Diagnostics 10.0.13, Microsoft.Extensions.Diagnostics.Abstractions 10.0.13, Microsoft.Extensions.FileProviders.Abstractions 10.0.13, Microsoft.Extensions.Hosting.Abstractions 10.0.13, Microsoft.Extensions.Http 10.0.13, Microsoft.Extensions.Logging 10.0.13, Microsoft.Extensions.Logging.Abstractions 10.0.13, Microsoft.Extensions.Options 10.0.13, Microsoft.Extensions.Options.ConfigurationExtensions 10.0.13, Microsoft.Extensions.Primitives 10.0.13, Microsoft.IdentityModel.Abstractions 8.19.2, Microsoft.IdentityModel.JsonWebTokens 8.19.2, Microsoft.IdentityModel.Logging 8.19.2, Microsoft.IdentityModel.Protocols 8.19.2, Microsoft.IdentityModel.Protocols.OpenIdConnect 8.19.2, Microsoft.IdentityModel.Tokens 8.19.2, System.IdentityModel.Tokens.Jwt 8.19.2
 
 License: MIT
 

@@ -4,8 +4,8 @@ import { AppRoutes } from './AppRoutes';
 import type { BabyRoutineDb } from './db/database';
 import { fakeApi, httpError, testDatabase, BABY_ID, type ApiCall } from './test/fakeApi';
 import { renderWithDb, settleSync } from './test/renderApp';
-import { seedBaby } from './test/seed';
-import { PENDING_INVITE_KEY } from './invite/inviteToken';
+import { seedBabiesListed, seedBaby } from './test/seed';
+import { hasPendingInvite, PENDING_INVITE_KEY, stashPendingInvite } from './invite/inviteToken';
 import { LocationProbe } from './test/LocationProbe';
 
 let db: BabyRoutineDb;
@@ -23,6 +23,8 @@ afterEach(async () => {
 });
 
 const THEO = { id: 'baby-2', name: 'Theo', birthDate: '2026-02-01', role: 'Parent' };
+/** A well-formed token, as a pasted link carries it (the paste field checks the shape). */
+const PASTED = 'AbCdEfGhIjKlMnOpQrStUvWxYz012345';
 const LIA = { id: BABY_ID, name: 'Lia', birthDate: '2026-08-01', role: 'Owner' };
 
 describe('lazy routes', () => {
@@ -95,7 +97,7 @@ describe('invite route', () => {
     });
     expect(window.localStorage.getItem('baby-routine.selected-baby')).toBe('baby-2');
     expect(await db.babies.get('baby-2')).toEqual(THEO);
-    expect(window.sessionStorage.getItem(PENDING_INVITE_KEY)).toBeNull();
+    expect(hasPendingInvite()).toBe(false);
   });
 
   it('still accepts the deprecated path link and removes the token from the URL', async () => {
@@ -124,7 +126,7 @@ describe('invite route', () => {
       auth: signedOut,
     });
 
-    expect(window.sessionStorage.getItem(PENDING_INVITE_KEY)).toBe('tok-1');
+    expect(window.localStorage.getItem(PENDING_INVITE_KEY)).toContain('tok-1');
     expect(window.location.href).not.toContain('tok-1');
     await waitFor(() => expect(signedOut.login).toHaveBeenCalledWith('/invite'));
     expect(await screen.findByText('Taking you to sign in')).toBeTruthy();
@@ -135,7 +137,86 @@ describe('invite route', () => {
     renderWithDb(db, <AppRoutes />, { api, route: '/invite', auth: fakeAuth() });
     expect(await screen.findByRole('heading', { name: 'Now' })).toBeTruthy();
     expect(writes()[0]).toMatchObject({ body: { token: 'tok-1' } });
-    expect(window.sessionStorage.getItem(PENDING_INVITE_KEY)).toBeNull();
+    expect(hasPendingInvite()).toBe(false);
+  });
+
+  it('accepts after a sign-up that finished in another tab of the browser (new sessionStorage)', async () => {
+    await seedBaby(db);
+    stashPendingInvite('tok-1');
+    window.sessionStorage.clear();
+    const { api, writes } = fakeApi(acceptHandler);
+    renderWithDb(db, <AppRoutes />, { api, route: '/invite' });
+
+    expect(await screen.findByRole('button', { name: /Theo/ })).toBeTruthy();
+    expect(writes()[0]).toMatchObject({ body: { token: 'tok-1' } });
+  });
+
+  it('sends a person without a baby who comes back to / with an invite waiting to the invite', async () => {
+    stashPendingInvite('tok-1');
+    const { api, writes } = fakeApi((call) => {
+      if (call.method === 'POST' && call.path === '/api/v1/invites/accept') return THEO;
+      if (call.path === '/api/v1/babies') return [THEO];
+    });
+    renderWithDb(db, <AppRoutes />, { api, route: '/' });
+
+    expect(await screen.findByRole('heading', { name: 'Now' })).toBeTruthy();
+    expect(await db.babies.get('baby-2')).toEqual(THEO);
+    expect(writes()[0]).toMatchObject({ path: '/api/v1/invites/accept', body: { token: 'tok-1' } });
+    expect(screen.queryByText('No baby yet')).toBeNull();
+    expect(hasPendingInvite()).toBe(false);
+  });
+
+  it('leaves a person who has a baby on Now, with the invite still waiting for /invite', async () => {
+    await seedBaby(db);
+    stashPendingInvite('tok-1');
+    const { api, writes } = fakeApi();
+    renderWithDb(db, <AppRoutes />, { api, route: '/' });
+
+    expect(await screen.findByRole('heading', { name: 'Now' })).toBeTruthy();
+    expect(writes()).toHaveLength(0);
+    expect(hasPendingInvite()).toBe(true);
+  });
+
+  it('explains how to go on when no invite waits on this device, and joins with a pasted link', async () => {
+    await seedBaby(db);
+    const { api, writes } = fakeApi(acceptHandler);
+    renderWithDb(db, <AppRoutes />, { api, route: '/invite' });
+
+    expect(await screen.findByText(/No invite is waiting on this device/)).toBeTruthy();
+    expect(screen.queryByText(/not valid/)).toBeNull();
+    expect(writes()).toHaveLength(0);
+
+    const field = screen.getByLabelText('Invite link');
+    fireEvent.change(field, { target: { value: 'call me later' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Accept invite' }));
+    expect(await screen.findByText(/does not look like an invite link/)).toBeTruthy();
+    expect(writes()).toHaveLength(0);
+
+    fireEvent.change(field, { target: { value: `capacitor://localhost/invite#${PASTED}` } });
+    fireEvent.click(screen.getByRole('button', { name: 'Accept invite' }));
+    expect(await screen.findByRole('heading', { name: 'Now' })).toBeTruthy();
+    expect(writes()[0]).toMatchObject({ path: '/api/v1/invites/accept', body: { token: PASTED } });
+  });
+
+  it('lets a person on the create-baby card join with an invite link instead', async () => {
+    await seedBabiesListed(db);
+    const { api, writes } = fakeApi((call) => {
+      if (call.method === 'POST' && call.path === '/api/v1/invites/accept') return THEO;
+      if (call.path === '/api/v1/babies') return writes().length ? [THEO] : [];
+    });
+    renderWithDb(db, <AppRoutes />, { api, route: '/' });
+
+    expect(await screen.findByText('No baby yet')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'I have an invite link' }));
+    fireEvent.change(await screen.findByLabelText('Invite link'), {
+      target: { value: `https://lotties.example/invite#${PASTED}` },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Accept invite' }));
+
+    expect(await screen.findByRole('heading', { name: 'Now' })).toBeTruthy();
+    expect(await db.babies.get('baby-2')).toEqual(THEO);
+    expect(writes()[0]).toMatchObject({ path: '/api/v1/invites/accept', body: { token: PASTED } });
+    expect(hasPendingInvite()).toBe(false);
   });
 
   it.each([

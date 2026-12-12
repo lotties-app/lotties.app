@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BabyRoutineDb } from '../db/database';
+import { hasPendingInvite, stashPendingInvite } from '../invite/inviteToken';
 import { readStoredVoiceCheck, writeStoredVoiceCheck } from '../settings/voiceCheckStorage';
 import { endAccountSession } from './endSession';
 
@@ -44,5 +45,11 @@ describe('endAccountSession', () => {
     writeStoredVoiceCheck('{"rows":[],"missed":[]}');
     await endAccountSession(fakeDb([]), async () => undefined);
     expect(readStoredVoiceCheck()).toBeNull();
+  });
+
+  it('drops an invite token still waiting on the device', async () => {
+    stashPendingInvite('tok-123');
+    await endAccountSession(fakeDb([]), async () => undefined);
+    expect(hasPendingInvite()).toBe(false);
   });
 });
