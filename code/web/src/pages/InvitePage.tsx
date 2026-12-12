@@ -8,6 +8,7 @@ import { acceptInvite } from '../api/managementApi';
 import { useApiClient } from '../api/ApiClientContext';
 import { useBabyActions } from '../baby/useBabyActions';
 import { takePendingInvite } from '../invite/inviteToken';
+import { PasteInviteLink } from '../invite/PasteInviteLink';
 import { ProfessionalProfileForm } from '../professional/ProfessionalProfileForm';
 import type { Baby } from '../db/models';
 import { scopeList } from '../doctor/scopeText';
@@ -18,14 +19,45 @@ import { babyShownName } from '../baby/shownName';
 
 type InviteState =
   | { kind: 'joining' }
+  | { kind: 'missing' }
   | { kind: 'needsProfile'; token: string }
   | { kind: 'joinedAsDoctor'; baby: Baby }
   | { kind: 'failed'; error: string };
+
+/** No invite waits on this device (sign-up finished in another browser or app, or it expired). */
+class NoPendingInvite extends Error {}
 
 const needsProfessionalProfile = (error: unknown) =>
   error instanceof ApiError &&
   error.status === 422 &&
   error.code === 'professional_profile_required';
+
+function stateAfterFailure(error: unknown, token: string | null): InviteState {
+  if (error instanceof NoPendingInvite) return { kind: 'missing' };
+  if (token && needsProfessionalProfile(error)) return { kind: 'needsProfile', token };
+  return { kind: 'failed', error: describeApiError(error) };
+}
+
+/**
+ * The invite page when no invite waits on this device: why that happens and how to go on (open
+ * the link again here, or paste it), instead of a "not valid" error or the create-baby screen.
+ */
+function NoInviteHere({ onToken }: { onToken: (token: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <Stack spacing={2} sx={{ py: 4, maxWidth: 420, mx: 'auto' }}>
+      <Typography variant="h5" component="h1">
+        {t('invite.title')}
+      </Typography>
+      <Alert severity="info">{t('invite.missing')}</Alert>
+      <Typography>{t('invite.missingHowTo')}</Typography>
+      <PasteInviteLink onToken={onToken} />
+      <Button component={RouterLink} to="/" sx={{ minHeight: 48 }}>
+        {t('invite.goHome')}
+      </Button>
+    </Stack>
+  );
+}
 
 /** The Doctor invite form: declare the professional profile, then the invite is accepted again. */
 export function DeclareToJoin({ onDeclared }: { onDeclared: () => void }) {
@@ -81,7 +113,9 @@ export function JoinedAsDoctor({ baby }: { baby: Baby }) {
 
 /**
  * `/invite` (signed in): joins the baby the parked invite token belongs to, then goes Home with it
- * selected. The token was parked by `InviteEntry` before any sign-in redirect. A Doctor invite
+ * selected. The token was parked by `InviteEntry` before any sign-in redirect (or by the paste
+ * field of the create-baby card); when none waits on this device, the page explains how to go on
+ * and offers the paste field. The token is used once, whatever the answer. A Doctor invite
  * needs a professional profile first (422 `professional_profile_required`): the form is shown
  * here and the same invite is accepted once it is saved; the doctor then sees what the family
  * shared and opens her dashboard.
@@ -96,22 +130,14 @@ export function InvitePage() {
 
   const join = useCallback(
     (token: string | null) => {
-      const request = token
-        ? acceptInvite(api, token)
-        : Promise.reject(new ApiError(404, { code: 'invite_not_found' }));
+      const request = token ? acceptInvite(api, token) : Promise.reject(new NoPendingInvite());
       request
         .then(async (baby) => {
           await adopt(baby);
           if (baby.role === 'Doctor') setState({ kind: 'joinedAsDoctor', baby });
           else navigate('/', { replace: true });
         })
-        .catch((e: unknown) =>
-          setState(
-            token && needsProfessionalProfile(e)
-              ? { kind: 'needsProfile', token }
-              : { kind: 'failed', error: describeApiError(e) },
-          ),
-        );
+        .catch((e: unknown) => setState(stateAfterFailure(e, token)));
     },
     [api, adopt, navigate],
   );
@@ -123,6 +149,16 @@ export function InvitePage() {
     join(takePendingInvite());
   }, [join]);
 
+  if (state.kind === 'missing') {
+    return (
+      <NoInviteHere
+        onToken={(token) => {
+          setState({ kind: 'joining' });
+          join(token);
+        }}
+      />
+    );
+  }
   if (state.kind === 'needsProfile') {
     const { token } = state;
     return (
