@@ -1,4 +1,5 @@
 import type { BabyRoutineDb } from '../db/database';
+import { clearPendingInvite } from '../invite/inviteToken';
 import { isNativeApp } from '../platform/nativeApp';
 import { clearAccountDeviceState } from './deviceState';
 
@@ -31,7 +32,9 @@ async function stopWakeWord(accountDatabaseName: string): Promise<void> {
 /**
  * Removes everything the account left on this device, then ends the OIDC session (which removes
  * the stored OIDC user): the wake word session and models (in builds that have it), this device's push subscription (`releaseDevice`, while the access token
- * still works), the account's database (outbox included), and its localStorage entries.
+ * still works), the account's database (outbox included), its localStorage entries and an invite token still waiting
+ * on the device (not in `clearAccountDeviceState`, which also runs when an account first signs in, right before the
+ * invite page uses the token).
  * A failed delete (IndexedDB unavailable) does not keep the user signed in: the data stays
  * isolated in the account's own database.
  */
@@ -52,6 +55,7 @@ export async function endAccountSession(
     // See above: sign out anyway.
   }
   clearAccountDeviceState();
+  clearPendingInvite();
   await wipeWidgetData();
   await logout();
 }
