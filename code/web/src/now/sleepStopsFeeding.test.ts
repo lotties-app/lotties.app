@@ -1,15 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { isRunningControlChange } from '../baby/permissions';
 import type { BabyRoutineDb } from '../db/database';
-import { createEvent } from '../db/eventCommands';
-import type { BabyEvent, BabyRole } from '../db/models';
+import { createEvent, pauseTimer, resumeTimer } from '../db/eventCommands';
+import type { BabyRole } from '../db/models';
 import { PresetAlreadyRunningError, runPreset, undoPreset } from '../presets/actions';
 import { BUILT_IN_TYPES, SLEEP, presetById } from '../presets/presetFixtures';
 import { FEEDING_TYPE } from '../test/builtInTypes';
 import { BABY_ID, testDatabase } from '../test/fakeApi';
+import { pausedPayload } from '../timers/pausePayload';
 import { startNursing } from './nursing';
 import { runSleepAction } from './sleepToggle';
 import { createEventStoppingFeeding, startsSleep } from './sleepStopsFeeding';
+import { isShiftable, shiftEventStart } from './timeShift';
 
 const TYPES = [...BUILT_IN_TYPES.filter((type) => type.key !== 'feeding'), FEEDING_TYPE];
 
@@ -53,7 +55,7 @@ async function nursing(now: Date) {
   return load(token.createdIds[0]);
 }
 
-describe('a starting sleep stops the running feeding timers', () => {
+describe('a starting sleep stops the running feeding timers and pauses the bottles', () => {
   it('a nap timer stops a nursing session at the nap start, closing its seconds, and says so', async () => {
     const feed = await nursing(at(12, 0));
 
@@ -78,37 +80,92 @@ describe('a starting sleep stops the running feeding timers', () => {
     expect(token.edited?.[0]).toMatchObject({ id: feed.id, stops: true });
   });
 
-  it('a bottle timer stops too, without asking for its amounts', async () => {
-    const bottle = await startBottle(at(12, 0), { bottle_feeding_type: 'formula' });
-
-    await runPreset(db, presetById('nap', TYPES), ctx(at(12, 10)));
-
-    const stopped = await load(bottle.id);
-    expect(stopped.endedAt).toBe(at(12, 10).toISOString());
-    expect(stopped.payload).toEqual({
-      method: 'bottle',
+  it('a bottle timer is paused at the nap start, writing what the Pause tap writes (no ended_by)', async () => {
+    const bottle = await startBottle(at(12, 0), {
       bottle_feeding_type: 'formula',
-      ended_by: 'sleep',
+      amount_ml: 120,
     });
+    const before = await load(bottle.id);
+
+    const token = await runPreset(db, presetById('nap', TYPES), ctx(at(12, 10)));
+
+    const paused = await load(bottle.id);
+    expect(paused.endedAt).toBeNull();
+    expect(paused.payload).toEqual(pausedPayload(before, FEEDING_TYPE, at(12, 10).getTime()));
+    expect(paused.payload).toMatchObject({
+      paused_at: at(12, 10).toISOString(),
+      segments: '120>?@600+0',
+    });
+    expect(paused.payload).not.toHaveProperty('ended_by');
+    expect(token.edited).toEqual([
+      expect.objectContaining({ id: bottle.id, pauses: true, before: expect.anything() }),
+    ]);
+    expect(token.edited?.[0]).not.toHaveProperty('stops');
   });
 
-  it('keeps the amounts already known and a paused bottle settles its pause', async () => {
-    const bottle = await startBottle(at(12, 0), { amount_ml: 120, amount_drunk_ml: 60 });
-    await db.events.put({
-      ...bottle,
-      payload: { ...bottle.payload, paused_at: at(12, 5).toISOString() },
-    });
+  it('the pause equals the Pause tap on a bottle paused and resumed before', async () => {
+    const tapped = await startBottle(at(12, 0), { amount_ml: 120 });
+    const bySleep = await startBottle(at(12, 0), { amount_ml: 120 });
+    for (const id of [tapped.id, bySleep.id]) {
+      await pauseTimer(db, id, { now: () => at(12, 4) });
+      await resumeTimer(db, id, { now: () => at(12, 6) });
+    }
+    await pauseTimer(db, tapped.id, { now: () => at(12, 15) });
 
     await runPreset(db, presetById('nap', TYPES), ctx(at(12, 15)));
 
-    const stopped = await load(bottle.id);
-    expect(stopped.payload).toMatchObject({
-      amount_ml: 120,
-      amount_drunk_ml: 60,
-      ended_by: 'sleep',
-    });
-    expect(stopped.payload).not.toHaveProperty('paused_at');
-    expect(stopped.payload.paused_seconds).toBe(10 * 60);
+    expect((await load(bySleep.id)).payload).toEqual((await load(tapped.id)).payload);
+    expect((await load(bySleep.id)).endedAt).toBeNull();
+  });
+
+  it('an already paused bottle is left as it is (no second pause, no stop)', async () => {
+    const bottle = await startBottle(at(12, 0), { amount_ml: 120, amount_drunk_ml: 60 });
+    await pauseTimer(db, bottle.id, { now: () => at(12, 5) });
+    const paused = await load(bottle.id);
+    const queued = await db.outbox.count();
+
+    const token = await runPreset(db, presetById('nap', TYPES), ctx(at(12, 15)));
+
+    expect(await load(bottle.id)).toEqual(paused);
+    expect(token.edited).toBeUndefined();
+    // Only the nap was queued.
+    expect(await db.outbox.count()).toBe(queued + 1);
+  });
+
+  it('a nursing session stops and a bottle pauses in the same sleep start', async () => {
+    const feed = await nursing(at(12, 0));
+    const bottle = await startBottle(at(12, 5));
+
+    const token = await runPreset(db, presetById('nap', TYPES), ctx(at(12, 20)));
+
+    expect((await load(feed.id)).payload).toMatchObject({ ended_by: 'sleep' });
+    expect((await load(feed.id)).endedAt).toBe(at(12, 20).toISOString());
+    expect((await load(bottle.id)).endedAt).toBeNull();
+    expect((await load(bottle.id)).payload.paused_at).toBe(at(12, 20).toISOString());
+    expect(token.edited?.map((e) => [e.id, e.stops ?? false, e.pauses ?? false])).toEqual(
+      expect.arrayContaining([
+        [feed.id, true, false],
+        [bottle.id, false, true],
+      ]),
+    );
+  });
+
+  it('a solid feeding still stops with ended_by', async () => {
+    const solid = await createEvent(
+      db,
+      {
+        babyId: BABY_ID,
+        typeId: FEEDING_TYPE.id,
+        startedAt: at(12, 0).toISOString(),
+        payload: { method: 'solid' },
+      },
+      { now: () => at(12, 0) },
+    );
+
+    await runPreset(db, presetById('nap', TYPES), ctx(at(12, 10)));
+
+    expect((await load(solid.id)).endedAt).toBe(at(12, 10).toISOString());
+    expect((await load(solid.id)).payload).toMatchObject({ ended_by: 'sleep' });
   });
 
   it('Fell asleep (the Now toggle) stops the feeding as well', async () => {
@@ -158,16 +215,47 @@ describe('a starting sleep stops the running feeding timers', () => {
     expect((await load(token.createdIds[0])).deletedAt).not.toBeNull();
   });
 
+  it('Undo un-pauses the bottle: running, with its earlier payload', async () => {
+    const bottle = await startBottle(at(12, 0), { amount_ml: 120 });
+    await pauseTimer(db, bottle.id, { now: () => at(12, 3) });
+    await resumeTimer(db, bottle.id, { now: () => at(12, 5) });
+    const before = await load(bottle.id);
+
+    const token = await runPreset(db, presetById('nap', TYPES), ctx(at(12, 20)));
+    await undoPreset(db, token, { now: () => at(12, 21) });
+
+    const restored = await load(bottle.id);
+    expect(restored.endedAt).toBeNull();
+    expect(restored.payload).toEqual(before.payload);
+    expect((await load(token.createdIds[0])).deletedAt).not.toBeNull();
+  });
+
   it('queues the stop as one idempotent upsert carrying ended_by', async () => {
+    const feed = await nursing(at(12, 0));
+
+    await runPreset(db, presetById('nap', TYPES), ctx(at(12, 10)));
+
+    const upserts = (await db.outbox.toArray()).filter((m) => m.entityId === feed.id);
+    expect(upserts.map((m) => m.kind)).toEqual(['upsert', 'upsert']);
+    const last = upserts.at(-1)!.payload as { endedAt: string; payload: Record<string, unknown> };
+    expect(last.endedAt).toBe(at(12, 10).toISOString());
+    expect(last.payload).toMatchObject({ ended_by: 'sleep' });
+  });
+
+  it('queues the pause as one idempotent upsert of the running bottle', async () => {
     const bottle = await startBottle(at(12, 0));
 
     await runPreset(db, presetById('nap', TYPES), ctx(at(12, 10)));
 
     const upserts = (await db.outbox.toArray()).filter((m) => m.entityId === bottle.id);
     expect(upserts.map((m) => m.kind)).toEqual(['upsert', 'upsert']);
-    const last = upserts.at(-1)!.payload as { endedAt: string; payload: Record<string, unknown> };
-    expect(last.endedAt).toBe(at(12, 10).toISOString());
-    expect(last.payload).toMatchObject({ ended_by: 'sleep' });
+    const last = upserts.at(-1)!.payload as {
+      endedAt: string | null;
+      payload: Record<string, unknown>;
+    };
+    expect(last.endedAt).toBeNull();
+    expect(last.payload).toMatchObject({ paused_at: at(12, 10).toISOString() });
+    expect(last.payload).not.toHaveProperty('ended_by');
   });
 
   it('does not touch a feeding that started after the sleep start', async () => {
@@ -182,6 +270,32 @@ describe('a starting sleep stops the running feeding timers', () => {
     });
 
     expect((await load(later.id)).endedAt).toBeNull();
+    expect((await load(later.id)).payload).not.toHaveProperty('paused_at');
+  });
+});
+
+describe('the time-shift chips move the pause with the sleep start', () => {
+  it('-10 min re-pauses the bottle 10 minutes earlier, and Undo still un-pauses it', async () => {
+    const bottle = await startBottle(at(12, 0), { amount_ml: 120 });
+    const before = await load(bottle.id);
+    const token = await runSleepAction(db, 'fell_asleep', {
+      babyId: BABY_ID,
+      types: TYPES,
+      options: { now: () => at(12, 30) },
+    });
+    expect(isShiftable(token)).toBe(true);
+
+    const shifted = await shiftEventStart(db, token, 10, { now: () => at(12, 31) });
+
+    const paused = await load(bottle.id);
+    expect(paused.endedAt).toBeNull();
+    expect(paused.payload).toMatchObject({
+      paused_at: at(12, 20).toISOString(),
+      segments: '120>?@1200+0',
+    });
+
+    await undoPreset(db, shifted, { now: () => at(12, 32) });
+    expect((await load(bottle.id)).payload).toEqual(before.payload);
   });
 });
 
@@ -204,6 +318,36 @@ describe('the event sheet path (createEventStoppingFeeding)', () => {
     expect(stopped.payload).toMatchObject({ ended_by: 'sleep', breast_left_seconds: 20 * 60 });
   });
 
+  it('a manual past nap pauses a running bottle at the nap start', async () => {
+    const bottle = await startBottle(at(15, 30), { amount_ml: 120 });
+
+    await createEventStoppingFeeding(db, sleepInput({ kind: 'nap' }), { now: () => at(16, 30) });
+
+    const paused = await load(bottle.id);
+    expect(paused.endedAt).toBeNull();
+    expect(paused.payload).toMatchObject({
+      paused_at: at(16, 0).toISOString(),
+      segments: '120>?@1800+0',
+    });
+    expect(paused.clientUpdatedAt).toBe(at(16, 30).toISOString());
+  });
+
+  it('never places the pause before the bottle’s last resume', async () => {
+    const bottle = await startBottle(at(15, 30), { amount_ml: 120 });
+    await pauseTimer(db, bottle.id, { now: () => at(15, 50) });
+    await resumeTimer(db, bottle.id, { now: () => at(16, 10) });
+
+    await createEventStoppingFeeding(db, sleepInput({ kind: 'nap' }), { now: () => at(16, 20) });
+
+    // The nap was entered for 16:00, but she drank until 15:50 and again from 16:10.
+    const paused = await load(bottle.id);
+    expect(paused.payload).toMatchObject({
+      paused_at: at(16, 10).toISOString(),
+      paused_seconds: 20 * 60,
+      segments: '120>?@1200+0;?>?@0+2400',
+    });
+  });
+
   it.each(['bed_time', 'woke_up', 'fell_asleep', 'night_waking'])(
     'a %s sleep event leaves the feeding running',
     async (kind) => {
@@ -212,6 +356,7 @@ describe('the event sheet path (createEventStoppingFeeding)', () => {
       await createEventStoppingFeeding(db, sleepInput({ kind }));
 
       expect((await load(feed.id)).endedAt).toBeNull();
+      expect((await load(feed.id)).payload).not.toHaveProperty('paused_at');
     },
   );
 
@@ -252,16 +397,43 @@ describe('roles (rules unchanged)', () => {
     expect((await load(mine.id)).payload).toMatchObject({ ended_by: 'sleep' });
   });
 
-  it('a Caregiver stops someone else’s bottle (only the end and ended_by change) but not their nursing', async () => {
+  it('a Caregiver pauses someone else’s bottle (a change the server lets her make)', async () => {
     await asRole('Caregiver');
-    const bottle = await startBottle(at(12, 0), {}, 'u-ana');
+    const bottle = await startBottle(at(12, 0), { amount_ml: 120 }, 'u-ana');
+    const stored = await load(bottle.id);
 
     await runPreset(db, presetById('nap', TYPES), ctx(at(12, 10)));
 
-    const stopped = await load(bottle.id);
-    expect(stopped.endedAt).toBe(at(12, 10).toISOString());
-    expect(isRunningControlChange(bottle as BabyEvent, stopped)).toBe(true);
-    expect(stopped.payload).toEqual({ method: 'bottle', ended_by: 'sleep' });
+    const paused = await load(bottle.id);
+    expect(paused.endedAt).toBeNull();
+    expect(paused.payload.paused_at).toBe(at(12, 10).toISOString());
+    expect(isRunningControlChange(stored, paused, at(12, 10).getTime())).toBe(true);
+  });
+
+  it('a Caregiver’s Undo of a pause on someone else’s bottle resumes it at the pause start, never rewriting its history', async () => {
+    await asRole('Caregiver');
+    const bottle = await startBottle(at(12, 0), { amount_ml: 120 }, 'u-ana');
+    await pauseTimer(db, bottle.id, { now: () => at(12, 3) });
+    await resumeTimer(db, bottle.id, { now: () => at(12, 5) });
+    const before = await load(bottle.id);
+
+    const token = await runPreset(db, presetById('nap', TYPES), ctx(at(12, 20)));
+    const paused = await load(bottle.id);
+    await undoPreset(db, token, { now: () => at(12, 21) });
+
+    // Restoring the earlier payload would drop a stretch: the server refuses that from her.
+    const restore = { ...paused, payload: before.payload };
+    expect(isRunningControlChange(paused, restore, at(12, 21).getTime())).toBe(false);
+
+    const after = await load(bottle.id);
+    expect(after.endedAt).toBeNull();
+    expect(after.payload).not.toHaveProperty('paused_at');
+    // No time lost: the pause it got lasted nothing; the stretch it closed stays.
+    expect(after.payload.paused_seconds).toBe(before.payload.paused_seconds);
+    expect(after.payload.pause_count).toBe(Number(before.payload.pause_count) + 1);
+    expect(after.payload.segments).toBe(paused.payload.segments);
+    expect(isRunningControlChange(paused, after, at(12, 21).getTime())).toBe(true);
+    expect(isRunningControlChange(before, after, at(12, 21).getTime())).toBe(true);
   });
 
   it('a Caregiver leaves someone else’s nursing session running', async () => {
@@ -283,11 +455,11 @@ describe('roles (rules unchanged)', () => {
     expect((await load(other.id)).endedAt).toBeNull();
   });
 
-  it('an Owner stops the feeding someone else started', async () => {
+  it('an Owner pauses the bottle someone else started', async () => {
     const other = await startBottle(at(12, 0), {}, 'u-ana');
 
     await runPreset(db, presetById('nap', TYPES), ctx(at(12, 10)));
 
-    expect((await load(other.id)).payload).toMatchObject({ ended_by: 'sleep' });
+    expect((await load(other.id)).payload).toMatchObject({ paused_at: at(12, 10).toISOString() });
   });
 });

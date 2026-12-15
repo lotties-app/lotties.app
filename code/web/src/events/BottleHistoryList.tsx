@@ -3,22 +3,31 @@ import { useTranslation } from 'react-i18next';
 import { Box, Button, ButtonBase, Stack, Typography } from '@mui/material';
 import type { BabyEvent, EventPayload } from '../db/models';
 import { formatDuration, formatTime } from '../i18n/format';
-import { ClockTimeField, Field } from '../ui/form';
+import { ClockTimeField, Field, SegmentedControl } from '../ui/form';
 import { QuantityStepper } from '../units/QuantityStepper';
 import { useUnits } from '../units/useUnits';
 import { BottleLevelChips } from './BottleLevelChips';
 import {
   addPause,
+  addResume,
+  bottleState,
+  canAddResume,
+  canRemoveResume,
   canReshape,
+  endHistory,
   historyRows,
   removePause,
+  removeResume,
+  retimeProblem,
   setRowLevel,
   setRowTime,
+  setRunningState,
   type HistoryEdit,
   type HistoryEditProblem,
   type HistoryRow,
+  type RunningState,
 } from './bottleHistory';
-import { MAX_LEVEL_ML } from './bottleSegments';
+import { MAX_LEVEL_ML, readSegments } from './bottleSegments';
 
 type Bottle = Pick<BabyEvent, 'startedAt' | 'endedAt' | 'payload'>;
 
@@ -49,16 +58,38 @@ const ROW_LABEL = {
   end: 'feedingAmounts.history.end',
 } as const;
 
+/** The instant of `HH:MM` nearest to `reference` (the day before, of, or after it). */
+function nearestInstantOf(clock: string, reference: number): number | null {
+  const same = instantOf(clock, reference, -Infinity);
+  if (same === null) return null;
+  const day = 24 * 60 * MINUTE;
+  return [same - day, same, same + day].reduce((best, ms) =>
+    Math.abs(ms - reference) < Math.abs(best - reference) ? ms : best,
+  );
+}
+
+const iso = (ms: number) => new Date(ms).toISOString();
+
+/** The level at the end of a history's last stretch, when known. */
+const lastLevelOf = (payload: EventPayload) => readSegments(payload).at(-1)?.leftMl ?? null;
+
 interface Props {
-  /** The bottle as the history reads it (stored times, edited payload). */
+  /** The bottle as the history reads it (the sheet's times, edited payload). */
   bottle: Bottle;
   preparedMl: number | null;
   /** The time now (ms): where an added pause of a running bottle may go up to. */
   nowMs: number;
+  /** Where "Ended" puts the end of a running bottle (its stored end, else now). */
+  defaultEndMs?: number;
   /** Rows can be changed, pauses added and removed. */
   editable: boolean;
   /** A new history (segments and pause keys). */
   onChange?: (payload: EventPayload) => void;
+  /**
+   * A new start, end, or "still running" (`endedAt: null`): the sheet's own times, which the
+   * history follows (design 44 section 9). Without it the start, the end and the state stay read-only.
+   */
+  onTimes?: (changes: { startedAt?: string; endedAt?: string | null }) => void;
   /**
    * The level at the end of an ended bottle (its end row, or its last pause when it stopped
    * paused): the sheet sets the drunk total from it, so the totals and the history agree.
@@ -101,39 +132,63 @@ function LevelControls({
   );
 }
 
+interface Problem {
+  problem: HistoryEditProblem;
+  /** The row it is about ("Paused 12:31"), when there is one. */
+  row?: string;
+}
+
 /**
  * "History" of a timed bottle (docs/design/44-bottle-history.md): start, each pause with what was
  * left and drunk, each resume, the end, newest last. Editable: a row opens its time and level
  * (the same chips and stepper as the pause question); a pause can be removed and one added in a
- * gap. Every edit is checked as the API will and refused with the reason; the totals are
- * recomputed from the history.
+ * gap; the last pause can get a resume and the last resume can go; the bottle can be reopened,
+ * ended, and paused or drinking now (section 9). Every edit is checked as the API will and refused
+ * with the row and the reason; the totals are recomputed from the history.
  */
 export function BottleHistory({
   bottle,
   preparedMl,
   nowMs,
+  defaultEndMs,
   editable,
   onChange,
+  onTimes,
   onEndLevel,
 }: Props) {
   const { t } = useTranslation();
   const units = useUnits();
   const [open, setOpen] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
-  const [problem, setProblem] = useState<HistoryEditProblem | null>(null);
+  const [resuming, setResuming] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const rows = historyRows(bottle);
   const reshape = editable && canReshape(bottle);
   const startMs = Date.parse(bottle.startedAt);
   const endMs = bottle.endedAt === null ? nowMs : Date.parse(bottle.endedAt);
 
-  const apply = (edit: HistoryEdit) => {
+  const labelOf = (row: HistoryRow) =>
+    `${t(ROW_LABEL[row.kind])} ${row.atMs === null ? t('feedingAmounts.history.timeUnknown') : formatTime(row.atMs)}`;
+
+  const apply = (edit: HistoryEdit, row?: HistoryRow) => {
     if ('problem' in edit) {
-      setProblem(edit.problem);
-      return false;
+      setProblem({ problem: edit.problem, ...(row ? { row: labelOf(row) } : {}) });
+      return null;
     }
     setProblem(null);
     onChange?.(edit.payload);
-    return true;
+    return edit.payload;
+  };
+
+  /** New times from a row, checked first (never a half-moved history). */
+  const moveTimes = (to: { startedAt: string; endedAt: string | null }, row: HistoryRow) => {
+    const found = retimeProblem(bottle, to);
+    if (found !== null) {
+      setProblem({ problem: found, row: labelOf(row) });
+      return;
+    }
+    setProblem(null);
+    onTimes?.(to);
   };
 
   const lastIndex = rows.reduce((max, row) => Math.max(max, row.index), 0);
@@ -142,12 +197,30 @@ export function BottleHistory({
     (row.kind === 'end' || (row.kind === 'pause' && row.index === lastIndex)) &&
     preparedMl !== null;
 
+  /** A history that ends with a known level sets the drunk total from it. */
+  const followEndLevel = (payload: EventPayload) => {
+    const level = lastLevelOf(payload);
+    if (level !== null && preparedMl !== null) onEndLevel?.(level);
+  };
+
   const changeLevel = (row: HistoryRow, ml: number) => {
     if (row.kind === 'end' && rows.length <= 2 && setsTotal(row)) {
       onEndLevel?.(ml);
       return;
     }
-    if (apply(setRowLevel(bottle, row, ml)) && setsTotal(row)) onEndLevel?.(ml);
+    if (apply(setRowLevel(bottle, row, ml), row) && setsTotal(row)) onEndLevel?.(ml);
+  };
+
+  const changeTime = (row: HistoryRow, clock: string) => {
+    if (row.kind === 'start') {
+      const at = nearestInstantOf(clock, startMs);
+      if (at !== null) moveTimes({ startedAt: iso(at), endedAt: bottle.endedAt }, row);
+      return;
+    }
+    const at = instantOf(clock, row.atMs ?? startMs, startMs);
+    if (at === null) return;
+    if (row.kind === 'end') moveTimes({ startedAt: bottle.startedAt, endedAt: iso(at) }, row);
+    else apply(setRowTime(bottle, row, at), row);
   };
 
   const describe = (row: HistoryRow) => {
@@ -165,6 +238,15 @@ export function BottleHistory({
     return parts.join(' · ');
   };
 
+  const closePanels = () => {
+    setAdding(false);
+    setResuming(false);
+    setProblem(null);
+  };
+
+  const timeEditable = (row: HistoryRow) =>
+    row.kind === 'pause' || row.kind === 'resume' || onTimes !== undefined;
+
   return (
     <Stack spacing={1} data-field-key="segments">
       <Typography variant="overline" component="h3" color="text.secondary">
@@ -175,8 +257,7 @@ export function BottleHistory({
           const label = t(ROW_LABEL[row.kind]);
           const time =
             row.atMs === null ? t('feedingAmounts.history.timeUnknown') : formatTime(row.atMs);
-          const rowEditable =
-            editable && (row.kind === 'pause' || row.kind === 'resume' || row.kind === 'end');
+          const rowEditable = editable && (row.kind !== 'start' || onTimes !== undefined);
           const content = (
             <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'baseline', width: '100%' }}>
               <Box
@@ -199,8 +280,7 @@ export function BottleHistory({
                 <ButtonBase
                   onClick={() => {
                     setOpen(open === i ? null : i);
-                    setAdding(false);
-                    setProblem(null);
+                    closePanels();
                   }}
                   aria-expanded={open === i}
                   aria-label={t('feedingAmounts.history.editRow', { row: `${label} ${time}` })}
@@ -222,22 +302,21 @@ export function BottleHistory({
               )}
               {open === i && rowEditable && (
                 <Stack spacing={1.5} sx={{ pl: 1, pr: 0.5, py: 1 }}>
-                  {row.kind !== 'end' && (
+                  {timeEditable(row) && (
                     <Field label={t('feedingAmounts.history.time')}>
                       <ClockTimeField
                         value={row.atMs === null ? '' : clockOf(row.atMs)}
-                        onChange={(clock) => {
-                          const at = instantOf(clock, row.atMs ?? startMs, startMs);
-                          if (at !== null) apply(setRowTime(bottle, row, at));
-                        }}
+                        onChange={(clock) => changeTime(row, clock)}
                       />
                     </Field>
                   )}
-                  {row.kind !== 'resume' && (
+                  {row.kind !== 'resume' && row.kind !== 'start' && (
                     <Field
                       label={t('feedingAmounts.history.level')}
                       group
-                      {...(setsTotal(row) ? { help: t('feedingAmounts.history.endLevelHint') } : {})}
+                      {...(setsTotal(row)
+                        ? { help: t('feedingAmounts.history.endLevelHint') }
+                        : {})}
                     >
                       <LevelControls
                         preparedMl={preparedMl}
@@ -247,16 +326,60 @@ export function BottleHistory({
                       />
                     </Field>
                   )}
+                  {resuming && canAddResume(bottle, row) && (
+                    <AddResumeForm
+                      initialMs={
+                        bottle.endedAt === null
+                          ? nowMs
+                          : (row.atMs ?? startMs) +
+                            Math.floor((endMs - (row.atMs ?? startMs)) / 2 / MINUTE) * MINUTE
+                      }
+                      pauseMs={row.atMs ?? startMs}
+                      onCancel={closePanels}
+                      onAdd={(at) => {
+                        if (apply(addResume(bottle, at), row)) {
+                          setResuming(false);
+                          setOpen(null);
+                        }
+                      }}
+                    />
+                  )}
                   <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                     {reshape && row.kind === 'pause' && (
                       <Button
                         color="error"
                         onClick={() => {
-                          if (apply(removePause(bottle, row.index))) setOpen(null);
+                          if (apply(removePause(bottle, row.index), row)) setOpen(null);
                         }}
                         sx={{ minHeight: 44 }}
                       >
                         {t('feedingAmounts.history.remove')}
+                      </Button>
+                    )}
+                    {reshape && !resuming && canAddResume(bottle, row) && (
+                      <Button
+                        onClick={() => {
+                          setResuming(true);
+                          setProblem(null);
+                        }}
+                        sx={{ minHeight: 44 }}
+                      >
+                        {t('feedingAmounts.history.addResume')}
+                      </Button>
+                    )}
+                    {reshape && canRemoveResume(bottle, row) && (
+                      <Button
+                        color="error"
+                        onClick={() => {
+                          const payload = apply(removeResume(bottle), row);
+                          if (payload) {
+                            if (bottle.endedAt !== null) followEndLevel(payload);
+                            setOpen(null);
+                          }
+                        }}
+                        sx={{ minHeight: 44 }}
+                      >
+                        {t('feedingAmounts.history.removeResume')}
                       </Button>
                     )}
                     <Button onClick={() => setOpen(null)} sx={{ minHeight: 44, ml: 'auto' }}>
@@ -269,16 +392,44 @@ export function BottleHistory({
           );
         })}
       </Stack>
+      {reshape && onTimes && (
+        <BottleStateControls
+          bottle={bottle}
+          onRunning={() => {
+            setOpen(null);
+            closePanels();
+            onTimes({ endedAt: null });
+          }}
+          onEnded={() => {
+            setOpen(null);
+            closePanels();
+            const candidates = [defaultEndMs ?? nowMs, nowMs];
+            const end = candidates.find(
+              (ms) =>
+                retimeProblem(bottle, { startedAt: bottle.startedAt, endedAt: iso(ms) }) === null,
+            );
+            if (end === undefined) {
+              setProblem({ problem: 'afterEnd' });
+              return;
+            }
+            const ended = endHistory(bottle, end);
+            onTimes({ endedAt: iso(end) });
+            if (!('problem' in ended)) followEndLevel(ended.payload);
+          }}
+          onRunningState={(state) => {
+            setOpen(null);
+            closePanels();
+            apply(setRunningState(bottle, state, nowMs));
+          }}
+        />
+      )}
       {reshape &&
         (adding ? (
           <AddPauseForm
             preparedMl={preparedMl}
             startMs={startMs}
             endMs={endMs}
-            onCancel={() => {
-              setAdding(false);
-              setProblem(null);
-            }}
+            onCancel={closePanels}
             onAdd={(pauseAt, resumeAt, level) => {
               if (apply(addPause(bottle, pauseAt, resumeAt, level))) setAdding(false);
             }}
@@ -286,9 +437,9 @@ export function BottleHistory({
         ) : (
           <Button
             onClick={() => {
-              setAdding(true);
               setOpen(null);
-              setProblem(null);
+              closePanels();
+              setAdding(true);
             }}
             sx={{ minHeight: 44, alignSelf: 'flex-start' }}
           >
@@ -297,9 +448,103 @@ export function BottleHistory({
         ))}
       {problem && (
         <Typography role="alert" variant="body2" color="error">
-          {t(`feedingAmounts.history.problem.${problem}`)}
+          {problem.row
+            ? t('feedingAmounts.history.problemAt', {
+                row: problem.row,
+                reason: t(`feedingAmounts.history.problem.${problem.problem}`),
+              })
+            : t(`feedingAmounts.history.problem.${problem.problem}`)}
         </Typography>
       )}
+    </Stack>
+  );
+}
+
+/**
+ * Whether the bottle still runs ("Still running" / "Ended at 12:53") and, while it runs, whether it
+ * is drinking or paused now: one tap each (design 44 section 9).
+ */
+function BottleStateControls({
+  bottle,
+  onRunning,
+  onEnded,
+  onRunningState,
+}: {
+  bottle: Bottle;
+  onRunning: () => void;
+  onEnded: () => void;
+  onRunningState: (state: RunningState) => void;
+}) {
+  const { t } = useTranslation();
+  const state = bottleState(bottle);
+  return (
+    <Stack spacing={1}>
+      <SegmentedControl<'running' | 'ended'>
+        aria-label={t('feedingAmounts.history.runningLabel')}
+        value={state === 'ended' ? 'ended' : 'running'}
+        options={[
+          { value: 'running', label: t('feedingAmounts.history.stillRunning') },
+          {
+            value: 'ended',
+            label:
+              bottle.endedAt === null
+                ? t('feedingAmounts.history.ended')
+                : t('feedingAmounts.history.endedAt', { time: formatTime(bottle.endedAt) }),
+          },
+        ]}
+        onChange={(value) => {
+          if (value === 'running' && state === 'ended') onRunning();
+          if (value === 'ended' && state !== 'ended') onEnded();
+        }}
+      />
+      {state !== 'ended' && (
+        <SegmentedControl<RunningState>
+          aria-label={t('feedingAmounts.history.nowLabel')}
+          value={state}
+          options={[
+            { value: 'drinking', label: t('feedingAmounts.history.drinkingNowOption') },
+            { value: 'paused', label: t('feedingAmounts.history.pausedNowOption') },
+          ]}
+          onChange={(value) => value !== null && value !== state && onRunningState(value)}
+        />
+      )}
+    </Stack>
+  );
+}
+
+/** One resume time after the last pause (the pause's own time at the earliest). */
+function AddResumeForm({
+  initialMs,
+  pauseMs,
+  onCancel,
+  onAdd,
+}: {
+  initialMs: number;
+  pauseMs: number;
+  onCancel: () => void;
+  onAdd: (resumeAt: number) => void;
+}) {
+  const { t } = useTranslation();
+  const [clock, setClock] = useState(clockOf(Math.max(initialMs, pauseMs)));
+  const at = nearestInstantOf(clock, pauseMs);
+  return (
+    <Stack spacing={1.5}>
+      <Field label={t('feedingAmounts.history.resumedAt')}>
+        <ClockTimeField value={clock} onChange={setClock} />
+      </Field>
+      <Box sx={{ display: 'flex', gap: 1 }}>
+        <Button onClick={onCancel} sx={{ minHeight: 44, flex: 1 }}>
+          {t('feedingAmounts.history.cancel')}
+        </Button>
+        <Button
+          variant="outlined"
+          disabled={at === null}
+          onClick={() => at !== null && onAdd(at)}
+          sx={{ minHeight: 44, flex: 1 }}
+        >
+          {t('feedingAmounts.history.addConfirm')}
+        </Button>
+      </Box>
     </Stack>
   );
 }

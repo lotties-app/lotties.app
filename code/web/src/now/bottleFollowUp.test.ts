@@ -81,6 +81,18 @@ describe('bottleFollowUp', () => {
     const own = { ...interrupted(), typeId: custom.id };
     expect(bottleFollowUp([own], [...TYPES, custom], NOW, null)).toBeNull();
   });
+
+  it('asks nothing for a bottle a sleep paused (2026-12-15 on): it still runs and can be resumed', () => {
+    const paused = ev(FEEDING_TYPE, at(13), null, {
+      method: 'bottle',
+      amount_ml: 120,
+      paused_at: at(13, 20).toISOString(),
+      segments: '120>?@1200+0',
+    });
+    expect(bottleFollowUp([paused], TYPES, NOW, null)).toBeNull();
+    const nap = ev(SLEEP_TYPE, at(13, 20), at(14), { kind: 'nap' });
+    expect(fedToSleep(nap, [paused])).toBeNull();
+  });
 });
 
 describe('fedToSleep', () => {

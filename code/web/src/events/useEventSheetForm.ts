@@ -31,8 +31,9 @@ import { deleteEventWithWakeUp, editFollowingWakeUp } from '../now/nightEndsWake
 import { createEventStoppingFeeding } from '../now/sleepStopsFeeding';
 import { loadTimeBottles } from '../presets/timeBottlesStorage';
 import { DRUNK_KEY, PREPARED_KEY } from './bottleAmounts';
-import { lengthSeconds, rebaseHistory, type HistoryEditProblem } from './bottleHistory';
+import { lengthSeconds, retimeHistory, type HistoryEditProblem } from './bottleHistory';
 import { SEGMENTS_KEY, historyTimeProblem, parseSegments } from './bottleSegments';
+import { fromLocalInput, toLocalInput } from './time';
 
 /** Required choices that are never pre-selected: a wrong silent value costs more than one tap. */
 const NEVER_DEFAULT: ReadonlyMap<string, string> = new Map([['diaper', 'content']]);
@@ -110,15 +111,15 @@ export function useEventSheetForm(props: EventSheetProps) {
   const [timeBottles] = useState(() => !!event || loadTimeBottles());
   // A cry monitor spell's "Was she crying?" answer: saved at once, and kept by a later Save.
   const [crying, setCrying] = useState<boolean | null>(() => (event ? cryAnswer(event) : null));
-  // A bottle's history edited in the sheet (design 44): the stored payload with the new
-  // `segments` and pause keys, saved with the rest; `null` until the history is touched.
-  const [historyPayload, setHistoryPayload] = useState<EventPayload | null>(null);
+  // A bottle's history edited in the sheet (design 44): the payload with the new `segments` and
+  // pause keys and the times it was edited at, saved with the rest; `null` until it is touched.
+  const [historyBase, setHistoryBase] = useState<HistoryBase | null>(null);
   const [historyProblem, setHistoryProblem] = useState<HistoryEditProblem | null>(null);
   const cryQuestion = !!event && isAutoDetected(event);
 
   const type = types.find((candidate) => candidate.id === form.typeId);
   const formula = useFormulaChoice({ babyId, type, event, finish, values: form.values, setForm });
-  const dirty = JSON.stringify(form) !== initial || historyPayload !== null;
+  const dirty = JSON.stringify(form) !== initial || historyBase !== null;
   // Solid food or a bedtime marker is a moment, not a timer; a finished event keeps its own length.
   const instant =
     !!type?.hasDuration &&
@@ -163,15 +164,16 @@ export function useEventSheetForm(props: EventSheetProps) {
     }
     const times = buildTimes(toSave, selected, instant);
     const sameType = !!event && event.typeId === selected.id;
-    const base = event ? editBase(historyPayload ?? event.payload, selected, sameType) : {};
+    const base = event ? editBase(historyBase?.payload ?? event.payload, selected, sameType) : {};
     if (event && crying !== null && sameType) {
       setOwn<unknown>(base, CRY_CONFIRMED_KEY, crying);
     }
     let payload = buildPayload(toSave, selected, base);
     if (event && sameType) {
-      // The history keeps every pause at its clock time when the sheet's times move (design 44).
+      // The history keeps every pause at its clock time when the sheet's times move, and follows
+      // a bottle that stops or runs again (design 44).
       const to = { startedAt: times.startedAt, endedAt: times.endedAt ?? null };
-      payload = rebaseHistory(payload, event, to);
+      payload = retimeHistory(payload, historyBase ?? event, to);
       const length = to.endedAt === null ? null : lengthSeconds(to.startedAt, to.endedAt);
       const timeProblem = historyTimeProblemOf(payload, length);
       if (timeProblem !== null) {
@@ -232,11 +234,23 @@ export function useEventSheetForm(props: EventSheetProps) {
     return removed;
   };
 
-  /** A new history from the sheet's History list; an end level also sets the drunk total. */
+  const historyTimes = event ? sheetTimes(form, event) : null;
+  /** A new history from the sheet's History list, edited at the times it shows. */
   const editHistory = (payload: EventPayload) => {
+    if (!historyTimes) return;
     setSwitched(null);
     setHistoryProblem(null);
-    setHistoryPayload(payload);
+    setHistoryBase({ payload, ...historyTimes });
+  };
+  /** Start, end or "still running" (`endedAt: null`) from the History list: the sheet's own times. */
+  const setHistoryTimes = (changes: Partial<Times>) => {
+    setHistoryProblem(null);
+    const next: Partial<EventFormState> = {};
+    if (changes.startedAt !== undefined) next.startedAt = toLocalInput(changes.startedAt);
+    if (changes.endedAt !== undefined) {
+      next.endedAt = changes.endedAt === null ? '' : toLocalInput(changes.endedAt);
+    }
+    edit(next);
   };
   const setEndLevel = (levelMl: number) => {
     const prepared = Number(getOwn(form.values, PREPARED_KEY));
@@ -272,10 +286,39 @@ export function useEventSheetForm(props: EventSheetProps) {
     cryQuestion,
     crying,
     answerCry,
-    historyPayload,
+    historyBase,
+    historyTimes,
     historyProblem,
     editHistory,
+    setHistoryTimes,
     setEndLevel,
+  };
+}
+
+type Times = { startedAt: string; endedAt: string | null };
+
+/** A bottle's history edited in the sheet and the times it was edited at. */
+export interface HistoryBase extends Times {
+  payload: EventPayload;
+}
+
+const sameMinute = (a: string, b: string) =>
+  Math.floor(Date.parse(a) / 60_000) === Math.floor(Date.parse(b) / 60_000);
+
+/**
+ * The times the history shows: the sheet's Start and End ("Still running": no end), the stored
+ * instant while the field still shows its minute (the fields drop seconds), the stored one while a
+ * field is incomplete.
+ */
+function sheetTimes(form: EventFormState, event: Times): Times {
+  const start = fromLocalInput(form.startedAt);
+  const startedAt = start === null || sameMinute(start, event.startedAt) ? event.startedAt : start;
+  if (form.endedAt === '') return { startedAt, endedAt: null };
+  const end = fromLocalInput(form.endedAt);
+  if (end === null) return { startedAt, endedAt: event.endedAt };
+  return {
+    startedAt,
+    endedAt: event.endedAt && sameMinute(end, event.endedAt) ? event.endedAt : end,
   };
 }
 

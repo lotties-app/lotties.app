@@ -2,6 +2,8 @@ import type { BabyRoutineDb } from '../db/database';
 import { editEvent, type CommandOptions } from '../db/eventCommands';
 import type { BabyEvent, EventPayload } from '../db/models';
 import type { EditedEvent, UndoToken } from '../presets/actions';
+import { isPaused } from '../timers/pauseMath';
+import { earliestPauseMs, pausedPayload } from '../timers/pausePayload';
 import { setOwn } from '../util/ownProperty';
 import { MINUTE_MS, payloadNumber, payloadString } from './eventFacts';
 import { LAST_SIDE_KEY, SIDE_SINCE_KEY, parseBreastSide, secondsKeyOf } from './nursing';
@@ -82,6 +84,25 @@ function nursingPayloadAfterShift(event: BabyEvent, deltaMs: number): EventPaylo
   return payload;
 }
 
+/**
+ * A bottle the command paused (a starting sleep) is paused again from its state before, at the
+ * target (never before its last resume): the pause moves with the sleep start.
+ */
+async function shiftPause(
+  db: BabyRoutineDb,
+  entry: EditedEvent,
+  event: BabyEvent,
+  target: string,
+  cmd: CommandOptions,
+): Promise<EditedEvent> {
+  if (!isPaused(event)) return entry;
+  const before = { ...event, ...entry.before };
+  const at = Math.max(Date.parse(target), earliestPauseMs(before));
+  const type = await db.eventTypes.get(event.typeId);
+  const after = await editEvent(db, entry.id, { payload: pausedPayload(before, type, at) }, cmd);
+  return { ...entry, stamp: after.clientUpdatedAt ?? after.updatedAt };
+}
+
 /** An edited event the command stopped (e.g. a nursing stop) moves its end like a stop. */
 async function shiftEdited(
   db: BabyRoutineDb,
@@ -92,6 +113,7 @@ async function shiftEdited(
   const event = await db.events.get(entry.id);
   const stamp = event?.clientUpdatedAt ?? event?.updatedAt;
   if (!isLive(event) || stamp !== entry.stamp) return entry;
+  if (entry.pauses) return shiftPause(db, entry, event, target, cmd);
   if (!entry.stops || event.endedAt === null) return entry;
   const endedAt = laterIso(target, event.startedAt);
   const delta = Date.parse(endedAt) - Date.parse(event.endedAt);
@@ -107,7 +129,8 @@ async function shiftEdited(
 /**
  * Moves what the command behind `token` logged to `minutes` before its moment (`token.at`; the
  * offset is absolute, so -10 then -5 ends at -5 and 0 restores the tap time): created timers move
- * their start, created instants their start and end, stopped timers their end. Clamped to not
+ * their start, created instants their start and end, stopped timers their end, paused bottles their
+ * pause's start. Clamped to not
  * before the baby's birth and not after now. Returns the token to keep (stops carry the new end, so
  * undo still re-opens them). Events edited or deleted since the command are left alone.
  */
@@ -124,7 +147,7 @@ export async function shiftEventStart(
   const clamped = Math.min(now.getTime(), Math.max(birthStart(options.birthDate), wanted));
   const target = new Date(clamped).toISOString();
 
-  return db.transaction('rw', db.events, db.outbox, async () => {
+  return db.transaction('rw', db.events, db.outbox, db.eventTypes, async () => {
     for (const id of token.createdIds) await shiftCreated(db, id, target, cmd);
     const stopped: UndoToken['stopped'] = [];
     for (const stop of token.stopped) stopped.push(await shiftStopped(db, stop, target, cmd));
@@ -145,6 +168,6 @@ export function isShiftable(token: UndoToken): boolean {
     token.at !== undefined &&
     (token.createdIds.length > 0 ||
       token.stopped.length > 0 ||
-      (token.edited ?? []).some((entry) => entry.stops === true))
+      (token.edited ?? []).some((entry) => entry.stops === true || entry.pauses === true))
   );
 }

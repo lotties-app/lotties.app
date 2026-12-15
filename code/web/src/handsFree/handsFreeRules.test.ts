@@ -170,6 +170,18 @@ describe('rule 1: every entry hands-free creates is marked handsfree', () => {
     });
   });
 
+  it('a spoken sleep start writes only the sleep: a running bottle is neither paused nor stopped (unlike the app’s tap)', () => {
+    const bottle = event({
+      typeId: FEEDING_TYPE.id,
+      payload: { method: 'bottle', amount_ml: 120 },
+    });
+    const result = plan({ kind: 'sleep_start' }, { events: [bottle] });
+    expect(result.outcome.code).toBe('sleep_started');
+    expect(result.writes).toEqual([
+      expect.objectContaining({ op: 'create', typeId: SLEEP_TYPE.id }),
+    ]);
+  });
+
   it('starts nursing opposite to where the last feed ended when no side was said', () => {
     const last = nursing(
       { side: 'both', last_side: 'left', breast_left_seconds: 300 },

@@ -114,7 +114,7 @@ describe('a bottle records its drinking stretches', () => {
     expect(edited.payload.segments).toBe('120>?@300+0;?>40@240+360');
   });
 
-  it('a sleep that stops the bottle leaves its end unknown; the follow-up fills it and the total', async () => {
+  it('a sleep pauses the bottle like the Pause tap: the level can be given, then it resumes', async () => {
     const event = await bottle();
     await pauseTimer(db, event.id, at(5));
     await recordBottleLevel(db, event.id, 60, 1, at(5));
@@ -123,8 +123,37 @@ describe('a bottle records its drinking stretches', () => {
       babyId: BABY_ID,
       options: at(12),
     });
+    const paused = await load(event.id);
+    expect(paused.endedAt).toBeNull();
+    expect(paused.payload).toMatchObject({
+      segments: '120>60@300+0;60>?@360+360',
+      paused_at: iso(12),
+    });
+    expect(paused.payload).not.toHaveProperty('ended_by');
+    const answered = await recordBottleLevel(db, event.id, 20, 2, at(30));
+    expect(answered.payload.segments).toBe('120>60@300+0;60>20@360+360');
+    const resumed = await resumeTimer(db, event.id, at(90));
+    expect(resumed.payload).toMatchObject({ pause_count: 2, paused_seconds: 60 + 78 * 60 });
+    expect(resumed.payload).not.toHaveProperty('paused_at');
+  });
+
+  it('a bottle a sleep stopped (before 2026-12-15) keeps its follow-up: it fills the end and the total', async () => {
+    const event = await bottle();
+    await pauseTimer(db, event.id, at(5));
+    await recordBottleLevel(db, event.id, 60, 1, at(5));
+    await resumeTimer(db, event.id, at(6));
+    await finishEvent(
+      db,
+      event.id,
+      { ...(await load(event.id)).payload, ended_by: 'sleep' },
+      iso(12),
+      at(12),
+    );
     const stopped = await load(event.id);
-    expect(stopped.payload).toMatchObject({ ended_by: 'sleep', segments: '120>60@300+0;60>?@360+360' });
+    expect(stopped.payload).toMatchObject({
+      ended_by: 'sleep',
+      segments: '120>60@300+0;60>?@360+360',
+    });
     expect(stopped.payload).not.toHaveProperty('amount_drunk_ml');
     const answered = await recordBottleLevel(db, event.id, 20, 2, at(30));
     expect(answered.payload).toMatchObject({

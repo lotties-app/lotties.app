@@ -11,6 +11,10 @@ import { typeIdsForKey } from './eventFacts';
  * section 5): asked once on Now, as a small row, after a starting sleep stopped a bottle whose
  * amount nobody gave. Answering fills the last drinking stretch and the drunk total; dismissing
  * leaves it unknown, and it never comes back for that bottle. Pure.
+ *
+ * Since 2026-12-15 a starting sleep pauses a running bottle instead of stopping it (section 2), so
+ * only bottles a sleep stopped before then carry `ended_by: "sleep"`; a paused bottle is still
+ * running and is never asked about here (its own Pause question and Resume apply).
  */
 
 /** Asked only this long after the sleep stopped the bottle. */
@@ -78,7 +82,8 @@ export type FedToSleep = 'bottle' | 'nursing' | null;
 /**
  * Whether `sleep` began while she was feeding: a feeding a starting sleep stopped
  * (`ended_by: "sleep"`) that ended at the sleep's start (same instant). Derived only, nothing is
- * written on the sleep. `feedings`: the baby's feeding events (any order).
+ * written on the sleep. `feedings`: the baby's feeding events (any order). A bottle a sleep paused
+ * (2026-12-15 on) carries no `ended_by`, so only nursing and older bottles say so.
  */
 export function fedToSleep(
   sleep: Pick<BabyEvent, 'startedAt' | 'deletedAt'>,

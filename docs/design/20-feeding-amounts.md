@@ -2,6 +2,7 @@
 
 Owner feedback (2026-10-22): a bottle is prepared, then the baby drinks some of it; a feeding that is still
 running when the baby falls asleep is over; and a bottle does not need a timer. Three rules, one change.
+(2026-12-15: a running bottle is paused, not stopped, when a sleep starts; section 2.)
 
 ## 1. Prepared and drunk
 
@@ -38,27 +39,47 @@ A bottle has two amounts in the generic feeding payload (no new table):
     never depends on them.
   - The drunk amount is never remembered as a "last used" value (`recordLastUsed` skips it): it varies per feed.
 
-## 2. A sleep that starts stops the running feeding
+## 2. A sleep that starts stops the running feeding (a bottle is paused)
 
 `web/src/now/sleepStopsFeeding.ts`, applied where events are created in the web layer:
 
 - `runPreset` (Nap, and Fell asleep which starts the inferred sleep timer; therefore also the Now sleep toggle) and
   `createEventStoppingFeeding` (the event sheet, a new `nap` or `night`, also a manual past one).
 - Not a sleep start: Bedtime, Wake-up, Night waking, Fell asleep's own marker, or an edit.
-- Every running feeding of the baby that started at or before the sleep start is stopped **at the sleep start**,
-  with `ended_by: "sleep"` in its payload (hidden built-in feeding field, select with the single option `sleep`).
-  A nursing session closes its open side into its seconds (same payload as Stop); a bottle keeps what it has and is
-  never asked for amounts. Pauses are folded into `paused_seconds` by the usual finish.
-- It is part of the same local transaction as the sleep (events + outbox), so the stop is one idempotent upsert per
-  event and syncs like any stop. `UndoToken.edited` records the feeding's earlier state: Undo re-opens it, and the
-  toast's time-shift chips move its end together with the sleep start.
-- A running feeding whose payload would need details first (no `method`) is left running and listed in
-  `needsFinish`.
-- **Roles are unchanged.** Owner and Parent stop any feeding. A Caregiver stops her own, and someone else's only
-  when the stop changes nothing but the end and `ended_by` (`isRunningControlChange`, the server's
-  `RunningEventControl`): that is a bottle timer; someone else's nursing session stays locked and keeps running.
-  Viewer and Doctor log nothing, so they never start a sleep.
-- **Shown** in the detail line as "Stopped when sleep started" (pt-BR "Encerrada quando o sono começou").
+- **A running bottle is paused, not stopped** (owner decision 2026-12-15: she may wake up and drink the rest, and a
+  stopped bottle cannot be resumed). Every running bottle (`method: bottle`) of the baby that started at or before
+  the sleep start is paused **at the sleep start** with the Pause tap's own command and payload (`pauseTimerAt`,
+  `pausedPayload`: `paused_at`, and a built-in bottle closes its drinking stretch with an unknown level). It stays
+  running (`ended_at` null), gets no `ended_by`, and the "How much is left in the bottle?" sheet is not opened. A
+  pause written for a past sleep start never begins before the bottle's last resume (`earliestPauseMs`: the start
+  plus the closed stretches plus the finished pauses), so it never overlaps drinking already counted. A bottle that
+  is already paused is left as it is. It is **never resumed by itself** when she wakes (the milk may be hours old):
+  the parent taps Resume on its card (Now, the timer pill) or stops it; a pause over 2 hours shows the usual
+  forgotten-timer hint, suggesting the pause's start as the end.
+- Every other running feeding (nursing, solids) that started at or before the sleep start is stopped **at the sleep
+  start**, with `ended_by: "sleep"` in its payload (hidden built-in feeding field, select with the single option
+  `sleep`). A nursing session closes its open side into its seconds (same payload as Stop). Pauses are folded into
+  `paused_seconds` by the usual finish.
+- It is part of the same local transaction as the sleep (events + outbox), so each pause or stop is one idempotent
+  upsert per event and syncs like any pause or stop. `UndoToken.edited` records the feeding's earlier state (`stops`
+  for a stop, `pauses` for a bottle's pause): Undo re-opens a stopped feeding and un-pauses a bottle (its earlier
+  payload back), and the toast's time-shift chips move a stop's end, or a bottle's pause start (paused again from
+  its earlier state), together with the sleep start.
+- A running feeding other than a bottle whose payload would need details first (no `method`) is left running and
+  listed in `needsFinish`. A pause needs no details.
+- **Roles are unchanged.** Owner and Parent pause or stop any feeding. A Caregiver pauses someone else's bottle as
+  the Pause tap lets her (`canControlTimer`, the server's `RunningEventControl`: only the pause keys and the drinking
+  stretches change). She stops her own other feedings, and someone else's only when the stop changes nothing but
+  the end and `ended_by`; someone else's nursing session stays locked and keeps running. Her Undo of a pause on
+  someone else's bottle that already had stretches resumes it at the pause's start instead (no time lost, the
+  stretch the pause closed stays), because putting the earlier payload back would remove a stretch, which the server
+  refuses from her and the outbox would dead-letter. Viewer and Doctor log nothing, so they never start a sleep.
+- **Shown** in the detail line of a stopped feeding as "Stopped when sleep started" (pt-BR "Encerrada quando o sono
+  começou"); a paused bottle shows as paused, with Resume.
+- **Older entries.** Bottles a sleep stopped before 2026-12-15 keep `ended_by: "sleep"` and every reader of it
+  (the follow-up below, `fedToSleep`, `hasUnknownFinish`, the cry reasons' top-up) works on them as before.
+- **Hands-free and the server assistants** (Alexa, MCP) never applied this rule (design 32 section 5; the hands-free
+  `planSleepStart` writes only the sleep): a spoken sleep start leaves a running bottle as it is.
 
 ## 3. Setting: Time bottle feedings (default off)
 
@@ -176,8 +197,9 @@ and pace. Only timed bottles ("Time bottle feedings" on) have pauses; with it of
     fills the drunk amount as prepared minus the level (none above where the open stretch started).
 - **Roles.** Who may pause may answer: the running-event exception now also lets `segments` change on someone
   else's running bottle (API `RunningEventControl`, web `isRunningControlChange`), like the pause keys.
-- **A sleep that stops a bottle** (section 2) closes its last stretch with an unknown level and asks nothing at
-  that moment. On Now, under "Running now", a small calm row (`now/bottleFollowUp.ts`, `BottleFollowUpRow`):
+- **A sleep that stopped a bottle** (section 2 before 2026-12-15; a sleep now pauses a bottle, which is still
+  running and is never asked about here) closed its last stretch with an unknown level and asked nothing at that
+  moment. On Now, under "Running now", a small calm row (`now/bottleFollowUp.ts`, `BottleFollowUpRow`):
   "Lia fell asleep during the bottle. How much was left in it?" with the same chips and Skip. Shown for the latest
   feed only, when it is a built-in bottle with `ended_by: "sleep"`, a prepared amount, no drunk amount and no
   known last level, ended at most 12 hours ago, and only to who may change it. Answering fills the last stretch and
@@ -185,7 +207,9 @@ and pace. Only timed bottles ("Time bottle feedings" on) have pauses; with it of
   it never comes back for that bottle; unknown stays unknown.
 - **Fell asleep while feeding** is derived, never written on the sleep: `fedToSleep(sleep, feedings)` = the
   feeding with `ended_by: "sleep"` that ended at the sleep's start instant (`bottle` or `nursing`). The Day row and
-  the read-only detail of that sleep add a quiet "Fell asleep during a bottle" / "Fell asleep during nursing".
+  the read-only detail of that sleep add a quiet "Fell asleep during a bottle" / "Fell asleep during nursing". A
+  bottle a sleep paused (2026-12-15 on) has no `ended_by`, so its sleep says nothing; only nursing and older bottles
+  show the line.
 - **Predictions** (pure `web/src/events/bottlePatterns.ts`, local log only, `null` without enough data):
   - A bottle a sleep stopped with no amount given has an unknown amount (`hasUnknownFinish`): the totals still
     count it as fully drunk (the old rule), but the bottle suggestions (typical amount, top-ups, frequent amounts)
@@ -214,6 +238,10 @@ and pace. Only timed bottles ("Time bottle feedings" on) have pauses; with it of
 
 - Suggestions use the drunk history (as asked), so a baby that always leaves 40 ml gets chips around the drunk
   amount rather than the prepared one; the "last prepared" chip still shows the previous prepared amount.
-- A manual (past) nap or night entered in the sheet also stops a feeding timer that started before that nap and still
-  runs; a feeding that started after the nap is left alone.
+- A manual (past) nap or night entered in the sheet also stops (a bottle: pauses) a feeding timer that started before
+  that nap and still runs; a feeding that started after the nap is left alone.
+- Owner decision 2026-12-15: a sleep that starts pauses a running bottle instead of stopping it, so it can be resumed
+  when she wakes and drinks again; nursing and other feedings still stop. Not resumed automatically on waking. Open:
+  a bottle paused by a sleep no longer gives the sleep its "Fell asleep during a bottle" line (it is derived from
+  `ended_by`); deriving it from the pause (a stretch ending at the sleep's start) would be a follow-up.
 - Bedtime (`bed_time`) is a marker, not a sleep start, so it does not stop a feeding.
