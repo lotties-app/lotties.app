@@ -180,7 +180,7 @@ function prediction(now: number): PredictionsDto {
   return {
     babyId: BABY_ID,
     generatedAt: new Date(now).toISOString(),
-    engineVersion: 'heuristic-1.1',
+    engineVersion: 'heuristic-1.2',
     insufficientData: [],
     bedTime: {
       typeKey: 'sleep',

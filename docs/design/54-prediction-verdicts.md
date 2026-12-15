@@ -1,7 +1,8 @@
 # 54. Prediction verdicts: was the estimate right?
 
 Status: built, not deployed. Extends the accuracy tracking of `prediction_outcomes` (docs/design/33-privacy-audit.md
-section 20). Nothing here is shown in the app; the records exist so the estimates can be checked and improved.
+section 20). Nothing here is shown in the app; the records exist so the estimates can be checked and improved. What they
+led to in the engine (`heuristic-1.2`) and how a change is measured: docs/design/55-prediction-learning.md.
 
 ## 1. Why
 

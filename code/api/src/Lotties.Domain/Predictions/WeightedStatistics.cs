@@ -10,14 +10,70 @@ internal static class WeightedStatistics
     /// The smallest sample length whose cumulative recency weight reaches <paramref name="quantile"/> of the total.
     /// A sample <paramref name="halfLife"/> older than <paramref name="now"/> weighs half as much as a current one.
     /// </summary>
-    public static TimeSpan Quantile(IReadOnlyList<TimedSample> samples, double quantile, DateTimeOffset now, TimeSpan halfLife)
+    /// <param name="clock">When given, a sample also weighs by how close its clock time is to the kernel's reference.</param>
+    public static TimeSpan Quantile(IReadOnlyList<TimedSample> samples, double quantile, DateTimeOffset now, TimeSpan halfLife, ClockKernel? clock = null)
     {
         EnsureNotEmpty(samples);
         var ordered = samples.OrderBy(sample => sample.Length).ThenBy(sample => sample.At).ToArray();
-        var cumulative = CumulativeWeights(ordered, now, halfLife);
+        var cumulative = CumulativeWeights(ordered, now, halfLife, clock);
         var target = cumulative[^1] * quantile;
         var index = Array.FindIndex(cumulative, weight => weight >= target);
         return ordered[index < 0 ? ordered.Length - 1 : index].Length;
+    }
+
+    /// <summary>
+    /// Heuristic v1.2: the weighted quantile a new sample is expected to fall under with probability
+    /// <paramref name="quantile"/>. Sample <c>i</c> (ordered by value) sits at the cumulative weight up to it divided by the
+    /// total weight times <c>1 + 1/n</c>, where <c>n</c> is the effective number of samples (with equal weights: <c>i/(n+1)</c>);
+    /// values in between are interpolated and the ends are the smallest and the largest sample. Unlike
+    /// <see cref="Quantile"/> it does not lean to the smaller side, and with few samples it reaches further out, so a
+    /// 25th to 75th percentile window is not too narrow.
+    /// </summary>
+    /// <param name="ordered">Values with their weights, ordered by value.</param>
+    public static double CalibratedQuantile(IReadOnlyList<(double Value, double Weight)> ordered, double quantile)
+    {
+        if (ordered.Count == 0)
+        {
+            throw new ArgumentException("At least one sample is required.", nameof(ordered));
+        }
+
+        var total = ordered.Sum(item => item.Weight);
+        var squares = ordered.Sum(item => item.Weight * item.Weight);
+        if (total <= 0 || squares <= 0)
+        {
+            return ordered[(ordered.Count - 1) / 2].Value;
+        }
+
+        var scale = total * (1 + (squares / (total * total)));
+        var previousPosition = 0.0;
+        var running = 0.0;
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            running += ordered[index].Weight;
+            var position = running / scale;
+            if (quantile <= position)
+            {
+                return index == 0 || position <= previousPosition
+                    ? ordered[index].Value
+                    : ordered[index - 1].Value + ((ordered[index].Value - ordered[index - 1].Value) * (quantile - previousPosition) / (position - previousPosition));
+            }
+
+            previousPosition = position;
+        }
+
+        return ordered[^1].Value;
+    }
+
+    /// <summary><see cref="CalibratedQuantile(IReadOnlyList{ValueTuple{double, double}}, double)"/> of sample lengths, weighted by recency and, when given, time of day.</summary>
+    public static TimeSpan CalibratedQuantile(IReadOnlyList<TimedSample> samples, double quantile, DateTimeOffset now, TimeSpan halfLife, ClockKernel? clock = null)
+    {
+        EnsureNotEmpty(samples);
+        var ordered = samples
+            .OrderBy(sample => sample.Length)
+            .ThenBy(sample => sample.At)
+            .Select(sample => ((double)sample.Length.Ticks, RecencyWeight(sample.At, now, halfLife) * (clock?.Weight(sample.At) ?? 1)))
+            .ToArray();
+        return TimeSpan.FromTicks((long)Math.Round(CalibratedQuantile(ordered, quantile), MidpointRounding.AwayFromZero));
     }
 
     public static TimeSpan WeightedMedian(IReadOnlyList<TimedSample> samples, DateTimeOffset now, TimeSpan halfLife) =>
@@ -58,13 +114,13 @@ internal static class WeightedStatistics
     public static double RecencyWeight(DateTimeOffset at, DateTimeOffset now, TimeSpan halfLife) =>
         Math.Pow(Half, Math.Max(0, (now - at).TotalDays) / halfLife.TotalDays);
 
-    private static double[] CumulativeWeights(IReadOnlyList<TimedSample> ordered, DateTimeOffset now, TimeSpan halfLife)
+    private static double[] CumulativeWeights(IReadOnlyList<TimedSample> ordered, DateTimeOffset now, TimeSpan halfLife, ClockKernel? clock)
     {
         var cumulative = new double[ordered.Count];
         var running = 0.0;
         for (var index = 0; index < ordered.Count; index++)
         {
-            running += RecencyWeight(ordered[index].At, now, halfLife);
+            running += RecencyWeight(ordered[index].At, now, halfLife) * (clock?.Weight(ordered[index].At) ?? 1);
             cumulative[index] = running;
         }
 

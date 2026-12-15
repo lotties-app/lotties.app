@@ -8,7 +8,10 @@ namespace Lotties.Domain.Predictions;
 /// </summary>
 /// <param name="MedianGap">Median interval between starts, or median awake window for <see cref="PredictionBasis.AwakeWindow"/>.</param>
 /// <param name="AgeBand">The age band the samples were limited to, or <c>null</c> when all ages were used.</param>
-/// <param name="Phase">The day/night phase the samples were limited to, or <c>null</c> when the whole day was used.</param>
+/// <param name="Phase">
+/// The day/night phase the samples were limited to (durations, heuristic v1.1) or, since v1.2, the phase of the time of day
+/// the intervals are weighted towards; <c>null</c> when the whole day was used evenly.
+/// </param>
 /// <param name="AssumesEventInProgressEnds">
 /// The last event is still running, so the next start is measured from its expected end (never earlier than now).
 /// </param>

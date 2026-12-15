@@ -66,23 +66,9 @@ internal sealed class TypePredictor
 
         var anchor = _strategy.FindAnchor(inWindow, _context.Now, TypicalDurationOfRunning);
 
-        // When predicting awake windows (sleep/naps) and the current time falls in the night phase,
-        // use a daytime reference for phase filtering so we select nap-relevant samples rather than
-        // night-sleep samples. Without this, checking the app after NightStartsAt (e.g. 19:00) would
-        // filter to night-only samples and return insufficient data despite abundant daytime naps.
-        var sampleReference = anchor.At;
-        if (_classifiesSleepKinds && _options.DayNightTypeKeys.Contains(_typeKey))
-        {
-            var currentPhase = DayPhases.Of(_context.Now, _context.LocalOffset, _options);
-            if (currentPhase == DayPhase.Night)
-            {
-                // Use noon today as a representative daytime reference for nap prediction
-                var todayNoon = new DateTimeOffset(_context.LocalDateOf(_context.Now), new TimeOnly(12, 0), _context.LocalOffset);
-                sampleReference = todayNoon;
-            }
-        }
-
-        var gaps = _selector.Select(_strategy.CollectGaps(inWindow), sampleReference);
+        var gaps = _options.TimeOfDayBandwidth > TimeSpan.Zero
+            ? _selector.SelectByTimeOfDay(_strategy.CollectGaps(inWindow), anchor.At)
+            : _selector.Select(_strategy.CollectGaps(inWindow), DayNightReference(anchor));
         if (gaps.Samples.Count >= _options.MinimumSamples)
         {
             return new TypePredictionOutcome(BuildPrediction(anchor, gaps, effectiveLookBack), null);
@@ -96,9 +82,24 @@ internal sealed class TypePredictor
         return new TypePredictionOutcome(null, new InsufficientPredictionData(_typeKey, gaps.Samples.Count, _options.MinimumSamples, effectiveLookBack));
     }
 
+    /// <summary>
+    /// Heuristic v1.1 only (no time-of-day weighting): the instant whose day/night phase the gaps are cut to. For the awake
+    /// window at night it is noon, so naps keep their own samples: without this, opening the app after
+    /// <see cref="PredictionOptions.NightStartsAt"/> would keep only night samples and report insufficient data.
+    /// </summary>
+    private DateTimeOffset DayNightReference(NextStartAnchor anchor)
+    {
+        var atNight = _classifiesSleepKinds
+            && _options.DayNightTypeKeys.Contains(_typeKey)
+            && DayPhases.Of(_context.Now, _context.LocalOffset, _options) == DayPhase.Night;
+        return atNight
+            ? new DateTimeOffset(_context.LocalDateOf(_context.Now), new TimeOnly(12, 0), _context.LocalOffset)
+            : anchor.At;
+    }
+
     private Prediction BuildPrediction(NextStartAnchor anchor, SampleSelection gaps, TimeSpan effectiveLookBack)
     {
-        var median = Quantile(gaps.Samples, MedianQuantile);
+        var median = Quantile(gaps, MedianQuantile);
         var origin = PriorOrigin.PublishedNorm;
 
         // Blend with prior when enabled and a community/norm prior is available.
@@ -124,9 +125,9 @@ internal sealed class TypePredictor
         }
 
         var window = new NextStartWindow(
-            Utc(anchor.At + Quantile(gaps.Samples, _options.WindowLowerQuantile)),
+            Utc(anchor.At + Quantile(gaps, _options.WindowLowerQuantile)),
             Utc(anchor.At + median),
-            Utc(anchor.At + Quantile(gaps.Samples, _options.WindowUpperQuantile)));
+            Utc(anchor.At + Quantile(gaps, _options.WindowUpperQuantile)));
         var duration = _durations.Estimate(window.Expected, kind: null);
         var count = gaps.Samples.Count;
         var reason = new PredictionReason(
@@ -177,8 +178,10 @@ internal sealed class TypePredictor
     private TimeSpan? TypicalDurationOfRunning(ObservedEvent running) =>
         _durations.Estimate(running.StartedAt, _classifiesSleepKinds ? SleepSessionKinds.Of(running) : null)?.Median;
 
-    private TimeSpan Quantile(IReadOnlyList<TimedSample> samples, double quantile) =>
-        WeightedStatistics.RoundToMinute(WeightedStatistics.Quantile(samples, quantile, _context.Now, _options.RecencyHalfLife));
+    private TimeSpan Quantile(SampleSelection gaps, double quantile) =>
+        WeightedStatistics.RoundToMinute(_options.CalibratedQuantiles
+            ? WeightedStatistics.CalibratedQuantile(gaps.Samples, quantile, _context.Now, _options.RecencyHalfLife, gaps.Clock)
+            : WeightedStatistics.Quantile(gaps.Samples, quantile, _context.Now, _options.RecencyHalfLife, gaps.Clock));
 
     private static DateTimeOffset Utc(DateTimeOffset value) => value.ToUniversalTime();
 }

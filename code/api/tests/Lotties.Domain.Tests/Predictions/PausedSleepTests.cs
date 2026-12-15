@@ -23,7 +23,7 @@ public sealed class PausedSleepTests
 
         var sleep = PredictSleep(FixtureDays(now).Append(Logged(SleepKinds.Nap, At(0, 19, 15), null)), now);
 
-        Assert.Equal(At(0, 22, 45), sleep.NextStart.Expected);
+        Assert.Equal(At(0, 23, 15), sleep.NextStart.Expected);
     }
 
     [Fact]
@@ -35,9 +35,9 @@ public sealed class PausedSleepTests
         var sleep = PredictSleep(WithPausedNaps(FixtureDays(now)).Append(running), now);
 
         // Finished naps last 45, 75 and 45 minutes without their pauses (typical 45 min): wake 19:15 + 45 min + 10 min
-        // already paused = 20:10, plus the unchanged 2h 30m night-phase awake window.
+        // already paused = 20:10, plus the 3h awake window of the wakes nearest that time of day (v1.2).
         Assert.True(sleep.Reason.AssumesEventInProgressEnds);
-        Assert.Equal(At(0, 22, 40), sleep.NextStart.Expected);
+        Assert.Equal(At(0, 23, 10), sleep.NextStart.Expected);
     }
 
     [Fact]

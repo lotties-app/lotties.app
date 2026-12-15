@@ -2,7 +2,7 @@ using Lotties.Domain.EventTypes;
 
 namespace Lotties.Domain.Predictions;
 
-/// <summary>Tuning constants of the heuristic predictions engine (v1.1). <see cref="Default"/> holds the shipped values.</summary>
+/// <summary>Tuning constants of the heuristic predictions engine (v1.2). <see cref="Default"/> holds the shipped values.</summary>
 public sealed record PredictionOptions
 {
     public static PredictionOptions Default { get; } = new();
@@ -45,6 +45,29 @@ public sealed record PredictionOptions
 
     /// <summary>Quantile of the intervals that gives the latest expected next start.</summary>
     public double WindowUpperQuantile { get; init; } = 0.75;
+
+    /// <summary>
+    /// Heuristic v1.2: width (standard deviation) of the time-of-day weighting of the intervals behind a next start
+    /// (<see cref="ClockKernel"/>): an interval that began this far from the anchor's time of day weighs about 0.6, twice as
+    /// far about 0.14. <see cref="TimeSpan.Zero"/> turns it off and brings back the day/night cut of v1.1.
+    /// </summary>
+    public TimeSpan TimeOfDayBandwidth { get; init; } = TimeSpan.FromMinutes(120);
+
+    /// <summary>
+    /// Heuristic v1.2: with the time-of-day weighting, intervals longer than this multiple of the weighted median are
+    /// outliers. Larger than <see cref="OutlierFactor"/> because a long night stretch is real and must stay among the
+    /// intervals of the evening.
+    /// </summary>
+    public double TimeOfDayOutlierFactor { get; init; } = 5.0;
+
+    /// <summary>
+    /// Heuristic v1.2: the next start window reads its quantiles with <see cref="WeightedStatistics.CalibratedQuantile(IReadOnlyList{TimedSample}, double, DateTimeOffset, TimeSpan, ClockKernel?)"/>
+    /// instead of <see cref="WeightedStatistics.Quantile"/>.
+    /// </summary>
+    public bool CalibratedQuantiles { get; init; } = true;
+
+    /// <summary>Whether the intervals behind a next start are limited to the current age band when it has enough of them.</summary>
+    public bool AgeBandNarrowing { get; init; } = true;
 
     /// <summary>Local time when night starts (inclusive).</summary>
     public TimeOnly NightStartsAt { get; init; } = new(19, 0);
