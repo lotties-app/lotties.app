@@ -201,12 +201,36 @@ export async function pauseTimer(
   options: CommandOptions = {},
   updatedVia?: string,
 ): Promise<BabyEvent> {
+  return pauseRunning(db, id, undefined, options, updatedVia);
+}
+
+/**
+ * Pauses a running timer like `pauseTimer`, with the pause starting at `at` (UTC ISO) instead of
+ * now: a sleep that starts pauses a running bottle at the sleep's start (now/sleepStopsFeeding.ts).
+ * The edit stamp is still now. Pausing a paused timer changes nothing.
+ */
+export async function pauseTimerAt(
+  db: BabyRoutineDb,
+  id: string,
+  at: string,
+  options: CommandOptions = {},
+): Promise<BabyEvent> {
+  return pauseRunning(db, id, at, options);
+}
+
+async function pauseRunning(
+  db: BabyRoutineDb,
+  id: string,
+  at: string | undefined,
+  options: CommandOptions,
+  updatedVia?: string,
+): Promise<BabyEvent> {
   return db.transaction('rw', db.events, db.outbox, db.eventTypes, async () => {
     const current = await loadRunning(db, id);
     if (isPaused(current)) return current;
     const now = nowIso(options);
     const type = await db.eventTypes.get(current.typeId);
-    const payload = pausedPayload(current, type, Date.parse(now));
+    const payload = pausedPayload(current, type, Date.parse(at ?? now));
     return saveWithMutation(
       db,
       { ...current, payload: withUpdatedVia(payload, updatedVia), ...editStamp(now) },
@@ -261,11 +285,34 @@ export async function resumeTimer(
   options: CommandOptions = {},
   updatedVia?: string,
 ): Promise<BabyEvent> {
+  return resumeRunning(db, id, undefined, options, updatedVia);
+}
+
+/**
+ * Resumes a paused timer like `resumeTimer`, with the pause ending at `at` (UTC ISO) instead of
+ * now. The edit stamp is still now. Resuming a timer that is not paused changes nothing.
+ */
+export async function resumeTimerAt(
+  db: BabyRoutineDb,
+  id: string,
+  at: string,
+  options: CommandOptions = {},
+): Promise<BabyEvent> {
+  return resumeRunning(db, id, at, options);
+}
+
+async function resumeRunning(
+  db: BabyRoutineDb,
+  id: string,
+  at: string | undefined,
+  options: CommandOptions,
+  updatedVia?: string,
+): Promise<BabyEvent> {
   return db.transaction('rw', db.events, db.outbox, async () => {
     const current = await loadRunning(db, id);
     if (!isPaused(current)) return current;
     const now = nowIso(options);
-    const payload = resumedPayload(current, Date.parse(now));
+    const payload = resumedPayload(current, Date.parse(at ?? now));
     return saveWithMutation(
       db,
       { ...current, payload: withUpdatedVia(payload, updatedVia), ...editStamp(now) },

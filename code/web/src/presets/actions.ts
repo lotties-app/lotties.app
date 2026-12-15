@@ -1,9 +1,11 @@
+import { canChangeEvent, isRunningControlChange } from '../baby/permissions';
 import type { BabyRoutineDb } from '../db/database';
 import type { BabyEvent, EventPayload } from '../db/models';
 import {
   createEvent,
   editEvent,
   finishEvent,
+  resumeTimerAt,
   stopEvent,
   type CommandOptions,
 } from '../db/eventCommands';
@@ -15,6 +17,7 @@ import {
   wakeUpIdForStoppedNight,
 } from '../now/nightEndsWakeUp';
 import { startsSleep, stopFeedingForSleep } from '../now/sleepStopsFeeding';
+import { pausedSince } from '../timers/pauseMath';
 import { eventMatchesPreset, inferFellAsleepKind } from './status';
 import type { Preset } from './types';
 
@@ -59,6 +62,11 @@ export interface EditedEvent {
   stamp: string;
   /** The command stopped this running event (the time-shift chips then move its end). */
   stops?: boolean;
+  /**
+   * The command paused this running event (a bottle a starting sleep paused): the time-shift chips
+   * then move the pause's start, and undo resumes it when restoring `before` is not the user's to do.
+   */
+  pauses?: boolean;
 }
 
 /** The tapped preset cannot run as a command (`sheet` and `link` presets open UI instead). */
@@ -99,8 +107,9 @@ function isRunningSleepTimer(preset: Preset, event: BabyEvent) {
  *   stopped night's automatic wake-up id (`wakeUpIdForStoppedNight`);
  * - Fell asleep additionally starts a sleep timer (kind inferred, see `inferFellAsleepKind`),
  *   unless a nap/night timer already runs.
- * - Any nap/night timer that starts (the Nap preset, Fell asleep) also stops the running feeding
- *   timers at the same moment, marking them `ended_by: sleep` (see `stopFeedingForSleep`).
+ * - Any nap/night timer that starts (the Nap preset, Fell asleep) also pauses the running bottles
+ *   and stops the other running feeding timers at the same moment, marking those `ended_by: sleep`
+ *   (see `stopFeedingForSleep`).
  * All events share the tap moment (`ctx.options.now`, default the current time).
  */
 export async function runPreset(
@@ -135,7 +144,8 @@ export async function runPreset(
   await db.transaction('rw', db.events, db.outbox, db.eventTypes, db.babies, async () => {
     const running = await runningEvents(db, ctx.babyId);
 
-    // A sleep that starts ends the feeding timers that run (they are recorded for Undo).
+    // A sleep that starts pauses the running bottles and ends the other feeding timers (recorded
+    // for Undo).
     const stopFeeding = async () => {
       const stops = await stopFeedingForSleep(db, ctx.babyId, iso, options);
       if (stops.edited.length > 0) (token.edited ??= []).push(...stops.edited);
@@ -213,13 +223,46 @@ export async function undoPreset(
         await editEvent(db, id, { endedAt: null }, options);
       }
     }
-    for (const { id, before, stamp } of [...(token.edited ?? [])].reverse()) {
-      const current = await db.events.get(id);
-      if (current && current.deletedAt === null && current.clientUpdatedAt === stamp) {
-        await editEvent(db, id, { ...before }, options);
+    for (const entry of [...(token.edited ?? [])].reverse()) {
+      const current = await db.events.get(entry.id);
+      if (current && current.deletedAt === null && current.clientUpdatedAt === entry.stamp) {
+        await restoreEdited(db, entry, current, options);
       }
     }
   });
+}
+
+/**
+ * Restores an edited event to `entry.before`. A pause someone else's bottle got from a starting
+ * sleep is undone by resuming it at the pause's start instead (no time lost, the drinking stretch
+ * stays) when the restore would rewrite her history: a Caregiver may not make that change, and the
+ * server would refuse it (`isRunningControlChange`), dead-lettering the outbox.
+ */
+async function restoreEdited(
+  db: BabyRoutineDb,
+  entry: EditedEvent,
+  current: BabyEvent,
+  options: CommandOptions,
+): Promise<void> {
+  const pausedAt = entry.pauses ? pausedSince(current) : null;
+  if (pausedAt !== null && !(await mayRestore(db, current, entry.before))) {
+    await resumeTimerAt(db, entry.id, pausedAt, options);
+    return;
+  }
+  await editEvent(db, entry.id, { ...entry.before }, options);
+}
+
+async function mayRestore(
+  db: BabyRoutineDb,
+  current: BabyEvent,
+  before: EditedEvent['before'],
+): Promise<boolean> {
+  const baby = await db.babies.get(current.babyId);
+  return (
+    !baby ||
+    canChangeEvent(baby, current) ||
+    isRunningControlChange(current, { ...current, ...before })
+  );
 }
 
 /** Values that prefill the existing event sheet for a `sheet` preset. */

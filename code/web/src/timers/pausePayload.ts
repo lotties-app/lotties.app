@@ -1,6 +1,6 @@
 import type { BabyEvent, EventPayload, EventType } from '../db/models';
-import { closeSegment, isBuiltInBottle } from '../events/bottleSegments';
-import { effectiveElapsedSeconds, withPause, withResume } from './pauseMath';
+import { closeSegment, isBuiltInBottle, readSegments } from '../events/bottleSegments';
+import { effectiveElapsedSeconds, readPause, withPause, withResume } from './pauseMath';
 
 /*
  * The payload a Pause or Resume tap writes on a running timer, as pure functions: the app's own
@@ -22,6 +22,17 @@ export function pausedPayload(
     ? closeSegment(event.payload, effectiveElapsedSeconds(event, at), null)
     : event.payload;
   return withPause(payload, at);
+}
+
+/**
+ * The earliest instant (ms) a new pause of the running, unpaused `event` may start: its last resume
+ * (or its start), which is the start plus the drinking of the closed stretches plus the finished
+ * pauses. A pause written for a past moment (a sleep entered for earlier) is never placed before
+ * it, so the pause never overlaps drinking already counted.
+ */
+export function earliestPauseMs(event: Pick<BabyEvent, 'payload' | 'startedAt'>): number {
+  const drinking = readSegments(event.payload).reduce((sum, s) => sum + s.seconds, 0);
+  return Date.parse(event.startedAt) + (drinking + readPause(event.payload).pausedSeconds) * 1000;
 }
 
 /**

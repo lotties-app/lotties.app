@@ -10,7 +10,7 @@ import { NowScreen } from './NowScreen';
 /*
  * Feeding amounts and timers on Now (docs/design/20-feeding-amounts.md): the Feed tray asks how
  * much was drunk, the bottle quick action follows "Time bottle feedings", and a sleep that starts
- * stops a running feeding.
+ * stops a running feeding (a bottle is paused instead).
  */
 
 let db: BabyRoutineDb;
@@ -158,7 +158,7 @@ describe('the bottle quick action and "Time bottle feedings"', () => {
   });
 });
 
-describe('a sleep that starts stops the running feeding', () => {
+describe('a sleep that starts stops the running feeding (a bottle is paused)', () => {
   it('Fell asleep ends a nursing session at that moment and records it was ended by sleep', async () => {
     await seedNow(db);
     await seedMorning(db, 112);
@@ -177,5 +177,24 @@ describe('a sleep that starts stops the running feeding', () => {
     expect((await live()).some((e) => e.typeId !== feeding.typeId && e.endedAt === null)).toBe(
       true,
     );
+  });
+
+  it('Fell asleep pauses a running bottle (owner decision 2026-12-15): its card offers Resume', async () => {
+    await seedNow(db);
+    await seedMorning(db, 112);
+    const bottle = await putEvent(db, 'feeding', 6, null, { method: 'bottle', amount_ml: 120 });
+    renderNow();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Fell asleep' }));
+
+    await waitFor(async () =>
+      expect((await db.events.get(bottle.id))?.payload.paused_at).toEqual(expect.any(String)),
+    );
+    const paused = (await db.events.get(bottle.id))!;
+    expect(paused.endedAt).toBeNull();
+    expect(paused.payload).not.toHaveProperty('ended_by');
+    const card = await screen.findByRole('article', { name: 'Bottle' });
+    expect(await within(card).findByRole('button', { name: 'Resume Bottle' })).toBeTruthy();
+    expect(card.getAttribute('data-paused')).toBe('true');
   });
 });
