@@ -12,7 +12,13 @@ Never run for a normal build. It changes the working copy of the runner (nothing
   4. App/Info.plist: UIBackgroundModes gains "audio", the marker key LottiesWakeBuild, the display name "Lotties Wake",
      the audio session mode test option LottiesWakeAudioMode ("default", or "measurement" with --audio-mode or the
      environment variable WAKE_AUDIO_MODE; read by AudioPipeline, design 51 17.10 N1) and the wake variant's microphone
-     purpose string (also in the en and pt-BR InfoPlist.strings); no quick action (the mode starts in Settings).
+     purpose string (also in the en and pt-BR InfoPlist.strings); no quick action (the mode starts in Settings);
+     NSSupportsLiveActivities, for the session's Live Activity (design 51 T11);
+  5. the widget extension (App.xcodeproj and App/LottiesWidgets/LottiesWidgets.swift): compiles
+     Wake/Sources/LottiesWake/WakeActivityAttributes.swift and Wake/Widget/LottiesWakeActivityWidget.swift, and its
+     bundle gains LottiesWakeActivityWidget, which draws the Live Activity; it also compiles
+     Wake/LottiesWakeCore/Sources/LottiesWakeCore/LockScreenCommands.swift and Wake/Widget/LottiesCommandsWidget.swift,
+     and the bundle gains LottiesCommandsWidget, the lock screen widget "Comandos" (design 51 T13, section 18.11).
 code/mobile/ios/WakeSpike/scripts/check-app.sh <App.app> wake then proves the built app is the wake variant, and
 `default` fails on it. Usage:
   python3 -I prepare_wake_variant.py --vosk <dir> --models <dir> --core <dist-wake-core dir> --commit <git sha>
@@ -36,6 +42,23 @@ SPIKE = IOS / "WakeSpike"
 CAP_SPM = IOS / "App/CapApp-SPM/Package.swift"
 INFO_PLIST = IOS / "App/App/Info.plist"
 STRINGS = {"en": IOS / "App/App/en.lproj/InfoPlist.strings", "pt-BR": IOS / "App/App/pt-BR.lproj/InfoPlist.strings"}
+PBXPROJ = IOS / "App/App.xcodeproj/project.pbxproj"
+WIDGET_BUNDLE = IOS / "App/LottiesWidgets/LottiesWidgets.swift"
+# The wake variant's files in the widget extension, by path from the project's folder (App/): the Live Activity's two
+# (design 51 T11), then the lock screen widget "Comandos" and its rules (T13): (file reference id, build file id, name,
+# path). Ids and names are new to the project (checked); no name is part of another.
+WIDGET_FILES = (
+    ("C0DEA11A0000000000000001", "C0DEA11A0000000000000003", "WakeActivityAttributes.swift",
+     "../Wake/Sources/LottiesWake/WakeActivityAttributes.swift"),
+    ("C0DEA11A0000000000000002", "C0DEA11A0000000000000004", "LottiesWakeActivityWidget.swift",
+     "../Wake/Widget/LottiesWakeActivityWidget.swift"),
+    ("C0DEA11A0000000000000005", "C0DEA11A0000000000000007", "LockScreenCommands.swift",
+     "../Wake/LottiesWakeCore/Sources/LottiesWakeCore/LockScreenCommands.swift"),
+    ("C0DEA11A0000000000000006", "C0DEA11A0000000000000008", "LottiesCommandsWidget.swift",
+     "../Wake/Widget/LottiesCommandsWidget.swift"),
+)
+# The widgets the wake variant adds to the extension's bundle, in this order.
+WAKE_WIDGETS = ("LottiesWakeActivityWidget", "LottiesCommandsWidget")
 CORE_FILE = "lotties-wake-core.js"
 LANGUAGES = ("pt-BR", "en")
 # The audio session mode of the build, a test option (N1): the default is what the app always did; `measurement` turns
@@ -164,8 +187,12 @@ def patch_info_plist(commit, audio_mode):
     modes.append("audio")
     info["CFBundleDisplayName"] = "Lotties Wake"
     info["NSMicrophoneUsageDescription"] = MIC_TEXT["en"]
+    if "NSSupportsLiveActivities" in info:
+        raise SystemExit("Info.plist already has NSSupportsLiveActivities")
     info["LottiesWakeBuild"] = commit
     info[AUDIO_MODE_KEY] = audio_mode
+    # The session's Live Activity (design 51 T11): the normal app never has it.
+    info["NSSupportsLiveActivities"] = True
     with open(INFO_PLIST, "wb") as f:
         plistlib.dump(info, f)
 
@@ -178,6 +205,47 @@ def patch_strings():
         if count != 1:
             raise SystemExit(f"{path}: NSMicrophoneUsageDescription not found once")
         path.write_text(text, encoding="utf-8")
+
+
+def patch_widget():
+    """The wake variant's widgets in the extension (the Live Activity, the lock screen widget "Comandos"): their files in
+    the LottiesWidgets target, the widgets in the bundle."""
+    text = PBXPROJ.read_text(encoding="utf-8")
+    for file_id, build_id, name, path in WIDGET_FILES:
+        if file_id in text or build_id in text or name in text:
+            raise SystemExit(f"project.pbxproj already has {name} or its ids")
+        if not (IOS / "App" / path).resolve().is_file():
+            raise SystemExit(f"{path}: not found from code/mobile/ios/App")
+        text = replace_once(
+            text, "/* End PBXBuildFile section */",
+            f"\t\t{build_id} /* {name} in Sources */ = {{isa = PBXBuildFile; fileRef = {file_id} /* {name} */; }};\n"
+            "/* End PBXBuildFile section */", "project.pbxproj build files")
+        text = replace_once(
+            text, "/* End PBXFileReference section */",
+            f"\t\t{file_id} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; "
+            f"name = {name}; path = {path}; sourceTree = SOURCE_ROOT; }};\n"
+            "/* End PBXFileReference section */", "project.pbxproj file references")
+        # The LottiesWidgets group, next to the widget's own source.
+        text = replace_once(
+            text, "C0DE00000000000000000007 /* LottiesWidgets.swift */,\n",
+            f"C0DE00000000000000000007 /* LottiesWidgets.swift */,\n\t\t\t\t{file_id} /* {name} */,\n",
+            "project.pbxproj LottiesWidgets group")
+        # The LottiesWidgets target's Sources phase.
+        text = replace_once(
+            text, "C0DE00000000000000000012 /* LottiesWidgets.swift in Sources */,\n",
+            "C0DE00000000000000000012 /* LottiesWidgets.swift in Sources */,\n"
+            f"\t\t\t\t{build_id} /* {name} in Sources */,\n",
+            "project.pbxproj LottiesWidgets sources")
+    PBXPROJ.write_text(text, encoding="utf-8")
+    bundle = WIDGET_BUNDLE.read_text(encoding="utf-8")
+    for widget in WAKE_WIDGETS:
+        if widget in bundle:
+            raise SystemExit(f"LottiesWidgets.swift already has {widget}")
+    added = "".join(f"        {widget}()\n" for widget in WAKE_WIDGETS)
+    bundle = replace_once(
+        bundle, "        LottiesAdaptiveWidget()\n    }\n}",
+        "        LottiesAdaptiveWidget()\n" + added + "    }\n}", "LottiesWidgets.swift bundle")
+    WIDGET_BUNDLE.write_text(bundle, encoding="utf-8")
 
 
 def main():
@@ -198,10 +266,13 @@ def main():
     patch_package()
     patch_info_plist(args.commit, audio_mode)
     patch_strings()
+    patch_widget()
     print("Wake variant prepared:")
     print(f"  {CAP_SPM.relative_to(ROOT)}: + LottiesWake")
     print(f"  {INFO_PLIST.relative_to(ROOT)}: UIBackgroundModes + audio, LottiesWakeBuild, name Lotties Wake")
-    print(f"  {INFO_PLIST.relative_to(ROOT)}: {AUDIO_MODE_KEY} = {audio_mode}")
+    print(f"  {INFO_PLIST.relative_to(ROOT)}: {AUDIO_MODE_KEY} = {audio_mode}, NSSupportsLiveActivities")
+    print(f"  {PBXPROJ.relative_to(ROOT)}, {WIDGET_BUNDLE.relative_to(ROOT)}: + the wake Live Activity widget, "
+          "+ the lock screen widget Comandos")
     print(f"  core {CORE_FILE} sha256 {core_sha}")
     for path in sorted((WAKE / "Sources/LottiesWake/Bundle").rglob("*")):
         if path.is_file() and path.stat().st_size > 1_000_000:

@@ -35,6 +35,7 @@ class FakeQueue implements WakeQueueIo {
   entries: unknown[] = [];
   reads = 0;
   acks: string[][] = [];
+  written: string[][] = [];
   failAck = false;
   constructor(readonly accountKey: string) {}
   readQueue(accountKey: string): Promise<unknown> {
@@ -49,9 +50,10 @@ class FakeQueue implements WakeQueueIo {
       }),
     );
   }
-  ackQueue(_accountKey: string, ids: string[]): Promise<number> {
+  ackQueue(_accountKey: string, ids: string[], written: string[]): Promise<number> {
     if (this.failAck) return Promise.reject(new Error('bridge gone'));
     this.acks.push(ids);
+    this.written.push(written);
     this.entries = this.entries.filter((e) => !ids.includes((e as { id: string }).id));
     return Promise.resolve(this.entries.length);
   }
@@ -168,6 +170,8 @@ describe('written', () => {
     expect(mutation).toMatchObject({ kind: 'upsert', entityId: ID(1) });
     expect(readDrainedIds(key)).toEqual([ID(1)]);
     expect(queue.acks).toEqual([[ID(1)]]);
+    // The Live Activity's "logged" (design 51 T11): only what is in the log.
+    expect(queue.written).toEqual([[ID(1)]]);
     expect(readLockedResults(key)).toEqual([]);
   });
 
@@ -355,6 +359,7 @@ describe('only this account, only entries of this format', () => {
     ];
     expect(await drain(queue)).toEqual({ written: 0, listed: 0, remaining: 1 });
     expect(queue.acks).toEqual([[ID(1), ID(2)]]);
+    expect(queue.written).toEqual([[]]);
     expect(await db.events.count()).toBe(0);
   });
 

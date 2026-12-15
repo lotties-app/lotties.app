@@ -913,7 +913,8 @@ Pure modules, nothing reachable yet (no host, no UI: T4). Tap and speak (`voice/
   - **n-best** (`decideAlternatives`): the best alternative decides and is never skipped for a later one; a medicine
     or a negation in any alternative refuses; any other alternative that is a different command (kind or slot), or a
     reason to do nothing, refuses (`alternatives_disagree`); only alternatives with no command words at all, and the
-    bottle amount (then tier B), may differ.
+    bottle amount (then tier B), may differ. Later exceptions, wake mode only: the pooled reading (section 18.3) and, pt-BR, the
+    two bottle rules of section 18.9 (broken pieces of the same bottle; the one common amount).
 - **Wake parser** (`handsFree/wakeParser.ts`, words in `wakeLexicon.ts`): strips the wake form **only at the start**
   (an opener "ok"/"ei" only before a spelling; an ask form from wakeConfig.json `recognized.askForms` only before a
   spelling; the spellings `recognized.spellings`, parser data, never grammar words, to be tuned by the guided test;
@@ -1196,8 +1197,9 @@ ones (CLAUDE.md); one worktree per task; native code compiled only by CI (`andro
 | T8 Commands step 2, then step 3 | Section 5 rows, vectors, catalog, grammar, vocabulary list; step 3 with tier B | M + M | T1 (T4 for tier B) | Android v1.1, v1.2 (iOS when it ships) |
 | T9 iOS Vosk build | xcframework from source in CI (timebox 3 days; go/no-go) | L | T2 | iOS |
 | T10 iOS service | Audio session and engine, background mode, Vosk stages, JavaScriptCore core host and parity test, snapshot and queue, drain on foreground, tones and speech-to-buffer, interruptions, states | L (5-7 d) | T9 go, T1, T4 | iOS |
-| T11 iOS Live Activity (optional) | Lock-screen state with Pause and Stop, no data | M | T10 | later |
+| T11 iOS Live Activity (optional) | Lock-screen state, no buttons, no data (built 2026-12-09, section 18.10) | M | T10 | wake build |
 | T12 True "lótis" model (optional) | livekit-wakeword training run, licence check, ONNX Runtime port on Android | M-L | false wakes above target after tuning; owner Q9 | v2 |
+| T13 iOS lock screen widget "Comandos" | Speak (opens the app, one tap-and-speak command, the session paused meanwhile), Diaper, Asleep / Woke up with the existing intents; no name, no medicine (built 2026-12-09 for build 63.12, section 18.11) | M | T10, T11 | wake build |
 
 **Ships first**: Android, step-1 commands, experimental, off by default, internal track (T1-T7). **Android only until iOS
 is solved**: everything while T9 is open; iOS keeps tap and speak. **Only the owner can do**: the decisions of section 10,
@@ -1964,7 +1966,7 @@ of the session language (an unheard question is never confirmed, section 3.6).
 | Moment | Sound |
 | --- | --- |
 | Wake, then speech within 1 s | nothing (stage 2 partials show the speech; no energy gate on iOS) |
-| Wake, then 1 s of empty partials | the wake tone, then 5 s more for the command |
+| Wake, then 1 s of empty partials | the wake tone (iPhone: only with "Beep when listening" or when no Live Activity shows, 18.10), then 5 s more for the command |
 | Nothing heard, an empty command, listen-only | nothing |
 | A refusal (parser, rules, a `blocked` snapshot) | refusal tone, then the reason |
 | One of the two questions | the answer; from a snapshot older than 15 min, followed by `wakeCore.speech.asOfPhone` ("as far as this phone knows") |
@@ -1982,7 +1984,7 @@ Speech path: `AVSpeechSynthesizer.write(_:toBufferCallback:)` into `AVAudioPCMBu
 format and played by an `AVAudioPlayerNode` on the **same** `AVAudioEngine` that records; "spoken to its end" means every
 buffer was delivered and the node reported `.dataPlayedBack`. Not `speak()` (it pauses at lock, [W21]) unless P0 shows
 the opposite. Voice: `AVSpeechSynthesisVoice(language:)` of the session locale (English: the region, then any English
-voice), else `speech: tones_only`. Whether this works locked is device item 1.
+voice), else `speech: tones_only` (changed 2026-12-09: the best installed quality of those tags, section 18.10). Whether this works locked is device item 1.
 
 **D8. The iOS state machine** (`LottiesWakeCore/WakeMachine.swift`: Android's `WakeMachine` without the page round trip;
 pure, `now` passed in, effects out, Linux-tested). Phases keep the web's names: `waiting_page` while the core decides,
@@ -2779,3 +2781,151 @@ writes and is not trusted adds the tier B reason `added_phrase` (asks "sim"). An
 sends extra grammar phrases (`commandGrammar.extra`, dropped by native when the model lacks a word; design 53 sections
 5.6, 5.7). iPhone, locked: the list travels in the snapshot file (`phrases` member) and the core reads it only when its
 bundle id matches (design 53 section 5.8). Users see them under "Also understood" on the Voice commands page.
+
+### 18.9 Bottles with broken pieces, and the common amount (owner decision 2026-12-08, `handsFree/wakeBottle.ts`, pt-BR only)
+
+Field report: on the iPhone, "mamadeira de cento e vinte" came with alternatives such as "mamadeira de cento e vinte e"
+(`cut_number`) and "mamadeira cinco e vinte" (`ambiguous_amount`), and the n-best rule refused the whole list
+(`alternatives_disagree`) although the best one read fine. Two rules run after the strict n-best rule and its number-noise
+check (`withoutNumberNoise`), in the wake mode in pt-BR only; tap and speak and English are unchanged.
+
+- **A. Broken pieces of the same bottle.** Only when the strict rule refused with `alternatives_disagree`, the best
+  alternative is a complete bottle with an amount, not read through a voice phrase, and every other alternative is
+  either junk (`empty`, `no_intent`) with no number and no dose verb, the same bottle (same content, any amount), or a
+  `cut_number` / `ambiguous_amount` refusal whose words, numbers, "e", "de" and volume units left out, are exactly the
+  best one's (so no "ou", no other intent or content, no word outside the vocabulary, no wake spelling, no "às" or
+  "minutos"). The list then reads the best bottle with `loose`: always tier B `heard_loosely` (a spoken "sim" first,
+  whatever "Ask before logging" says; at night not logged). Never a direct write.
+- **B. The common amount.** When the complete bottle readings (strict, not through a phrase, same content) name different
+  amounts, the best one's is not a common amount (30, 60, 90, 120, 150, 180, 210, 240 ml) and exactly one other amount
+  is, the command (and `index`) is that alternative's. Metric only (`units: 'metric'`). The list still names more than
+  one amount, so it stays tier B `amounts_disagree`. If the best is common, or no other or several others are, the best
+  is kept. This is a deliberate, narrow exception to "the best alternative is never skipped" (section 5.1).
+- Unchanged: the medicine and negation vetoes; a best alternative that is itself cut or ambiguous refuses; different
+  intents or contents refuse; the number-noise rule (["mamadeira de 120", "madeira de 2 metros"] refuses); `amountsMl`
+  lists every amount tap reads; voice phrases (design 53) get no new power (a phrase-read best is never read by these
+  rules).
+- Vector changed: `wakeCommandVectors.json` wn-18 (["mamadeira de cento e vinte", "mamadeira de cento e"]) was
+  `alternatives_disagree`, now the 120 ml bottle read loosely (asked first). Vectors: wn-33 to wn-48,
+  `wakeFieldVectors.json` field-11 to field-13 (the field lists) and adv-25 to adv-40; tests `wakeBottle.test.ts`. The
+  iPhone gets the rules with the core bundle (`ios-wake.yml` builds it and its vector file from these sources; nothing
+  generated is committed).
+
+### 18.10 A more natural voice and the Live Activity (T11 built, 2026-12-09, branch `feat/wake-bottle`; unverified on a device)
+
+**Voice (D7 changed).** `Speaker.pickVoice` now asks LottiesWakeCore `VoicePick.choose` for the best installed voice of
+each candidate tag (`VoiceTags`, unchanged: pt-BR only pt-BR, never pt-PT; English the locale, the region, US, GB, then
+any English voice): premium before enhanced before the default voice; for equal quality the system's own voice of that
+tag (`AVSpeechSynthesisVoice(language:)`), then a stable order. Never a novelty or Personal Voice (`voiceTraits`, iOS 17)
+nor an Eloquence or old `com.apple.speech.synthesis.voice.*` voice, whatever its quality. English keeps its tag order: a
+premium en-GB voice does not beat a default en-US voice for an en-US session. The status carries `voiceQuality`
+(`premium`, `enhanced`, `default`; never the voice's name), the iOS settings show it while listening and, for the
+default voice, say where to download a better one (Settings > Accessibility > Spoken Content > Voices, worded as "the
+names may differ"; it applies at the next start); the wake report and the saved diagnostic carry it.
+
+**Live Activity (T11 as built; replaces the row "Pause and Stop": no buttons).** One per session (`LiveActivity.swift`,
+iOS 16.2+): requested at the session's start (a tap, the app in front), updated while listening in the background,
+ended at the stop (at once for a stop by the person, by voice, sign-out, account switch, opt-out, consent or role;
+otherwise it shows "listening stopped, open the app" until iOS or the person removes it), and every one left by an
+earlier run ended when the bridge starts and before a session starts. Local only: `pushType: nil`, no push token, no
+server, no `AlertConfiguration`, no sound or vibration. The widget (`Wake/Widget/LottiesWakeActivityWidget.swift`, added
+to `LottiesWidgets` by `prepare_wake_variant.py` with `NSSupportsLiveActivities`; the normal build has neither) shows an
+SF Symbol (`mic`, `waveform`, `mic.slash`), a bold state line and one detail line, the same in the Dynamic Island's
+compact, minimal and expanded forms. What it shows is pure (`LottiesWakeCore/WakeActivity.swift`, Linux-tested), in the
+session language, from `wakeData.activity` and the core's label (`label` on a write or a question,
+`wakeWord/liveActivityText.ts`):
+
+| Moment | State line / detail |
+| --- | --- |
+| Listening | "Ouvindo" / "Diga “Lótis”" ("Listening" / "Say “Lotties”") |
+| After the wake word, the command | "Pode falar" / "Diga o comando" ("Go ahead" / "Say the command") |
+| A question | "Mamadeira 120 ml?" (the label; "Anotar?" without one) / "Responda sim ou não" |
+| Appended to the phone's queue | "Na fila" / the label ("Queued"): never "logged" before the page wrote it |
+| The page wrote it (`wakeAckQueue` now sends `written`, the drain's written and replayed ids) | "Anotado" / the label |
+| A confirmed undo | "Removido" / the label |
+| Drained meanwhile, or the write timed out | "Confira no aplicativo" / the core's `checkInApp` |
+| Refused, not confirmed, question cut, no voice, night's refusal | "Não anotei" / the core's sentence, or a fixed reason |
+| An answer to a question, a pause or stop by voice | back to listening (an answer is not shown) |
+| Paused | "Escuta pausada" / when it comes back |
+| Stale (the app was killed: no heartbeat for 3 minutes) | "Pode não estar ouvindo" / "Abra o aplicativo para conferir" |
+
+A result stays 30 s or until the next wake. Content limits are the night notification's (18.4, 18.7): the core's own
+words and labels only; never a baby's or a person's name, a formula's name, free text or what was heard; a medicine
+dose shows only "Dose de remédio dada" / "Medicine dose given" (no name, amount, unit or interval).
+
+**The wake tone.** "Bipe ao ouvir" / "Beep when listening" (iOS settings, `beepOnWake`, default off, sent in the start
+options, fixed for the session). The tone of the "wake, then 1 s of silence" row (D7) plays when it is on, or whenever
+no Live Activity shows (iOS before 16.2, Live Activities off for Lotties, a failed request, ended or dismissed, past
+Apple's 8 hours): `WakeTone.plays`, read at every tick. Without the tone nothing else moves: the window after it is
+timed from the same moment and no echo guard is owed (`wake_tone_silent` counter). The yes/no cue, the success and
+refusal tones and the spoken answers are unchanged. Android is unchanged (its listening notification stays).
+
+Not verified on a device (no Mac here; only `ios-wake.yml` compiles Swift): that the activity can be updated while the
+app runs in the background with its audio, that the widget picks up the attributes of the package module (same type
+name, compiled into both), the Dynamic Island layout, and the weak link of ActivityKit on iOS 16.0/16.1.
+
+### 18.11 The lock screen widget "Comandos" (T13 built, 2026-12-09, branch `feat/wake-widget`; unverified on a device)
+
+(Asked for as "T12"; numbered T13 here because T12 is the optional true "lótis" model of the task table.)
+
+**What.** A lock screen widget "Comandos" / "Commands" for build 63.12 that works without the wake word, whether a wake
+session runs or not: **Falar** / Speak, **Fralda** / Diaper, **Dormiu** / Asleep (**Acordou** / Woke up while the baby
+sleeps). Rectangular: the three; circular: Speak only. Signed out or no baby: "Abra o Lotties" / "Open Lotties" and no
+link or button. The words are fixed (`LottiesWakeCore/LockScreenCommands.swift`, Linux-tested; the widget picks the
+language with `LottiesText.t`, as every Lotties widget): never a baby's or a person's name (whatever
+`hideNamesOnLockScreen` says: the widget never reads a name), no medicine, no free text, nothing heard.
+
+**Where (decision, lowest risk).** Only in the wake variant: `prepare_wake_variant.py` compiles
+`Wake/Widget/LottiesCommandsWidget.swift` and `LockScreenCommands.swift` into the existing widget extension
+(`app.lotties.app.widgets`, same App Group) and adds `LottiesCommandsWidget()` to its bundle, as T11 does for the Live
+Activity. The normal build and its widget are untouched (no Swift it compiles changed), so the store app cannot break
+and the owner tests it in the "Lotties Wake" TestFlight build. Moving it to the normal build later is one line in the
+bundle plus the two files in the project, once a device confirms it.
+
+**Speak.** A widget cannot use the microphone, and an accessory widget has one tap target: the widget's
+`widgetURL(app.lotties.app://handsfree/speak)` (outside the buttons). iOS asks to unlock, the app opens, and the web
+follows the link (`platform/handsFreeSpeakLink.ts`, started with the other native links in `startNativeShell.ts`, the
+phone builds' `VITE_VOICE_LAB` only) to `/lab/voice?listen=widget`: the hands-free page drops the parameter (Back or a
+reload does not listen again; the launch link is followed once per web view, a cold start's double delivery counts once)
+and, once the page is in front, listens for one command through tap and speak (`useHandsFree.speakOnce`, the runner and
+its rules unchanged: tap and speak still never logs a medicine). Hands-free off (or not offered): Settings >
+Experimental opens with "The Speak button of the lock screen widget uses hands-free..." and nothing listens. No baby:
+the page's "create a baby first", nothing listens.
+
+**The wake session during Speak (`wakeWord/wakeLoan.ts`).** Never two listeners on the microphone, never a session left
+in the 30-minute pause: before the listen, a session of this account that holds the microphone (any running phase,
+an interruption pause included) gets the person's pause (native closes the microphone before it answers, D8); the
+listen runs only if native answered "paused by the person" for the same session; then, always (a command, Cancel, an
+error, the app going to the background, the page closing), `giveBack` asks native again and resumes it if it is still
+that pause (once more if native ignored the first resume; a failed resume is native's interruption pause, which it
+retries itself). A session the person had paused stays paused (and the page listens); another account's session, a
+pause native did not confirm or an unknown status: the page does not listen. A cold start from the widget asks native
+first and does not wait for the wake host when nothing listens. While the command runs, the Live Activity shows
+"Escuta pausada" for those seconds, and a wake cycle in progress at the tap is dropped (as by any pause).
+
+**Diaper, Asleep / Woke up.** `Button(intent:)` with the existing intents only: `LogActivityIntent` (`.diaper`: a wet
+diaper, source `widget`), `BabyFellAsleepIntent`, `BabyWokeUpIntent` (source `siri`, as the home screen widgets' sleep
+button). No new write path: the App Group outbox with client ids, drained by the app; the snapshot and every widget
+refresh after it. The widget extension's deployment target is iOS 17.0, so there is no iOS 16 path (no fallback code:
+it would never run).
+
+**Guards.** `LockScreenCommandsTests` (Linux): the layout, the texts, the icons in the widget's asset catalog, and the
+widget's source (only those three intents, three buttons, one `widgetURL` from `LockScreenCommands.speakLink`, no
+`Link`, no name, no medicine word, no literal text, no logger or network), the link equal to the web's constant, the
+prepare script adding it and the normal bundle not naming it. Web: `handsFreeSpeakLink.test.ts`, `wakeLoan.test.ts`,
+`voiceLab/widgetListen.test.tsx` (with a fake wake service: paused at the listen, listening after, also after Cancel,
+leaving the page or the background), `voiceLabRoute.test.tsx`, the voice commands catalog (`wakeLockWidget`, its button
+names checked against the Swift texts).
+
+**Privacy.** No new data, flow or third party: the widget reads the snapshot the widgets already read and writes the
+outbox the widgets already write; the Speak listen is tap and speak's (on the phone, nothing kept). A widget on the lock
+screen is a "Lotties widget" for the silent widget refresh the policy already names (33 section 24.7).
+
+Not verified on a device: interactive `Button(intent:)` in a lock screen accessory widget (iOS 17), that the
+three buttons (wrappers `LockedDiaperIntent`, `LockedFellAsleepIntent`, `LockedWokeUpIntent` with
+`authenticationPolicy = .requiresAuthentication`, owner decision 2026-12-09, so a locked phone logs nothing; the home
+screen intents keep their policy) ask for Face ID or the passcode first, that the
+`widgetURL` tap asks to unlock and opens the app with the link (scene `openURLContexts` forwarded by `SceneDelegate`),
+that a reload after a WebView crash keeps sessionStorage (else the page may listen once more), the layout and the
+SF Symbol `mic.fill` next to the Tabler icons, and the pause and resume of a running session around the tap-and-speak
+listen on a real iPhone.

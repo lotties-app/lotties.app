@@ -26,6 +26,7 @@ import { SummaryTable } from './SummaryTable';
 import { useCapabilities, type Capabilities } from './useCapabilities';
 import { useHandsFree } from './useHandsFree';
 import { useVoiceLab, type VoiceLab } from './useVoiceLab';
+import { useWidgetListen } from './useWidgetListen';
 
 interface Props {
   /** The baby "Speak" logs for (the selected one); without one only the guided test runs. */
@@ -107,7 +108,8 @@ function GuidedTest({
  * guided test; behind VITE_VOICE_LAB and the person's opt-in, see VoiceLabRoute): "Speak" first, which
  * logs for the selected baby through the hands-free runner (the only writer), then the guided test of
  * design 49 section 7.3 and 7.4, which never writes. No transcript is kept or logged anywhere: results
- * live in this page's memory and, for the guided test only, the file the person exports.
+ * live in this page's memory and, for the guided test only, the file the person exports. Opened by the iPhone lock
+ * screen widget's Speak (`?listen=widget`, design 51 section 18.11), it listens for one command at once, as Speak.
  */
 export default function VoiceLabPage({ baby, platform, save }: Props) {
   const { t } = useTranslation();
@@ -117,6 +119,10 @@ export default function VoiceLabPage({ baby, platform, save }: Props) {
   const handsFree = useHandsFree(lab, baby);
   const capabilities = useCapabilities(speech, lab.settings.locale);
   const [mode, setMode] = useState<Mode>('try');
+  useWidgetListen(() => {
+    setMode('try');
+    void handsFree.speakOnce();
+  });
   return (
     <Stack spacing={2} sx={{ pb: 2 }} data-testid="voice-lab">
       <Stack spacing={0.5}>

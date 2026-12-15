@@ -2,6 +2,7 @@ import type { WakeCommandGrammar } from '../../handsFree/commandGrammar';
 import type { WakeQueueEntry } from '../../handsFree/wakeQueue';
 import type { TierReason, WakePlan } from '../../handsFree/wakeRules';
 import type { HandsFreeCommand } from '../../voice/commandParser';
+import type { ActivityText } from '../liveActivityText';
 
 /*
  * The contract of the wake word core that runs in JavaScriptCore on the iPhone (docs/design/51-wake-word.md section
@@ -70,6 +71,11 @@ export interface CoreWakeData {
    * question could not be asked (design 51 section 18; shown, never spoken).
    */
   sentences: { notConfirmed: string; openApp: string; checkInApp: string; notLoggedNight: string };
+  /**
+   * The Live Activity's fixed texts in the session language (design 51 T11; catalog wakeCore.activity, liveActivityText.ts):
+   * shown on the lock screen, never spoken. Native shows no activity without them (an older core).
+   */
+  activity: Record<ActivityText, string>;
 }
 
 /** `call('wakeData', CoreWakeDataInput)`. */
@@ -115,15 +121,17 @@ export type CoreApply = { op: 'append'; entry: WakeQueueEntry } | { op: 'remove'
 
 /**
  * The core's answer. `code` is the outcome or refusal code (native counters only, never shown or said as words); a
- * parser refusal gives its reason (`not_understood` reasons such as `question`, `negation`).
+ * parser refusal gives its reason (`not_understood` reasons such as `question`, `negation`). `label`: the command in a
+ * few words for the Live Activity (design 51 T11, liveActivityText.ts `activityLabel`: "Mamadeira 120 ml"), absent when
+ * none fits; never a name, free text or what was heard, never a medicine's name, amount, unit or interval.
  */
 export type CoreDecision =
   | { kind: 'ignored' }
   | { kind: 'info'; code: string; speech: string }
   | { kind: 'refused'; code: string; speech: string }
   | { kind: 'control'; control: 'pause' | 'stop'; speech: string }
-  | { kind: 'write'; code: string; apply: CoreApply; speech: string }
-  | { kind: 'ask'; code: string; speech: string; pending: CorePending };
+  | { kind: 'write'; code: string; apply: CoreApply; speech: string; label?: string }
+  | { kind: 'ask'; code: string; speech: string; pending: CorePending; label?: string };
 
 /** A question waiting for its "sim": opaque to native, kept in memory only, handed back to `confirm`. */
 export interface CorePending {

@@ -74,8 +74,9 @@ export function SpeakPanel({ lab, handsFree }: { lab: VoiceLab; handsFree: Hands
   const { t } = useTranslation();
   const listening = lab.speaking === 'free';
   const error = lab.errorFor('free');
-  const busy = lab.speaking !== null || handsFree.busy;
-  const held = handsFree.wakeHold.active;
+  const busy = lab.speaking !== null || handsFree.busy || handsFree.lending;
+  // The widget's one command borrows the wake session's microphone: no "use the wake word" line meanwhile.
+  const held = handsFree.wakeHold.active && !handsFree.lending;
   return (
     <Paper variant="outlined" sx={{ p: 2 }} data-testid="voice-lab-free">
       <Stack spacing={2}>

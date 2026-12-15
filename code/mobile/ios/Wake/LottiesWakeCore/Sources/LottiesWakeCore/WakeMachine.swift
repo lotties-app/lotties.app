@@ -169,6 +169,14 @@ public final class WakeMachine {
     private var endedCycles: [WakeCycle] = []
     /// The write in progress appends (`queued`) or removes (`removed`), with its code.
     private var writeOutcome: (outcome: String, code: String)?
+    /// The core's short label of the command being asked about or written (the Live Activity only).
+    private var commandLabel: String?
+    /// The wake tone plays when no command started in time (design 51 T11: set by the service before every tick from
+    /// "Beep when listening" and whether a Live Activity shows). Off: the same window opens silently.
+    public var wakeTone = true
+    /// What the Live Activity shows of the last command (`WakeActivity.view`), and when it was set.
+    public private(set) var activity: ActivityOutcome?
+    public private(set) var activityAt: Int64 = 0
 
     private var wakeAt: Int64 = 0
     private var spokenAt: Int64 = 0
@@ -231,6 +239,8 @@ public final class WakeMachine {
         lastWake = moment
         spokenAt = moment.at
         rewakes = 0
+        note(nil, now)
+        commandLabel = nil
         closeCycle(now, fallback: "silent_return")
         recorder.begin(
             WakeCycle(
@@ -322,10 +332,12 @@ public final class WakeMachine {
 
     // MARK: - The core's answer
 
-    /// The core's answer for `id` (nil: a core error, an unreadable or unexpected answer).
-    public func decided(now: Int64, id: String, decision: CoreDecision?) -> [MachineEffect] {
+    /// The core's answer for `id` (nil: a core error, an unreadable or unexpected answer). `label`: the core's short
+    /// label of a write or a question (`CoreCalls.label`), for the Live Activity only.
+    public func decided(now: Int64, id: String, decision: CoreDecision?, label: String? = nil) -> [MachineEffect] {
         guard phase == .waitingPage, currentId == id else { return [] }
         record(decision, now: now)
+        if let label { commandLabel = label }
         guard let decision else {
             recorder.outcome("core_error", code: "unreadable")
             return refuse(now, settings.openApp)
@@ -337,12 +349,15 @@ public final class WakeMachine {
         case .info(let code, let speech):
             guard allowed(speech, asking: false) else { return sentenceRefused(now, code) }
             recorder.outcome("info", code: code)
+            // An answer is not shown on the lock screen: back to "listening".
+            note(nil, now)
             return respond(now, speech, toneBefore: nil, toneAfter: nil, next: .listen)
         case .refused(let code, let speech):
             recorder.outcome("refused", code: code)
             return refuse(now, allowed(speech, asking: false) ? speech : settings.openApp)
         case .control(let pause, let speech):
             recorder.outcome("control", code: pause ? "pause" : "stop")
+            note(nil, now)
             let said = allowed(speech, asking: false) ? speech : nil
             return respond(now, said, toneBefore: nil, toneAfter: nil, next: pause ? .pause : .stop(.voice))
         case .append(_, let entry, let speech):
@@ -368,11 +383,13 @@ public final class WakeMachine {
                 counters.bump(.questionUnheard)
                 recorder.update { $0.question = "unheard" }
                 recorder.outcome("question_unheard", code: night ? "night" : "no_voice")
+                note(night ? .notLogged(sentence: settings.notLoggedNight ?? settings.openApp) : .noVoice, now)
                 let effects = respond(now, nil, toneBefore: .refusal, toneAfter: nil, next: .listen)
                 return night && !listenOnly ? notified(effects, settings.notLoggedNight) : effects
             }
             guard allowed(speech, asking: true) else { return sentenceRefused(now, code) }
             recorder.mark("question", now: now)
+            note(.asking(label: commandLabel), now)
             return respond(now, speech, toneBefore: nil, toneAfter: nil, next: .confirm(id: id, pending: pending))
         }
     }
@@ -422,10 +439,14 @@ public final class WakeMachine {
         case .done:
             counters.bump(.queued)
             recorder.outcome(writeOutcome?.outcome ?? "queued", code: writeOutcome?.code)
+            note(
+                writeOutcome?.outcome == "removed"
+                    ? .removed(label: commandLabel) : .queued(id: id, label: commandLabel),
+                now)
             return respond(now, writeSpeech, toneBefore: nil, toneAfter: .success, next: .listen)
         case .drained:
             recorder.outcome("drained", code: writeOutcome?.code)
-            return refuse(now, settings.checkInApp)
+            return refuse(now, settings.checkInApp, outcome: .check(sentence: settings.checkInApp))
         case .failed:
             counters.bump(.writeFailed)
             recorder.outcome("write_failed", code: writeOutcome?.code)
@@ -448,6 +469,7 @@ public final class WakeMachine {
                 counters.bump(.questionCut)
                 recorder.update { $0.question = "cut" }
                 recorder.outcome("question_cut")
+                note(.questionCut, now)
                 return respond(now, nil, toneBefore: .refusal, toneAfter: nil, next: .listen)
             }
             counters.bump(.questionSpoken)
@@ -480,7 +502,7 @@ public final class WakeMachine {
         guard answer == .yes else {
             counters.bump(.notConfirmed)
             recorder.outcome("not_confirmed", code: answer.rawValue)
-            return refuse(now, settings.notConfirmed)
+            return refuse(now, settings.notConfirmed, outcome: .notConfirmed)
         }
         currentId = id
         confirmed = true
@@ -544,7 +566,7 @@ public final class WakeMachine {
             // It may have been written: "check in the app".
             guard now >= deadline else { return [] }
             recorder.outcome("write_timeout", code: writeOutcome?.code)
-            return refuse(now, settings.checkInApp)
+            return refuse(now, settings.checkInApp, outcome: .check(sentence: settings.checkInApp))
         case .confirming:
             guard now - confirmAt > confirmTimeoutMs else { return [] }
             recorder.mark("confirm_timeout", now: now)
@@ -568,8 +590,15 @@ public final class WakeMachine {
             return now - wakeAt > Int64(settings.commandStartWindowMs) ? endStage2(now) : []
         }
         guard now - wakeAt >= Int64(settings.toneAfterSilenceMs) else { return [] }
-        // Nothing yet: the wake tone, then the window after it (stage 2 keeps listening).
+        // Nothing yet: the wake tone, then the window after it (stage 2 keeps listening). Without the tone (a Live
+        // Activity shows "go ahead", design 51 T11) the window is the same, timed from the same moment, and nothing
+        // was played, so no echo guard is owed for it.
         toneAt = now
+        guard wakeTone else {
+            counters.bump(.wakeToneSilent)
+            recorder.mark("tone_silent", now: now)
+            return [.stateChanged]
+        }
         soundSinceSpot = true
         counters.bump(.wakeTone)
         recorder.mark("tone", now: now)
@@ -604,6 +633,7 @@ public final class WakeMachine {
         currentId = nil
         after = .listen
         acquiring = false
+        note(nil, now)
         pauseReason = .user
         pausedUntil = now + Int64(settings.pauseMinutes) * SessionRules.minuteMs
         resumeTries = 0
@@ -629,6 +659,7 @@ public final class WakeMachine {
         closeCycle(now, fallback: "interrupted")
         currentId = nil
         after = .listen
+        note(nil, now)
         pauseReason = .interrupted
         pausedUntil = nil
         resumeTries = 0
@@ -663,9 +694,27 @@ public final class WakeMachine {
         SpeechRules.allowed(speech, asking: asking, selfWake: settings.selfWake, confirmWords: settings.confirmWords)
     }
 
-    /// The refusal tone, then `sentence`.
-    private func refuse(_ now: Int64, _ sentence: String) -> [MachineEffect] {
-        respond(now, sentence, toneBefore: .refusal, toneAfter: nil, next: .listen)
+    /// The refusal tone, then `sentence`; the Live Activity shows `outcome` (by default: not logged, with `sentence`).
+    private func refuse(_ now: Int64, _ sentence: String, outcome: ActivityOutcome? = nil) -> [MachineEffect] {
+        note(outcome ?? .notLogged(sentence: sentence), now)
+        return respond(now, sentence, toneBefore: .refusal, toneAfter: nil, next: .listen)
+    }
+
+    private func note(_ outcome: ActivityOutcome?, _ now: Int64) {
+        activity = outcome
+        activityAt = now
+    }
+
+    /// The page reported these queue entries written (`wakeAckQueue` with `written`): a "queued" result of one of them
+    /// becomes "logged". True when the result changed.
+    @discardableResult
+    public func written(ids: [String]) -> Bool {
+        guard case .queued(let id, let label) = activity, ids.contains(where: { $0.lowercased() == id }) else {
+            return false
+        }
+        // The result keeps its time: it still leaves the screen 30 s after the command.
+        activity = .logged(label: label)
+        return true
     }
 
     /// Speak (night and tones only keep only the tones), then `next`.
@@ -708,6 +757,7 @@ public final class WakeMachine {
         currentId = nil
         writeSpeech = nil
         writeOutcome = nil
+        commandLabel = nil
         toneAt = nil
         speechAt = nil
         endAskedAt = nil

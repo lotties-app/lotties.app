@@ -305,7 +305,7 @@ describe('the iOS wake platform', () => {
     };
     await p.writeSnapshot(KEY, snapshot);
     expect(await p.readQueue(KEY)).toBe('{"format":"lotties-wake-queue"}');
-    expect(await p.ackQueue(KEY, ['x', 'y'])).toBe(3);
+    expect(await p.ackQueue(KEY, ['x', 'y'], ['x'])).toBe(3);
     await p.clearAccount(KEY);
     await p.clearOthers(KEY);
     expect(posted).toEqual([
@@ -322,7 +322,7 @@ describe('the iOS wake platform', () => {
       { method: 'wakeClearLastStop' },
       { method: 'wakeWriteSnapshot', accountKey: KEY, json: JSON.stringify(snapshot) },
       { method: 'wakeReadQueue', accountKey: KEY },
-      { method: 'wakeAckQueue', accountKey: KEY, ids: ['x', 'y'] },
+      { method: 'wakeAckQueue', accountKey: KEY, ids: ['x', 'y'], written: ['x'] },
       { method: 'wakeClearAccount', accountKey: KEY },
       { method: 'wakeClearOthers', accountKey: KEY },
     ]);

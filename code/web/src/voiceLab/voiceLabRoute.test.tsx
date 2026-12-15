@@ -230,6 +230,32 @@ describe('a build with the voice test, inside the phone app', () => {
     },
   );
 
+  it("sends the lock screen widget's Speak to Settings while it is off, saying why, and listens to nothing", async () => {
+    renderWithDb(db, <AppRoutes />, { route: '/lab/voice?listen=widget' });
+    const group = await experimental();
+    expect(group.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('speak-widget-needs-hands-free').textContent).toBe(
+      'The Speak button of the lock screen widget uses hands-free. Turn it on here, then tap Speak on the widget again.',
+    );
+    expect(screen.queryByTestId('voice-lab')).toBeNull();
+    expect(pluginCalls).toEqual([]);
+  });
+
+  it('says nothing about the widget when Settings was opened another way', async () => {
+    renderWithDb(db, <AppRoutes />, { route: '/lab/voice' });
+    await experimental();
+    expect(screen.queryByTestId('speak-widget-needs-hands-free')).toBeNull();
+  });
+
+  it("listens once at once when the widget's Speak opens it, and not again after", async () => {
+    writeVoiceTestOptIn(true);
+    renderWithDb(db, <AppRoutes />, { route: '/lab/voice?listen=widget' });
+    await screen.findByTestId('voice-lab-listening');
+    expect(pluginCalls.filter((name) => name === 'listenOnce')).toHaveLength(1);
+    await settleSync();
+    expect(pluginCalls.filter((name) => name === 'listenOnce')).toHaveLength(1);
+  });
+
   it('puts a button to it on Now only once it is on', async () => {
     const off = renderWithDb(db, <AppRoutes />, { route: '/' });
     expect(await screen.findByRole('heading', { name: 'Now', level: 1 })).toBeTruthy();

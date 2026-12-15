@@ -19,6 +19,8 @@ interface Vector {
   alternatives: string[];
   expect: { command?: HandsFreeCommand; reason?: string; outcome?: string; not?: string };
   loose: boolean;
+  /** `broken_bottle`: read by the pt-BR bottle rule A (wakeBottle.ts), not by the pooled reading. */
+  rule?: 'broken_bottle';
 }
 
 const ALL = [...vectors.field, ...vectors.pooled, ...vectors.adversarial] as Vector[];
@@ -96,10 +98,19 @@ describe('what a loose reading may do', () => {
   );
 
   it('never gives a bottle, a breastfeed, a pause, a resume, an undo or a session control', () => {
-    for (const v of ALL.filter((x) => x.loose)) {
+    // A loose bottle comes only from the broken-bottle rule (wakeBottle.ts), never from the pooled reading.
+    for (const v of ALL.filter((x) => x.loose && x.rule === undefined)) {
       const { result } = parse(v);
       if (result.outcome !== 'command' || !isLoggingCommand(result.command)) continue;
       expect(['diaper', 'sleep_start', 'sleep_end']).toContain(result.command.kind);
+    }
+  });
+
+  it('a loose bottle only by the broken-bottle rule, never after the pooled reading', () => {
+    for (const v of ALL.filter((x) => x.rule === 'broken_bottle')) {
+      const { result, loose } = parse(v);
+      expect(loose, v.id).toBe(true);
+      expect(result.outcome === 'command' && result.command.kind, v.id).toBe('bottle');
     }
   });
 });

@@ -214,8 +214,8 @@ export function iosWakeWord(readers: WakeReaders): IosWakeWordPlatform {
       snapshotPhrases.set(accountKey, snapshot.phrases?.version ?? null);
     },
     readQueue: (accountKey) => post('wakeReadQueue', { accountKey }),
-    async ackQueue(accountKey, ids) {
-      const left = await post('wakeAckQueue', { accountKey, ids });
+    async ackQueue(accountKey, ids, written = []) {
+      const left = await post('wakeAckQueue', { accountKey, ids, written });
       return typeof left === 'number' && Number.isFinite(left) && left >= 0 ? Math.floor(left) : 0;
     },
     async clearAccount(accountKey) {

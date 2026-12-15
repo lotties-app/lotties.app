@@ -36,7 +36,16 @@
       "turnOff": "Desligar a escuta neste celular",
       "turnOffNote": "Para de ouvir e apaga os modelos de fala deste celular.",
       "speakBlocked": "A escuta de “{{word}}” está ligada: diga “{{word}}” e o comando, em vez de tocar.",
-      "listenOnlyActive": "Só ouvir está ligado: nada é anotado e nada é falado. Pare e comece de novo para anotar pela voz."
+      "listenOnlyActive": "Só ouvir está ligado: nada é anotado e nada é falado. Pare e comece de novo para anotar pela voz.",
+      "beepOnWake": "Bipe ao ouvir",
+      "beepOnWakeDescription": "Um bipe depois de “{{word}}” quando você faz uma pausa antes do comando. Desligado: a tela bloqueada mostra “Pode falar” no lugar, e o bipe só toca quando ela não puder mostrar (Atividades ao Vivo desligadas ou indisponíveis).",
+      "voiceQuality": "Voz: {{quality}}",
+      "voiceQualityNames": {
+        "premium": "premium",
+        "enhanced": "aprimorada",
+        "default": "básica"
+      },
+      "voiceHint": "Para uma voz mais natural, baixe uma voz Aprimorada ou Premium deste idioma nos Ajustes do iPhone, em Acessibilidade > Conteúdo Falado > Vozes (os nomes podem mudar conforme a versão do iOS). Depois pare e comece a ouvir de novo."
     },
     "model": {
       "title": "Modelo de fala ({{language}})",

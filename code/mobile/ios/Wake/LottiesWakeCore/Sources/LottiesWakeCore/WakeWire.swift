@@ -14,6 +14,8 @@ public struct StartOptions: Equatable {
     public let limit: SessionRules.Limit
     public let night: Bool
     public let listenOnly: Bool
+    /// "Beep when listening" (design 51 T11): the wake tone plays even while the Live Activity shows; off by default.
+    public var beepOnWake: Bool = false
 
     /// The session language named by the options (read first: its data checks the rest); nil when unknown.
     public static func language(of options: [String: Any]) -> WakeLanguageCode? {
@@ -41,7 +43,8 @@ public struct StartOptions: Equatable {
         else { return nil }
         let nightFlag: Bool? = options["night"] == nil ? false : JSONValue.bool(options["night"])
         let listenOnlyFlag: Bool? = options["listenOnly"] == nil ? false : JSONValue.bool(options["listenOnly"])
-        guard let night = nightFlag, let listenOnly = listenOnlyFlag else { return nil }
+        let beepFlag: Bool? = options["beepOnWake"] == nil ? false : JSONValue.bool(options["beepOnWake"])
+        guard let night = nightFlag, let listenOnly = listenOnlyFlag, let beepOnWake = beepFlag else { return nil }
         let engine = options["commandEngine"] as? String ?? "auto"
         guard engine == "auto" || engine == "vosk" else { return nil }
         if let grammar = options["commandGrammar"], !(grammar is NSNull) {
@@ -53,7 +56,7 @@ public struct StartOptions: Equatable {
         }
         return StartOptions(
             language: data.language, locale: locale, accountKey: accountKey, limit: limit, night: night,
-            listenOnly: listenOnly)
+            listenOnly: listenOnly, beepOnWake: beepOnWake)
     }
 }
 
@@ -188,8 +191,28 @@ public struct StatusFacts: Equatable {
     public var diagnostic: SpotterDiagnostic?
     /// Stage 2, decision and confirmation counters of the running session (F1), sent inside `diagnostic` as `cycles`.
     public var cycleCounters: CycleCounters?
+    /// The quality of the session's voice (never its name); nil with tones only or no session.
+    public var voiceQuality: VoiceQuality?
+    /// The session's "Beep when listening"; nil with no session.
+    public var beepOnWake: Bool?
+    /// The session's Live Activity (`LiveActivityState`); nil with no session.
+    public var liveActivity: LiveActivityState?
 
     public init() {}
+}
+
+/// Where the session's Live Activity stands (design 51 T11), for the status and the report: codes only.
+public enum LiveActivityState: String, Equatable {
+    /// On the lock screen (the wake tone plays only with "Beep when listening").
+    case showing
+    /// iOS before 16.2: no activity, the wake tone plays.
+    case unsupported
+    /// Live Activities are turned off for Lotties in the phone's settings.
+    case disabled
+    /// The request failed (or the core gave no texts for it).
+    case failed
+    /// It was ended or dismissed, or reached Apple's 8 hours.
+    case ended
 }
 
 public enum WakeWire {
@@ -254,6 +277,10 @@ public enum WakeWire {
         ]
         // Additive (design 53): only a session that had extra voice phrases reports it.
         if let dropped = facts.extraDropped { fields["extraDropped"] = NSNumber(value: dropped) }
+        // Additive (design 51 T11): the voice's quality, the beep setting and the Live Activity of a session.
+        if let quality = facts.voiceQuality { fields["voiceQuality"] = quality.rawValue }
+        if let beep = facts.beepOnWake { fields["beepOnWake"] = beep }
+        if let activity = facts.liveActivity { fields["liveActivity"] = activity.rawValue }
         return fields
     }
 

@@ -43,6 +43,10 @@ final class WakeService {
         let machine: WakeMachine
         let pipeline: AudioPipeline
         let speaker: Speaker
+        /// The quality of the session's voice (nil: tones only), for the status and the report.
+        let voiceQuality: VoiceQuality?
+        /// The session's Live Activity (design 51 T11).
+        let activity = LiveActivity()
         let interruptions = Interruptions()
         var stages: VoskStages?
         var wakeEndGlobal: Int64 = 0
@@ -69,6 +73,7 @@ final class WakeService {
             let audio = AudioPipeline()
             pipeline = audio
             speaker = Speaker(pipeline: audio)
+            voiceQuality = Speaker.quality(of: voice)
             lastState = LastState(
                 running: true, sessionId: id, accountKey: options.accountKey, startedAt: now, beatAt: now,
                 uptimeAtBeat: DeviceMeters.uptime)
@@ -114,6 +119,9 @@ final class WakeService {
             facts.missingWords = s.missingWords
             facts.extraDropped = s.extraDropped
             facts.voice = m.voice
+            facts.voiceQuality = s.voiceQuality
+            facts.beepOnWake = s.options.beepOnWake
+            facts.liveActivity = s.activity.state
             facts.lastWake = m.lastWake
             facts.resumeTries = m.resumeTries
             if m.isRunning {
@@ -240,6 +248,10 @@ final class WakeService {
         saveLastState(s.lastState)
         _ = s.machine.start(now: now, limit: options.limit)
         WakeNotifications.prepare(night: options.night)
+        // Requested now, while the app is in front (iOS refuses a request from the background); one per session, so an
+        // ended one still on the lock screen ("listening stopped") goes first.
+        LiveActivity.endAll()
+        s.activity.start(view: activityView(s), texts: data.activity, now: now)
         startTimer()
         publish()
         guard let modelURL = WakeBundle.modelURL(options.language) else { return finish(s, .modelProblem) }
@@ -470,6 +482,7 @@ final class WakeService {
         }
         if changed { publish() }
         saveCycles(s)
+        showActivity(s)
     }
 
     // MARK: - The cycle log (the wake test build only, design 51 17.11)
@@ -485,7 +498,8 @@ final class WakeService {
         return SavedDiagnostic(
             savedAt: now, sessionId: s.id, language: s.options.language.rawValue, running: m.isRunning,
             stopReason: m.stopReason?.rawValue, listenOnly: s.options.listenOnly, night: s.options.night,
-            counters: m.counters, spotter: spotter, audioMode: AudioPipeline.audioMode, lastWake: m.lastWake)
+            counters: m.counters, spotter: spotter, audioMode: AudioPipeline.audioMode, lastWake: m.lastWake,
+            voiceQuality: s.voiceQuality, liveActivity: s.activity.state)
     }
 
     /// The cycles that ended (and, with `force`, the diagnostic alone) into this account's `cycles.json`, on the file
@@ -534,6 +548,9 @@ final class WakeService {
         s.stages = nil
         stages?.queue.async { _ = stages }
         if WakeNotifications.clears(after: reason) { WakeNotifications.clear() }
+        // The activity ends with the session: at once when the person (or the page for the person) stopped it, else
+        // showing "listening stopped" until the system or the person removes it.
+        s.activity.end(view: activityView(s), atOnce: WakeActivity.endsAtOnce(reason))
         s.lastState = s.lastState.stopped(at: now, reason: reason.rawValue)
         saveLastState(s.lastState)
         stopTimerIfIdle()
@@ -706,6 +723,7 @@ final class WakeService {
         }
         interruptions.onAppActive = { [weak self, weak s] in
             guard let self, let s, self.session === s else { return }
+            self.setWakeTone(s)
             self.run(s.machine.tick(now: self.now, appActive: true), s)
             self.tryResume(s)
         }
@@ -759,6 +777,35 @@ final class WakeService {
         run(s.machine.audioResumed(now: now), s)
     }
 
+    // MARK: - The Live Activity (design 51 T11)
+
+    /// What the activity shows now; nil without the core's texts (an older core: no activity).
+    private func activityView(_ s: Session) -> ActivityView? {
+        guard let texts = s.data.activity else { return nil }
+        let m = s.machine
+        return WakeActivity.view(
+            phase: m.phase, pauseReason: m.pauseReason, outcome: m.activity, outcomeAt: m.activityAt, now: now,
+            texts: texts)
+    }
+
+    private func showActivity(_ s: Session) {
+        guard session === s, s.machine.isRunning, let view = activityView(s) else { return }
+        s.activity.update(view: view, now: now)
+    }
+
+    /// The wake tone plays with "Beep when listening", or whenever no activity shows (`WakeTone`).
+    private func setWakeTone(_ s: Session) {
+        s.machine.wakeTone = WakeTone.plays(
+            beepOnWake: s.options.beepOnWake, activityShowing: s.activity.showing(now: now))
+    }
+
+    /// The page wrote these queue entries to the log (`wakeAckQueue` with `written`): a "queued" result becomes
+    /// "logged" on the activity.
+    func entriesWritten(_ accountKey: String, ids: [String]) {
+        guard !ids.isEmpty, let s = session, s.machine.isRunning, s.options.accountKey == accountKey else { return }
+        if s.machine.written(ids: ids) { showActivity(s) }
+    }
+
     // MARK: - Time
 
     private func startTimer() {
@@ -778,8 +825,11 @@ final class WakeService {
         guard let s = session, s.machine.isRunning else { return stopTimerIfIdle() }
         let time = now
         let active = UIApplication.shared.applicationState == .active
+        setWakeTone(s)
         run(s.machine.tick(now: time, appActive: active), s)
         guard session === s, s.machine.isRunning else { return }
+        // A result's 30 s, the stale date's heartbeat, an activity the person dismissed.
+        showActivity(s)
         if time - s.lastBeatAt >= Self.heartbeatMs {
             s.lastBeatAt = time
             s.lastState = s.lastState.beat(at: time, uptime: DeviceMeters.uptime)

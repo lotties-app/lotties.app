@@ -221,7 +221,25 @@ export interface WakeStatus {
    * resume failed so far (another app holds the audio); 0 otherwise. Absent on Android.
    */
   resumeTries?: number;
+  /**
+   * iOS only (design 51 D7, 2026-12-09): the quality of the session's voice (`default` is the basic one every iPhone
+   * has), never its name. Absent on Android, with tones only, with no session and from an older native build.
+   */
+  voiceQuality?: WakeVoiceQuality;
+  /** iOS only (design 51 T11): the session's "Beep when listening". Absent elsewhere. */
+  beepOnWake?: boolean;
+  /** iOS only (design 51 T11): the session's Live Activity on the lock screen. Absent elsewhere. */
+  liveActivity?: WakeLiveActivity;
 }
+
+export type WakeVoiceQuality = 'premium' | 'enhanced' | 'default';
+
+/**
+ * Where the iOS session's Live Activity stands (design 51 T11): `showing` (the wake tone plays only with "Beep when
+ * listening"), `unsupported` (iOS before 16.2), `disabled` (turned off for Lotties in the phone's settings), `failed`
+ * (the request failed), `ended` (ended, dismissed, or Apple's 8 hours). In every state but `showing` the tone plays.
+ */
+export type WakeLiveActivity = 'showing' | 'unsupported' | 'disabled' | 'failed' | 'ended';
 
 /** Which mode the iOS audio session runs in (a build-time test option; `default` is the normal behaviour). */
 export type WakeAudioMode = 'default' | 'measurement';
@@ -330,6 +348,11 @@ export interface WakeStartOptions {
    * `command_engine_unavailable` when Vosk would be needed.
    */
   commandGrammar: WakeCommandGrammar | null;
+  /**
+   * iOS only (design 51 T11): the wake tone plays even while the Live Activity shows "Go ahead". Absent: off. Never
+   * sent to Android.
+   */
+  beepOnWake?: boolean;
 }
 
 /** Which utterance of which session and account a claim or an answer is about. */
@@ -535,8 +558,12 @@ export interface WakeQueuePlatform {
   writeSnapshot(accountKey: string, snapshot: WakeSnapshotFile): Promise<void>;
   /** The queue file's text (an empty envelope when none); the page reads it strictly (wakeWord/queueDrain.ts). */
   readQueue(accountKey: string): Promise<unknown>;
-  /** Removes these entry ids; resolves with the count left. */
-  ackQueue(accountKey: string, ids: string[]): Promise<number>;
+  /**
+   * Removes these entry ids; resolves with the count left. `written` (design 51 T11): those of `ids` that are in the log
+   * (written now or before), so the Live Activity may say "logged" instead of "queued"; the others were listed as not
+   * logged or dropped.
+   */
+  ackQueue(accountKey: string, ids: string[], written?: string[]): Promise<number>;
   /** Stops that account's session and deletes its folder (sign-out, opt-out). */
   clearAccount(accountKey: string): Promise<void>;
   /** Stops another account's session and deletes every other account's folder (a new account's mount). */

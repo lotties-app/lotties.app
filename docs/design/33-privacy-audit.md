@@ -1198,3 +1198,69 @@ then the server serves the empty version 0); not run on a phone.
   `addedPhrases: 'globalListOwnServer'` on the three voice flows, pinned by `dataFlows.test.ts`. `textDigest` of
   `2026-12-01.1` updated (the C# `ConsentVersions` holds no digest). Classified **minor**: no data about the person or the
   baby, no new recipient. If policy 22 had already been released, this would need a new minor entry instead.
+
+### 24.6 The Live Activity on the lock screen, and the voice quality (2026-12-09, design 51 section 18.10, T11; policy wording pending)
+
+Status: built on the branch `feat/wake-bottle`; the Swift side compiles only in `ios-wake.yml`, nothing is verified on a
+device.
+
+- **Live Activity (iPhone wake variant only, on-device surface).** While a session runs, `Sources/LottiesWake/
+  LiveActivity.swift` shows one Live Activity (ActivityKit, iOS 16.2+) on the lock screen and in the Dynamic Island: the
+  listening state ("Ouvindo", "Pode falar", "Escuta pausada"...) and, for 30 s or until the next wake, the last command's
+  result ("Na fila", "Anotado", "Não anotei" with the core's reason) with a short label of the command ("Mamadeira 120 ml",
+  "Fralda de xixi", "Dose de remédio dada"). Made and updated on the phone: `pushType: nil` (no push token, no APNs, no
+  server), no alert, sound or vibration, no buttons, no recipient. Ended at the stop, at sign-out, account switch, opt-out
+  and a consent or role stop; any left by a killed run is ended when the app starts. Content limits are the night
+  notification's (24.3, 24.4): the core's own words and labels only; never a baby's, formula's or person's name, free text
+  or what was heard; a medicine dose shows only that a dose was given, never a name, amount, unit or interval. What is new
+  for privacy: like the night notification, anyone who sees the phone can read the last result while it shows, now in the
+  day as well; the person can turn Live Activities off for Lotties in the iPhone's settings (then the wake tone plays as
+  before). `dataFlows.ts` `lockScreenActivity: 'localQuiet'` on `wakeWordIphone`, pinned by `dataFlows.test.ts`. The
+  setting "Beep when listening" is a choice kept with the other wake choices on the phone (no new data).
+- **Voice quality.** The phone speaks with the best installed voice of the session language (premium, enhanced, then the
+  default). The status, the settings line, the wake report and the saved diagnostic carry the quality code only
+  (`premium`, `enhanced`, `default`), never the voice's name; nothing is downloaded or sent by the app (the person may
+  download a better voice herself in the iPhone's settings).
+- **Policy: pending, no version spent here** (orchestrator's instruction for this change). Proposed wording for the
+  hands-free row's iPhone part, after the night notification sentence, to be added with the next policy text change
+  (minor: a local, quiet display of what the person asked for, no new recipient; if policy 22 has already reached people
+  outside internal TestFlight, a new minor entry in `consentVersions.json` and `ConsentVersions.cs` and a new
+  `textDigest`):
+  - en: "While it listens, the lock screen (and the Dynamic Island) shows its state and the result of the last command,
+    such as “Queued: Bottle 120 ml” or “Not logged”, never a name, the words you said, or a medicine's name, amount or
+    interval; it is made on the iPhone itself and sent nowhere, anyone who sees the phone can read it, you can turn Live
+    Activities off for Lotties in the phone's settings, and it ends when listening stops, you sign out, switch account or
+    turn the mode off."
+  - pt-BR: "Enquanto ela ouve, a tela bloqueada (e a Dynamic Island) mostra o estado e o resultado do último comando, como
+    “Na fila: Mamadeira 120 ml” ou “Não anotei”, nunca um nome, as palavras que você disse nem o nome, a quantidade ou o
+    intervalo de um remédio; isso é feito no próprio iPhone e não é enviado a lugar nenhum, qualquer pessoa que vir o
+    celular pode ler, dá para desligar as Atividades ao Vivo do Lotties nos ajustes do celular, e ela termina quando a
+    escuta para, quando você sai da conta, troca de conta ou desliga o modo."
+  - The sentence "On the iPhone, it asks only for the microphone, with no notification" stays true (a Live Activity needs
+    no notification permission); the beep sentence ("After a question the phone beeps") is unchanged (the yes/no cue).
+
+### 24.7 The lock screen widget "Comandos" (2026-12-09, design 51 section 18.11, T13; policy wording pending)
+
+Status: built on the branch `feat/wake-widget`, iPhone wake variant only; the Swift side compiles only in
+`ios-wake.yml`, nothing is verified on a device.
+
+- **No new data, data flow, recipient or third party.** Diaper and Asleep / Woke up run the intents the home screen
+  widgets already run: an entry appended to the App Group outbox with a client id, drained by the app into the normal
+  local store and sync (as a tap on any Lotties widget). Speak opens the app on the hands-free page, which listens once
+  through tap and speak: the same on-device recognition, nothing recorded, stored or sent, the same runner and rules
+  (it never logs a medicine). The widget reads the snapshot the widgets already read and shows only fixed words: never
+  a baby's or a person's name (it reads none), no medicine, nothing heard. A widget on
+  the lock screen is a "Lotties widget" for the silent widget refresh the policy already names ("on your home screen
+  (or, in the iOS app, on your lock screen)"), so `dataFlows.ts` and its test are unchanged.
+- **What changes for the person.** The microphone still listens only after a tap to speak, now also the widget's Speak
+  (the iPhone asks to unlock and the app opens first). While listening for "lótis" / "Lotties" runs, that tap pauses it
+  for the one command and it listens again afterwards (the Live Activity shows "paused" for those seconds). Anyone with
+  the locked iPhone may tap Diaper or Asleep / Woke up if iOS runs those intents without unlocking (unverified; the
+  intents keep the default authentication policy, as the home screen widgets' buttons and Siri's do).
+- **Policy: pending, no version spent here** (orchestrator's instruction). The present text stays true. Proposed
+  clarification for the hands-free row, to be added with the next policy text change (minor: no new data or recipient):
+  - en, after "The microphone listens only after you tap to speak": "(in the app, or Speak on the iPhone lock screen
+    widget, which opens the app first; if listening for “Lotties” is on, it pauses for that one command and then listens
+    again)".
+  - pt-BR, after the matching sentence: "(no app, ou em Falar no widget da tela bloqueada do iPhone, que abre o app antes;
+    se a escuta de “lótis” estiver ligada, ela pausa para esse comando e depois volta a ouvir)".

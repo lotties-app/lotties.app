@@ -17,7 +17,8 @@
       "switch": "Hands-free (experimental)",
       "description": "Log bottles, breastfeeds, sleep and diapers by speaking. Off until you turn it on.",
       "open": "Open hands-free",
-      "changed": "Hands-free changed: it now logs entries and can pause and resume running timers, also ones someone else started. Turn it on again if you want to use it."
+      "changed": "Hands-free changed: it now logs entries and can pause and resume running timers, also ones someone else started. Turn it on again if you want to use it.",
+      "fromSpeakWidget": "The Speak button of the lock screen widget uses hands-free. Turn it on here, then tap Speak on the widget again."
     },
     "optIn": {
       "title": "Turn on hands-free?",

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useLocation } from 'react-router-dom';
 import {
   Alert,
   Box,
@@ -24,6 +24,7 @@ import { VoiceCheckSection } from '../settings/VoiceCheckSection';
 import { SwitchRow } from '../ui/form';
 import { voiceTestOffered } from './featureFlag';
 import { useVoiceTestOptIn } from './useVoiceTestOptIn';
+import { cameFromSpeakWidget } from './useWidgetListen';
 
 /**
  * Listen for "lótis" / "Lotties" under the hands-free switch (docs/design/51-wake-word.md section 9): absent, with
@@ -84,6 +85,8 @@ export function VoiceTestSection({ expanded }: { expanded: boolean }) {
     () => false,
   );
   const [asking, setAsking] = useState(false);
+  // The iPhone lock screen widget's Speak opened the app with hands-free off (design 51 section 18.11).
+  const fromSpeakWidget = cameFromSpeakWidget(useLocation().state);
   const ledger = useVoiceCheckLedger();
   const hasResults = ledger.rows.length > 0 || ledger.missed.length > 0;
   return (
@@ -94,6 +97,11 @@ export function VoiceTestSection({ expanded }: { expanded: boolean }) {
     >
       <Stack spacing={1.5} data-testid="voice-test-setting">
         {changed && !on && <Alert severity="info">{t('voiceLab.settings.changed')}</Alert>}
+        {fromSpeakWidget && !on && (
+          <Alert severity="info" data-testid="speak-widget-needs-hands-free">
+            {t('voiceLab.settings.fromSpeakWidget')}
+          </Alert>
+        )}
         <SwitchRow
           checked={on}
           onChange={(next) => (next ? setAsking(true) : writeVoiceTestOptIn(false))}

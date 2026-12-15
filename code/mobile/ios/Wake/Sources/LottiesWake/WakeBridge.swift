@@ -18,6 +18,8 @@ public final class LottiesWakeBridge {
     private weak var webView: WKWebView?
 
     private init() {
+        // No session exists yet: a Live Activity left by a run that was killed is ended now (design 51 T11).
+        LiveActivity.endAll()
         // Called on the main thread; the events go out from the main actor.
         service.onState = { status in
             let detail: [String: Any] = ["type": "state", "status": status]
@@ -128,10 +130,13 @@ public final class LottiesWakeBridge {
             return (text, nil)
         case "wakeAckQueue":
             let ids = (body["ids"] as? [Any] ?? []).compactMap { $0 as? String }
+            // The ids the page wrote to the log (design 51 T11, optional): the Live Activity may then say "logged".
+            let written = (body["written"] as? [Any] ?? []).compactMap { $0 as? String }.filter { ids.contains($0) }
             let acknowledged = await onFiles { queue.acknowledge(accountKey: accountKey, ids: ids) }
             guard let remaining = acknowledged else {
                 return Self.refuse("error", "the queue could not be read or written")
             }
+            service.entriesWritten(accountKey, ids: written)
             service.queueChanged(accountKey, count: remaining)
             return (NSNumber(value: remaining), nil)
         case "wakeClearAccount":

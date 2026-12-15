@@ -112,6 +112,21 @@ describe('wake word platform', () => {
     expect(readStatus({ ...base, resumeTries: 'many' }).resumeTries).toBe(0);
   });
 
+  it('reads the iOS voice quality, beep setting and Live Activity only when sent and known', () => {
+    const base = { available: true, phase: 'listening' };
+    const android = readStatus(base);
+    expect(android).not.toHaveProperty('voiceQuality');
+    expect(android).not.toHaveProperty('beepOnWake');
+    expect(android).not.toHaveProperty('liveActivity');
+    expect(
+      readStatus({ ...base, voiceQuality: 'premium', beepOnWake: false, liveActivity: 'disabled' }),
+    ).toMatchObject({ voiceQuality: 'premium', beepOnWake: false, liveActivity: 'disabled' });
+    const odd = readStatus({ ...base, voiceQuality: 'Luciana', beepOnWake: 1, liveActivity: 'x' });
+    expect(odd).not.toHaveProperty('voiceQuality');
+    expect(odd).not.toHaveProperty('beepOnWake');
+    expect(odd).not.toHaveProperty('liveActivity');
+  });
+
   it('answers unavailable (off) when the build has no plugin', async () => {
     inApp('android');
     const { plugin } = fakePlugin({

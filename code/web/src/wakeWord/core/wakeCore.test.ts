@@ -108,6 +108,8 @@ describe('decide: the policy (D6)', () => {
     });
     expect(queueEntryOf(JSON.parse(JSON.stringify(e)))).toEqual(e);
     expect((d as { speech: string }).speech).toBe('Mamadeira de 120 mililitros anotada.');
+    // The Live Activity's few words (design 51 T11).
+    expect(d).toMatchObject({ label: 'Mamadeira 120 ml' });
   });
 
   it('on: every write asks; the "sim" appends a tier B entry with what was asked and when', () => {
@@ -118,8 +120,10 @@ describe('decide: the policy (D6)', () => {
       speech: 'Diga sim para anotar uma mamadeira de 120 mililitros.',
     });
     if (d.kind !== 'ask') return;
+    expect(d.label).toBe('Mamadeira 120 ml');
     expect(d.pending.asked).toEqual(['always_ask']);
     const c = yes(d.pending, d.nowMs + 3000, { snapshot: on });
+    expect(c).toMatchObject({ kind: 'write', label: 'Mamadeira 120 ml' });
     const e = appended(c);
     expect(e).toMatchObject({ tier: 'B', asked: ['always_ask'], confirmedAt: d.nowMs + 3000 });
     expect(queueEntryOf(JSON.parse(JSON.stringify(e)))).toEqual(e);

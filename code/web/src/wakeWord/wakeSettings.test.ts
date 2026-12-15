@@ -50,6 +50,7 @@ describe('confirmEveryWrite (design 51 D6)', () => {
       night: true,
       listenOnly: false,
       confirmEveryWrite: true,
+      beepOnWake: false,
     });
   });
 
@@ -65,6 +66,19 @@ describe('confirmEveryWrite (design 51 D6)', () => {
   it("is another account's choice only for that account", () => {
     writeWakeSettings(OWNER, { ...DEFAULT_WAKE_SETTINGS, confirmEveryWrite: false });
     expect(readWakeSettings('a-different-account-key').confirmEveryWrite).toBe(true);
+  });
+});
+
+describe('beepOnWake (design 51 T11)', () => {
+  it('is off by default and on only when stored true', () => {
+    expect(DEFAULT_WAKE_SETTINGS.beepOnWake).toBe(false);
+    expect(readWakeSettings(OWNER).beepOnWake).toBe(false);
+    writeWakeSettings(OWNER, { ...DEFAULT_WAKE_SETTINGS, beepOnWake: true });
+    expect(readWakeSettings(OWNER).beepOnWake).toBe(true);
+    for (const stored of ['true', 1, null]) {
+      window.localStorage.setItem(KEY, JSON.stringify({ owner: OWNER, beepOnWake: stored }));
+      expect(readWakeSettings(OWNER).beepOnWake, String(stored)).toBe(false);
+    }
   });
 });
 

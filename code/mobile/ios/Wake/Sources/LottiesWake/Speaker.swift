@@ -53,21 +53,35 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         synthesizer.delegate = self
     }
 
-    /// The voice of a session (D7): the locale's, for English the phone's region, US, GB, then the best other English
-    /// voice; never a voice of another language (pt-BR never falls back to another Portuguese). Nil: tones only
-    /// (`speech: tones_only`).
+    /// The voice of a session (D7, `VoicePick`): the locale's, for English the phone's region, US, GB, then the best other
+    /// English voice; inside a tag the best quality installed (premium, enhanced, then the default); never a voice of
+    /// another language (pt-BR never falls back to another Portuguese), never a novelty, Eloquence or personal voice.
+    /// Nil: tones only (`speech: tones_only`).
     static func pickVoice(language: WakeLanguageCode, locale: String) -> AVSpeechSynthesisVoice? {
         let region = (Locale.current as NSLocale).object(forKey: .countryCode) as? String
-        for tag in VoiceTags.candidates(language: language.rawValue, locale: locale, region: region) {
-            if let found = AVSpeechSynthesisVoice(language: tag),
-               VoiceTags.belongs(voiceLanguage: found.language, to: language.rawValue) {
-                return found
-            }
+        let installed = AVSpeechSynthesisVoice.speechVoices()
+        let options = installed.map { voice in
+            VoiceOption(
+                identifier: voice.identifier, language: voice.language, quality: voice.quality.rawValue,
+                noveltyOrPersonal: noveltyOrPersonal(voice))
         }
-        guard VoiceTags.allowsAnyVariant(language.rawValue) else { return nil }
-        return AVSpeechSynthesisVoice.speechVoices()
-            .filter { VoiceTags.belongs(voiceLanguage: $0.language, to: language.rawValue) }
-            .max { $0.quality.rawValue < $1.quality.rawValue }
+        guard let chosen = VoicePick.choose(
+            options, language: language.rawValue, locale: locale, region: region,
+            systemDefault: { tag in AVSpeechSynthesisVoice(language: tag)?.identifier })
+        else { return nil }
+        return installed.first { $0.identifier == chosen.identifier }
+    }
+
+    /// The quality of a voice, for the status and the report.
+    static func quality(of voice: AVSpeechSynthesisVoice?) -> VoiceQuality? {
+        voice.map { VoiceQuality(rawQuality: $0.quality.rawValue) }
+    }
+
+    private static func noveltyOrPersonal(_ voice: AVSpeechSynthesisVoice) -> Bool {
+        if #available(iOS 17.0, *) {
+            return voice.voiceTraits.contains(.isNoveltyVoice) || voice.voiceTraits.contains(.isPersonalVoice)
+        }
+        return false
     }
 
     /// Plays `toneBefore`, speaks `text` (nil or no voice: tones only), plays `toneAfter`; `done(spoke)` once, on the

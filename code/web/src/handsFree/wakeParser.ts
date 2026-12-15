@@ -29,6 +29,8 @@ import { committedWakeWords, wakeKey, type WakeLexicon, type WakeWords } from '.
 import { statementShaped } from '../voice/statementShape';
 import { pooledIntent } from './wakeIntent';
 import { medicationCommandOf } from './wakeMedication';
+import { brokenBottle, commonAmountChoice } from './wakeBottle';
+import type { UnitSystem } from '../units/system';
 
 /*
  * The parser of the wake word mode (docs/design/51-wake-word.md sections 4.1, 4.4, 5.1 and 16): what the command
@@ -49,6 +51,10 @@ import { medicationCommandOf } from './wakeMedication';
  * When the n-best rule refuses only for fragments, near words or a list that says one thing in pieces, the evidence of
  * the whole list is pooled (wakeIntent.ts, design 51 section 18): a question it reads is answered, a write it reads is
  * `loose` and always asks for a spoken "sim"; an exact strict match is never changed by it.
+ *
+ * pt-BR bottles (wakeBottle.ts, design 51 section 18.9): a complete bottle with only broken pieces of itself under it
+ * ("mamadeira de cento e vinte e", "mamadeira cinco e vinte") is read `loose`; complete readings that disagree on the
+ * amount ask about the one common amount among them when the best one's is not common.
  *
  * A medicine (design 51 section 18.7): the strict rule refuses every medicine word (`medication`); only when every
  * alternative says exactly one of the wake mode's medicine sentences (wakeMedication.ts: "dei o remédio", "tem algum
@@ -248,8 +254,9 @@ export interface WakeAlternativesResult {
    */
   statement: boolean;
   /**
-   * The command was read by pooling the evidence of the whole list (wakeIntent.ts), not by the strict n-best rule: a
-   * write then always needs a spoken "sim" (tier B `heard_loosely`); a question is answered.
+   * The command was read by pooling the evidence of the whole list (wakeIntent.ts) or, pt-BR, as a bottle over broken
+   * pieces of itself (wakeBottle.ts rule A), not by the strict n-best rule: a write then always needs a spoken "sim"
+   * (tier B `heard_loosely`); a question is answered.
    */
   loose: boolean;
   /**
@@ -289,10 +296,41 @@ function withoutNumberNoise(read: readonly Detailed[]) {
 }
 
 /**
+ * pt-BR: `withoutNumberNoise`, then the two bottle rules of wakeBottle.ts (design 51 section 18.9): a list refused
+ * only for broken pieces of the best bottle reads that bottle `loose` (always asked first), and a bottle whose
+ * complete readings disagree on the amount may be asked about with the one common amount among them.
+ */
+function decidePortuguese(read: readonly Detailed[], units: UnitSystem, words: WakeWords) {
+  const decided = withoutNumberNoise(read);
+  const alternatives = read.map((r) => ({ ...r, phrased: r.phrase !== undefined }));
+  const disagree =
+    decided.result.outcome === 'not_understood' &&
+    decided.result.reason === 'alternatives_disagree';
+  const broken = disagree ? brokenBottle(alternatives, words.wake.spellings) : null;
+  const chosen = broken
+    ? {
+        ...decided,
+        result: { outcome: 'command' as const, command: broken },
+        index: 0,
+        loose: true,
+      }
+    : { ...decided, loose: false };
+  const { result } = chosen;
+  if (result.outcome !== 'command' || result.command.kind !== 'bottle') return chosen;
+  const common = commonAmountChoice(alternatives, result.command, units);
+  if (!common) return chosen;
+  return {
+    ...chosen,
+    result: { outcome: 'command' as const, command: common.command },
+    index: common.index,
+  };
+}
+
+/**
  * The n-best list, best first, to one result: the strict n-best rule (voice/strictParser.ts `decideAlternatives`)
- * over the wake readings; English by tap and speak's n-best rules (`decideTapAlternatives`). The best alternative
- * decides; a medicine or a negation anywhere, or another alternative that is a different command or a reason to do
- * nothing, refuses.
+ * over the wake readings, with pt-BR's bottle rules (`decidePortuguese`); English by tap and speak's n-best rules
+ * (`decideTapAlternatives`). The best alternative decides; a medicine or a negation anywhere, or another alternative
+ * that is a different command or a reason to do nothing, refuses.
  */
 export function parseWakeAlternatives(
   alternatives: readonly string[],
@@ -302,7 +340,9 @@ export function parseWakeAlternatives(
 ): WakeAlternativesResult {
   const read = alternatives.map((text) => parseDetailed(text, context, words, phrases));
   const decided = {
-    ...(context.locale === 'en' ? decideTapAlternatives(read, 'en') : withoutNumberNoise(read)),
+    ...(context.locale === 'en'
+      ? { ...decideTapAlternatives(read, 'en'), loose: false }
+      : decidePortuguese(read, context.units, words)),
     ...(read.some((r) => r.phrase?.reading.addedPhrase) ? { addedPhrase: true as const } : {}),
   };
   const statement = read.some((reading) => reading.statement);
@@ -318,7 +358,7 @@ export function parseWakeAlternatives(
     }
   }
   if (strict.outcome !== 'not_understood' || !POOLABLE.has(strict.reason)) {
-    return { ...decided, result: strict, statement, loose: false };
+    return { ...decided, result: strict, statement };
   }
   // The pooled reading never uses phrases (design 53 section 2.5 point 4): it reads the built-in readings.
   const builtIn = read.map((r) => (r.phrase ? { ...r, result: r.phrase.builtIn } : r));

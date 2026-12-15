@@ -7,6 +7,74 @@
       "asOfPhone": "As far as this phone knows.",
       "pauseUntilOpened": "Listening paused for {{minutes}} minutes. It comes back when you open the app after that.",
       "notLoggedNight": "Nothing logged: in night mode I can't ask you to confirm. Please log it in the app."
+    },
+    "activity": {
+      "listening": "Listening",
+      "sayWake": "Say “Lotties”",
+      "goAhead": "Go ahead",
+      "sayCommand": "Say the command",
+      "answerYesNo": "Answer yes or no",
+      "askFallback": "Log it?",
+      "queued": "Queued",
+      "logged": "Logged",
+      "removed": "Removed",
+      "check": "Check the app",
+      "notLogged": "Not logged",
+      "notConfirmed": "No “yes” heard",
+      "questionCut": "The question was cut off",
+      "noVoice": "No voice to ask with",
+      "paused": "Listening paused",
+      "pausedUser": "It comes back when you open the app after the pause",
+      "pausedInterrupted": "It may come back by itself; if not, open the app",
+      "stopped": "Listening stopped",
+      "stoppedDetail": "Open the app to listen again",
+      "staleTitle": "May not be listening",
+      "staleDetail": "Open the app to check",
+      "amountMl": "{{value}} ml",
+      "amountOz": "{{value}} oz",
+      "label": {
+        "bottle": "Bottle {{amount}}",
+        "bottleFormula": "Formula bottle {{amount}}",
+        "bottleBreastMilk": "Breast milk bottle {{amount}}",
+        "bottleStarted": "Start bottle {{amount}}",
+        "bottleStartedFormula": "Start formula bottle {{amount}}",
+        "bottleStartedBreastMilk": "Start breast milk bottle {{amount}}",
+        "nursingStarted": {
+          "left": "Breastfeed, left",
+          "right": "Breastfeed, right"
+        },
+        "nursingStopped": "Stop breastfeed",
+        "sleepStarted": {
+          "nap": "Nap",
+          "night": "Night sleep"
+        },
+        "sleepEnded": "Woke up",
+        "diaper": {
+          "wet": "Wet diaper",
+          "dirty": "Dirty diaper",
+          "both": "Wet and dirty diaper"
+        },
+        "undone": {
+          "bottle": "Remove the last bottle",
+          "nursing": "Remove the last breastfeed",
+          "sleep": "Remove the last sleep",
+          "diaper": "Remove the last diaper",
+          "medication": "Remove the last medicine dose"
+        },
+        "paused": {
+          "nursing": "Pause breastfeed",
+          "bottle": "Pause bottle",
+          "sleep": "Pause sleep",
+          "waking": "Pause night waking"
+        },
+        "resumed": {
+          "nursing": "Resume breastfeed",
+          "bottle": "Resume bottle",
+          "sleep": "Resume sleep",
+          "waking": "Resume night waking"
+        },
+        "medication": "Medicine dose given"
+      }
     }
   }
 }

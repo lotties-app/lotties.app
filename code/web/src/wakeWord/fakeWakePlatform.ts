@@ -276,7 +276,7 @@ export class FakeIosWakePlatform extends FakeWakePlatform implements WakeQueuePl
   readonly snapshots: { accountKey: string; snapshot: WakeSnapshotFile }[] = [];
   /** Entries per account (native's queue files). */
   readonly queues = new Map<string, unknown[]>();
-  readonly acks: { accountKey: string; ids: string[] }[] = [];
+  readonly acks: { accountKey: string; ids: string[]; written: string[] }[] = [];
   readonly cleared: string[] = [];
   readonly clearedOthers: string[] = [];
   /** Native's cycle log files per account (their text), and how often all of them were deleted. */
@@ -317,8 +317,8 @@ export class FakeIosWakePlatform extends FakeWakePlatform implements WakeQueuePl
     });
   }
 
-  async ackQueue(accountKey: string, ids: string[]) {
-    this.acks.push({ accountKey, ids });
+  async ackQueue(accountKey: string, ids: string[], written: string[] = []) {
+    this.acks.push({ accountKey, ids, written });
     const left = (this.queues.get(accountKey) ?? []).filter(
       (entry) => !ids.includes((entry as { id?: string }).id ?? ''),
     );
