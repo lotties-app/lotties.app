@@ -8,7 +8,7 @@ import {
   readPause,
 } from '../timers/pauseMath';
 import { getOwn, setOwn, withoutOwn } from '../util/ownProperty';
-import { DRUNK_KEY, PREPARED_KEY } from './bottleAmounts';
+import { DRUNK_KEY, ENDED_BY_KEY, PREPARED_KEY } from './bottleAmounts';
 import {
   MAX_LEVEL_ML,
   MAX_SEGMENTS,
@@ -268,15 +268,17 @@ function withHistory(
  * its totals recomputed.
  */
 function checked(
-  bottle: Bottle,
+  times: Times,
   payload: EventPayload,
   segments: readonly BottleSegment[],
 ): HistoryEdit {
   if (segments.some((s) => s.seconds < 0 || (s.begin ?? 0) < 0)) return { problem: 'order' };
-  if (segments.some((s) => s.seconds > MAX_SEGMENT_SECONDS || (s.begin ?? 0) > MAX_SEGMENT_SECONDS)) {
+  if (
+    segments.some((s) => s.seconds > MAX_SEGMENT_SECONDS || (s.begin ?? 0) > MAX_SEGMENT_SECONDS)
+  ) {
     return { problem: 'afterEnd' };
   }
-  const time = historyTimeProblem(segments, lengthOf(bottle));
+  const time = historyTimeProblem(segments, lengthOf(times));
   if (time !== null) return { problem: time };
   const prepared = preparedLevel(payload);
   for (let i = 0; i < segments.length; i += 1) {
@@ -287,7 +289,7 @@ function checked(
       return { problem: 'level' };
     }
   }
-  return { payload: withHistoryTotals(withHistory(payload, segments), bottle) };
+  return { payload: withHistoryTotals(withHistory(payload, segments), times) };
 }
 
 /**
@@ -378,7 +380,12 @@ export function addPause(
   if (index >= 0) {
     const s = segments[index];
     const end = segmentEnd(s) ?? 0;
-    const before: BottleSegment = { startMl: s.startMl, leftMl: level, seconds: p - (s.begin ?? 0), begin: s.begin ?? 0 };
+    const before: BottleSegment = {
+      startMl: s.startMl,
+      leftMl: level,
+      seconds: p - (s.begin ?? 0),
+      begin: s.begin ?? 0,
+    };
     const after: BottleSegment = { startMl: level, leftMl: s.leftMl, seconds: end - r, begin: r };
     segments.splice(index, 1, before, after);
     return checked(bottle, payload, segments);
@@ -394,7 +401,8 @@ export function addPause(
   }
   const open = bottle.endedAt === null && !isPausedNow(bottle) ? openBegin(bottle, segments) : null;
   if (open === null || p < open) return { problem: 'order' };
-  const startMl = segments.length > 0 ? segments[segments.length - 1].leftMl : preparedLevel(payload);
+  const startMl =
+    segments.length > 0 ? segments[segments.length - 1].leftMl : preparedLevel(payload);
   segments.push({ startMl, leftMl: level, seconds: p - open, begin: open });
   setOwn<unknown>(payload, PAUSED_SECONDS_KEY, pausesBetween(segments) + (r - p));
   return checked(bottle, payload, segments);
@@ -433,6 +441,182 @@ export function removePause(bottle: Bottle, index: number): HistoryEdit {
   return checked(bottle, payload, segments);
 }
 
+/*
+ * The bottle's state from the history (owner decision 2026-12-15, design 44 section 9): reopen a
+ * stopped bottle, add or remove the resume after the last pause, end a running bottle at a chosen
+ * time, switch a running bottle between paused and drinking now. Each returns the payload for the
+ * new state (the caller sets `endedAt`), checked as the API will, totals recomputed. Only on a
+ * history with times on every stretch (or none yet): an old untimed history keeps its totals.
+ */
+
+export type BottleState = 'ended' | 'paused' | 'drinking';
+export type RunningState = Exclude<BottleState, 'ended'>;
+
+/** What the bottle is doing: ended, or running and paused (`paused_at`) or drinking now. */
+export function bottleState(bottle: Bottle): BottleState {
+  if (bottle.endedAt !== null) return 'ended';
+  return isPausedNow(bottle) ? 'paused' : 'drinking';
+}
+
+const instantAt = (times: Times, offset: number) =>
+  new Date(Date.parse(times.startedAt) + offset * MS).toISOString();
+
+/** The open stretch of a running bottle drinking now is never stored: its begin is in `paused_seconds`. */
+function withOpenBegin(
+  payload: EventPayload,
+  segments: readonly BottleSegment[],
+  begin: number,
+): EventPayload {
+  const prev = segments[segments.length - 1];
+  const lastPause = prev ? begin - (segmentEnd(prev) ?? 0) : 0;
+  const next = withoutOwn<unknown>(payload, PAUSED_AT_KEY);
+  setOwn<unknown>(next, PAUSED_SECONDS_KEY, pausesBetween(segments) + lastPause);
+  if (segments.length === 0) setOwn<unknown>(next, PAUSE_COUNT_KEY, 0);
+  return next;
+}
+
+/** Whether the last pause has no resume after it: running paused, or ended while paused. */
+function endsPaused(bottle: Bottle, segments: readonly BottleSegment[]): boolean {
+  if (bottle.endedAt === null) return isPausedNow(bottle);
+  return segments.length > 0 && !lastClosesAtEnd(bottle, segments);
+}
+
+/**
+ * The payload of the stopped bottle reopened (`endedAt` back to `null`), `state` now: by default
+ * as it stopped (paused when it stopped while paused, else drinking). Paused: the open pause began
+ * at the last pause, or at the old end when it stopped while drinking. Drinking: a bottle that
+ * stopped while paused drinks again from the old end; one that stopped while drinking has its last
+ * stretch drinking again (that stretch is no longer stored, its begin is in `paused_seconds`). A
+ * sleep no longer ended it (`ended_by` goes).
+ */
+export function reopenHistory(bottle: Bottle, state?: RunningState): HistoryEdit {
+  const length = lengthOf(bottle);
+  if (length === null || !canReshape(bottle)) return { problem: 'order' };
+  const times: Times = { startedAt: bottle.startedAt, endedAt: null };
+  const segments = readSegments(bottle.payload).map((s) => ({ ...s }));
+  const closesAtEnd = segments.length === 0 || lastClosesAtEnd(bottle, segments);
+  const target = state ?? (closesAtEnd ? 'drinking' : 'paused');
+  const payload = withoutOwn<unknown>(
+    withoutOwn<unknown>(bottle.payload, PAUSED_AT_KEY),
+    ENDED_BY_KEY,
+  );
+  if (target === 'paused') {
+    if (segments.length === 0) {
+      const startMl = preparedLevel(payload);
+      segments.push({ startMl, leftMl: endLevelFromTotals(payload), seconds: length, begin: 0 });
+    }
+    const pausedAt = closesAtEnd ? length : (segmentEnd(segments[segments.length - 1]) ?? 0);
+    setOwn<unknown>(payload, PAUSED_AT_KEY, instantAt(times, pausedAt));
+    return checked(times, payload, segments);
+  }
+  if (segments.length === 0) return checked(times, payload, segments);
+  const last = closesAtEnd ? segments.pop() : undefined;
+  const begin = last ? (last.begin ?? 0) : length;
+  return checked(times, withOpenBegin(payload, segments, begin), segments);
+}
+
+/**
+ * The payload of the running bottle ended at `endedAtMs`. Paused: it ended while paused, the open
+ * pause runs to the end. Drinking: the open stretch closes at the end with the level the totals
+ * give (as the stop does); an end at or before the open resume means it ended while paused.
+ */
+export function endHistory(bottle: Bottle, endedAtMs: number): HistoryEdit {
+  if (bottle.endedAt !== null || !canReshape(bottle)) return { problem: 'order' };
+  if (endedAtMs < Date.parse(bottle.startedAt)) return { problem: 'order' };
+  const times: Times = { startedAt: bottle.startedAt, endedAt: new Date(endedAtMs).toISOString() };
+  const length = lengthOf(times) ?? 0;
+  const segments = readSegments(bottle.payload).map((s) => ({ ...s }));
+  const payload = withoutOwn<unknown>(bottle.payload, PAUSED_AT_KEY);
+  const open = isPausedNow(bottle) || segments.length === 0 ? null : openBegin(bottle, segments);
+  if (open !== null && length - open >= 1) {
+    if (segments.length >= MAX_SEGMENTS) return { problem: 'full' };
+    const startMl = segments[segments.length - 1].leftMl;
+    const leftMl = endLevelFromTotals(payload);
+    segments.push({ startMl, leftMl, seconds: length - open, begin: open });
+  }
+  return checked(times, payload, segments);
+}
+
+/**
+ * The payload of a running bottle paused or drinking now from `atMs`: drinking to paused closes the
+ * open stretch there (level unknown, as a pause does); paused to drinking resumes there.
+ */
+export function setRunningState(bottle: Bottle, state: RunningState, atMs: number): HistoryEdit {
+  if (bottle.endedAt !== null || !canReshape(bottle)) return { problem: 'order' };
+  if (bottleState(bottle) === state) return { payload: bottle.payload };
+  if (state === 'drinking') return addResume(bottle, atMs);
+  const segments = readSegments(bottle.payload).map((s) => ({ ...s }));
+  if (segments.length >= MAX_SEGMENTS) return { problem: 'full' };
+  const open = openBegin(bottle, segments);
+  const p = offsetOf(bottle, atMs);
+  if (open === null || p < open) return { problem: 'order' };
+  const startMl =
+    segments.length > 0 ? segments[segments.length - 1].leftMl : preparedLevel(bottle.payload);
+  segments.push({ startMl, leftMl: null, seconds: p - open, begin: open });
+  const payload: EventPayload = { ...bottle.payload };
+  setOwn<unknown>(payload, PAUSED_AT_KEY, new Date(atMs).toISOString());
+  return checked(bottle, payload, segments);
+}
+
+/** Whether a resume can be added after `row`: the last pause, with no resume after it. */
+export function canAddResume(bottle: Bottle, row: HistoryRow): boolean {
+  if (row.kind !== 'pause' || !canReshape(bottle)) return false;
+  const segments = readSegments(bottle.payload);
+  return row.index === segments.length - 1 && endsPaused(bottle, segments);
+}
+
+/**
+ * The payload with a resume at `atMs` after the last pause: an ended bottle drinks from there to the
+ * end (a new last stretch, level unknown); a running paused one is drinking now from there.
+ */
+export function addResume(bottle: Bottle, atMs: number): HistoryEdit {
+  if (!canReshape(bottle)) return { problem: 'order' };
+  const segments = readSegments(bottle.payload).map((s) => ({ ...s }));
+  const last = segments[segments.length - 1];
+  if (!last || !endsPaused(bottle, segments)) return { problem: 'order' };
+  const r = offsetOf(bottle, atMs);
+  if (r < (segmentEnd(last) ?? 0)) return { problem: 'order' };
+  const length = lengthOf(bottle);
+  if (length === null) return checked(bottle, withOpenBegin(bottle.payload, segments, r), segments);
+  if (r > length) return { problem: 'afterEnd' };
+  if (segments.length >= MAX_SEGMENTS) return { problem: 'full' };
+  segments.push({ startMl: last.leftMl, leftMl: null, seconds: length - r, begin: r });
+  return checked(bottle, { ...bottle.payload }, segments);
+}
+
+/** Whether `row` is the last resume, which can be removed (the open one, or the one before the end). */
+export function canRemoveResume(bottle: Bottle, row: HistoryRow): boolean {
+  if (row.kind !== 'resume' || !canReshape(bottle)) return false;
+  if (row.open === true) return true;
+  const segments = readSegments(bottle.payload);
+  return (
+    bottle.endedAt !== null &&
+    segments.length >= 2 &&
+    row.index === segments.length - 1 &&
+    lastClosesAtEnd(bottle, segments)
+  );
+}
+
+/**
+ * The payload without the last resume: an ended bottle stopped while paused at its last pause (the
+ * stretch after the resume goes); a running one drinking now is paused since its last pause.
+ */
+export function removeResume(bottle: Bottle): HistoryEdit {
+  if (!canReshape(bottle)) return { problem: 'order' };
+  const segments = readSegments(bottle.payload).map((s) => ({ ...s }));
+  const last = segments[segments.length - 1];
+  if (!last) return { problem: 'order' };
+  if (bottle.endedAt === null) {
+    if (isPausedNow(bottle)) return { problem: 'order' };
+    const payload: EventPayload = { ...bottle.payload };
+    setOwn<unknown>(payload, PAUSED_AT_KEY, instantAt(bottle, segmentEnd(last) ?? 0));
+    return checked(bottle, payload, segments);
+  }
+  if (segments.length < 2 || !lastClosesAtEnd(bottle, segments)) return { problem: 'order' };
+  segments.pop();
+  return checked(bottle, { ...bottle.payload }, segments);
+}
+
 /**
  * The history moved to new start and end times keeping every pause at its clock time (the sheet's
  * time fields): the first stretch still begins at the start; a last stretch that closed at the old
@@ -460,3 +644,37 @@ export function rebaseHistory(payload: EventPayload, from: Times, to: Times): Ev
   return withHistory(payload, moved);
 }
 
+/**
+ * Why moving the bottle to the times `to` (a new start or end from the History list) breaks the
+ * rules, or `null`: the end before the start, the start after a pause, the end before a pause or a
+ * resume.
+ */
+export function retimeProblem(bottle: Bottle, to: Times): HistoryEditProblem | null {
+  const start = Date.parse(to.startedAt);
+  if (to.endedAt !== null && Date.parse(to.endedAt) < start) return 'order';
+  const from = Date.parse(bottle.startedAt);
+  const old = readSegments(bottle.payload);
+  if (old.some((s) => segmentEnd(s) !== null && from + (segmentEnd(s) ?? 0) * MS < start)) {
+    return 'order';
+  }
+  const segments = readSegments(retimeHistory(bottle.payload, bottle, to));
+  return historyTimeProblem(segments, lengthOf(to));
+}
+
+/**
+ * The history of a bottle moved from the times `from` to `to` (the sheet's Start, End and "Still
+ * running"): every pause keeps its clock time (`rebaseHistory`), and when the bottle stops or runs
+ * again the history follows: reopened as it stopped (`reopenHistory`) or ended at the new end
+ * (`endHistory`). Anything but a bottle with a timed history (or none yet) is only rebased.
+ */
+export function retimeHistory(payload: EventPayload, from: Times, to: Times): EventPayload {
+  const running = { from: from.endedAt === null, to: to.endedAt === null };
+  if (running.from === running.to || getOwn(payload, 'method') !== 'bottle') {
+    return rebaseHistory(payload, from, to);
+  }
+  const moved: Times = { startedAt: to.startedAt, endedAt: from.endedAt };
+  const bottle = { ...moved, payload: rebaseHistory(payload, from, moved) };
+  const edit =
+    to.endedAt === null ? reopenHistory(bottle) : endHistory(bottle, Date.parse(to.endedAt));
+  return 'problem' in edit ? rebaseHistory(payload, from, to) : edit.payload;
+}

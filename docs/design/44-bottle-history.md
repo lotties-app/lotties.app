@@ -1,7 +1,7 @@
 # 44. Bottle history, editable at any time
 
 Status: design agreed with the owner on 2026-11-02; built 2026-11-02 (web + API, section 8 records the decisions taken in
-implementation and what is not verified). Extends [20-feeding-amounts.md](20-feeding-amounts.md)
+implementation and what is not verified); full control of the start, the end and the running state added 2026-12-15 (section 9). Extends [20-feeding-amounts.md](20-feeding-amounts.md)
 section 5 (bottle stretches). Facts only: what happened in the feeding, never advice, never "normal / abnormal".
 
 ## 1. Why
@@ -141,3 +141,41 @@ changing the history (voice and MCP still only start, pause, resume and stop).
   installed `node_modules` in the main clone). The UI was not tried on a phone (owner check: widget/Siri pause, then the
   History edit).
 - No migration (the field stays text); the backup round trip test now uses a timed history.
+
+## 9. Full control of the start, the end and the running state (owner decision 2026-12-15)
+
+Owner report: a bottle showed "Paused, Paused, Stopped" and nothing turned the last "Stopped" back into a resume, said the
+bottle was still running, or moved the start and the end from the history. Why: the history read the event's stored
+times (the start and end rows had no controls), `addPause` only split an existing stretch (the time after the last pause
+of an ended bottle is in no stretch), and nothing changed `endedAt` or `paused_at` from the history.
+
+Decision: the history controls the whole feeding, with no mode switch and few taps:
+
+- **Every row's time**: start, each pause, each resume and the end (a row opens its time field, as before). The start and
+  the end are the sheet's own Start and End fields (the History list sets them; both stay in step), and every pause keeps
+  its clock time when they move. A start after a pause, or an end before a pause or a resume, is refused with the row.
+- **Add / remove a resume after the last pause**: the last pause of a bottle that ended while paused (or is paused now)
+  offers "Add resume" (one time field): an ended bottle gets a last stretch from the resume to the end, level unknown; a
+  running one is drinking from then. The last resume (the open one, or the one before the end) offers "Remove resume":
+  the bottle ended (or is) paused since its last pause again. Add and remove pause are unchanged.
+- **Running state**: "Still running" / "Ended at HH:MM", and while running "Drinking now" / "Paused now".
+  - Reopen (`reopenHistory`): `endedAt` back to `null`, by default as it stopped: stopped while paused stays paused since
+    its last pause (`paused_at` there); stopped while drinking is drinking again (its last stretch is the open one again,
+    no longer stored; its begin is in `paused_seconds`); `ended_by` goes. Then a tap on "Drinking now" resumes at the
+    sheet's time, "Paused now" pauses there; each time is then fixed on its row.
+  - End (`endHistory`): at the stored end (else now), or the end row's time. Paused: it ended while paused (the open
+    pause runs to the end, `paused_at` goes). Drinking: the open stretch closes at the end with the level the totals give,
+    as the stop does; an end at or before the open resume means it ended while paused.
+- The same transitions run when the sheet's own End field or "Still running" switch changes (`retimeHistory`, used for
+  the rows shown and on save), so both controls agree. Only a history with times on every stretch (or none yet) changes
+  state from the history; an old untimed one keeps today's behaviour and its stored totals.
+- Totals stay derived on every save (`withHistoryTotals` on the web, `BottleHistory.WithTotals` in the API); rules 1-6
+  unchanged and identical in web and API. No payload shape change, no API change: a reopened bottle is a running bottle
+  the API already accepts (`paused_at` an ISO instant only while running, whole `pause_count`/`paused_seconds`, stretches
+  in order with no end check while running; the end level must match the drunk total only once ended, and a level the
+  history sets at the end sets the drunk total). New shared vectors (payloads and totals) for these states run in both
+  `bottleSegments.test.ts`/`bottleHistory.test.ts` and `BottleSegmentsTests`.
+- Roles (rule 7) unchanged: the History editor is only offered where it was; someone else's running bottle keeps the
+  `OnlyExtends` exception (a reopen is an edit of an ended bottle, so Owner/Parent, or a Caregiver on her own).
+- Not verified here: on a phone (owner check); the interplay with the Now card when a reopened bottle runs next to
+  another running feeding (the sheet's "Still running" switch already allowed that before).

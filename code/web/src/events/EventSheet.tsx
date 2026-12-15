@@ -24,7 +24,7 @@ import type { BabyEvent, EventPayload, EventType } from '../db/models';
 import { readPause } from '../timers/pauseMath';
 import { DRUNK_KEY, PREPARED_KEY } from './bottleAmounts';
 import { BottleHistory, BottleHistoryTotals } from './BottleHistoryList';
-import { withHistoryTotals } from './bottleHistory';
+import { retimeHistory, withHistoryTotals } from './bottleHistory';
 import { currentStartLevel, isBuiltInBottle } from './bottleSegments';
 import { FUSSY_KEY } from '../now/fussyPattern';
 import { AssistantOriginNote } from './AssistantOriginNote';
@@ -333,13 +333,23 @@ export function EventSheet(props: EventSheetProps) {
         ? t(`feedingAmounts.history.problem.${state.historyProblem}`)
         : state.saveError;
   const preparedMl = positiveNumber(getOwn(form.values, PREPARED_KEY));
+  const historyBase = state.historyBase ?? event;
   const history =
-    event && !finishing && type && hasHistory(type, form.values, event)
+    event &&
+    historyBase &&
+    state.historyTimes &&
+    !finishing &&
+    type &&
+    hasHistory(type, form.values, event)
       ? {
-          startedAt: event.startedAt,
-          endedAt: event.endedAt,
-          // The amounts as typed, so the rows and their checks follow the form.
-          payload: withAmounts(state.historyPayload ?? event.payload, preparedMl, form.values),
+          ...state.historyTimes,
+          // The amounts as typed, so the rows and their checks follow the form; the sheet's Start,
+          // End and "Still running" move the history (design 44).
+          payload: retimeHistory(
+            withAmounts(historyBase.payload, preparedMl, form.values),
+            historyBase,
+            state.historyTimes,
+          ),
         }
       : null;
 
@@ -427,8 +437,10 @@ export function EventSheet(props: EventSheetProps) {
               bottle={history}
               preparedMl={preparedMl}
               nowMs={state.openedAt.getTime()}
+              defaultEndMs={event?.endedAt ? Date.parse(event.endedAt) : state.openedAt.getTime()}
               editable
               onChange={state.editHistory}
+              onTimes={state.setHistoryTimes}
               onEndLevel={state.setEndLevel}
             />
           )}
