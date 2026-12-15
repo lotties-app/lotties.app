@@ -195,6 +195,8 @@ public struct CycleCounters: Equatable {
         case wakes
         case stage2Began = "stage2_began"
         case wakeTone = "wake_tone"
+        /// The window after a wake opened without the tone (a Live Activity showed, design 51 T11).
+        case wakeToneSilent = "wake_tone_silent"
         case speechWords = "speech_words"
         case partialUnkOnly = "partial_unk_only"
         case resultText = "result_text"
@@ -277,11 +279,15 @@ public struct SavedDiagnostic: Codable, Equatable {
     public var stalled: Bool
     public var audioMode: String
     public var lastWake: SavedWake?
+    /// The quality of the session's voice (`VoiceQuality`, never its name); nil with tones only or from an older build.
+    public var voiceQuality: String?
+    /// The session's Live Activity (`LiveActivityState`); nil from an older build.
+    public var liveActivity: String?
 
     public init(
         savedAt: Int64, sessionId: String, language: String, running: Bool, stopReason: String?, listenOnly: Bool,
         night: Bool, counters: CycleCounters, spotter: SpotterDiagnostic?, audioMode: AudioModeOption,
-        lastWake: WakeMoment?
+        lastWake: WakeMoment?, voiceQuality: VoiceQuality? = nil, liveActivity: LiveActivityState? = nil
     ) {
         self.savedAt = savedAt
         self.sessionId = sessionId
@@ -310,6 +316,8 @@ public struct SavedDiagnostic: Codable, Equatable {
         stalled = spotter?.stalled ?? false
         self.audioMode = audioMode.rawValue
         self.lastWake = lastWake.map(SavedWake.init)
+        self.voiceQuality = voiceQuality?.rawValue
+        self.liveActivity = liveActivity?.rawValue
     }
 }
 

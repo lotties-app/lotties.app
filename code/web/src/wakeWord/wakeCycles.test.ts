@@ -147,6 +147,21 @@ describe('the cycle log', () => {
     expect(JSON.stringify(json)).not.toContain('session-1');
   });
 
+  it('adds the voice quality and the Live Activity a newer build saves (design 51 D7, T11)', () => {
+    expect(readCycleLog(cycleFile(), KEY).diagnostic).toMatchObject({
+      voiceQuality: null,
+      liveActivity: null,
+    });
+    const saved = { ...SAVED, voiceQuality: 'enhanced', liveActivity: 'disabled' };
+    const lines = cycleLines(readCycleLog(cycleFile([CYCLE], saved), KEY)).join(' | ');
+    expect(lines).toContain('audio mode default, voice enhanced, live activity disabled)');
+    const odd = { ...SAVED, voiceQuality: 'Siri Voice 3', liveActivity: 7 };
+    expect(readCycleLog(cycleFile([CYCLE], odd), KEY).diagnostic).toMatchObject({
+      voiceQuality: null,
+      liveActivity: null,
+    });
+  });
+
   it('counts only what is not zero', () => {
     expect(countersText(null)).toBe('not reported');
     expect(countersText({ wakes: 0 })).toBe('all zero');

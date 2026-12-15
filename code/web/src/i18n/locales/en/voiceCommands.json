@@ -151,6 +151,7 @@
       "wakeSleepStart": "“Lotties, log that she fell asleep”; “Lotties, fell asleep”, “Lotties, she just fell asleep” (each of these asks for a yes first)",
       "wakeSleepEnd": "“Lotties, log that she woke up”; “Lotties, woke up”, “Lotties, she just woke up” (each of these asks for a yes first)",
       "wakeDiaper": "“Lotties, wet diaper”, “Lotties, dirty diaper”",
+      "wakeLockWidget": "Lock screen widget Commands (iPhone): Speak, Diaper, Asleep or Woke up",
       "wakeLastFeed": "“Lotties, when was the last feed”",
       "wakeMilkToday": "“Lotties, how much milk today”",
       "wakeLastDiaper": "“Lotties, when was the last diaper”, “Lotties, when was the last dirty diaper”",
@@ -458,6 +459,10 @@
       "wakeDiaper": {
         "does": "Logs a diaper change now: wet, dirty, or both. “She pooped” or “she peed” (it could be a question) and a diaper like one logged by anyone in the last 2 minutes ask for a “yes” first.",
         "answer": "Wet diaper logged."
+      },
+      "wakeLockWidget": {
+        "does": "Works without the wake word. Speak opens Lotties (the iPhone asks you to unlock first) and listens for one command, as hands-free's Speak; hands-free must be on. If listening for “Lotties” is on, it pauses for that command and listens again after it. Diaper logs a wet diaper now, and Asleep or Woke up starts or ends a sleep now, as the home screen widgets' buttons do: saved on the iPhone and synced when Lotties opens. The widget shows only its buttons: no name and nothing about a medicine. Only in the iPhone wake word test build (iOS 17). New: not yet tried on a phone.",
+        "answer": "Speak: the hands-free page shows what it heard and what it logged. The buttons answer nothing: after Asleep the sleep button turns into Woke up."
       },
       "wakeLastFeed": {
         "does": "Tells the last feed from this phone's copy of the log.",

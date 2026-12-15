@@ -14,7 +14,10 @@
  * - `wake`: the command or session control of the wake word mode ("lótis" / "Lotties") that every quoted
  *   phrase gives through the wake parser (handsFree/wakeParser.ts), in the catalog's own language (Android app,
  *   and the iPhone wake variant of design 51 section 17, in builds with VITE_WAKE_WORD, docs/design/51-wake-word.md;
- *   not yet run on a real phone, the iPhone not even compiled).
+ *   not yet run on a real phone, the iPhone not even compiled);
+ * - `lockWidget`: the buttons of the iPhone lock screen widget "Commands" (wake build, design 51 section 18.11),
+ *   each named in the entry's `say` text in both languages exactly as the widget shows it
+ *   (code/mobile/ios/Wake/LottiesWakeCore/Sources/LottiesWakeCore/LockScreenCommands.swift).
  * Texts live in the catalog: `voiceCommands.say.<say>` (the phrase or shortcut, per assistant) and
  * `voiceCommands.actions.<action>.does|answer` (shared: the same server sentence answers every
  * assistant). Static content: nothing here reads or sends data.
@@ -37,7 +40,11 @@ export interface VoiceCommandShape {
   androidShortcut?: string;
   handsFree?: HandsFreeKind;
   wake?: WakeKind;
+  lockWidget?: readonly LockWidgetCommand[];
 }
+
+/** The commands of the iPhone lock screen widget "Commands" (LockScreenCommands.swift `Command`). */
+export type LockWidgetCommand = 'speak' | 'diaper' | 'fellAsleep' | 'wokeUp';
 
 /** What a wake word phrase gives: a hands-free command, or a session control (stop or pause listening). */
 export type WakeKind = HandsFreeKind | 'stop_listening' | 'pause_listening';
@@ -452,6 +459,12 @@ export const VOICE_COMMANDS = {
     { say: 'wakeSleepStart', action: 'wakeSleepStart', topic: 'log', wake: 'sleep_start' },
     { say: 'wakeSleepEnd', action: 'wakeSleepEnd', topic: 'log', wake: 'sleep_end' },
     { say: 'wakeDiaper', action: 'wakeDiaper', topic: 'log', wake: 'diaper' },
+    {
+      say: 'wakeLockWidget',
+      action: 'wakeLockWidget',
+      topic: 'log',
+      lockWidget: ['speak', 'diaper', 'fellAsleep', 'wokeUp'],
+    },
     { say: 'wakeLastFeed', action: 'wakeLastFeed', topic: 'ask', wake: 'ask_last_feed' },
     { say: 'wakeMilkToday', action: 'wakeMilkToday', topic: 'ask', wake: 'ask_milk_today' },
     { say: 'wakeLastDiaper', action: 'wakeLastDiaper', topic: 'ask', wake: 'ask_last_diaper' },
