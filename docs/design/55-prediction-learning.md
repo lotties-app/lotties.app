@@ -21,6 +21,10 @@ against engine variants and prints aggregate scores.
   waking does not count; defect 2).
 - **Scored with the rules of design 54** (`PredictionVerdicts`). Every variant is scored on the same anchors: those the
   baseline judges (not a logging gap) and every variant has an estimate for.
+- **Later looks** (`--looks`). The same anchor is estimated again at every later instant something was logged before the
+  real start: what is shown when someone looks again. These are scored apart from the first estimates. The instants are
+  those of logged entries, not random moments, and an entry is often logged shortly before the next start (the baby woke
+  up, then fed); read the hit rate of this table with that in mind.
 - **Tuning part and holdout.** The first 60% of the anchors by date were looked at while choosing; the last 40% (from
   2026-11-07) are reported apart. The replay itself is always time ordered.
 
@@ -47,10 +51,11 @@ aggregate):
 ```
 dotnet run -c Release --project code/api/tools/Lotties.PredictionBackfill -- --evaluate --utc-offset-minutes -180 --details
 dotnet run ... -- --evaluate --utc-offset-minutes -180 --variants v11,v11+cal,v11+cal+c120+of5
+dotnet run ... -- --evaluate --utc-offset-minutes -180 --looks --variants v11,shipped+noelapsed,shipped
 ```
 
 `shipped` is the engine's default options, `v11` is heuristic v1.1; changes are joined with `+` (`cal`, `c<minutes>`,
-`of<factor>`, `hl<days>`, `lb<days>`, `noband`).
+`of<factor>`, `hl<days>`, `lb<days>`, `noband`, `elapsed` / `noelapsed`).
 
 ## 2. Where v1.1 was wrong
 
@@ -93,9 +98,16 @@ All in `Domain/Predictions`, pure, no I/O.
    time of day when the weighting applies: which part of the day the intervals lean to, no longer a cut. Other types keep
    no phase.
 
+5. **The time already passed counts** (`ConditionOnElapsed`, `TypePredictor.StillPossible`). Once time has passed since
+   the anchor and the next start did not happen, the window is read only from the intervals at least that long: after 2
+   hours without a feed, the intervals of under 2 hours no longer apply. At the anchor nothing changes. When fewer than 3
+   such intervals remain (later than nearly every past one) the window stays where it was, in the past. The reason text
+   and `medianGap` still tell the rhythm of every interval. Reminders do not use it (`NotificationPlanInputLoader`): they
+   are planned ahead from one fixed expected start per anchor.
+
 Not changed: confidence (still by the number of intervals read), the age-band narrowing, the 14 day look-back, the 4 day half-life, durations, the bed time, the wake window,
 the diaper wet/dirty estimates, the bottle amount range, cold start. `TimeOfDayBandwidth = 0` with
-`CalibratedQuantiles = false` is v1.1 exactly.
+`CalibratedQuantiles = false` and `ConditionOnElapsed = false` is v1.1 exactly.
 
 ## 4. Before and after
 
@@ -141,6 +153,32 @@ at night 158 to 139 (hit 32 to 48%, median signed error -39 to -20 minutes), by 
 Not better: feeding in the first and the last age band (a few points worse, each under 200 anchors), and diapers at 4 to 7
 weeks.
 
+### Later looks
+
+9,079 later looks at the same anchors (`--looks`), scored against the same real starts. "v1.2 fixed" is v1.2
+without the fifth change.
+
+| Kind | Engine | hit% | early / late | medAbs | medSgn | width | interval |
+|---|---|---|---|---|---|---|---|
+| Feeding (3,272) | v1.1 | 49.0 | 320 / 1,350 | 53 | +37 | 102 | 255 |
+| | v1.2 fixed | 50.4 | 338 / 1,285 | 50 | +38 | 97 | 235 |
+| | v1.2 | 43.9 | 1,247 / 588 | 39 | -15 | 79 | 200 |
+| Diaper (3,609) | v1.1 | 45.6 | 503 / 1,459 | 80 | +43 | 136 | 447 |
+| | v1.2 fixed | 52.7 | 482 / 1,224 | 78 | +37 | 153 | 380 |
+| | v1.2 | 49.3 | 1,107 / 722 | 67 | -12 | 151 | 340 |
+| Sleep (2,198) | v1.1 | 47.9 | 342 / 804 | 29 | +17 | 51 | 138 |
+| | v1.2 fixed | 52.8 | 285 / 752 | 27 | +15 | 53 | 130 |
+| | v1.2 | 51.0 | 584 / 493 | 24 | -3 | 47 | 112 |
+
+Interval score of v1.2 against v1.1 at later looks: feeding -21.4% (90% range -66.8 to -42.2 points), diaper -24.0%
+(-137.8 to -78.3), sleep -19.2% (-34.3 to -19.3); better in every resample. Against "v1.2 fixed": -15.5%, -13.3%, -14.1%.
+The median distance to the real start falls by a fifth to a quarter (53 to 39, 80 to 67, 29 to 24 minutes) and the windows
+are narrower. It is better in every 4-week age band for all three kinds.
+
+What it costs: fewer real starts inside the window for feeding (49 to 44%), and the misses turn from late to early. A fixed
+window that has already passed can only be missed late; a window read from what is still possible starts after now, and an
+entry logged just before the next start (see section 1) then falls before it. The interval score counts both and is lower.
+
 ## 5. Tried and rejected
 
 Each was measured the same way and lost to the variant kept, or did not beat v1.1.
@@ -151,6 +189,7 @@ Each was measured the same way and lost to the variant kept, or did not beat v1.
 | Calibrated quantiles alone | Hit rate +1 to +2 points for all three, interval score within 0.5% |
 | Bandwidth 60, 90, 150, 180 minutes | Within noise of 120 for diaper and sleep; feeding best at 120 |
 | Outlier factor 4 or 6 | Within noise of 5; 3 loses the feeding gain |
+| Routine instead of rhythm: each past interval shifted by the difference between its time of day and the anchor's, so the next start is expected at the time of day it used to happen (pull 0.25, 0.5, 0.75, 1) | Hit rate up to 59 to 67%, by widening (feeding 99 to 143 min, sleep 60 to 124): interval score worse at every pull but 0.25 for feeding (-0.5%, noise). This baby follows a rhythm, not the clock |
 | Half-life 2, 6, 7, 10 days; look-back 21 and 28 days | Within 1% either way; 2 days is worse. Not changed |
 | No age-band narrowing | Same scores. Kept as it was |
 | **Learning from the engine's own past windows.** For each past interval, where the real start fell inside the estimate the engine would have given then; the quantiles of the new estimate moved to where the past ones really fell, weighted by recency and time of day | Hit rate +1 to +3 points, by widening: interval score worse for all three (feeding 212 to 216-220, diaper 336 to 347-374, sleep 134 to 136-141). With calibrated quantiles the windows are already near 50%, so what was left to learn was noise |
@@ -182,7 +221,10 @@ evaluation above is how the next change is judged.
 
 ## 7. After a deploy
 
-- New outcome rows carry `engine_version = heuristic-1.2`. Old rows are not rewritten. Compare versions only with one row
+- New outcome rows carry `engine_version = heuristic-1.2`. Old rows are not rewritten. An estimate first recorded when
+  someone opens the app some time after the anchor is now the moved window (what she was shown), not the one of the anchor;
+  the capture on a logged entry (design 54 section 7) records at the anchor for most entries.
+- Alexa and the MCP tools read the same moving estimate ("next feed"); reminders keep the fixed one. Compare versions only with one row
   per anchor and with sleep rows resolved by a real sleep start.
 - No migration, no new stored data, no new data flow: the privacy policy is unchanged.
 - The web app shows what the API returns; no web change is needed.

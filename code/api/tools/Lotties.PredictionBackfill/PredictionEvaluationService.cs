@@ -12,7 +12,8 @@ namespace Lotties.PredictionBackfill;
 /// <list type="bullet">
 /// <item>Time ordered: the engine runs at every start and end of an entry and sees only what was known then (an entry that
 /// had not ended has no end and no drunk amount), so no estimate sees its own future.</item>
-/// <item>One estimate per event type and anchor: the first one the engine gives for that anchor.</item>
+/// <item>One estimate per event type and anchor: the first one the engine gives for that anchor. With <c>--looks</c>,
+/// instead, every later estimate of the same anchor before the real start, each scored on its own.</item>
 /// <item>The real next start is the next entry of the type; for sleep, the next entry that starts a sleep (a wake-up or a
 /// night waking is not one).</item>
 /// <item>Scored with <see cref="PredictionVerdicts"/>. Every variant is scored on the same anchors: those the baseline
@@ -37,6 +38,9 @@ internal sealed class PredictionEvaluationService(LottiesDbContext context, Text
         double? AmountHigh,
         double? ActualAmount)
     {
+        /// <summary>The instant of a later look at the same anchor, or 0 for the first estimate.</summary>
+        public long LookTicks { get; init; }
+
         public double WidthMinutes => (Window.Latest - Window.Earliest).TotalMinutes;
         public double WindowError => PredictionVerdicts.WindowErrorMinutes(Window.Earliest, Window.Latest, Actual);
         public double SignedError => (Actual - Window.Expected).TotalMinutes;
@@ -66,7 +70,7 @@ internal sealed class PredictionEvaluationService(LottiesDbContext context, Text
             babiesUsed++;
             var replays = variants
                 .AsParallel().AsOrdered()
-                .Select(variant => Replay(observed, baby.BirthDate, arguments.UtcOffsetMinutes, variant.Options))
+                .Select(variant => Replay(observed, baby.BirthDate, arguments.UtcOffsetMinutes, variant.Options, arguments.Looks))
                 .ToArray();
             var baseline = replays[0];
             var common = baseline.Keys
@@ -152,8 +156,8 @@ internal sealed class PredictionEvaluationService(LottiesDbContext context, Text
     }
 
     /// <summary>The first estimate per event type and anchor, with what really came next.</summary>
-    internal static Dictionary<(string TypeKey, long AnchorTicks), Scored> Replay(
-        ObservedEvent[] observed, DateOnly birthDate, int utcOffsetMinutes, PredictionOptions options)
+    internal static Dictionary<(string TypeKey, long AnchorTicks, long LookTicks), Scored> Replay(
+        ObservedEvent[] observed, DateOnly birthDate, int utcOffsetMinutes, PredictionOptions options, bool looks = false)
     {
         var offset = TimeSpan.FromMinutes(utcOffsetMinutes);
         var instants = observed.Select(item => item.StartedAt)
@@ -166,7 +170,8 @@ internal sealed class PredictionEvaluationService(LottiesDbContext context, Text
             .Where(item => item.TypeKey == BuiltInEventTypes.Feeding.Key && PredictionBackfillService.FinishedAmountOf(item) is not null)
             .GroupBy(item => item.StartedAt.UtcTicks)
             .ToDictionary(group => group.Key, group => PredictionBackfillService.FinishedAmountOf(group.First())!.Value);
-        var result = new Dictionary<(string, long), Scored>();
+        var result = new Dictionary<(string, long, long), Scored>();
+        var seen = new HashSet<(string, long, long)>();
         var first = 0;
         var next = 0;
         foreach (var now in instants)
@@ -191,17 +196,24 @@ internal sealed class PredictionEvaluationService(LottiesDbContext context, Text
             var set = PredictionEngine.Predict(known, new PredictionContext(birthDate, now.ToOffset(offset)), options);
             foreach (var prediction in set.Predictions)
             {
-                var key = (prediction.TypeKey.Value, prediction.AnchorAt.UtcTicks);
+                var firstKey = (prediction.TypeKey.Value, prediction.AnchorAt.UtcTicks, 0L);
                 if (prediction.SampleCount == 0
                     || prediction.Reason.AssumesEventInProgressEnds
                     || !starts.TryGetValue(prediction.TypeKey.Value, out var typeStarts)
-                    || result.ContainsKey(key)
                     || NextAfter(typeStarts, prediction.AnchorAt) is not { } actual
                     || now >= actual)
                 {
                     continue;
                 }
 
+                // The first estimate of an anchor is always kept; with looks, so is every later one, by the instant of the look.
+                var isFirst = seen.Add(firstKey);
+                if (isFirst == looks || (!isFirst && now <= prediction.AnchorAt))
+                {
+                    continue;
+                }
+
+                var key = isFirst ? firstKey : (firstKey.Item1, firstKey.Item2, now.UtcTicks);
                 var amount = prediction.TypeKey == BuiltInEventTypes.Feeding.Key ? set.FeedingVolumes?.FirstOrDefault() : null;
                 var local = prediction.AnchorAt.ToOffset(offset);
                 result[key] = new Scored(
@@ -214,7 +226,10 @@ internal sealed class PredictionEvaluationService(LottiesDbContext context, Text
                     local.Hour,
                     amount?.LowerBoundMl,
                     amount?.UpperBoundMl,
-                    amount is not null && finishedAmounts.TryGetValue(actual.UtcTicks, out var drunk) ? drunk : null);
+                    amount is not null && finishedAmounts.TryGetValue(actual.UtcTicks, out var drunk) ? drunk : null)
+                {
+                    LookTicks = key.Item3,
+                };
             }
         }
 
@@ -297,11 +312,11 @@ internal static class EvaluationReport
     /// </summary>
     public static string Difference(string type, string variant, IReadOnlyList<PredictionEvaluationService.Scored> baseline, IReadOnlyList<PredictionEvaluationService.Scored> rows)
     {
-        var scores = rows.ToDictionary(item => item.AnchorAt.UtcTicks, Score);
+        var scores = rows.ToDictionary(item => (item.AnchorAt.UtcTicks, item.LookTicks), Score);
         var days = baseline
-            .Where(item => scores.ContainsKey(item.AnchorAt.UtcTicks))
+            .Where(item => scores.ContainsKey((item.AnchorAt.UtcTicks, item.LookTicks)))
             .GroupBy(item => item.AnchorAt.UtcDateTime.Date)
-            .Select(day => (Sum: day.Sum(item => scores[item.AnchorAt.UtcTicks] - Score(item)), Count: day.Count()))
+            .Select(day => (Sum: day.Sum(item => scores[(item.AnchorAt.UtcTicks, item.LookTicks)] - Score(item)), Count: day.Count()))
             .ToArray();
         if (days.Length == 0)
         {
@@ -362,7 +377,7 @@ internal sealed record EvaluationVariant(string Name, PredictionOptions Options)
 /// A variant is <c>shipped</c> (the engine's default options) or <c>v11</c> (heuristic v1.1) followed by changes joined with
 /// <c>+</c>: <c>cal</c>/<c>nocal</c> (calibrated quantiles), <c>band</c>/<c>noband</c> (age-band narrowing), <c>c&lt;minutes&gt;</c>
 /// (time-of-day bandwidth, 0 = day/night cut), <c>hl&lt;days&gt;</c> (recency half-life), <c>lb&lt;days&gt;</c> (look-back),
-/// <c>of&lt;factor&gt;</c> (outlier factor under the time-of-day weighting). A variant may be named: <c>name=spec</c>. Example: <c>v11+cal+c120</c>.
+/// <c>of&lt;factor&gt;</c> (outlier factor under the time-of-day weighting), <c>elapsed</c>/<c>noelapsed</c> (window read from the intervals still possible). A variant may be named: <c>name=spec</c>. Example: <c>v11+cal+c120</c>.
 /// </summary>
 internal static class EvaluationVariants
 {
@@ -378,7 +393,9 @@ internal static class EvaluationVariants
     private static PredictionOptions Apply(PredictionOptions options, string part) => part switch
     {
         "shipped" => PredictionOptions.Default,
-        "v11" => PredictionOptions.Default with { CalibratedQuantiles = false, AgeBandNarrowing = true, TimeOfDayBandwidth = TimeSpan.Zero },
+        "v11" => PredictionOptions.Default with { CalibratedQuantiles = false, AgeBandNarrowing = true, TimeOfDayBandwidth = TimeSpan.Zero, ConditionOnElapsed = false },
+        "elapsed" => options with { ConditionOnElapsed = true },
+        "noelapsed" => options with { ConditionOnElapsed = false },
         "cal" => options with { CalibratedQuantiles = true },
         "nocal" => options with { CalibratedQuantiles = false },
         "band" => options with { AgeBandNarrowing = true },

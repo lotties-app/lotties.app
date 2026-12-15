@@ -97,6 +97,25 @@ internal sealed class TypePredictor
             : anchor.At;
     }
 
+    /// <summary>
+    /// Heuristic v1.2 (<see cref="PredictionOptions.ConditionOnElapsed"/>): the gaps longer than the time already passed since
+    /// the anchor, or as long. The next start did not happen yet, so a shorter gap can no longer be the one. All of them when no time
+    /// passed, when the anchor is the expected end of an event in progress, or when fewer than
+    /// <see cref="PredictionOptions.MinimumSamples"/> longer gaps remain (the start is later than nearly every past one:
+    /// the window stays where it was, in the past).
+    /// </summary>
+    private SampleSelection StillPossible(SampleSelection gaps, NextStartAnchor anchor)
+    {
+        var elapsed = _context.Now - anchor.At;
+        if (!_options.ConditionOnElapsed || anchor.FromEventInProgress || elapsed <= TimeSpan.Zero)
+        {
+            return gaps;
+        }
+
+        var longer = gaps.Samples.Where(sample => sample.Length >= elapsed).ToArray();
+        return longer.Length >= _options.MinimumSamples && longer.Length < gaps.Samples.Count ? gaps with { Samples = longer } : gaps;
+    }
+
     private Prediction BuildPrediction(NextStartAnchor anchor, SampleSelection gaps, TimeSpan effectiveLookBack)
     {
         var median = Quantile(gaps, MedianQuantile);
@@ -124,10 +143,12 @@ internal sealed class TypePredictor
             };
         }
 
+        // The reason keeps the rhythm (the median of every gap); the window is read from the gaps still possible now.
+        var possible = StillPossible(gaps, anchor);
         var window = new NextStartWindow(
-            Utc(anchor.At + Quantile(gaps, _options.WindowLowerQuantile)),
-            Utc(anchor.At + median),
-            Utc(anchor.At + Quantile(gaps, _options.WindowUpperQuantile)));
+            Utc(anchor.At + Quantile(possible, _options.WindowLowerQuantile)),
+            Utc(anchor.At + (ReferenceEquals(possible, gaps) ? median : Quantile(possible, MedianQuantile))),
+            Utc(anchor.At + Quantile(possible, _options.WindowUpperQuantile)));
         var duration = _durations.Estimate(window.Expected, kind: null);
         var count = gaps.Samples.Count;
         var reason = new PredictionReason(

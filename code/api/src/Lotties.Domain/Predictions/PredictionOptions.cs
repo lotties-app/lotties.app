@@ -66,6 +66,15 @@ public sealed record PredictionOptions
     /// </summary>
     public bool CalibratedQuantiles { get; init; } = true;
 
+    /// <summary>
+    /// Heuristic v1.2: once time has passed since the anchor, the window is read only from the intervals longer than the
+    /// time already passed (the next start did not happen yet, so shorter ones no longer apply); kept as it was when fewer
+    /// than <see cref="MinimumSamples"/> such intervals remain. The estimate then moves as time passes, which is right for
+    /// what a person is shown or told now. Reminders turn it off: they are planned ahead from one fixed expected start per
+    /// anchor.
+    /// </summary>
+    public bool ConditionOnElapsed { get; init; } = true;
+
     /// <summary>Whether the intervals behind a next start are limited to the current age band when it has enough of them.</summary>
     public bool AgeBandNarrowing { get; init; } = true;
 

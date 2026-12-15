@@ -170,6 +170,40 @@ public sealed class TimeOfDayWeightingTests
     }
 
     [Fact]
+    public void Predict_TimePassedSinceTheAnchor_ReadsTheWindowFromTheGapsStillPossible()
+    {
+        // Gaps of 2, 3 and 4 hours, ten of each, the last event 3 hours and 10 minutes ago.
+        var last = TestClock.Now.AddMinutes(-190);
+        var events = GapsEndingAt(last, [2, 3, 4], rounds: 10);
+        var atTheAnchor = Context(last);
+
+        var first = Assert.Single(PredictionEngine.Predict(events, atTheAnchor, PredictionOptions.Default).Predictions);
+        var later = Assert.Single(Predict(events).Predictions);
+        var fixedWindow = Assert.Single(PredictionEngine.Predict(events, Context(), PredictionOptions.Default with { ConditionOnElapsed = false }).Predictions);
+
+        Assert.Equal(last.AddHours(3), first.NextStart.Expected);
+        Assert.Equal(last.AddHours(3), fixedWindow.NextStart.Expected);
+        Assert.Equal(last.AddHours(4), later.NextStart.Earliest);
+        Assert.Equal(last.AddHours(4), later.NextStart.Expected);
+        Assert.Equal(last.AddHours(4), later.NextStart.Latest);
+        // The reason still tells the rhythm, and the count every gap read.
+        Assert.Equal(TimeSpan.FromHours(3), later.Reason.MedianGap);
+        Assert.Equal(first.SampleCount, later.SampleCount);
+    }
+
+    [Fact]
+    public void Predict_LaterThanNearlyEveryPastGap_KeepsTheWindowWhereItWas()
+    {
+        var last = TestClock.Now.AddHours(-5);
+        var events = GapsEndingAt(last, [2, 3, 4], rounds: 10);
+
+        var prediction = Assert.Single(Predict(events).Predictions);
+
+        Assert.Equal(last.AddHours(3), prediction.NextStart.Expected);
+        Assert.True(prediction.NextStart.Latest < TestClock.Now);
+    }
+
+    [Fact]
     public void Predict_ShuffledEvents_GivesTheSameWindow()
     {
         var history = RealisticHistory(TestClock.Now, BrasiliaOffset);
@@ -178,6 +212,20 @@ public sealed class TimeOfDayWeightingTests
         var shuffled = Predict(Shuffle(history, seed: 7)).Predictions.Select(prediction => prediction.NextStart).ToArray();
 
         Assert.Equal(ordered, shuffled);
+    }
+
+    /// <summary>Tummy times whose gaps cycle through <paramref name="hours"/>, the last one at <paramref name="last"/>.</summary>
+    private static List<ObservedEvent> GapsEndingAt(DateTimeOffset last, int[] hours, int rounds)
+    {
+        var events = new List<ObservedEvent> { new(TummyTime, last, last) };
+        var at = last;
+        for (var index = 0; index < rounds * hours.Length; index++)
+        {
+            at = at.AddHours(-hours[index % hours.Length]);
+            events.Add(new ObservedEvent(TummyTime, at, at));
+        }
+
+        return events;
     }
 
     /// <summary>Instant events at the given local hours of each of the <paramref name="days"/> days that end with <paramref name="last"/>.</summary>
