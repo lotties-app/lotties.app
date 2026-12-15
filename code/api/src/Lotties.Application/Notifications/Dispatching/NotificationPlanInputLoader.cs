@@ -126,9 +126,10 @@ internal sealed class NotificationPlanInputLoader(
         IReadOnlyList<MedicationStatus> statuses = medication is null
             ? []
             : MedicationStatusCalculator.Calculate(new MedicationStatusInput(medication.Prescriptions, medication.Doses, now, utcOffset, medication.Weight));
+        // A reminder is planned ahead from one expected start per anchor: the estimate must not move as time passes.
         var predictions = history is null
             ? null
-            : PredictionEngine.Predict(history.Events, new PredictionContext(history.BirthDate, now.ToOffset(utcOffset)), predictionOptions);
+            : PredictionEngine.Predict(history.Events, new PredictionContext(history.BirthDate, now.ToOffset(utcOffset)), predictionOptions with { ConditionOnElapsed = false });
         return new NotificationBabyState(utcOffset, statuses, predictions);
     }
 

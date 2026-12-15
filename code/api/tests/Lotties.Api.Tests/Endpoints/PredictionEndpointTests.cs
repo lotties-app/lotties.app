@@ -59,7 +59,7 @@ public sealed class PredictionEndpointTests(ApiFactory factory) : IClassFixture<
         var response = await factory.CreateClientFor(seeded.Baby.SubjectOf(BabyRole.Viewer)).GetAsync(PathFor(seeded.Baby.BabyId));
 
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("heuristic-1.1", body.RootElement.GetProperty("engineVersion").GetString());
+        Assert.Equal("heuristic-1.2", body.RootElement.GetProperty("engineVersion").GetString());
         Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("bedTime").ValueKind);
     }
 
@@ -358,7 +358,7 @@ public sealed class PredictionEndpointTests(ApiFactory factory) : IClassFixture<
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var pending = Assert.Single(await WaitForOutcomesAsync(seeded.Baby.BabyId, rows => rows.Count > 0));
-        Assert.Equal(("tummy_time", false, "heuristic-1.1"), (pending.TypeKey, pending.Resolved, pending.EngineVersion));
+        Assert.Equal(("tummy_time", false, "heuristic-1.2"), (pending.TypeKey, pending.Resolved, pending.EngineVersion));
         Assert.Equal(seeded.LastSessionStart + SessionInterval, pending.ExpectedNextStart);
 
         var next = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddMinutes(-2).ToUnixTimeSeconds());

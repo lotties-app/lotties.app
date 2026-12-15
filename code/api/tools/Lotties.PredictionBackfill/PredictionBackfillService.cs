@@ -12,6 +12,19 @@ namespace Lotties.PredictionBackfill;
 /// <summary>Arguments parsed from the command line for the prediction backfill tool.</summary>
 internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffsetMinutes, bool Help, bool Judge = false, bool BeforeMigration = false)
 {
+    /// <summary>The <c>--evaluate</c> mode: score engine variants on a replay, read only.</summary>
+    public bool Evaluate { get; init; }
+
+    public string? Variants { get; init; }
+
+    public bool Details { get; init; }
+
+    public bool Looks { get; init; }
+
+    public double HoldoutShare { get; init; } = 0.4;
+
+    public int MinimumEvents { get; init; } = 500;
+
     public const string Usage = """
         Usage: Lotties.PredictionBackfill [options]
 
@@ -24,6 +37,15 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
                                    creates no row. With --dry-run it only prints the counts.
           --before-migration       With --judge --dry-run only: read just the columns that exist before the
                                    AddPredictionVerdicts migration, to preview the counts on a database without it.
+          --evaluate               Read only: replay the history against engine variants and print aggregate scores
+                                   (docs/design/55-prediction-learning.md). Writes nothing.
+          --variants <a,b>         With --evaluate: the variants to compare; the first is the baseline (default: v11,shipped).
+                                   A variant is shipped or v11 plus changes, e.g. v11+cal+c120+hl7+lb21+of5+noband.
+          --details                With --evaluate: also print each variant by age, day phase and hour of the day.
+          --looks                  With --evaluate: also score the estimate at every later instant something was logged
+                                   before the real start (what is shown when someone looks again), not only the first.
+          --holdout-share <0..1>   With --evaluate: share of the latest anchors kept as holdout (default 0.4).
+          --minimum-events <n>     With --evaluate: skip babies with fewer entries (default 500).
           --help                   Show this help message.
 
         Environment variables (same as the API):
@@ -38,6 +60,12 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
         var help = false;
         var judge = false;
         var beforeMigration = false;
+        var evaluate = false;
+        string? variants = null;
+        var details = false;
+        var looks = false;
+        var holdoutShare = 0.4;
+        var minimumEvents = 500;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -66,6 +94,30 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
                 case "--before-migration":
                     beforeMigration = true;
                     break;
+                case "--evaluate":
+                    evaluate = true;
+                    break;
+                case "--looks":
+                    looks = true;
+                    break;
+                case "--details":
+                    details = true;
+                    break;
+                case "--variants" when i + 1 < args.Length:
+                    variants = args[++i];
+                    break;
+                case "--holdout-share" when i + 1 < args.Length:
+                    if (!double.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out holdoutShare) || holdoutShare is <= 0 or >= 1)
+                    {
+                        throw new ArgumentException($"Invalid holdout share: '{args[i]}'. Must be between 0 and 1.");
+                    }
+                    break;
+                case "--minimum-events" when i + 1 < args.Length:
+                    if (!int.TryParse(args[++i], out minimumEvents))
+                    {
+                        throw new ArgumentException($"Invalid minimum events: '{args[i]}'.");
+                    }
+                    break;
                 case "--help":
                 case "-h":
                     help = true;
@@ -85,7 +137,15 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
             throw new ArgumentException("--before-migration needs --judge and --dry-run.");
         }
 
-        return new BackfillArguments(dryRun, babyId, utcOffsetMinutes ?? 0, help, judge, beforeMigration);
+        return new BackfillArguments(dryRun, babyId, utcOffsetMinutes ?? 0, help, judge, beforeMigration)
+        {
+            Evaluate = evaluate,
+            Variants = variants,
+            Details = details,
+            Looks = looks,
+            HoldoutShare = holdoutShare,
+            MinimumEvents = minimumEvents,
+        };
     }
 }
 

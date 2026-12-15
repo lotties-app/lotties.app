@@ -9,9 +9,12 @@ namespace Lotties.Domain.Predictions;
 /// <list type="bullet">
 /// <item>sleep events are first turned into sleep sessions by their payload kind (<see cref="SleepSessions"/>);</item>
 /// <item>gaps are start-to-start intervals, or awake windows (last wake to next start) for sleep;</item>
-/// <item>gaps and durations are narrowed to the current age band and, for feeding and sleep, to the day/night phase,
-/// each only when enough samples remain; too-short samples and outliers are dropped;</item>
-/// <item>the expected next start is the anchor plus the recency-weighted median gap, bounded by weighted quantiles;
+/// <item>gaps and durations are narrowed to the current age band when enough samples remain; too-short samples and
+/// outliers are dropped; durations are also narrowed to the day/night phase for feeding and sleep;</item>
+/// <item>v1.2 (docs/design/55-prediction-learning.md): a gap weighs by recency and by how close its time of day is to the
+/// anchor's (<see cref="ClockKernel"/>), for every type, in place of the day/night cut; the window bounds and the median are
+/// read with <see cref="WeightedStatistics.CalibratedQuantile(IReadOnlyList{TimedSample}, double, DateTimeOffset, TimeSpan, ClockKernel?)"/>;</item>
+/// <item>the expected next start is the anchor plus the weighted median gap, bounded by weighted quantiles;
 /// a running sleep's expected end comes from finished sessions of the same kind only (v1.1, naps for a nap, nights
 /// for a night);</item>
 /// <item>the expected duration is the weighted median of finished events (running events are ignored);</item>
@@ -23,7 +26,7 @@ namespace Lotties.Domain.Predictions;
 public static class PredictionEngine
 {
     /// <summary>Version of the prediction rules, returned with every result.</summary>
-    public const string Version = "heuristic-1.1";
+    public const string Version = "heuristic-1.2";
 
     private static readonly IReadOnlyList<INextStartStrategy> Strategies =
         [new AwakeWindowStrategy(), new StartIntervalStrategy()];

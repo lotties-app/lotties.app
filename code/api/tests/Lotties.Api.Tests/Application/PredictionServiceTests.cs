@@ -76,7 +76,7 @@ public sealed class PredictionServiceTests
 
         var response = await service.GetAsync(BabyId, Now);
 
-        Assert.Equal("heuristic-1.1", response!.EngineVersion);
+        Assert.Equal("heuristic-1.2", response!.EngineVersion);
         var bedTime = response.BedTime!;
         Assert.Equal("sleep", bedTime.TypeKey);
         Assert.Equal("night", bedTime.Kind);
@@ -102,7 +102,7 @@ public sealed class PredictionServiceTests
         var response = await service.GetAsync(BabyId, Now);
 
         Assert.Null(response!.BedTime);
-        Assert.Equal("heuristic-1.1", response.EngineVersion);
+        Assert.Equal("heuristic-1.2", response.EngineVersion);
     }
 
     [Fact]

@@ -50,8 +50,10 @@ public sealed class SleepSessionTests
         var prediction = PredictSleep(FixtureDays(now), now);
 
         Assert.Equal(PredictionBasis.AwakeWindow, prediction.Reason.Basis);
-        Assert.Equal(TimeSpan.FromHours(2.5), prediction.Reason.MedianGap);
-        Assert.Equal(At(0, 19, 30), prediction.NextStart.Expected);
+        // v1.2: the awake window after the 17:00 wake is the one of that time of day (17:00 to the 20:00 bed time), not
+        // the 2h 30m median of the whole day.
+        Assert.Equal(TimeSpan.FromHours(3), prediction.Reason.MedianGap);
+        Assert.Equal(At(0, 20), prediction.NextStart.Expected);
         Assert.Equal(TimeSpan.FromHours(10.5), prediction.ExpectedDuration!.Median);
     }
 

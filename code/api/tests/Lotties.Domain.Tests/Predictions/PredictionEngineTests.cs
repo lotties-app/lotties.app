@@ -102,13 +102,29 @@ public sealed class PredictionEngineTests
     }
 
     [Fact]
-    public void Predict_TooFewSamplesInCurrentPhase_FallsBackToWholeDay()
+    public void Predict_FirstFeedAtThisTimeOfNight_LeansOnTheNearestTimeOfDay()
     {
         var now = new DateTimeOffset(2026, 1, 10, 21, 0, 0, TimeSpan.Zero);
         var events = LocalDailyFeeds(now, [9, 12, 15, 18])
             .Append(new ObservedEvent(Feeding, now.AddHours(-1), now.AddMinutes(-40)));
 
         var prediction = Assert.Single(Predict(events, Context(now)).Predictions);
+
+        // v1.2: no feed was ever logged at 20:00; the nearest ones (18:00) are followed by the night stretch until 09:00.
+        // v1.1 found too few night samples and fell back to the 3 hour rhythm of the whole day (23:00).
+        Assert.Equal(DayPhase.Night, prediction.Reason.Phase);
+        Assert.Equal(now.AddHours(-1).AddHours(15), prediction.NextStart.Expected);
+    }
+
+    [Fact]
+    public void Predict_TooFewSamplesInCurrentPhase_V11FallsBackToWholeDay()
+    {
+        var now = new DateTimeOffset(2026, 1, 10, 21, 0, 0, TimeSpan.Zero);
+        var events = LocalDailyFeeds(now, [9, 12, 15, 18])
+            .Append(new ObservedEvent(Feeding, now.AddHours(-1), now.AddMinutes(-40)));
+        var version11 = PredictionOptions.Default with { TimeOfDayBandwidth = TimeSpan.Zero, CalibratedQuantiles = false };
+
+        var prediction = Assert.Single(PredictionEngine.Predict(events, Context(now), version11).Predictions);
 
         Assert.Null(prediction.Reason.Phase);
         Assert.Equal(now.AddHours(2), prediction.NextStart.Expected);
@@ -191,11 +207,12 @@ public sealed class PredictionEngineTests
     public void Predict_LoggingGap_IsExcludedAsOutlier()
     {
         var events = Every(TummyTime, TimeSpan.FromHours(3), Now.AddDays(-4), Now.AddHours(-1));
-        events.RemoveRange(10, 3);
+        events.RemoveRange(10, 5);
 
         var prediction = Assert.Single(Predict(events).Predictions);
 
-        Assert.Equal(27, prediction.SampleCount);
+        // The 18 hour gap is over 5 times the 3 hour rhythm (v1.2 factor; a gap up to 15 hours stays, as a night stretch does).
+        Assert.Equal(25, prediction.SampleCount);
         Assert.Equal(events[^1].StartedAt.AddHours(3), prediction.NextStart.Latest);
     }
 

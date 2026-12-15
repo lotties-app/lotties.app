@@ -22,9 +22,10 @@ public sealed class KindAwareSleepTests
 
         var sleep = Assert.Single(result.Predictions);
         Assert.True(sleep.Reason.AssumesEventInProgressEnds);
-        // Typical nap 1h -> wake 20:15, plus the 2h 30m night-phase awake window. v1 used the nights of the night
-        // phase (10h 30m), so it expected the wake at 05:45 and the next sleep at 08:15 tomorrow.
-        Assert.Equal(At(0, 22, 45), sleep.NextStart.Expected);
+        // Typical nap 1h -> wake 20:15, plus the 3h awake window of the wakes nearest that time of day (17:00 to the
+        // 20:00 bed time; v1.2, v1.1 took the 2h 30m median of the whole day). v1 used the nights of the night phase
+        // (10h 30m), so it expected the wake at 05:45 and the next sleep at 08:15 tomorrow.
+        Assert.Equal(At(0, 23, 15), sleep.NextStart.Expected);
         Assert.Equal(At(0, 20), result.BedTime!.NextStart.Expected);
     }
 

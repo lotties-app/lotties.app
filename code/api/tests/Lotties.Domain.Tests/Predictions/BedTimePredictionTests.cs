@@ -14,7 +14,7 @@ public sealed class BedTimePredictionTests
     [Fact]
     public void Predict_ResultCarriesTheEngineVersion()
     {
-        Assert.Equal("heuristic-1.1", Predict([]).EngineVersion);
+        Assert.Equal("heuristic-1.2", Predict([]).EngineVersion);
     }
 
     [Fact]

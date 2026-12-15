@@ -34,7 +34,7 @@ try
 {
     return await RunAsync(arguments, cancellation.Token);
 }
-catch (Exception exception) when (exception is IOException or DbUpdateException or Npgsql.NpgsqlException or OperationCanceledException)
+catch (Exception exception) when (exception is IOException or ArgumentException or DbUpdateException or Npgsql.NpgsqlException or OperationCanceledException)
 {
     Console.Error.WriteLine($"Backfill failed: {exception.GetType().Name}: {exception.Message}");
     var inner = exception.InnerException;
@@ -55,6 +55,13 @@ static async Task<int> RunAsync(BackfillArguments arguments, CancellationToken c
         .Options;
     await using var context = new LottiesDbContext((DbContextOptions<LottiesDbContext>)options);
     context.Database.SetCommandTimeout(TimeSpan.FromMinutes(10));
+
+    if (arguments.Evaluate)
+    {
+        var compared = await new PredictionEvaluationService(context, Console.Out).RunAsync(arguments, cancellationToken);
+        Console.WriteLine($"Estimates compared: {compared}. Nothing was written to the database.");
+        return 0;
+    }
 
     if (arguments.Judge)
     {
