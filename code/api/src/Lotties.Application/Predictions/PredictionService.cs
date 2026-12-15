@@ -92,7 +92,8 @@ internal sealed class PredictionService : IPredictionService
         // request's database context is disposed with the request) and only logs a failure.
         if (_options.AccuracyTrackingEnabled)
         {
-            _ = _outcomeRecorder.RecordAfterResponseAsync(babyId, predictions.Predictions, PredictionEngine.Version);
+            _ = _outcomeRecorder.RecordAfterResponseAsync(
+                babyId, predictions.Predictions, PredictionEngine.Version, predictions.FeedingVolumes?.FirstOrDefault());
         }
 
         var clock = LocalClock.ForZoneOrOffset(timeZone, now.Offset);

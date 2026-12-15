@@ -27,6 +27,8 @@ internal sealed class PredictionOutcomeConfiguration : IEntityTypeConfiguration<
         builder.Property(entity => entity.EngineVersion).HasMaxLength(64).IsRequired();
         builder.Property(entity => entity.AgeBand).HasMaxLength(32);
         builder.Property(entity => entity.Phase).HasMaxLength(16);
+        builder.Property(entity => entity.Verdict).HasMaxLength(16);
+        builder.Property(entity => entity.AmountVerdict).HasMaxLength(16);
         builder.HasIndex(entity => new { entity.BabyId, entity.TypeKey, entity.Resolved })
             .HasDatabaseName(PendingResolvedIndex);
     }

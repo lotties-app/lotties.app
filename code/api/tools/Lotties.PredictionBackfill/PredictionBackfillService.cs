@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Lotties.PredictionBackfill;
 
 /// <summary>Arguments parsed from the command line for the prediction backfill tool.</summary>
-internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffsetMinutes, bool Help)
+internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffsetMinutes, bool Help, bool Judge = false, bool BeforeMigration = false)
 {
     public const string Usage = """
         Usage: Lotties.PredictionBackfill [options]
@@ -20,6 +20,10 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
           --baby-id <id>           Backfill a single baby (GUID) instead of all babies.
           --utc-offset-minutes <n> UTC offset in minutes for the family's timezone (e.g. -180 for São Paulo).
                                    Required so age bands and day phases are computed in local time.
+          --judge                  Only set the verdict (hit, miss, not_scored) of resolved outcomes that have none;
+                                   creates no row. With --dry-run it only prints the counts.
+          --before-migration       With --judge --dry-run only: read just the columns that exist before the
+                                   AddPredictionVerdicts migration, to preview the counts on a database without it.
           --help                   Show this help message.
 
         Environment variables (same as the API):
@@ -32,6 +36,8 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
         Guid? babyId = null;
         int? utcOffsetMinutes = null;
         var help = false;
+        var judge = false;
+        var beforeMigration = false;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -54,6 +60,12 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
                     }
                     utcOffsetMinutes = offset;
                     break;
+                case "--judge":
+                    judge = true;
+                    break;
+                case "--before-migration":
+                    beforeMigration = true;
+                    break;
                 case "--help":
                 case "-h":
                     help = true;
@@ -68,7 +80,12 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
             throw new ArgumentException("--utc-offset-minutes is required. Use --help for usage.");
         }
 
-        return new BackfillArguments(dryRun, babyId, utcOffsetMinutes ?? 0, help);
+        if (beforeMigration && !(judge && dryRun))
+        {
+            throw new ArgumentException("--before-migration needs --judge and --dry-run.");
+        }
+
+        return new BackfillArguments(dryRun, babyId, utcOffsetMinutes ?? 0, help, judge, beforeMigration);
     }
 }
 
@@ -150,31 +167,12 @@ internal sealed class PredictionBackfillService(LottiesDbContext context, TextWr
         int utcOffsetMinutes,
         CancellationToken cancellationToken)
     {
-        // Load all non-deleted events for this baby, ordered chronologically. The global query filter on
-        // LottiesDbContext.Events excludes soft-deleted rows, which is what the prediction engine expects.
-        // We load events without joining EventTypes (EF Core can't translate the join + Key.Value ordering),
-        // then resolve type keys in a separate lookup.
-        var rawEvents = await context.Events
-            .AsNoTracking()
-            .Where(e => e.BabyId == baby.Id)
-            .OrderBy(e => e.StartedAt)
-            .Select(e => new { e.TypeId, e.StartedAt, e.EndedAt, e.Payload })
-            .ToListAsync(cancellationToken);
-
-        if (rawEvents.Count == 0)
+        var observed = await LoadObservedAsync(context, baby.Id, cancellationToken);
+        if (observed.Length == 0)
         {
             return (0, 0);
         }
 
-        // Resolve TypeId → EventTypeKey in bulk to avoid N+1 queries.
-        var typeIds = rawEvents.Select(e => e.TypeId).Distinct().ToList();
-        var typeKeyMap = await context.EventTypes.AsNoTracking()
-            .Where(t => typeIds.Contains(t.Id))
-            .ToDictionaryAsync(t => t.Id, t => t.Key.Value, cancellationToken);
-
-        var observed = rawEvents
-            .Select(e => ToObserved(EventTypeKey.From(typeKeyMap.GetValueOrDefault(e.TypeId, "unknown")), e.StartedAt, e.EndedAt, e.Payload))
-            .ToArray();
         var created = 0;
         var skipped = 0;
         var pendingBatch = new List<PredictionOutcomeEntity>();
@@ -183,16 +181,8 @@ internal sealed class PredictionBackfillService(LottiesDbContext context, TextWr
         // the current event. We predict from that snapshot and look for the next event of the same type afterwards.
         for (var i = 0; i < observed.Length; i++)
         {
-            var historySlice = observed[..(i + 1)];
-            // Apply the family's UTC offset so PredictionContext.LocalOffset matches what the live API uses.
-            // Without this, Npgsql returns timestamptz as UTC (offset zero), causing AgeBands.At and DayPhases.Of
-            // to compute in UTC instead of local time, which shifts dates across age-band boundaries and produces
-            // null AgeBand/Phase in outcomes. We use a separate localNow for the context only; the original
-            // observed[i].StartedAt (UTC) is used for all database writes since Npgsql rejects non-UTC offsets.
             var utcNow = observed[i].StartedAt;
-            var localNow = utcNow.ToOffset(TimeSpan.FromMinutes(utcOffsetMinutes));
-            var predictionContext = new PredictionContext(baby.BirthDate, localNow);
-            var predictionSet = PredictionEngine.Predict(historySlice, predictionContext, Options);
+            var predictionSet = PredictAt(observed, i, baby.BirthDate, utcOffsetMinutes);
 
             foreach (var prediction in predictionSet.Predictions)
             {
@@ -214,6 +204,9 @@ internal sealed class PredictionBackfillService(LottiesDbContext context, TextWr
                 var actualNextStart = actualNext.StartedAt;
                 var errorMinutes = Math.Abs((actualNextStart - prediction.NextStart.Expected).TotalMinutes);
 
+                var amountRange = prediction.TypeKey == BuiltInEventTypes.Feeding.Key ? predictionSet.FeedingVolumes?.FirstOrDefault() : null;
+                var actualAmount = FinishedAmountOf(actualNext);
+
                 if (!dryRun)
                 {
                     // Use the engine's own AgeBand and Phase from the prediction reason rather than
@@ -230,12 +223,25 @@ internal sealed class PredictionBackfillService(LottiesDbContext context, TextWr
                         PredictedAt = utcNow,
                         AnchorAt = prediction.AnchorAt,
                         ExpectedNextStart = prediction.NextStart.Expected,
+                        EarliestNextStart = prediction.NextStart.Earliest,
+                        LatestNextStart = prediction.NextStart.Latest,
+                        WindowErrorMinutes = PredictionVerdicts.WindowErrorMinutes(prediction.NextStart.Earliest, prediction.NextStart.Latest, actualNextStart),
+                        Verdict = PredictionVerdicts.Label(PredictionVerdicts.Judge(prediction.AnchorAt, prediction.NextStart.Earliest, prediction.NextStart.Latest, actualNextStart)),
+                        AmountLowMl = amountRange?.LowerBoundMl,
+                        AmountHighMl = amountRange?.UpperBoundMl,
+                        ActualAmountMl = amountRange is null ? null : actualAmount,
+                        AmountErrorMl = amountRange is not null && actualAmount is { } drunk
+                            ? PredictionVerdicts.AmountErrorMl(amountRange.LowerBoundMl, amountRange.UpperBoundMl, drunk)
+                            : null,
+                        AmountVerdict = amountRange is not null && actualAmount is { } judgedAmount
+                            ? PredictionVerdicts.Label(PredictionVerdicts.JudgeAmount(amountRange.LowerBoundMl, amountRange.UpperBoundMl, judgedAmount))
+                            : null,
                         ActualNextStart = actualNextStart,
                         ErrorMinutes = errorMinutes,
                         EngineVersion = PredictionEngine.Version,
                         SampleCount = prediction.SampleCount,
                         AgeBand = ageBand?.ToString(),
-                        Phase = phase.HasValue ? DayPhases.Label(phase.Value) : null,
+                        Phase = phase?.ToString(),
                         Resolved = true,
                     });
                     existingKeys.Add(key);
@@ -259,6 +265,38 @@ internal sealed class PredictionBackfillService(LottiesDbContext context, TextWr
         return (created, skipped);
     }
 
+    /// <summary>
+    /// All non-deleted events of a baby as the engine observes them, oldest first (the global query filter leaves soft-deleted
+    /// rows out). Type keys are resolved in a separate lookup: EF Core cannot translate the join with the key ordering.
+    /// </summary>
+    internal static async Task<ObservedEvent[]> LoadObservedAsync(LottiesDbContext context, Guid babyId, CancellationToken cancellationToken)
+    {
+        var rawEvents = await context.Events
+            .AsNoTracking()
+            .Where(e => e.BabyId == babyId)
+            .OrderBy(e => e.StartedAt)
+            .Select(e => new { e.TypeId, e.StartedAt, e.EndedAt, e.Payload })
+            .ToListAsync(cancellationToken);
+        var typeIds = rawEvents.Select(e => e.TypeId).Distinct().ToList();
+        var typeKeyMap = await context.EventTypes.AsNoTracking()
+            .Where(t => typeIds.Contains(t.Id))
+            .ToDictionaryAsync(t => t.Id, t => t.Key.Value, cancellationToken);
+
+        return rawEvents
+            .Select(e => ToObserved(EventTypeKey.From(typeKeyMap.GetValueOrDefault(e.TypeId, "unknown")), e.StartedAt, e.EndedAt, e.Payload))
+            .ToArray();
+    }
+
+    /// <summary>
+    /// The engine's predictions at the start of event <paramref name="index"/>, knowing only the events up to it. The family's
+    /// UTC offset goes into the context only (age bands and day phases are local); instants stay UTC.
+    /// </summary>
+    internal static PredictionSet PredictAt(ObservedEvent[] observed, int index, DateOnly birthDate, int utcOffsetMinutes)
+    {
+        var localNow = observed[index].StartedAt.ToOffset(TimeSpan.FromMinutes(utcOffsetMinutes));
+        return PredictionEngine.Predict(observed[..(index + 1)], new PredictionContext(birthDate, localNow), Options);
+    }
+
     private static ObservedEvent? FindNextEventOfType(ObservedEvent[] events, int startIndex, EventTypeKey typeKey)
     {
         for (var j = startIndex; j < events.Length; j++)
@@ -279,11 +317,27 @@ internal sealed class PredictionBackfillService(LottiesDbContext context, TextWr
         batch.Clear();
     }
 
+    /// <summary>What the baby drank (ml) in a feeding, as the API's prediction history reads it.</summary>
+    private static double? VolumeOf(EventTypeKey key, EventPayload payload)
+    {
+        if (key != BuiltInEventTypes.Feeding.Key)
+        {
+            return null;
+        }
+
+        using var document = System.Text.Json.JsonDocument.Parse(payload.Value);
+        return BottleAmounts.DrunkMl(document.RootElement);
+    }
+
+    /// <summary>The drunk amount of a finished bottle, the only amount a predicted range is judged against.</summary>
+    internal static double? FinishedAmountOf(ObservedEvent feeding) =>
+        feeding is { EndedAt: not null, VolumeMl: > 0 } ? feeding.VolumeMl : null;
+
     private static ObservedEvent ToObserved(EventTypeKey key, DateTimeOffset startedAt, DateTimeOffset? endedAt, EventPayload payload)
     {
         var facts = EventPayloadFacts.Read(payload);
         var notCrying = key == BuiltInEventTypes.Fussy.Key && CryDetection.IsConfirmedNotCrying(payload);
-        return new ObservedEvent(key, startedAt, endedAt, facts.Kind, facts.Paused, facts.Content, notCrying);
+        return new ObservedEvent(key, startedAt, endedAt, facts.Kind, facts.Paused, facts.Content, notCrying, VolumeOf(key, payload));
     }
 
     }

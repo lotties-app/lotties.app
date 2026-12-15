@@ -26,6 +26,11 @@ internal sealed class EfPredictionOutcomeRepository(StoreScope stores) : IPredic
             existing.ActualNextStart = entity.ActualNextStart;
             existing.ErrorMinutes = entity.ErrorMinutes;
             existing.Resolved = entity.Resolved;
+            existing.Verdict = entity.Verdict;
+            existing.WindowErrorMinutes = entity.WindowErrorMinutes;
+            existing.ActualAmountMl = entity.ActualAmountMl;
+            existing.AmountErrorMl = entity.AmountErrorMl;
+            existing.AmountVerdict = entity.AmountVerdict;
         }
         else
         {
@@ -79,6 +84,15 @@ internal sealed class EfPredictionOutcomeRepository(StoreScope stores) : IPredic
         Resolved = outcome.ActualNextStart is not null || outcome.Expired,
         IsRetrospective = outcome.IsRetrospective,
         IsTopUp = outcome.IsTopUp,
+        Verdict = outcome.Verdict is { } verdict ? PredictionVerdicts.Label(verdict) : null,
+        EarliestNextStart = outcome.EarliestNextStart,
+        LatestNextStart = outcome.LatestNextStart,
+        WindowErrorMinutes = outcome.WindowErrorMinutes,
+        AmountLowMl = outcome.AmountLowMl,
+        AmountHighMl = outcome.AmountHighMl,
+        ActualAmountMl = outcome.ActualAmountMl,
+        AmountErrorMl = outcome.AmountErrorMl,
+        AmountVerdict = outcome.AmountVerdict is { } amountVerdict ? PredictionVerdicts.Label(amountVerdict) : null,
     };
 
     public async Task<double?> GetMaeAsync(
@@ -137,7 +151,16 @@ internal sealed class EfPredictionOutcomeRepository(StoreScope stores) : IPredic
         entity.Phase is not null ? Enum.Parse<DayPhase>(entity.Phase, true) : null,
         entity.IsRetrospective,
         entity.IsTopUp,
-        Expired: entity.Resolved && entity.ActualNextStart is null);
+        Expired: entity.Resolved && entity.ActualNextStart is null,
+        Verdict: PredictionVerdicts.Parse(entity.Verdict),
+        EarliestNextStart: entity.EarliestNextStart,
+        LatestNextStart: entity.LatestNextStart,
+        WindowErrorMinutes: entity.WindowErrorMinutes,
+        AmountLowMl: entity.AmountLowMl,
+        AmountHighMl: entity.AmountHighMl,
+        ActualAmountMl: entity.ActualAmountMl,
+        AmountErrorMl: entity.AmountErrorMl,
+        AmountVerdict: PredictionVerdicts.Parse(entity.AmountVerdict));
 
     public Task<bool> ExistsForAnchorAsync(
         Guid babyId, EventTypeKey typeKey, DateTimeOffset anchorAt, CancellationToken cancellationToken = default) =>
@@ -166,6 +189,8 @@ internal sealed class EfPredictionOutcomeRepository(StoreScope stores) : IPredic
         }
 
         var error = resolved.ErrorMinutes;
+        var verdict = resolved.Verdict is { } judged ? PredictionVerdicts.Label(judged) : null;
+        var windowError = resolved.WindowErrorMinutes;
         var written = await stores.ContextFor(resolved.BabyId).PredictionOutcomes
             .Where(e => e.Id == resolved.Id && e.BabyId == resolved.BabyId
                         && (!e.Resolved || (e.ActualNextStart != null && e.ActualNextStart > actual)))
@@ -173,7 +198,41 @@ internal sealed class EfPredictionOutcomeRepository(StoreScope stores) : IPredic
                 setters => setters
                     .SetProperty(e => e.ActualNextStart, actual)
                     .SetProperty(e => e.ErrorMinutes, error)
-                    .SetProperty(e => e.Resolved, true),
+                    .SetProperty(e => e.Resolved, true)
+                    .SetProperty(e => e.Verdict, verdict)
+                    .SetProperty(e => e.WindowErrorMinutes, windowError)
+                    .SetProperty(e => e.ActualAmountMl, (double?)null)
+                    .SetProperty(e => e.AmountErrorMl, (double?)null)
+                    .SetProperty(e => e.AmountVerdict, (string?)null),
+                cancellationToken);
+        return written > 0;
+    }
+
+    public async Task<IReadOnlyList<PredictionOutcome>> GetResolvedByAsync(
+        Guid babyId, EventTypeKey typeKey, DateTimeOffset actualNextStart, CancellationToken cancellationToken = default)
+    {
+        var rows = await stores.ContextFor(babyId).PredictionOutcomes
+            .AsNoTracking()
+            .Where(e => e.BabyId == babyId && e.TypeKey == typeKey.Value && e.ActualNextStart == actualNextStart)
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(MapToDomain).ToArray();
+    }
+
+    public async Task<bool> TrySetActualAmountAsync(PredictionOutcome outcome, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        var actual = outcome.ActualNextStart;
+        var amount = outcome.ActualAmountMl;
+        var error = outcome.AmountErrorMl;
+        var verdict = outcome.AmountVerdict is { } judged ? PredictionVerdicts.Label(judged) : null;
+        var written = await stores.ContextFor(outcome.BabyId).PredictionOutcomes
+            .Where(e => e.Id == outcome.Id && e.BabyId == outcome.BabyId && e.ActualNextStart == actual)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(e => e.ActualAmountMl, amount)
+                    .SetProperty(e => e.AmountErrorMl, error)
+                    .SetProperty(e => e.AmountVerdict, verdict),
                 cancellationToken);
         return written > 0;
     }

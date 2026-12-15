@@ -132,7 +132,7 @@ public sealed class PredictionOutcomeRecorderTests
 
         public bool Disposed { get; private set; }
 
-        public async Task RecordPredictionAsync(Prediction prediction, Guid babyId, string engineVersion, DateTimeOffset? createdAt = null, CancellationToken cancellationToken = default)
+        public async Task RecordPredictionAsync(Prediction prediction, Guid babyId, string engineVersion, DateTimeOffset? createdAt = null, FeedingVolumePrediction? feedingAmount = null, CancellationToken cancellationToken = default)
         {
             await log.Gate;
             ObjectDisposedException.ThrowIf(Disposed, this);
@@ -146,7 +146,7 @@ public sealed class PredictionOutcomeRecorderTests
 
         public Task RecordFeedbackAsync(Guid babyId, string predictionId, bool accurate, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task ResolvePendingAsync(Guid babyId, EventTypeKey typeKey, DateTimeOffset actualNextStart, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task ResolvePendingAsync(Guid babyId, EventTypeKey typeKey, DateTimeOffset actualNextStart, double? actualAmountMl = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task InvalidateStaleOutcomeAsync(Guid babyId, EventTypeKey typeKey, DateTimeOffset oldAnchorAt, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 

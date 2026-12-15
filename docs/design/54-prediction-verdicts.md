@@ -1,0 +1,103 @@
+# 54. Prediction verdicts: was the estimate right?
+
+Status: built, not deployed. Extends the accuracy tracking of `prediction_outcomes` (docs/design/33-privacy-audit.md
+section 20). Nothing here is shown in the app; the records exist so the estimates can be checked and improved.
+
+## 1. Why
+
+An outcome used to hold only the absolute distance in minutes between the expected next start (the median) and the real
+one. That number cannot say whether an estimate was right, because the app never shows an instant: it shows a window
+("between 13:00 and 16:00") and, for a bottle, a range of millilitres ("60 to 90 ml"). The owner asked for each estimate to
+be marked right or wrong against what the family was actually shown, with the size and direction of the error.
+
+## 2. What is stored
+
+Nine nullable columns on `prediction_outcomes` (migration `AddPredictionVerdicts`, in both chains):
+
+| Column | Meaning |
+|---|---|
+| `earliest_next_start`, `latest_next_start` | the predicted window, stored when the estimate is recorded |
+| `window_error_minutes` | signed distance from the window to the real start: 0 inside, negative before, positive after |
+| `verdict` | `hit`, `miss` or `not_scored` |
+| `amount_low_ml`, `amount_high_ml` | feeding only: the predicted bottle amount range (the engine's 25th to 75th percentile) |
+| `actual_amount_ml` | what the baby drank in the feed that resolved the outcome (a finished bottle only) |
+| `amount_error_ml` | signed distance from the range: 0 inside, negative below, positive above |
+| `amount_verdict` | `hit` or `miss` |
+
+`error_minutes` (absolute distance to the median) stays as it was.
+
+## 3. The rules (`Domain/Predictions/PredictionVerdicts`, pure)
+
+- **Time.** Inside the window is a hit with error 0. Outside, the error is the distance to the nearest bound. Window 13:00
+  to 16:00: an entry at 17:00 is `+60`, at 12:00 is `-60`.
+- **Logging gap.** When the real interval (anchor to real start) is more than 3 times the longest predicted interval
+  (anchor to latest) and more than 180 minutes past it, the outcome is `not_scored`: an entry was most likely never
+  logged. The factor is the engine's own `OutlierFactor`. The window error is still stored.
+- **Amount.** Judged apart from the time. Range 60 to 90 ml, window 14:32 to 15:00: a feed that starts at 14:15 with 45 ml
+  drunk is time `-17` (miss) and amount `-15` (miss). Only a finished bottle with a drunk amount is judged
+  (`BottleAmounts.DrunkMl`); a breastfeed leaves the amount columns empty.
+- **A person's answer** (`POST /predictions/feedback`) is the verdict as given, with no window error.
+- An outcome with no stored window has no verdict.
+
+## 4. When it is written
+
+- Recording an estimate stores the window and, for a feeding, the amount range.
+- The event that resolves an outcome sets the window error and the verdict in the same conditional write as the real
+  start. A re-resolution by an earlier event clears the amount of the previous one.
+- When that event is a finished bottle, or becomes one in a later edit, the amount, its error and its verdict are set on
+  the outcomes it resolved (`TrySetActualAmountAsync`, conditional on the same real start); an edit that takes the amount
+  away (reopened, amount removed) clears them.
+
+## 5. Rows recorded before this change
+
+`Lotties.PredictionBackfill --judge` (operator tool) fills them. It replays the engine at each entry of the baby to get the
+window and amount range, uses a replayed window only when its expected start equals the stored one within one second, and
+then applies the same rules. It creates and deletes nothing, changes no row that already has a verdict, and runs in one
+transaction. Two extra rules for old data:
+
+- a sleep outcome whose real start is a wake-up or night-waking entry is `not_scored` (see section 6);
+- a person's answer keeps no window error: the 24 hour sentinel of "not accurate" is a miss, a real start equal to the
+  expected one ("accurate") is a hit.
+
+The sleep rule exists only in the tool. The API still lets a wake-up or night waking resolve a sleep estimate and judges it
+hit or miss (defect 2 in section 6), so until that is fixed new sleep rows are judged more loosely than the old ones.
+
+`--dry-run` prints the counts and writes nothing; `--before-migration` lets the dry run read a database that does not have
+the new columns yet.
+
+## 6. What the first look at real data showed
+
+Aggregate figures from one baby with about 15 weeks of data (no entry-level data is kept in this repository).
+
+Share of judged outcomes inside the window, per kind (the window is the 25th to 75th percentile, so a well calibrated
+engine would be near 50%):
+
+| Kind | Inside the window | Not scored |
+|---|---|---|
+| Feeding (time) | 47% | 3% |
+| Feeding (bottle amount) | 60% | n/a |
+| Diaper | 45% | 9% |
+| Sleep | 45% | 20% |
+
+Against the median, one estimate per anchor, logging gaps left out: median absolute error about 49 min for feeding,
+72 min for diaper and 33 min for sleep, with a median signed error within 3 minutes of zero for all three. The engine is
+not biased; its windows are a little too narrow and the intervals themselves vary a lot.
+
+Defects found, none fixed by this change:
+
+1. **Duplicate outcomes.** The backfill tool wrote one row per replay point, not per anchor: about 2.4 to 4.3 rows per
+   anchor. Long gaps get more replay points, so they weigh more and the stored mean error is inflated (feeding 99 min
+   stored against 61 min with one row per anchor; diaper 192 against 89). `GetMaeAsync` reads the inflated number.
+2. **Sleep resolved by entries that are not a sleep start.** `ResolvePendingAsync` takes any entry of the type, so a
+   wake-up or a night waking closes the "next sleep" estimate: about one sleep outcome in five.
+3. **Day phase stored in two spellings.** The backfill tool wrote `day`/`night`, the API writes `Day`/`Night`, and
+   `GetMaeAsync` filters by the API's spelling, so backfilled rows never count in a phase bucket. The tool now writes the
+   API's spelling; existing rows are not changed.
+4. **`is_retrospective` and `is_top_up` are never filled**, so cluster feeds and late entries cannot be told apart.
+5. **Diaper outcomes are per type only.** The app predicts wet and dirty diapers apart; the outcome does not know which.
+
+## 7. Not done
+
+- No accuracy query reads the verdict yet (`GetMaeAsync` is unchanged).
+- No route returns these columns; the backup file and the export do not hold them.
+- Fixing defects 1, 2, 4 and 5 above.

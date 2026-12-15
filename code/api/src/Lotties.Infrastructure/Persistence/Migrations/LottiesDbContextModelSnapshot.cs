@@ -3372,6 +3372,10 @@ namespace Lotties.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<double?>("ActualAmountMl")
+                        .HasColumnType("double precision")
+                        .HasColumnName("actual_amount_ml");
+
                     b.Property<DateTimeOffset?>("ActualNextStart")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("actual_next_start");
@@ -3381,6 +3385,23 @@ namespace Lotties.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("age_band");
 
+                    b.Property<double?>("AmountErrorMl")
+                        .HasColumnType("double precision")
+                        .HasColumnName("amount_error_ml");
+
+                    b.Property<double?>("AmountHighMl")
+                        .HasColumnType("double precision")
+                        .HasColumnName("amount_high_ml");
+
+                    b.Property<double?>("AmountLowMl")
+                        .HasColumnType("double precision")
+                        .HasColumnName("amount_low_ml");
+
+                    b.Property<string>("AmountVerdict")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("amount_verdict");
+
                     b.Property<DateTimeOffset>("AnchorAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("anchor_at");
@@ -3388,6 +3409,10 @@ namespace Lotties.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("BabyId")
                         .HasColumnType("uuid")
                         .HasColumnName("baby_id");
+
+                    b.Property<DateTimeOffset?>("EarliestNextStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("earliest_next_start");
 
                     b.Property<string>("EngineVersion")
                         .IsRequired()
@@ -3411,6 +3436,10 @@ namespace Lotties.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_top_up");
 
+                    b.Property<DateTimeOffset?>("LatestNextStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("latest_next_start");
+
                     b.Property<string>("Phase")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
@@ -3433,6 +3462,15 @@ namespace Lotties.Infrastructure.Persistence.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
                         .HasColumnName("type_key");
+
+                    b.Property<string>("Verdict")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("verdict");
+
+                    b.Property<double?>("WindowErrorMinutes")
+                        .HasColumnType("double precision")
+                        .HasColumnName("window_error_minutes");
 
                     b.HasKey("Id")
                         .HasName("pk_prediction_outcomes");

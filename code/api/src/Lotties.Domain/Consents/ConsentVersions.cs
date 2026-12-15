@@ -37,6 +37,7 @@ public static class ConsentVersions
         new("2026-11-29.1", TermsVersion: "1", PrivacyPolicyVersion: "21", Material: false, Date: "2026-11-29"),
         new("2026-12-01.1", TermsVersion: "1", PrivacyPolicyVersion: "22", Material: false, Date: "2026-12-01"),
         new("2026-12-11.1", TermsVersion: "1", PrivacyPolicyVersion: "23", Material: false, Date: "2026-12-11"),
+        new("2026-12-15.1", TermsVersion: "1", PrivacyPolicyVersion: "24", Material: false, Date: "2026-12-15"),
     ];
 
     /// <summary>The newest version.</summary>

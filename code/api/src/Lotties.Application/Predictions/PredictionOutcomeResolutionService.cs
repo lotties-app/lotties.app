@@ -29,7 +29,12 @@ internal sealed class PredictionOutcomeResolutionService(
     /// significantly after its own start time (see <see cref="FeedingPatternAnalyzer.IsRetrospectiveEntry"/>).
     /// </summary>
     public async Task RecordPredictionAsync(
-        Prediction prediction, Guid babyId, string engineVersion, DateTimeOffset? createdAt = null, CancellationToken cancellationToken = default)
+        Prediction prediction,
+        Guid babyId,
+        string engineVersion,
+        DateTimeOffset? createdAt = null,
+        FeedingVolumePrediction? feedingAmount = null,
+        CancellationToken cancellationToken = default)
     {
         if (!options.AccuracyTrackingEnabled)
         {
@@ -60,7 +65,11 @@ internal sealed class PredictionOutcomeResolutionService(
                 prediction.SampleCount,
                 prediction.Reason.AgeBand,
                 prediction.Reason.Phase,
-                IsRetrospective: isRetrospective);
+                IsRetrospective: isRetrospective,
+                EarliestNextStart: prediction.NextStart.Earliest,
+                LatestNextStart: prediction.NextStart.Latest,
+                AmountLowMl: prediction.TypeKey == BuiltInEventTypes.Feeding.Key ? feedingAmount?.LowerBoundMl : null,
+                AmountHighMl: prediction.TypeKey == BuiltInEventTypes.Feeding.Key ? feedingAmount?.UpperBoundMl : null);
 
             await repository.SaveAsync(outcome, cancellationToken);
             await ExpireOverLimitAsync(babyId, prediction.TypeKey, cancellationToken);
@@ -108,7 +117,12 @@ internal sealed class PredictionOutcomeResolutionService(
 
             // For manual feedback: if accurate, error = 0; if inaccurate, error = large sentinel
             var actualTime = accurate ? match.ExpectedNextStart : match.ExpectedNextStart.AddHours(24);
-            var resolved = match.Resolve(actualTime);
+            // The person's answer is the verdict: the sentinel time above is no measurement, so it gives no window error.
+            var resolved = match.Resolve(actualTime) with
+            {
+                Verdict = accurate ? PredictionVerdict.Hit : PredictionVerdict.Miss,
+                WindowErrorMinutes = null,
+            };
             await repository.SaveAsync(resolved, cancellationToken);
 
             logger.LogDebug("Recorded manual feedback for baby {BabyId} type {TypeKey}: accurate={Accurate}", babyId, typeKey.Value, accurate);
@@ -126,7 +140,7 @@ internal sealed class PredictionOutcomeResolutionService(
     /// several entries), and each write is conditional, so concurrent resolutions converge on the same result.
     /// </summary>
     public async Task ResolvePendingAsync(
-        Guid babyId, EventTypeKey typeKey, DateTimeOffset actualNextStart, CancellationToken cancellationToken = default)
+        Guid babyId, EventTypeKey typeKey, DateTimeOffset actualNextStart, double? actualAmountMl = null, CancellationToken cancellationToken = default)
     {
         if (!options.AccuracyTrackingEnabled)
         {
@@ -142,6 +156,18 @@ internal sealed class PredictionOutcomeResolutionService(
                 if (await repository.TryResolveAsync(candidate.Resolve(actualNextStart), cancellationToken))
                 {
                     written++;
+                }
+            }
+
+            if (typeKey == BuiltInEventTypes.Feeding.Key)
+            {
+                // The drunk amount follows the feed: set when it has one, cleared when an edit took it away (reopened, no amount).
+                var amount = actualAmountMl is > 0 ? actualAmountMl : null;
+                var resolvedByEvent = await repository.GetResolvedByAsync(babyId, typeKey, actualNextStart, cancellationToken);
+                foreach (var outcome in resolvedByEvent.Where(o => o.AmountLowMl is not null && o.ActualAmountMl != amount))
+                {
+                    var updated = amount is { } drunk ? outcome.WithActualAmount(drunk) : outcome.WithoutActualAmount();
+                    await repository.TrySetActualAmountAsync(updated, cancellationToken);
                 }
             }
 
