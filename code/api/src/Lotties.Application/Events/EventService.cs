@@ -188,6 +188,7 @@ internal sealed class EventService : IEventService
             var resolveStartedAt = evt.StartedAt;
             var resolveEventId = evt.Id;
             var resolveAmountMl = DrunkAmountOf(eventType.Key, evt.EndedAt, evt.Payload);
+            var resolveStartsNext = StartsTheNextOne(eventType.Key, evt.Payload);
             var captureWriterId = IsRecent(evt.StartedAt, evt.EndedAt) ? user.Id : (Guid?)null;
             _ = Task.Run(async () =>
             {
@@ -199,7 +200,7 @@ internal sealed class EventService : IEventService
                     // The outcomes are a data table: with tracking on, this new scope enters the baby the request already authorized.
                     if (!scope.ServiceProvider.GetRequiredService<PredictionOptions>().AccuracyTrackingEnabled) return;
                     await scope.ServiceProvider.GetRequiredService<IStoreScope>().EnterAsync(resolveBabyId, default);
-                    await resolver.ResolvePendingAsync(resolveBabyId, resolveTypeKey, resolveStartedAt, resolveAmountMl, default);
+                    await resolver.ResolvePendingAsync(resolveBabyId, resolveTypeKey, resolveStartedAt, resolveAmountMl, resolveStartsNext, default);
                     await CapturePredictionsAsync(scope.ServiceProvider, resolveBabyId, captureWriterId);
                 }
                 catch (Exception ex)
@@ -239,6 +240,7 @@ internal sealed class EventService : IEventService
             var resolveBabyId = existing.BabyId;
             var resolveEventId = existing.Id;
             var resolveAmountMl = DrunkAmountOf(eventType.Key, existing.EndedAt, existing.Payload);
+            var resolveStartsNext = StartsTheNextOne(eventType.Key, existing.Payload);
             var captureWriterId = IsRecent(existing.StartedAt, existing.EndedAt) ? userId : (Guid?)null;
             _ = Task.Run(async () =>
             {
@@ -257,7 +259,7 @@ internal sealed class EventService : IEventService
                         await resolver.InvalidateStaleOutcomeAsync(resolveBabyId, resolveUpdateTypeKey, oldStartedAt, default);
                     }
 
-                    await resolver.ResolvePendingAsync(resolveBabyId, resolveUpdateTypeKey, resolveNewStartedAt, resolveAmountMl, default);
+                    await resolver.ResolvePendingAsync(resolveBabyId, resolveUpdateTypeKey, resolveNewStartedAt, resolveAmountMl, resolveStartsNext, default);
                     await CapturePredictionsAsync(scope.ServiceProvider, resolveBabyId, captureWriterId);
                 }
                 catch (Exception ex)
@@ -285,6 +287,10 @@ internal sealed class EventService : IEventService
         writerUserId is { } writer && services.GetService<IPredictionCaptureService>() is { } capture
             ? capture.CaptureAsync(babyId, writer, default)
             : Task.CompletedTask;
+
+    /// <summary>Whether the entry is a start of what its type's estimate predicts: a sleep "woke up" or night waking marker is not.</summary>
+    private static bool StartsTheNextOne(EventTypeKey typeKey, EventPayload payload) =>
+        typeKey != BuiltInEventTypes.Sleep.Key || SleepKinds.StartsSleep(payload.GetString("kind"));
 
     /// <summary>What the baby drank (ml) in a finished feeding, as the predictions read it; <c>null</c> for any other entry.</summary>
     private static double? DrunkAmountOf(EventTypeKey typeKey, DateTimeOffset? endedAt, EventPayload payload)

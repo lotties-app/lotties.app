@@ -33,9 +33,11 @@ public interface IPredictionOutcomeResolutionService
     /// the event ingestion path so predictions learn from real logged events without manual feedback.
     /// <paramref name="actualAmountMl"/> is what the baby drank in that event (a finished bottle): it is stored and judged on the
     /// outcomes this event is the actual next start of, also when the amount arrives or changes after the start was recorded.
+    /// <paramref name="startsTheNextOne"/> is false for an entry of the type that is not a start of the predicted thing (a sleep
+    /// "woke up" or night waking marker): the outcome is closed as <c>not_scored</c>, with no error.
     /// </summary>
     Task ResolvePendingAsync(
-        Guid babyId, EventTypeKey typeKey, DateTimeOffset actualNextStart, double? actualAmountMl = null, CancellationToken cancellationToken = default);
+        Guid babyId, EventTypeKey typeKey, DateTimeOffset actualNextStart, double? actualAmountMl = null, bool startsTheNextOne = true, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Removes any resolved prediction outcome anchored at <paramref name="oldAnchorAt"/> for the given baby and event

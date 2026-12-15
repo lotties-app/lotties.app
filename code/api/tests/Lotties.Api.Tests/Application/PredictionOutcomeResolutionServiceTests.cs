@@ -219,6 +219,52 @@ public sealed class PredictionOutcomeResolutionServiceTests(ApiFactory factory) 
     }
 
     [Fact]
+    public async Task ResolvePendingAsync_EntryThatIsNotAStart_ClosesTheOutcomeNotScoredWithoutAnError_AndItStaysOutOfTheMae()
+    {
+        var babyId = await SeedBabyAsync();
+        var marker = Anchor.AddHours(3);
+        double? mae = 0;
+
+        await WithServiceAsync(babyId, Tracking, async (service, repository) =>
+        {
+            await service.RecordPredictionAsync(CreatePrediction(), babyId, "1.1");
+            await service.ResolvePendingAsync(babyId, FeedingKey, marker, startsTheNextOne: false);
+            mae = await repository.GetMaeAsync(babyId, FeedingKey, null, null, minSamples: 1);
+        });
+
+        var row = Assert.Single(await RowsAsync(babyId));
+        Assert.Equal((true, (DateTimeOffset?)marker, "not_scored"), (row.Resolved, row.ActualNextStart, row.Verdict));
+        Assert.Null(row.ErrorMinutes);
+        Assert.Null(row.WindowErrorMinutes);
+        Assert.Null(mae);
+    }
+
+    [Theory]
+    [InlineData("Day")]
+    [InlineData("day")]
+    public async Task GetMaeAsync_ByPhase_ReadsTheStoredPhaseInEitherSpelling(string storedPhase)
+    {
+        var babyId = await SeedBabyAsync();
+        double? day = null;
+        double? night = 0;
+
+        await WithServiceAsync(babyId, Tracking, async (service, repository) =>
+        {
+            await service.RecordPredictionAsync(CreatePrediction(), babyId, "1.1");
+            await service.ResolvePendingAsync(babyId, FeedingKey, Anchor.AddHours(3.5));
+        });
+        await factory.SeedAsync(context => context.PredictionOutcomes.Where(row => row.BabyId == babyId).ExecuteUpdateAsync(set => set.SetProperty(row => row.Phase, storedPhase)));
+        await WithServiceAsync(babyId, Tracking, async (_, repository) =>
+        {
+            day = await repository.GetMaeAsync(babyId, FeedingKey, null, DayPhase.Day, minSamples: 1);
+            night = await repository.GetMaeAsync(babyId, FeedingKey, null, DayPhase.Night, minSamples: 1);
+        });
+
+        Assert.Equal(30, day!.Value, 3);
+        Assert.Null(night);
+    }
+
+    [Fact]
     public async Task ResolvePendingAsync_DoesNothingWhenNoPendingOutcomes()
     {
         var babyId = await SeedBabyAsync();

@@ -60,8 +60,9 @@ transaction. Two extra rules for old data:
 - a person's answer keeps no window error: the 24 hour sentinel of "not accurate" is a miss, a real start equal to the
   expected one ("accurate") is a hit.
 
-The sleep rule exists only in the tool. The API still lets a wake-up or night waking resolve a sleep estimate and judges it
-hit or miss (defect 2 in section 6), so until that is fixed new sleep rows are judged more loosely than the old ones.
+The API applies the same sleep rule since defect 2 was fixed (section 6): a "woke up" or night waking entry closes the sleep
+estimate as `not_scored`, with no error. Sleep rows the API resolved between the first deploy of the verdicts and that fix
+were judged hit or miss by such entries; they are not rewritten (a `--judge` run would re-judge them).
 
 `--dry-run` prints the counts and writes nothing; `--before-migration` lets the dry run read a database that does not have
 the new columns yet.
@@ -90,10 +91,13 @@ Defects found, none fixed by this change:
    anchor. Long gaps get more replay points, so they weigh more and the stored mean error is inflated (feeding 99 min
    stored against 61 min with one row per anchor; diaper 192 against 89). `GetMaeAsync` reads the inflated number.
 2. **Sleep resolved by entries that are not a sleep start.** `ResolvePendingAsync` takes any entry of the type, so a
-   wake-up or a night waking closes the "next sleep" estimate: about one sleep outcome in five.
+   wake-up or a night waking closes the "next sleep" estimate: about one sleep outcome in five. **Fixed:** the event
+   service tells the resolver when a sleep entry is not a start of sleep (`SleepKinds.StartsSleep`), and the outcome is
+   closed with `PredictionOutcome.ResolveNotScored` (the time kept, `not_scored`, no error, so it stays out of the MAE).
+   It still closes the estimate: a sleep that starts later does not reopen it.
 3. **Day phase stored in two spellings.** The backfill tool wrote `day`/`night`, the API writes `Day`/`Night`, and
    `GetMaeAsync` filters by the API's spelling, so backfilled rows never count in a phase bucket. The tool now writes the
-   API's spelling; existing rows are not changed.
+   API's spelling; existing rows are not changed. **Fixed on the read side:** `GetMaeAsync` matches both spellings.
 4. **`is_retrospective` and `is_top_up` are never filled**, so cluster feeds and late entries cannot be told apart.
 5. **Diaper outcomes are per type only.** The app predicts wet and dirty diapers apart; the outcome does not know which.
 
@@ -119,5 +123,5 @@ correction) record nothing.
 
 - No accuracy query reads the verdict yet (`GetMaeAsync` is unchanged).
 - No route returns these columns; the backup file and the export do not hold them.
-- Fixing defects 1, 2, 4 and 5 above.
+- Fixing defects 1, 4 and 5 above.
 - A family with no saved time zone is not captured on a logged entry (section 7).

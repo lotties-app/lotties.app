@@ -466,6 +466,40 @@ public sealed class PredictionEndpointTests(ApiFactory factory) : IClassFixture<
         Assert.Empty(await WaitForOutcomesAsync(seeded.Baby.BabyId, rows => true));
     }
 
+    [Theory]
+    [InlineData("woke_up", "not_scored")]
+    [InlineData("night_waking", "not_scored")]
+    [InlineData("nap", null)]
+    public async Task Put_SleepEntry_ScoresTheSleepEstimateOnlyWhenItIsAStartOfSleep(string kind, string? notScored)
+    {
+        var baby = await factory.SeedBabyAsync(BabyRole.Viewer);
+        var anchor = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddHours(-3).ToUnixTimeSeconds());
+        var pendingId = Guid.NewGuid();
+        await factory.SeedAsync(context =>
+        {
+            context.PredictionOutcomes.Add(new Infrastructure.Persistence.Entities.PredictionOutcomeEntity
+            {
+                Id = pendingId, BabyId = baby.BabyId, TypeKey = "sleep", PredictedAt = anchor, AnchorAt = anchor,
+                ExpectedNextStart = anchor.AddHours(2), EarliestNextStart = anchor.AddHours(1), LatestNextStart = anchor.AddHours(4),
+                EngineVersion = "heuristic-test", SampleCount = 8,
+            });
+            return Task.CompletedTask;
+        });
+        using var host = factory.WithWebHostBuilder(builder => builder.UseSetting("PredictionOptions:AccuracyTrackingEnabled", "true"));
+        var owner = ClientFor(host, baby.OwnerSubject);
+        var start = anchor.AddHours(2);
+        var end = kind == "nap" ? start.AddMinutes(30) : start;
+
+        var put = await owner.PutAsJsonAsync($"/api/v1/babies/{baby.BabyId}/events/{Guid.NewGuid()}", new { typeId = BuiltInEventTypes.SleepId, startedAt = start, endedAt = end, payload = new { kind } });
+
+        Assert.Equal(HttpStatusCode.Created, put.StatusCode);
+        var rows = await WaitForOutcomesAsync(baby.BabyId, all => all.Any(row => row.Id == pendingId && row.Resolved));
+        var resolved = Assert.Single(rows, row => row.Id == pendingId);
+        Assert.Equal((true, (DateTimeOffset?)start), (resolved.Resolved, resolved.ActualNextStart));
+        Assert.Equal(notScored ?? "hit", resolved.Verdict);
+        Assert.Equal(notScored is null, resolved.ErrorMinutes is not null);
+    }
+
     private async Task SeedTimeZoneAsync(string subject, string zone)
     {
         var userId = await factory.QueryAsync(context => context.Users.Where(user => user.Subject == subject).Select(user => user.Id).SingleAsync());
