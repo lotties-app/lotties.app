@@ -188,6 +188,7 @@ internal sealed class EventService : IEventService
             var resolveStartedAt = evt.StartedAt;
             var resolveEventId = evt.Id;
             var resolveAmountMl = DrunkAmountOf(eventType.Key, evt.EndedAt, evt.Payload);
+            var captureWriterId = IsRecent(evt.StartedAt, evt.EndedAt) ? user.Id : (Guid?)null;
             _ = Task.Run(async () =>
             {
                 using var scope = _scopeFactory.CreateScope();
@@ -199,6 +200,7 @@ internal sealed class EventService : IEventService
                     if (!scope.ServiceProvider.GetRequiredService<PredictionOptions>().AccuracyTrackingEnabled) return;
                     await scope.ServiceProvider.GetRequiredService<IStoreScope>().EnterAsync(resolveBabyId, default);
                     await resolver.ResolvePendingAsync(resolveBabyId, resolveTypeKey, resolveStartedAt, resolveAmountMl, default);
+                    await CapturePredictionsAsync(scope.ServiceProvider, resolveBabyId, captureWriterId);
                 }
                 catch (Exception ex)
                 {
@@ -237,6 +239,7 @@ internal sealed class EventService : IEventService
             var resolveBabyId = existing.BabyId;
             var resolveEventId = existing.Id;
             var resolveAmountMl = DrunkAmountOf(eventType.Key, existing.EndedAt, existing.Payload);
+            var captureWriterId = IsRecent(existing.StartedAt, existing.EndedAt) ? userId : (Guid?)null;
             _ = Task.Run(async () =>
             {
                 using var scope = _scopeFactory.CreateScope();
@@ -255,6 +258,7 @@ internal sealed class EventService : IEventService
                     }
 
                     await resolver.ResolvePendingAsync(resolveBabyId, resolveUpdateTypeKey, resolveNewStartedAt, resolveAmountMl, default);
+                    await CapturePredictionsAsync(scope.ServiceProvider, resolveBabyId, captureWriterId);
                 }
                 catch (Exception ex)
                 {
@@ -265,6 +269,22 @@ internal sealed class EventService : IEventService
 
         return new UpsertEventResult(existing, Created: false);
     }
+
+    /// <summary>How old an entry may be and still change what is predicted now: older ones (an import, a late correction) capture nothing.</summary>
+    private static readonly TimeSpan CaptureWindow = TimeSpan.FromHours(24);
+
+    /// <summary>Whether the entry started or ended within <see cref="CaptureWindow"/> of now.</summary>
+    private bool IsRecent(DateTimeOffset startedAt, DateTimeOffset? endedAt) =>
+        _timeProvider.GetUtcNow() - (endedAt ?? startedAt) <= CaptureWindow;
+
+    /// <summary>
+    /// Records the baby's predictions after a recent entry was written, whatever wrote it (the app, an assistant, a widget), in
+    /// the background scope that already entered the baby's store. <paramref name="writerUserId"/> is null for an old entry.
+    /// </summary>
+    private static Task CapturePredictionsAsync(IServiceProvider services, Guid babyId, Guid? writerUserId) =>
+        writerUserId is { } writer && services.GetService<IPredictionCaptureService>() is { } capture
+            ? capture.CaptureAsync(babyId, writer, default)
+            : Task.CompletedTask;
 
     /// <summary>What the baby drank (ml) in a finished feeding, as the predictions read it; <c>null</c> for any other entry.</summary>
     private static double? DrunkAmountOf(EventTypeKey typeKey, DateTimeOffset? endedAt, EventPayload payload)

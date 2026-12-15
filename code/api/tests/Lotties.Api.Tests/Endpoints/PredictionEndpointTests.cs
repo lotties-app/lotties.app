@@ -417,6 +417,72 @@ public sealed class PredictionEndpointTests(ApiFactory factory) : IClassFixture<
         Assert.Equal((pending.Id, true, (double?)0), (resolved.Id, resolved.Resolved, resolved.ErrorMinutes));
     }
 
+    [Fact]
+    public async Task Put_RecentEntryOfAFamilyWithATimeZone_RecordsThePredictionsWithoutAnyoneOpeningTheEstimates()
+    {
+        var seeded = await SeedHistoryAsync();
+        await SeedTimeZoneAsync(seeded.Baby.OwnerSubject, "America/Sao_Paulo");
+        using var host = factory.WithWebHostBuilder(builder => builder.UseSetting("PredictionOptions:AccuracyTrackingEnabled", "true"));
+        var owner = ClientFor(host, seeded.Baby.OwnerSubject);
+        var start = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddMinutes(-2).ToUnixTimeSeconds());
+
+        var put = await owner.PutAsJsonAsync($"/api/v1/babies/{seeded.Baby.BabyId}/events/{Guid.NewGuid()}", new { typeId = BuiltInEventTypes.TummyTimeId, startedAt = start, endedAt = start.AddMinutes(1), payload = new { } });
+
+        Assert.Equal(HttpStatusCode.Created, put.StatusCode);
+        var pending = Assert.Single(await WaitForOutcomesAsync(seeded.Baby.BabyId, rows => rows.Count > 0));
+        Assert.Equal(("tummy_time", false, start), (pending.TypeKey, pending.Resolved, pending.AnchorAt));
+        Assert.NotNull(pending.EarliestNextStart);
+        Assert.NotNull(pending.LatestNextStart);
+    }
+
+    [Fact]
+    public async Task Put_EntryOfAFamilyWithoutATimeZone_RecordsNothing()
+    {
+        var seeded = await SeedHistoryAsync();
+        using var host = factory.WithWebHostBuilder(builder => builder.UseSetting("PredictionOptions:AccuracyTrackingEnabled", "true"));
+        var owner = ClientFor(host, seeded.Baby.OwnerSubject);
+        var start = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddMinutes(-2).ToUnixTimeSeconds());
+
+        var put = await owner.PutAsJsonAsync($"/api/v1/babies/{seeded.Baby.BabyId}/events/{Guid.NewGuid()}", new { typeId = BuiltInEventTypes.TummyTimeId, startedAt = start, endedAt = start.AddMinutes(1), payload = new { } });
+
+        Assert.Equal(HttpStatusCode.Created, put.StatusCode);
+        await Task.Delay(1500);
+        Assert.Empty(await WaitForOutcomesAsync(seeded.Baby.BabyId, rows => true));
+    }
+
+    [Fact]
+    public async Task Put_OldEntry_RecordsNothing()
+    {
+        var seeded = await SeedHistoryAsync();
+        await SeedTimeZoneAsync(seeded.Baby.OwnerSubject, "America/Sao_Paulo");
+        using var host = factory.WithWebHostBuilder(builder => builder.UseSetting("PredictionOptions:AccuracyTrackingEnabled", "true"));
+        var owner = ClientFor(host, seeded.Baby.OwnerSubject);
+        var start = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddDays(-2).ToUnixTimeSeconds());
+
+        var put = await owner.PutAsJsonAsync($"/api/v1/babies/{seeded.Baby.BabyId}/events/{Guid.NewGuid()}", new { typeId = BuiltInEventTypes.TummyTimeId, startedAt = start, endedAt = start.AddMinutes(1), payload = new { } });
+
+        Assert.Equal(HttpStatusCode.Created, put.StatusCode);
+        await Task.Delay(1500);
+        Assert.Empty(await WaitForOutcomesAsync(seeded.Baby.BabyId, rows => true));
+    }
+
+    private async Task SeedTimeZoneAsync(string subject, string zone)
+    {
+        var userId = await factory.QueryAsync(context => context.Users.Where(user => user.Subject == subject).Select(user => user.Id).SingleAsync());
+        await factory.SeedAsync(context =>
+        {
+            context.UserNotificationSettings.Add(Lotties.Domain.Notifications.UserNotificationSettings.Create(
+                userId,
+                new Lotties.Domain.Notifications.NotificationSettingsTerms(
+                    Lotties.Domain.Notifications.NotificationTimeZone.From(zone),
+                    Lotties.Domain.Notifications.QuietHours.Create(false, new TimeOnly(22, 0), new TimeOnly(7, 0)),
+                    false,
+                    false),
+                DateTimeOffset.UtcNow));
+            return Task.CompletedTask;
+        });
+    }
+
     /// <summary>The baby's outcomes once <paramref name="done"/> holds for them (the recording runs after the response).</summary>
     private async Task<List<Infrastructure.Persistence.Entities.PredictionOutcomeEntity>> WaitForOutcomesAsync(
         Guid babyId, Func<List<Infrastructure.Persistence.Entities.PredictionOutcomeEntity>, bool> done)

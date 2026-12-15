@@ -128,6 +128,14 @@
       "material": false,
       "date": "2026-12-15",
       "textDigest": "478efde2c8fc4ec0af7e47e4f54c82875253baefc9ddb15bc15fdae699988b94"
+    },
+    {
+      "version": "2026-12-15.2",
+      "terms": "1",
+      "privacyPolicy": "25",
+      "material": false,
+      "date": "2026-12-15",
+      "textDigest": "d7ca7cf7e08b379df3b83c1b0a49374fe3ce446285b2bb62edabf7e9e914e41d"
     }
   ]
 }
