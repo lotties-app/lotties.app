@@ -13,8 +13,10 @@ public interface IPredictionOutcomeRecorder
     /// <summary>
     /// Starts recording <paramref name="predictions"/> of <paramref name="babyId"/> in the background and returns that work (the
     /// caller does not wait for it). It never throws: a failure is logged and nothing else happens.
+    /// <paramref name="feedingAmount"/> is the bottle amount range predicted in the same answer, kept with the feeding outcome.
     /// </summary>
-    Task RecordAfterResponseAsync(Guid babyId, IReadOnlyList<Prediction> predictions, string engineVersion);
+    Task RecordAfterResponseAsync(
+        Guid babyId, IReadOnlyList<Prediction> predictions, string engineVersion, FeedingVolumePrediction? feedingAmount = null);
 }
 
 /// <summary>
@@ -25,7 +27,8 @@ public interface IPredictionOutcomeRecorder
 /// </summary>
 internal sealed class PredictionOutcomeRecorder(IServiceScopeFactory scopes, ILogger<PredictionOutcomeRecorder> logger) : IPredictionOutcomeRecorder
 {
-    public Task RecordAfterResponseAsync(Guid babyId, IReadOnlyList<Prediction> predictions, string engineVersion)
+    public Task RecordAfterResponseAsync(
+        Guid babyId, IReadOnlyList<Prediction> predictions, string engineVersion, FeedingVolumePrediction? feedingAmount = null)
     {
         ArgumentNullException.ThrowIfNull(predictions);
         if (predictions.Count == 0)
@@ -35,10 +38,11 @@ internal sealed class PredictionOutcomeRecorder(IServiceScopeFactory scopes, ILo
 
         // A copy: the caller's list must not change under the background work.
         var batch = predictions.ToArray();
-        return Task.Run(() => RecordAsync(babyId, batch, engineVersion));
+        return Task.Run(() => RecordAsync(babyId, batch, engineVersion, feedingAmount));
     }
 
-    private async Task RecordAsync(Guid babyId, IReadOnlyList<Prediction> predictions, string engineVersion)
+    private async Task RecordAsync(
+        Guid babyId, IReadOnlyList<Prediction> predictions, string engineVersion, FeedingVolumePrediction? feedingAmount)
     {
         try
         {
@@ -47,7 +51,8 @@ internal sealed class PredictionOutcomeRecorder(IServiceScopeFactory scopes, ILo
             var outcomes = scope.ServiceProvider.GetRequiredService<IPredictionOutcomeResolutionService>();
             foreach (var prediction in predictions)
             {
-                await outcomes.RecordPredictionAsync(prediction, babyId, engineVersion, cancellationToken: CancellationToken.None);
+                await outcomes.RecordPredictionAsync(
+                    prediction, babyId, engineVersion, feedingAmount: feedingAmount, cancellationToken: CancellationToken.None);
             }
         }
         catch (Exception exception)

@@ -252,7 +252,8 @@ public sealed class PredictionServiceTests
         /// <summary>The background work, still running until the test completes it; already done when null.</summary>
         public TaskCompletionSource? Pending { get; init; }
 
-        public Task RecordAfterResponseAsync(Guid babyId, IReadOnlyList<Prediction> predictions, string engineVersion)
+        public Task RecordAfterResponseAsync(
+            Guid babyId, IReadOnlyList<Prediction> predictions, string engineVersion, FeedingVolumePrediction? feedingAmount = null)
         {
             Calls.Add((babyId, predictions, engineVersion));
             return Pending?.Task ?? Task.CompletedTask;
@@ -311,6 +312,11 @@ public sealed class PredictionServiceTests
             => Task.FromResult<IReadOnlyList<PredictionOutcome>>(Array.Empty<PredictionOutcome>());
 
         public Task<bool> TryResolveAsync(PredictionOutcome resolved, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
+        public Task<IReadOnlyList<PredictionOutcome>> GetResolvedByAsync(Guid babyId, EventTypeKey typeKey, DateTimeOffset actualNextStart, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<PredictionOutcome>>(Array.Empty<PredictionOutcome>());
+
+        public Task<bool> TrySetActualAmountAsync(PredictionOutcome outcome, CancellationToken cancellationToken = default) => Task.FromResult(false);
 
         public Task<int> DeleteAnchoredBeforeAsync(Guid babyId, DateTimeOffset cutoff, CancellationToken cancellationToken = default)
             => Task.FromResult(0);

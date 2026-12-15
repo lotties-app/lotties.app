@@ -46,6 +46,15 @@ internal interface IPredictionOutcomeRepository
     /// </summary>
     Task<bool> TryResolveAsync(PredictionOutcome resolved, CancellationToken cancellationToken = default);
 
+    /// <summary>The outcomes whose actual next start is the event of this type starting at <paramref name="actualNextStart"/>.</summary>
+    Task<IReadOnlyList<PredictionOutcome>> GetResolvedByAsync(Guid babyId, EventTypeKey typeKey, DateTimeOffset actualNextStart, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stores the actual amount, amount error and amount verdict of <paramref name="outcome"/> only while the stored row is still
+    /// resolved by the same actual next start (one conditional write). Returns whether the row was written.
+    /// </summary>
+    Task<bool> TrySetActualAmountAsync(PredictionOutcome outcome, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Deletes every outcome of a baby (all event types; pending, resolved or expired) anchored before <paramref name="cutoff"/>
     /// (retention, <see cref="PredictionOptions.OutcomeRetentionDays"/>). Returns how many were deleted.

@@ -56,6 +56,13 @@ static async Task<int> RunAsync(BackfillArguments arguments, CancellationToken c
     await using var context = new LottiesDbContext((DbContextOptions<LottiesDbContext>)options);
     context.Database.SetCommandTimeout(TimeSpan.FromMinutes(10));
 
+    if (arguments.Judge)
+    {
+        var judged = await new PredictionVerdictBackfillService(context, Console.Out).RunAsync(arguments, cancellationToken);
+        Console.WriteLine($"Outcomes judged: {judged}." + (arguments.DryRun ? " Dry run: nothing was written to the database." : string.Empty));
+        return 0;
+    }
+
     var service = new PredictionBackfillService(context, Console.Out);
     var result = await service.RunAsync(arguments, cancellationToken);
 

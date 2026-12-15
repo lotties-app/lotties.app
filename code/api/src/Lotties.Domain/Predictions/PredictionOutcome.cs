@@ -18,6 +18,21 @@ namespace Lotties.Domain.Predictions;
 /// Closed without a measurement (dropped past <see cref="PredictionOptions.MaxPendingOutcomes"/>): no longer pending, never
 /// scored, so it never counts in an accuracy average.
 /// </param>
+/// <param name="Verdict">
+/// Whether the prediction was right (<see cref="PredictionVerdicts.Judge"/>), set when it is resolved; <c>null</c> while
+/// pending, for an expired outcome and for an outcome with no stored window.
+/// </param>
+/// <param name="EarliestNextStart">Start of the predicted window (UTC); <c>null</c> for rows recorded before windows were stored.</param>
+/// <param name="LatestNextStart">End of the predicted window (UTC); <c>null</c> for rows recorded before windows were stored.</param>
+/// <param name="WindowErrorMinutes">
+/// Signed minutes from the window to the actual next start (<see cref="PredictionVerdicts.WindowErrorMinutes"/>): 0 inside,
+/// negative before it, positive after it; <c>null</c> until resolved or with no stored window.
+/// </param>
+/// <param name="AmountLowMl">Lowest predicted bottle amount (ml) of a feeding outcome; <c>null</c> when none was predicted.</param>
+/// <param name="AmountHighMl">Highest predicted bottle amount (ml) of a feeding outcome; <c>null</c> when none was predicted.</param>
+/// <param name="ActualAmountMl">What the baby drank (ml) in the feed that resolved this outcome; <c>null</c> without a finished bottle amount.</param>
+/// <param name="AmountErrorMl">Signed ml from the predicted range to the drunk amount (<see cref="PredictionVerdicts.AmountErrorMl"/>).</param>
+/// <param name="AmountVerdict">Whether the amount was right (inside the range); independent of the time <see cref="Verdict"/>.</param>
 internal sealed record PredictionOutcome(
     Guid Id,
     Guid BabyId,
@@ -33,7 +48,16 @@ internal sealed record PredictionOutcome(
     DayPhase? Phase,
     bool? IsRetrospective = null,
     bool? IsTopUp = null,
-    bool Expired = false)
+    bool Expired = false,
+    PredictionVerdict? Verdict = null,
+    DateTimeOffset? EarliestNextStart = null,
+    DateTimeOffset? LatestNextStart = null,
+    double? WindowErrorMinutes = null,
+    double? AmountLowMl = null,
+    double? AmountHighMl = null,
+    double? ActualAmountMl = null,
+    double? AmountErrorMl = null,
+    PredictionVerdict? AmountVerdict = null)
 {
     /// <summary>Neither resolved nor expired: still waiting for the next actual event.</summary>
     public bool IsPending => ActualNextStart is null && !Expired;
@@ -42,11 +66,42 @@ internal sealed record PredictionOutcome(
     public PredictionOutcome Resolve(DateTimeOffset actualNextStart)
     {
         var error = Math.Abs((actualNextStart - ExpectedNextStart).TotalMinutes);
-        return this with { ActualNextStart = actualNextStart, ErrorMinutes = error, Expired = false };
+        return this with
+        {
+            ActualAmountMl = null,
+            AmountErrorMl = null,
+            AmountVerdict = null,
+            ActualNextStart = actualNextStart,
+            ErrorMinutes = error,
+            Expired = false,
+            Verdict = EarliestNextStart is { } earliest && LatestNextStart is { } latest
+                ? PredictionVerdicts.Judge(AnchorAt, earliest, latest, actualNextStart)
+                : null,
+            WindowErrorMinutes = EarliestNextStart is { } from && LatestNextStart is { } to
+                ? PredictionVerdicts.WindowErrorMinutes(from, to, actualNextStart)
+                : null,
+        };
     }
 
     /// <summary>Returns a copy closed without a measurement (no actual time, no error), preserving the same Id.</summary>
-    public PredictionOutcome Expire() => this with { ActualNextStart = null, ErrorMinutes = null, Expired = true };
+    public PredictionOutcome Expire() => this with { ActualNextStart = null, ErrorMinutes = null, Expired = true, Verdict = null, WindowErrorMinutes = null, ActualAmountMl = null, AmountErrorMl = null, AmountVerdict = null };
+
+    /// <summary>
+    /// Returns a copy with what the baby drank in the feed that resolved this outcome, judged against the predicted range; the
+    /// same outcome when no range was predicted.
+    /// </summary>
+    public PredictionOutcome WithActualAmount(double actualMl) =>
+        AmountLowMl is { } low && AmountHighMl is { } high
+            ? this with
+            {
+                ActualAmountMl = actualMl,
+                AmountErrorMl = PredictionVerdicts.AmountErrorMl(low, high, actualMl),
+                AmountVerdict = PredictionVerdicts.JudgeAmount(low, high, actualMl),
+            }
+            : this;
+
+    /// <summary>Returns a copy with no drunk amount: the feed that resolved this outcome no longer has one (edited, reopened).</summary>
+    public PredictionOutcome WithoutActualAmount() => this with { ActualAmountMl = null, AmountErrorMl = null, AmountVerdict = null };
 
     /// <summary>
     /// Whether an event of this type starting at <paramref name="eventStart"/> is a better actual next start for this outcome

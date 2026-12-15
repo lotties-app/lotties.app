@@ -187,6 +187,7 @@ internal sealed class EventService : IEventService
             var resolveBabyId = evt.BabyId;
             var resolveStartedAt = evt.StartedAt;
             var resolveEventId = evt.Id;
+            var resolveAmountMl = DrunkAmountOf(eventType.Key, evt.EndedAt, evt.Payload);
             _ = Task.Run(async () =>
             {
                 using var scope = _scopeFactory.CreateScope();
@@ -197,7 +198,7 @@ internal sealed class EventService : IEventService
                     // The outcomes are a data table: with tracking on, this new scope enters the baby the request already authorized.
                     if (!scope.ServiceProvider.GetRequiredService<PredictionOptions>().AccuracyTrackingEnabled) return;
                     await scope.ServiceProvider.GetRequiredService<IStoreScope>().EnterAsync(resolveBabyId, default);
-                    await resolver.ResolvePendingAsync(resolveBabyId, resolveTypeKey, resolveStartedAt, default);
+                    await resolver.ResolvePendingAsync(resolveBabyId, resolveTypeKey, resolveStartedAt, resolveAmountMl, default);
                 }
                 catch (Exception ex)
                 {
@@ -235,6 +236,7 @@ internal sealed class EventService : IEventService
             var resolveNewStartedAt = existing.StartedAt;
             var resolveBabyId = existing.BabyId;
             var resolveEventId = existing.Id;
+            var resolveAmountMl = DrunkAmountOf(eventType.Key, existing.EndedAt, existing.Payload);
             _ = Task.Run(async () =>
             {
                 using var scope = _scopeFactory.CreateScope();
@@ -252,7 +254,7 @@ internal sealed class EventService : IEventService
                         await resolver.InvalidateStaleOutcomeAsync(resolveBabyId, resolveUpdateTypeKey, oldStartedAt, default);
                     }
 
-                    await resolver.ResolvePendingAsync(resolveBabyId, resolveUpdateTypeKey, resolveNewStartedAt, default);
+                    await resolver.ResolvePendingAsync(resolveBabyId, resolveUpdateTypeKey, resolveNewStartedAt, resolveAmountMl, default);
                 }
                 catch (Exception ex)
                 {
@@ -262,6 +264,18 @@ internal sealed class EventService : IEventService
         }
 
         return new UpsertEventResult(existing, Created: false);
+    }
+
+    /// <summary>What the baby drank (ml) in a finished feeding, as the predictions read it; <c>null</c> for any other entry.</summary>
+    private static double? DrunkAmountOf(EventTypeKey typeKey, DateTimeOffset? endedAt, EventPayload payload)
+    {
+        if (typeKey != BuiltInEventTypes.Feeding.Key || endedAt is null)
+        {
+            return null;
+        }
+
+        using var document = System.Text.Json.JsonDocument.Parse(payload.Value);
+        return BottleAmounts.DrunkMl(document.RootElement);
     }
 
     /// <summary>Throws when the caller may not change <paramref name="existing"/>; returns the caller's user id.</summary>

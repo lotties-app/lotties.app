@@ -407,6 +407,88 @@ public sealed class PredictionOutcomeResolutionServiceTests(ApiFactory factory) 
         Assert.Single(await RowsAsync(babyId));
     }
 
+    [Fact]
+    public async Task ResolvePendingAsync_JudgesTheStartAgainstTheWindowAndTheAmountAgainstTheRange()
+    {
+        var babyId = await SeedBabyAsync();
+        var amount = new FeedingVolumePrediction(75, 60, 90, 12, null, null);
+
+        // Window 12:00 to 14:00, range 60 to 90 ml: the feed starts 17 min before the window and the baby drinks 45 ml.
+        await WithServiceAsync(babyId, Tracking, async (service, _) =>
+        {
+            await service.RecordPredictionAsync(CreatePrediction(), babyId, "1.1", feedingAmount: amount);
+            await service.ResolvePendingAsync(babyId, FeedingKey, Anchor.AddMinutes(103));
+            await service.ResolvePendingAsync(babyId, FeedingKey, Anchor.AddMinutes(103), actualAmountMl: 45);
+        });
+
+        var outcome = Assert.Single(await RowsAsync(babyId));
+        Assert.Equal(Anchor.AddHours(2), outcome.EarliestNextStart);
+        Assert.Equal(Anchor.AddHours(4), outcome.LatestNextStart);
+        Assert.Equal(-17, outcome.WindowErrorMinutes);
+        Assert.Equal("miss", outcome.Verdict);
+        Assert.Equal(60, outcome.AmountLowMl);
+        Assert.Equal(90, outcome.AmountHighMl);
+        Assert.Equal(45, outcome.ActualAmountMl);
+        Assert.Equal(-15, outcome.AmountErrorMl);
+        Assert.Equal("miss", outcome.AmountVerdict);
+    }
+
+    [Fact]
+    public async Task ResolvePendingAsync_ClearsTheAmountWhenTheFeedNoLongerHasOne()
+    {
+        var babyId = await SeedBabyAsync();
+        var amount = new FeedingVolumePrediction(75, 60, 90, 12, null, null);
+
+        await WithServiceAsync(babyId, Tracking, async (service, _) =>
+        {
+            await service.RecordPredictionAsync(CreatePrediction(), babyId, "1.1", feedingAmount: amount);
+            await service.ResolvePendingAsync(babyId, FeedingKey, Anchor.AddMinutes(200), actualAmountMl: 45);
+            await service.ResolvePendingAsync(babyId, FeedingKey, Anchor.AddMinutes(200));
+        });
+
+        var outcome = Assert.Single(await RowsAsync(babyId));
+        Assert.Equal("hit", outcome.Verdict);
+        Assert.Null(outcome.ActualAmountMl);
+        Assert.Null(outcome.AmountErrorMl);
+        Assert.Null(outcome.AmountVerdict);
+    }
+
+    [Fact]
+    public async Task ResolvePendingAsync_InsideTheWindowAndTheRangeIsAHitWithNoError()
+    {
+        var babyId = await SeedBabyAsync();
+        var amount = new FeedingVolumePrediction(75, 60, 90, 12, null, null);
+
+        await WithServiceAsync(babyId, Tracking, async (service, _) =>
+        {
+            await service.RecordPredictionAsync(CreatePrediction(), babyId, "1.1", feedingAmount: amount);
+            await service.ResolvePendingAsync(babyId, FeedingKey, Anchor.AddMinutes(200), actualAmountMl: 80);
+        });
+
+        var outcome = Assert.Single(await RowsAsync(babyId));
+        Assert.Equal(0, outcome.WindowErrorMinutes);
+        Assert.Equal("hit", outcome.Verdict);
+        Assert.Equal(0, outcome.AmountErrorMl);
+        Assert.Equal("hit", outcome.AmountVerdict);
+    }
+
+    [Fact]
+    public async Task RecordFeedbackAsync_StoresThePersonsAnswerAsTheVerdict()
+    {
+        var babyId = await SeedBabyAsync();
+        var prediction = CreatePrediction();
+
+        await WithServiceAsync(babyId, Tracking, async (service, _) =>
+        {
+            await service.RecordPredictionAsync(prediction, babyId, "1.1");
+            await service.RecordFeedbackAsync(babyId, $"feeding:{prediction.NextStart.Expected:O}", accurate: false);
+        });
+
+        var outcome = Assert.Single(await RowsAsync(babyId));
+        Assert.Equal("miss", outcome.Verdict);
+        Assert.Null(outcome.WindowErrorMinutes);
+    }
+
     private async Task<Guid> SeedBabyAsync() => (await factory.SeedBabyAsync(BabyRole.Parent)).BabyId;
 
     /// <summary>The service over the real repository, in a scope of its own with the baby entered.</summary>
