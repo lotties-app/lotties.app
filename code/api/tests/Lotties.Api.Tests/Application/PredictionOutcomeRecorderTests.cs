@@ -146,7 +146,7 @@ public sealed class PredictionOutcomeRecorderTests
 
         public Task RecordFeedbackAsync(Guid babyId, string predictionId, bool accurate, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
-        public Task ResolvePendingAsync(Guid babyId, EventTypeKey typeKey, DateTimeOffset actualNextStart, double? actualAmountMl = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task ResolvePendingAsync(Guid babyId, EventTypeKey typeKey, DateTimeOffset actualNextStart, double? actualAmountMl = null, bool startsTheNextOne = true, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public Task InvalidateStaleOutcomeAsync(Guid babyId, EventTypeKey typeKey, DateTimeOffset oldAnchorAt, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 

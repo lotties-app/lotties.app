@@ -109,8 +109,10 @@ internal sealed class EfPredictionOutcomeRepository(StoreScope stores) : IPredic
 
         if (phase.HasValue)
         {
+            // The API writes the enum name ("Day"); rows an older backfill wrote hold it in lower case and are read too.
             var phaseStr = phase.Value.ToString();
-            query = query.Where(e => e.Phase == phaseStr);
+            var legacyPhaseStr = phaseStr.ToLowerInvariant();
+            query = query.Where(e => e.Phase == phaseStr || e.Phase == legacyPhaseStr);
         }
 
         var result = await query

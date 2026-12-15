@@ -140,7 +140,7 @@ internal sealed class PredictionOutcomeResolutionService(
     /// several entries), and each write is conditional, so concurrent resolutions converge on the same result.
     /// </summary>
     public async Task ResolvePendingAsync(
-        Guid babyId, EventTypeKey typeKey, DateTimeOffset actualNextStart, double? actualAmountMl = null, CancellationToken cancellationToken = default)
+        Guid babyId, EventTypeKey typeKey, DateTimeOffset actualNextStart, double? actualAmountMl = null, bool startsTheNextOne = true, CancellationToken cancellationToken = default)
     {
         if (!options.AccuracyTrackingEnabled)
         {
@@ -153,7 +153,8 @@ internal sealed class PredictionOutcomeResolutionService(
             var written = 0;
             foreach (var candidate in candidates.Where(c => c.IsResolvableBy(actualNextStart)))
             {
-                if (await repository.TryResolveAsync(candidate.Resolve(actualNextStart), cancellationToken))
+                var resolved = startsTheNextOne ? candidate.Resolve(actualNextStart) : candidate.ResolveNotScored(actualNextStart);
+                if (await repository.TryResolveAsync(resolved, cancellationToken))
                 {
                     written++;
                 }

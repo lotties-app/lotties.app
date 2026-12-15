@@ -9,6 +9,13 @@ public static class SleepKinds
     public const string BedTime = "bed_time";
     public const string WokeUp = "woke_up";
     public const string FellAsleep = "fell_asleep";
+
+    /// <summary>
+    /// Whether a sleep entry of this kind is a start of sleep. A "woke up" or a night waking marker is an entry of the sleep
+    /// type but not the next sleep an estimate was about, so it is never scored against one.
+    /// </summary>
+    public static bool StartsSleep(string? kind) =>
+        !string.Equals(kind, WokeUp, StringComparison.OrdinalIgnoreCase) && !string.Equals(kind, NightWaking, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>

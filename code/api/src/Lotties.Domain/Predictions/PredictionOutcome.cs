@@ -83,6 +83,13 @@ internal sealed record PredictionOutcome(
         };
     }
 
+    /// <summary>
+    /// Returns a copy resolved by an entry of the type that is not a start of the predicted thing (a sleep estimate met by a
+    /// "woke up" or a night waking marker): the time is kept, nothing is judged and no error is measured.
+    /// </summary>
+    public PredictionOutcome ResolveNotScored(DateTimeOffset actualNextStart) =>
+        Resolve(actualNextStart) with { ErrorMinutes = null, Verdict = PredictionVerdict.NotScored, WindowErrorMinutes = null };
+
     /// <summary>Returns a copy closed without a measurement (no actual time, no error), preserving the same Id.</summary>
     public PredictionOutcome Expire() => this with { ActualNextStart = null, ErrorMinutes = null, Expired = true, Verdict = null, WindowErrorMinutes = null, ActualAmountMl = null, AmountErrorMl = null, AmountVerdict = null };
 
