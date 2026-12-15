@@ -507,6 +507,40 @@
       "payload": { "method": "bottle", "amount_ml": 120, "segments": "120>80@360+0;80>60@100;60>?@50+200" },
       "ended": false,
       "valid": false
+    },
+    {
+      "note": "history: reopened while paused, a running history may end at a pause (owner decision 2026-12-15)",
+      "payload": { "method": "bottle", "amount_ml": 120, "amount_drunk_ml": 105, "pause_count": 1, "paused_seconds": 180, "paused_at": "2026-11-02T12:47:00.000Z", "segments": "120>80@360+0;80>15@780+540" },
+      "ended": false,
+      "valid": true
+    },
+    {
+      "note": "history: a resume added after the last pause of an ended bottle, its end level unknown",
+      "payload": { "method": "bottle", "amount_ml": 120, "amount_drunk_ml": 105, "segments": "120>80@360+0;80>15@780+540;15>?@180+1500" },
+      "ended": true,
+      "lengthSeconds": 1680,
+      "valid": true
+    },
+    {
+      "note": "history: a resume added that drinks past the end",
+      "payload": { "method": "bottle", "amount_ml": 120, "amount_drunk_ml": 105, "segments": "120>80@360+0;80>15@780+540;15>?@200+1500" },
+      "ended": true,
+      "lengthSeconds": 1680,
+      "valid": false
+    },
+    {
+      "note": "history: ended at a chosen time while drinking, the closing stretch matches the drunk total",
+      "payload": { "method": "bottle", "amount_ml": 120, "segments": "120>80@360+0;80>0@360+540" },
+      "ended": true,
+      "lengthSeconds": 900,
+      "valid": true
+    },
+    {
+      "note": "history: ended at a chosen time before the last pause",
+      "payload": { "method": "bottle", "amount_ml": 120, "segments": "120>80@360+0;80>?@60+540" },
+      "ended": true,
+      "lengthSeconds": 590,
+      "valid": false
     }
   ],
   "totals": [
@@ -597,6 +631,38 @@
       "paused": false,
       "pausedSeconds": 540,
       "totals": null
+    },
+    {
+      "note": "a resume added after the last pause of an ended bottle (owner decision 2026-12-15)",
+      "segments": "120>80@360+0;80>15@780+540;15>?@180+1500",
+      "lengthSeconds": 1680,
+      "paused": false,
+      "pausedSeconds": 0,
+      "totals": { "pauseCount": 2, "pausedSeconds": 360 }
+    },
+    {
+      "note": "reopened drinking from the old end: the last pause lasts to the old end",
+      "segments": "120>80@360+0;80>15@780+540",
+      "lengthSeconds": null,
+      "paused": false,
+      "pausedSeconds": 540,
+      "totals": { "pauseCount": 2, "pausedSeconds": 540 }
+    },
+    {
+      "note": "ended at a chosen time while paused: the open pause runs to the end",
+      "segments": "120>80@360+0;80>?@60+540",
+      "lengthSeconds": 900,
+      "paused": false,
+      "pausedSeconds": 0,
+      "totals": { "pauseCount": 2, "pausedSeconds": 480 }
+    },
+    {
+      "note": "paused now after one stretch: the open pause is not counted yet",
+      "segments": "120>?@300+0",
+      "lengthSeconds": null,
+      "paused": true,
+      "pausedSeconds": 0,
+      "totals": { "pauseCount": 0, "pausedSeconds": 0 }
     }
   ],
   "extends": [
