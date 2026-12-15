@@ -96,8 +96,27 @@ Defects found, none fixed by this change:
 4. **`is_retrospective` and `is_top_up` are never filled**, so cluster feeds and late entries cannot be told apart.
 5. **Diaper outcomes are per type only.** The app predicts wet and dirty diapers apart; the outcome does not know which.
 
-## 7. Not done
+## 7. Recording an estimate when an entry is logged
+
+At first an estimate was recorded only when the app asked for the predictions (`GET /predictions`), so a day logged by
+Alexa, a widget, a shortcut or hands-free with the screen locked left holes. Now every write through `EventService` of an
+entry that started or ended in the last 24 hours also records the baby's current predictions
+(`Application/Predictions/PredictionCaptureService`), once per type and anchor as before. Older entries (an import, a late
+correction) record nothing.
+
+- The engine runs through `PredictionComputation`, the same code the predictions answer uses, so the recorded estimate is
+  the one the app would show.
+- A logged entry carries no time zone, and the engine reads day and night and the baby's age in local time. The zone is
+  the one the writer saved in her notification settings, else the single zone the baby's family members (not her doctors)
+  saved. With none, or with members in different zones, nothing is recorded: an estimate computed in a guessed zone would
+  not be the one shown, and judging it would measure the wrong thing. Such a family is still recorded when someone opens
+  the estimates.
+- The estimate is computed at the time of the write, not at the time someone looks. Whichever comes first for an anchor
+  is kept.
+
+## 8. Not done
 
 - No accuracy query reads the verdict yet (`GetMaeAsync` is unchanged).
 - No route returns these columns; the backup file and the export do not hold them.
 - Fixing defects 1, 2, 4 and 5 above.
+- A family with no saved time zone is not captured on a logged entry (section 7).

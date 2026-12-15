@@ -48,39 +48,8 @@ internal sealed class PredictionService : IPredictionService
         }
 
         var history = VisibleIn(stored, await _access.ViewOfCallerAsync(babyId, cancellationToken));
-        var priorList = BuildPriorProviders();
-
-        // Compute per-type accuracy adjustments from historical prediction outcomes.
-        // This uses real MAE data from the prediction_outcomes table to adjust blending weights:
-        // high MAE reduces trust in the prior, low MAE increases it.
-        IReadOnlyDictionary<Lotties.Domain.EventTypes.EventTypeKey, double>? accuracyAdjustments = null;
-        if (_options.AccuracyTrackingEnabled && _options.BlendingEnabled)
-        {
-            try
-            {
-                var typeKeys = history.Events.Select(e => e.TypeKey).Distinct().ToList();
-                var adjustments = new Dictionary<Lotties.Domain.EventTypes.EventTypeKey, double>();
-                foreach (var typeKey in typeKeys)
-                {
-                    var adj = await _accuracyAdjustment.GetAccuracyAdjustmentAsync(babyId, typeKey, ageBand: null, phase: null, cancellationToken);
-                    if (adj.HasValue)
-                    {
-                        adjustments[typeKey] = adj.Value;
-                    }
-                }
-
-                if (adjustments.Count > 0)
-                {
-                    accuracyAdjustments = adjustments;
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Failed to compute accuracy adjustments for baby {BabyId}; proceeding without", babyId);
-            }
-        }
-
-        var predictions = PredictionEngine.Predict(history.Events, new PredictionContext(history.BirthDate, now), _options, _ageNorms.Norms, priorList, accuracyAdjustments);
+        var computation = new PredictionComputation(_ageNorms, _priorProviders, _accuracyAdjustment, _options, _logger);
+        var predictions = await computation.ComputeAsync(babyId, history, now, cancellationToken);
         _logger.LogDebug(
             "Computed {PredictionCount} predictions for baby {BabyId} from {EventCount} events ({InsufficientCount} types lack data)",
             predictions.Predictions.Count,
@@ -141,11 +110,4 @@ internal sealed class PredictionService : IPredictionService
         WakeWindows.Measure(history.Events, now, clock, WakeWindowOptions.Default, _options) is { } window
             ? WakeWindowResponse.For(window, now, clock, WakeWindowOptions.Default)
             : null;
-
-    /// <summary>
-    /// The ordered prior provider chain for this prediction run: the registered providers (today only CommunityStatic). Note that
-    /// <see cref="PredictionEngine"/> uses the <c>ageNorms</c> parameter only when this chain is empty: with a non-empty chain the
-    /// published age norms are not a cold-start fallback (<c>AgeNormPriorProvider</c> is internal to Domain).
-    /// </summary>
-    private IReadOnlyList<IPriorProvider> BuildPriorProviders() => [.. _priorProviders];
 }

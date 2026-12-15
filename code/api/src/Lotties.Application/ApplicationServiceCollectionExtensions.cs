@@ -59,6 +59,7 @@ public static class ApplicationServiceCollectionExtensions
         services.TryAddSingleton<Predictions.IPredictionOutcomeRecorder, Predictions.PredictionOutcomeRecorder>();
         services.AddScoped<Predictions.PredictionAccuracyAdjustmentService>();
         services.AddScoped<Predictions.IPredictionService, Predictions.PredictionService>();
+        services.AddScoped<Predictions.IPredictionCaptureService, Predictions.PredictionCaptureService>();
         services.AddScoped<Rhythm.IRhythmService, Rhythm.RhythmService>();
         services.AddScoped<CommunityInsights.ICommunityConsentService, CommunityInsights.CommunityConsentService>();
         services.AddScoped<CommunityInsights.ICommunityStatisticsService, CommunityInsights.CommunityStatisticsService>();
