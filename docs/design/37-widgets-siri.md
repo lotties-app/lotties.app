@@ -79,8 +79,12 @@ sign-out** and when the account's local data is cleared (docs/design/12 "per-acc
 ]
 ```
 
-The `id` is the event GUID the client generates (project convention), so draining is an idempotent upsert: a crash after
-the write and before removing the entry just writes the same event again. `type` and `payload` use the app's own event
+The `id` is the event GUID the client generates (project convention). An entry that writes more than one event
+(`sleep_start`: the fell-asleep marker, then the sleep timer) gives `id` to the first and a UUID v5 of `id` and the
+position to the others. An entry whose `id` is already stored writes nothing, so draining it again (a crash between the
+write and removing the entry) changes no event. A `sleep_end` that stops a night stores its wake-up under the night's
+derived id (docs/design/20 section 4), so it also writes nothing when a wake-up marker, deleted or not, starts or was
+created at the entry's `occurredAt`. `type` and `payload` use the app's own event
 types and payload shapes (code/web, per-kind payload), never new ones; the exact mapping is step 3. File access from the
 widget and the intent goes through `NSFileCoordinator` (two processes can touch it).
 

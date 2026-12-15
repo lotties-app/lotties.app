@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import type { BabyRoutineDb } from '../db/database';
 import {
   createEvent,
@@ -7,10 +8,12 @@ import {
   type CommandOptions,
 } from '../db/eventCommands';
 import { eventTypesFor, runningEvents } from '../db/queries';
-import { payloadString, typeForKey } from '../now/eventFacts';
+import { isSleepKind, payloadString, typeForKey } from '../now/eventFacts';
 import { stopNursing } from '../now/nursing';
 import { runTrayChoice, type TrayChoice } from '../now/quickLog';
 import { runSleepAction } from '../now/sleepToggle';
+import { uuidV5 } from '../util/uuidV5';
+import { toUtcIso } from '../sync/contract';
 import { WIDGET_ACTIVITY_KEYS } from './activities';
 import type { WidgetBridge } from './widgetBridge';
 
@@ -51,6 +54,8 @@ const TYPES: readonly string[] = [
 const DIAPER_CONTENTS: readonly string[] = ['WET', 'DIRTY', 'MIXED'];
 const DRAINED_KEY = 'baby-routine.widget-drained';
 const DRAINED_KEPT = 200;
+/** UUID v5 namespace of the extra events of one entry (never change it: replays would duplicate). */
+const EXTRA_EVENT_ID_NAMESPACE = '6f1c9a52-8d3e-4b07-a1c4-2e5b7d90f368';
 
 /** Entries of the file that have the shape the app understands; anything else is dropped. */
 export function parseOutbox(text: string): OutboxEntry[] {
@@ -162,11 +167,55 @@ async function applyFeedTimer(
   return true;
 }
 
-/** Writes one entry as a local event. Returns false when the entry makes no sense (it is dropped). */
+/**
+ * The ids of the events one entry creates: the first is the entry's id, the next ones are derived from it and their
+ * position (`sleep_start` creates the fell-asleep marker, then the sleep timer). A replay gets the same ids.
+ */
+function entryEventIds(entryId: string): () => string {
+  let created = 0;
+  return () => {
+    const position = created++;
+    return position === 0 ? entryId : uuidV5(EXTRA_EVENT_ID_NAMESPACE, `${entryId}|${position}`);
+  };
+}
+
+/**
+ * Whether a `sleep_end` already logged its wake-up. The marker of a stopped night takes the night's derived id, not the
+ * entry's, so it is found by the entry's time: its start (which sync keeps) or its creation (which an edit before sync
+ * keeps). A deleted marker counts, so a replay never brings it back.
+ */
+async function wakeUpStored(
+  db: BabyRoutineDb,
+  entry: OutboxEntry,
+  types: Awaited<ReturnType<typeof eventTypesFor>>,
+): Promise<boolean> {
+  const sleepTypeId = typeForKey(types, 'sleep')?.id;
+  const at = toUtcIso(entry.occurredAt);
+  const found = await db.events
+    .where('[babyId+startedAt]')
+    .between([entry.babyId, Dexie.minKey], [entry.babyId, Dexie.maxKey])
+    .filter(
+      (e) =>
+        e.typeId === sleepTypeId &&
+        isSleepKind(e, 'woke_up') &&
+        (e.startedAt === at || e.createdAt === at),
+    )
+    .first();
+  return found !== undefined;
+}
+
+/**
+ * Writes one entry as local events. Returns false when nothing was written: the entry makes no sense or its events are
+ * already stored (it is dropped either way).
+ */
 async function apply(db: BabyRoutineDb, entry: OutboxEntry): Promise<boolean> {
   if (!(await db.babies.get(entry.babyId))) return false;
+  // An entry's events are written in one transaction, so the first one stored means all of them are. Writing again
+  // would undo what happened to them since (a stopped sleep timer would run again).
+  if (await db.events.get(entry.id)) return false;
   const types = await eventTypesFor(db, entry.babyId);
-  const options = { now: () => new Date(entry.occurredAt), newId: () => entry.id };
+  if (entry.type === 'sleep_end' && (await wakeUpStored(db, entry, types))) return false;
+  const options = { now: () => new Date(entry.occurredAt), newId: entryEventIds(entry.id) };
   if (entry.type === 'sleep_start') {
     await runSleepAction(db, 'fell_asleep', { babyId: entry.babyId, types, options });
     return true;

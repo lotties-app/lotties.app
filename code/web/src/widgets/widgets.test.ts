@@ -172,6 +172,127 @@ describe('drainOutbox', () => {
     );
     expect((await buildSnapshot(db, null, NOW)).babies[0].sleep?.state).toBe('awake');
   });
+  it('keeps both the fell-asleep marker and the sleep timer of one sleep start', async () => {
+    const db = await seeded();
+    const start = entry({ type: 'sleep_start', occurredAt: '2026-10-31T10:00:00.000Z' });
+    await drainOutbox(db, fakeBridge([start]));
+    const events = await db.events.toArray();
+    expect(events).toHaveLength(2);
+    const marker = events.find((e) => e.payload.kind === 'fell_asleep');
+    const timer = events.find((e) => e.endedAt === null);
+    expect(marker).toMatchObject({ id: start.id, endedAt: start.occurredAt });
+    expect(timer).toBeDefined();
+    expect(timer?.id).not.toBe(start.id);
+    // Both reach the server: one upsert per id.
+    const queued = (await db.outbox.toArray()).map((m) => m.entityId);
+    expect(queued.sort()).toEqual(events.map((e) => e.id).sort());
+  });
+
+  it('gives a sleep start the same ids on every device state it is applied to', async () => {
+    const start = entry({ type: 'sleep_start', occurredAt: '2026-10-31T10:00:00.000Z' });
+    const ids = async () => {
+      window.localStorage.clear();
+      const db = await seeded();
+      await drainOutbox(db, fakeBridge([start]));
+      return (await db.events.toArray()).map((e) => e.id).sort();
+    };
+    expect(await ids()).toEqual(await ids());
+  });
+
+  it('replays a sleep start without writing anything when the drained memory was lost', async () => {
+    const db = await seeded();
+    const start = entry({ type: 'sleep_start', occurredAt: '2026-10-31T10:00:00.000Z' });
+    await drainOutbox(db, fakeBridge([start]));
+    // Woken up since: the replay must not start the timer again.
+    await drainOutbox(
+      db,
+      fakeBridge([entry({ type: 'sleep_end', occurredAt: '2026-10-31T11:00:00.000Z' })]),
+    );
+    const before = await db.events.toArray();
+    const queued = await db.outbox.count();
+    window.localStorage.clear();
+    const again = fakeBridge([start]);
+    expect(await drainOutbox(db, again)).toBe(0);
+    expect(await db.events.toArray()).toEqual(before);
+    expect(await db.outbox.count()).toBe(queued);
+    expect(again.removed).toEqual([start.id]);
+  });
+
+  describe('a replayed sleep end of a night', () => {
+    const END = '2026-10-31T09:00:00.000Z';
+
+    /** A night stopped by a `sleep_end` entry, then the drained memory is lost. */
+    async function nightEnded() {
+      window.localStorage.clear();
+      const db = await seeded();
+      await db.events.put(
+        ev('night-1', SLEEP_TYPE.id, '2026-10-31T00:00:00.000Z', { kind: 'night' }, null),
+      );
+      const end = entry({ type: 'sleep_end', occurredAt: END });
+      expect(await drainOutbox(db, fakeBridge([end]))).toBe(1);
+      const marker = (await db.events.toArray()).find((e) => e.payload.kind === 'woke_up')!;
+      // The night's own wake-up id, not the entry's: editing or deleting the night follows it.
+      expect(marker.id).not.toBe(end.id);
+      window.localStorage.clear();
+      return { db, end, marker };
+    }
+
+    async function expectNoWrite(db: BabyRoutineDb, end: OutboxEntry) {
+      const before = await db.events.toArray();
+      const queued = await db.outbox.count();
+      const again = fakeBridge([end]);
+      expect(await drainOutbox(db, again)).toBe(0);
+      expect(await db.events.toArray()).toEqual(before);
+      expect(await db.outbox.count()).toBe(queued);
+      expect(again.removed).toEqual([end.id]);
+    }
+
+    it('logs no second wake-up', async () => {
+      const { db, end } = await nightEnded();
+      await expectNoWrite(db, end);
+    });
+
+    it('leaves a sleep started since running, and takes the entry out', async () => {
+      const { db, end } = await nightEnded();
+      await db.events.put(
+        ev('nap-1', SLEEP_TYPE.id, '2026-10-31T10:00:00.000Z', { kind: 'nap' }, null),
+      );
+      await expectNoWrite(db, end);
+    });
+
+    it('does not bring back a wake-up deleted since', async () => {
+      const { db, end, marker } = await nightEnded();
+      await db.events.put({ ...marker, deletedAt: '2026-10-31T09:05:00.000Z' });
+      await expectNoWrite(db, end);
+    });
+
+    it('recognizes a wake-up moved since, before it synced', async () => {
+      const { db, end, marker } = await nightEnded();
+      const moved = '2026-10-31T09:10:00.000Z';
+      await db.events.put({ ...marker, startedAt: moved, endedAt: moved });
+      await expectNoWrite(db, end);
+    });
+
+    it('recognizes the synced wake-up, whose creation time is the server clock', async () => {
+      const { db, end, marker } = await nightEnded();
+      await db.events.put({ ...marker, createdAt: '2026-10-31T09:00:07.000Z' });
+      await db.outbox.clear();
+      // The widget may write whole seconds.
+      await expectNoWrite(db, { ...end, occurredAt: '2026-10-31T09:00:00Z' });
+    });
+
+    it('still logs the wake-up of a later sleep end', async () => {
+      const { db } = await nightEnded();
+      await db.events.put(
+        ev('nap-1', SLEEP_TYPE.id, '2026-10-31T10:00:00.000Z', { kind: 'nap' }, null),
+      );
+      const later = entry({ type: 'sleep_end', occurredAt: '2026-10-31T10:45:00.000Z' });
+      expect(await drainOutbox(db, fakeBridge([later]))).toBe(1);
+      expect((await db.events.get('nap-1'))?.endedAt).toBe(later.occurredAt);
+      expect((await db.events.get(later.id))?.payload).toMatchObject({ kind: 'woke_up' });
+    });
+  });
+
   it('writes an instant activity and a running one, and drops an unknown key', async () => {
     const db = await seeded();
     await db.eventTypes.bulkPut([NAIL_TRIM_TYPE, TUMMY_TIME_TYPE]);
