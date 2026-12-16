@@ -90,6 +90,7 @@ Defects found, none fixed by this change:
 1. **Duplicate outcomes.** The backfill tool wrote one row per replay point, not per anchor: about 2.4 to 4.3 rows per
    anchor. Long gaps get more replay points, so they weigh more and the stored mean error is inflated (feeding 99 min
    stored against 61 min with one row per anchor; diaper 192 against 89). `GetMaeAsync` reads the inflated number.
+   **Tool written, cause fixed:** section 9. The rows stay until the owner runs it.
 2. **Sleep resolved by entries that are not a sleep start.** `ResolvePendingAsync` takes any entry of the type, so a
    wake-up or a night waking closes the "next sleep" estimate: about one sleep outcome in five. **Fixed:** the event
    service tells the resolver when a sleep entry is not a start of sleep (`SleepKinds.StartsSleep`), and the outcome is
@@ -123,5 +124,27 @@ correction) record nothing.
 
 - No accuracy query reads the verdict yet (`GetMaeAsync` is unchanged).
 - No route returns these columns; the backup file and the export do not hold them.
-- Fixing defects 1, 4 and 5 above.
+- Running the deduplication of section 9 on the real database (an owner decision, after a backup).
+- Fixing defects 4 and 5 above.
 - A family with no saved time zone is not captured on a logged entry (section 7).
+
+## 9. Removing the duplicate rows (`--dedupe`)
+
+Defect 1: the first backfill skipped a row only when one existed for the same replay instant, so an anchor got a row at
+every later entry until its next start. The backfill now keys by anchor (one row per baby, event type and anchor, the first
+replay point wins, as the API records them), so a new run adds no duplicate. The rows already stored are removed by a mode
+of the same tool, `Lotties.PredictionBackfill --dedupe` (`Infrastructure/Predictions/PredictionOutcomeDeduplicator`).
+
+- **Rule (owner decision, 2026-12-16):** of each baby, event type and anchor keep the row with the oldest `predicted_at`,
+  the estimate that stood when the anchor appeared; the lowest id breaks a tie. The other rows of that anchor are deleted,
+  also when they predicted another start or hold another actual start or verdict (the counts say how many anchors differ).
+- A row that is alone on its anchor is never touched. No row is changed, only deleted.
+- **Nothing is written by default.** `--dedupe` prints counts and stops; `--dedupe --apply` deletes, in one transaction
+  that rolls back unless exactly the counted rows went and the counted rows are left. A second run finds nothing.
+- It prints counts only: rows seen, anchors (rows kept), anchors with duplicates, how many of those differ by predicted
+  start, by actual start and by verdict, rows to delete or deleted, rows left. `--baby-id` limits it to one baby.
+- It works on the built-in database only, like the rest of the tool; a family's own store is not reached.
+
+Order on the real database: `pg_dump` first, `--dedupe` (read the counts), `--dedupe --apply`, then `--judge` for the rows
+left without a verdict. Each write is confirmed by the owner. After it the stored mean error (`GetMaeAsync`) is no longer
+inflated by long gaps.
