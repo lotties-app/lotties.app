@@ -15,6 +15,12 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
     /// <summary>The <c>--evaluate</c> mode: score engine variants on a replay, read only.</summary>
     public bool Evaluate { get; init; }
 
+    /// <summary>The <c>--dedupe</c> mode: one outcome per anchor; counts only unless <see cref="Apply"/>.</summary>
+    public bool Dedupe { get; init; }
+
+    /// <summary>With <c>--dedupe</c>: delete the duplicates. Without it the mode writes nothing.</summary>
+    public bool Apply { get; init; }
+
     public string? Variants { get; init; }
 
     public bool Details { get; init; }
@@ -37,6 +43,10 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
                                    creates no row. With --dry-run it only prints the counts.
           --before-migration       With --judge --dry-run only: read just the columns that exist before the
                                    AddPredictionVerdicts migration, to preview the counts on a database without it.
+          --dedupe                 Keep one outcome per baby, event type and anchor (the oldest predicted_at, then the
+                                   lowest id) and count the others. It only prints counts and writes nothing, unless
+                                   --apply is given. Needs no --utc-offset-minutes; --baby-id limits it to one baby.
+          --apply                  With --dedupe only: delete the duplicates, in one transaction.
           --evaluate               Read only: replay the history against engine variants and print aggregate scores
                                    (docs/design/55-prediction-learning.md). Writes nothing.
           --variants <a,b>         With --evaluate: the variants to compare; the first is the baseline (default: v11,shipped).
@@ -61,6 +71,8 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
         var judge = false;
         var beforeMigration = false;
         var evaluate = false;
+        var dedupe = false;
+        var apply = false;
         string? variants = null;
         var details = false;
         var looks = false;
@@ -93,6 +105,12 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
                     break;
                 case "--before-migration":
                     beforeMigration = true;
+                    break;
+                case "--dedupe":
+                    dedupe = true;
+                    break;
+                case "--apply":
+                    apply = true;
                     break;
                 case "--evaluate":
                     evaluate = true;
@@ -127,7 +145,17 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
             }
         }
 
-        if (!help && !utcOffsetMinutes.HasValue)
+        if (apply && !dedupe)
+        {
+            throw new ArgumentException("--apply is only for --dedupe.");
+        }
+
+        if (dedupe && (judge || evaluate || dryRun && apply))
+        {
+            throw new ArgumentException("--dedupe runs alone (with --baby-id, and either --dry-run or --apply).");
+        }
+
+        if (!help && !dedupe && !utcOffsetMinutes.HasValue)
         {
             throw new ArgumentException("--utc-offset-minutes is required. Use --help for usage.");
         }
@@ -140,6 +168,8 @@ internal sealed record BackfillArguments(bool DryRun, Guid? BabyId, int UtcOffse
         return new BackfillArguments(dryRun, babyId, utcOffsetMinutes ?? 0, help, judge, beforeMigration)
         {
             Evaluate = evaluate,
+            Dedupe = dedupe,
+            Apply = apply,
             Variants = variants,
             Details = details,
             Looks = looks,
@@ -203,18 +233,18 @@ internal sealed class PredictionBackfillService(LottiesDbContext context, TextWr
     }
 
     /// <summary>Loads the set of (BabyId, TypeKey, PredictedAtUtc) tuples that already have an outcome row.</summary>
-    private async Task<HashSet<(Guid BabyId, string TypeKey, long PredictedAtTicks)>> LoadExistingOutcomeKeysAsync(
+    private async Task<HashSet<(Guid BabyId, string TypeKey, long AnchorTicks)>> LoadExistingOutcomeKeysAsync(
         CancellationToken cancellationToken)
     {
         var rows = await context.PredictionOutcomes
             .AsNoTracking()
-            .Select(e => new { e.BabyId, e.TypeKey, e.PredictedAt })
+            .Select(e => new { e.BabyId, e.TypeKey, e.AnchorAt })
             .ToListAsync(cancellationToken);
 
         var keys = new HashSet<(Guid, string, long)>();
         foreach (var row in rows)
         {
-            keys.Add((row.BabyId, row.TypeKey, row.PredictedAt.UtcTicks));
+            keys.Add((row.BabyId, row.TypeKey, row.AnchorAt.UtcTicks));
         }
 
         return keys;
@@ -222,7 +252,7 @@ internal sealed class PredictionBackfillService(LottiesDbContext context, TextWr
 
     private async Task<(int Created, int Skipped)> BackfillBabyAsync(
         Baby baby,
-        HashSet<(Guid BabyId, string TypeKey, long PredictedAtTicks)> existingKeys,
+        HashSet<(Guid BabyId, string TypeKey, long AnchorTicks)> existingKeys,
         bool dryRun,
         int utcOffsetMinutes,
         CancellationToken cancellationToken)
@@ -253,8 +283,9 @@ internal sealed class PredictionBackfillService(LottiesDbContext context, TextWr
                     continue;
                 }
 
-                var predictedAtTicks = utcNow.UtcTicks;
-                var key = (baby.Id, prediction.TypeKey.Value, predictedAtTicks);
+                // One outcome per anchor, as the API records them: the first replay point of an anchor wins. Keyed by the
+                // replay instant, this wrote several rows per anchor (docs/design/54-prediction-verdicts.md section 9).
+                var key = (baby.Id, prediction.TypeKey.Value, prediction.AnchorAt.UtcTicks);
                 if (existingKeys.Contains(key))
                 {
                     skipped++;

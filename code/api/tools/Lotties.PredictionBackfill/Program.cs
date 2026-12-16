@@ -63,6 +63,17 @@ static async Task<int> RunAsync(BackfillArguments arguments, CancellationToken c
         return 0;
     }
 
+    if (arguments.Dedupe)
+    {
+        var deduplication = await new Lotties.Infrastructure.Predictions.PredictionOutcomeDeduplicator(context).RunAsync(arguments.BabyId, arguments.Apply, cancellationToken);
+        Console.WriteLine($"Outcome rows seen: {deduplication.RowsSeen}. Anchors (rows kept): {deduplication.Anchors}. Anchors with duplicates: {deduplication.DuplicatedAnchors}.");
+        Console.WriteLine($"Duplicated anchors whose rows differ: by predicted start {deduplication.DifferByExpectedStart}, by actual start {deduplication.DifferByActualStart}, by verdict {deduplication.DifferByVerdict}.");
+        Console.WriteLine(arguments.Apply
+            ? $"Rows deleted: {deduplication.RowsDeleted}. Rows left: {deduplication.RowsKept}."
+            : $"Rows to delete: {deduplication.RowsToDelete}. Rows that would be left: {deduplication.RowsKept}. Dry run: nothing was written to the database (add --apply to delete).");
+        return 0;
+    }
+
     if (arguments.Judge)
     {
         var judged = await new PredictionVerdictBackfillService(context, Console.Out).RunAsync(arguments, cancellationToken);
